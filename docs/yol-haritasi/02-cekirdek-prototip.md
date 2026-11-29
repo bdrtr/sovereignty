@@ -8,17 +8,17 @@
 
 ## Hafta 1–2: RTS altyapısı motora
 
-- [ ] `[MOTOR #1]` `gizmo-rts`: seçim — tıklama, kutuyla seçim, çift tıkla aynı türü seçme (`komutan`daki koddan taşı)
-- [ ] `[MOTOR #1]` `gizmo-rts`: `Selected` bileşeni, oyuncu renginde seçim halkası
-- [ ] `[MOTOR #1]` `gizmo-rts`: birimin üstünde can çubuğu
-- [ ] `[MOTOR #1]` `gizmo-rts`: komut API'si — Yürü, Saldır, Topla, İnşa et, Dur; Shift ile sıralı emir
-- [ ] `[MOTOR #1]` `gizmo-rts`: bina hayaleti ve 2 m yerleşim ızgarası; geçerli yer yeşil, geçersiz kırmızı
-- [ ] `[MOTOR #1]` `gizmo-rts`: kontrol grupları (Ctrl+1–9)
-- [ ] `[MOTOR #1]` `komutan` demosunu `gizmo-rts` üzerine taşı; `--test` modu geçiyor
+- [x] `[MOTOR #1]` `gizmo-rts`: seçim — tıklama, kutuyla seçim, çift tıkla aynı türü seçme (`komutan`daki koddan taşı)
+- [x] `[MOTOR #1]` `gizmo-rts`: `Selected` bileşeni, oyuncu renginde seçim halkası — `Selected` bileşeni yerine tek kaynak olarak `Selection` kaynağı (iki kayıt birbirinden kopmasın diye); halka rengi `RingColour`
+- [x] `[MOTOR #1]` `gizmo-rts`: birimin üstünde can çubuğu — `HealthBar`
+- [x] `[MOTOR #1]` `gizmo-rts`: komut API'si — Yürü, Saldır, Topla, İnşa et, Dur; Shift ile sıralı emir — motor niyeti verir (`Smart` / `Command(id)` / `Stop`, Shift = sıralı), Yürü/Saldır/Topla/İnşa'ya oyunun `control` modülü çevirir
+- [x] `[MOTOR #1]` `gizmo-rts`: bina hayaleti ve 2 m yerleşim ızgarası; geçerli yer yeşil, geçersiz kırmızı
+- [x] `[MOTOR #1]` `gizmo-rts`: kontrol grupları (Ctrl+1–9)
+- [x] `[MOTOR #1]` `komutan` demosunu `gizmo-rts` üzerine taşı; `--test` modu geçiyor — `--test` artık fareyle kutu çizip sağ tıkla emir veriyor
 - [ ] `[MOTOR #2]` Oyun verisi (RON) için sıcak yeniden yükleme: dosya değişince kaynak yeniden kurulur, olay yayınlanır
 - [ ] `[MOTOR #2]` Hatalı RON'da oyun çökmez, son geçerli veri kalır ve ekrana hata yazar
-- [ ] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
-- [ ] `[OYUN]` Sovereignty'yi `gizmo-rts`'e geçir
+- [x] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
+- [x] `[OYUN]` Sovereignty'yi `gizmo-rts`'e geçir — `control` modülü, `--test`'te gerçek girdili sınama
 
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Gri kutu (geçici) modeller: Köylü, Milis, Okçu, Hafif Süvari

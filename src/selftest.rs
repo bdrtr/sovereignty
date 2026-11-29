@@ -5,14 +5,20 @@
 //!    runs: exactly 1200 steps, every unit alive, standing where it started, and drawn.
 //! 2. **Determinism.** A scripted list of orders is played twice in fresh worlds; the two runs
 //!    must end in the same state hash, and the ordered units must have walked to their target.
+//! 3. **The player's hand.** The mouse drags a box over the player's company and right-clicks the
+//!    ground: exactly the player's units are selected, the click becomes a `Move` command through
+//!    the queue, and the company walks.
 
+use gizmo::core::input::mouse;
 use gizmo::prelude::*;
+use gizmo::rts::Selection;
 use gizmo::simple::HeadlessFrames;
+use gizmo::ui::UiPlugin;
 
 use crate::app;
 use crate::data::GameData;
 use crate::sim::{self, Command, CommandKind, CommandQueue, PlayerId, Scenario, UnitIndex, UnitId};
-use crate::view::ViewIndex;
+use crate::view::{UnitView, ViewIndex, Viewer};
 
 /// Frames are a 60th of a second, as in a window at 60 Hz.
 const FRAME_DT: f32 = 1.0 / 60.0;
@@ -28,8 +34,15 @@ pub fn run() -> bool {
     };
     let empty = empty_match(&data);
     let deterministic = determinism(&data);
-    let passed = empty && deterministic;
-    println!("sovereignty --test: empty match {}, determinism {} → {}", verdict(empty), verdict(deterministic), verdict(passed));
+    let hand = player_control(&data);
+    let passed = empty && deterministic && hand;
+    println!(
+        "sovereignty --test: empty match {}, determinism {}, player control {} → {}",
+        verdict(empty),
+        verdict(deterministic),
+        verdict(hand),
+        verdict(passed)
+    );
     passed
 }
 
@@ -40,11 +53,12 @@ fn verdict(ok: bool) -> &'static str {
 /// A started test duel in a headless runner.
 fn headless_match(data: &GameData) -> Option<HeadlessFrames> {
     let mut world = World::new();
+    world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
     if let Err(e) = app::start_match(&mut world, data.clone(), &Scenario::test_duel()) {
         tracing::error!("{e}");
         return None;
     }
-    Some(HeadlessFrames::new(world))
+    Some(HeadlessFrames::new(world).add_plugin(UiPlugin))
 }
 
 fn positions(world: &World) -> Vec<(UnitId, Vec3)> {
@@ -147,5 +161,84 @@ fn determinism(data: &GameData) -> bool {
         ok = false;
     }
     tracing::info!(hash = a.hash, orders = a.applied.len(), "determinism");
+    ok
+}
+
+/// The views of the viewer's own units and where they stand.
+fn own_views(world: &World) -> Vec<(Entity, Vec3)> {
+    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else { return Vec::new() };
+    let sims = world.query::<&sim::SimUnit>();
+    let transforms = world.query::<&Transform>();
+    world
+        .query::<(Entity, &UnitView)>()
+        .iter()
+        .filter(|(_, v)| sims.get(v.sim).is_some_and(|u| u.owner == viewer))
+        .filter_map(|(e, _)| transforms.get(e).map(|t| (e, t.position)))
+        .collect()
+}
+
+fn player_control(data: &GameData) -> bool {
+    let Some(mut run) = headless_match(data) else { return false };
+    run.frame(FRAME_DT, app::frame);
+    let own = own_views(&run.world);
+    let screen: Vec<Vec2> = own.iter().filter_map(|&(_, at)| gizmo::pointer::world_to_screen(&run.world, at)).collect();
+    if screen.len() != own.len() || own.is_empty() {
+        tracing::error!(visible = screen.len(), own = own.len(), "the player's company is not all in view at the start");
+        return false;
+    }
+    let lo = screen.iter().fold(Vec2::splat(f32::INFINITY), |a, &p| a.min(p)) - Vec2::splat(30.0);
+    let hi = screen.iter().fold(Vec2::splat(f32::NEG_INFINITY), |a, &p| a.max(p)) + Vec2::splat(30.0);
+    run.input.set_mouse_position(lo.x, lo.y);
+    run.input.on_mouse_button_pressed(mouse::LEFT);
+    run.frame(FRAME_DT, app::frame);
+    run.input.set_mouse_position(hi.x, hi.y);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_released(mouse::LEFT);
+    run.frame(FRAME_DT, app::frame);
+
+    let mut ok = true;
+    let selected: Vec<Entity> = run.world.get_resource::<Selection>().map(|s| s.entities().to_vec()).unwrap_or_default();
+    let mut expected: Vec<Entity> = own.iter().map(|(e, _)| *e).collect();
+    let mut got = selected.clone();
+    expected.sort();
+    got.sort();
+    if got != expected {
+        tracing::error!(selected = selected.len(), own = own.len(), "the box did not select exactly the player's units");
+        ok = false;
+    }
+
+    // A point on open ground a little east of the company.
+    let centre = own.iter().map(|(_, p)| *p).sum::<Vec3>() / own.len() as f32;
+    let target = centre + Vec3::new(8.0, 0.0, -6.0);
+    let mean = |world: &World| {
+        let at = own_views(world);
+        at.iter().map(|(_, p)| Vec3::new(p.x, 0.0, p.z).distance(target)).sum::<f32>() / at.len().max(1) as f32
+    };
+    let before = mean(&run.world);
+    let Some(aim) = gizmo::pointer::world_to_screen(&run.world, target) else {
+        tracing::error!("the target is not in view");
+        return false;
+    };
+    run.input.set_mouse_position(aim.x, aim.y);
+    run.input.on_mouse_button_pressed(mouse::RIGHT);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_released(mouse::RIGHT);
+    for _ in 0..(6.0 / FRAME_DT) as u32 {
+        run.frame(FRAME_DT, app::frame);
+    }
+    let moves = run
+        .world
+        .get_resource::<CommandQueue>()
+        .map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Move { .. })).count());
+    let closer = before - mean(&run.world);
+    if moves != 1 {
+        tracing::error!(moves, "the right click did not become exactly one Move command");
+        ok = false;
+    }
+    if closer < 3.0 {
+        tracing::error!(closer, "the company did not walk toward the click");
+        ok = false;
+    }
+    tracing::info!(selected = selected.len(), moves, closer, "player control");
     ok
 }

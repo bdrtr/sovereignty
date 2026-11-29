@@ -4,10 +4,12 @@
 use gizmo::core::input::Input;
 use gizmo::prelude::*;
 use gizmo::simple::{sync_transforms, SimpleAppExt, SimpleSceneState};
+use gizmo::ui::UiPlugin;
 
+use crate::control;
 use crate::data::{DataError, GameData};
 use crate::sim::{self, Scenario, SetupError};
-use crate::view::{self, camera::RtsCamera};
+use crate::view::{self, camera::RtsCamera, Viewer};
 
 /// Why a match could not start.
 #[derive(Debug)]
@@ -54,14 +56,17 @@ pub fn load_data() -> Result<GameData, DataError> {
     Ok(data)
 }
 
-/// Builds a match and its scene in `world`. Needs no window or GPU.
+/// Builds a match and its scene in `world`, seen by the scenario's first player. Needs no window
+/// or GPU.
 pub fn start_match(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(), StartError> {
     let palette = data.palette.clone();
     sim::setup(world, data, scenario)?;
-    let home = scenario.players.first().map_or(Vec2::ZERO, |p| p.base);
-    let camera = RtsCamera::new(home, scenario.map.half_extent());
+    let first = scenario.players.first();
+    world.insert_resource(Viewer { player: first.map_or(sim::PlayerId(0), |p| p.player) });
+    let camera = RtsCamera::new(first.map_or(Vec2::ZERO, |p| p.base), scenario.map.half_extent());
     view::spawn_scene(world, &scenario.map, &palette, &camera);
     world.insert_resource(camera);
+    gizmo::rts::rts_setup(world);
     view::sync(world);
     tracing::info!(
         players = scenario.players.len(),
@@ -72,7 +77,8 @@ pub fn start_match(world: &mut World, data: GameData, scenario: &Scenario) -> Re
     Ok(())
 }
 
-/// One frame: camera from input, simulation steps, views.
+/// One frame: the camera; selection and orders (`gizmo::rts`), queued as commands; the
+/// simulation's steps; the views; the overlays.
 pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Input) {
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
@@ -80,9 +86,12 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         camera.apply(world);
         world.insert_resource(camera);
     }
+    let orders = gizmo::rts::rts_frame(world, dt);
+    control::apply(world, &orders);
     sim::advance(world, dt);
     view::sync(world);
     sync_transforms(world);
+    gizmo::rts::rts_overlays(world);
 }
 
 /// Opens the window and plays the test match until it is closed. The data and the scenario are
@@ -92,6 +101,7 @@ pub fn run_windowed() -> Result<(), Box<dyn std::error::Error>> {
     let scenario = Scenario::test_duel();
     scenario.validate(&data)?;
     App::<SimpleSceneState>::new("Sovereignty", 1600, 900)
+        .add_plugin(UiPlugin)
         .with_simple_scene(move |scene, _state| {
             start_match(scene.world, data.clone(), &scenario).expect("the scenario was validated against this data");
         })

@@ -44,7 +44,8 @@ Layers, each depending only on those above it (also in `src/lib.rs`):
 | `data` | balance values from `data/*.ron`, parsed and cross-checked | `grid` |
 | `sim` | fixed 20 Hz step, command queue, units, map, scenario | `grid`, `data` |
 | `view` | what is drawn: unit views, camera, scene | the above, `sim` read-only |
-| `app` | engine loop, input → commands, starting a match | everything |
+| `control` | the player's orders (`gizmo::rts`) → simulation commands | `sim`, `view` |
+| `app` | engine loop, starting a match | everything |
 
 Rules that keep it that way:
 

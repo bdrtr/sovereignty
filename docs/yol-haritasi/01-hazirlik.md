@@ -20,7 +20,7 @@
 - [x] `[OYUN]` Klasörler: `src/`, `data/`, `assets/`, `docs/`
 - [x] `[OYUN]` `docs/` içine tasarım dokümanının bağlantısını ve bu yol haritası dosyalarını koy
 - [x] `[OYUN]` Gizmo'daki `demo/src/bin/komutan.rs`'i başlangıç noktası olarak kopyala, derle, çalıştır
-- [ ] `[OYUN]` CI: derleme + `clippy` + `cargo test` (GitHub Actions)
+- [x] `[OYUN]` CI: derleme + `clippy` + `cargo test` (GitHub Actions)
 
 ### Görsel kurallar
 - [x] `[TASARIM]` Stil rehberi v1: arazi paleti (düşük doygunluk), birlik/bina paleti (doygun), ışık referansı (sıcak öğleden sonra)
@@ -60,8 +60,8 @@
 
 ## Kapı — 02'ye geçmeden önce
 
-- [ ] Depo açık, lisanslar yerinde, CI yeşil
+- [x] Depo açık, lisanslar yerinde, CI yeşil
 - [x] Oyun açılıyor: boş harita, kamera, veriden yüklenmiş birlikler görünüyor
-- [ ] `--test` modu CI'da geçiyor
+- [x] `--test` modu CI'da geçiyor (belirlenimcilik özeti CI'da ve yerelde aynı)
 - [ ] Stil rehberi ve ölçek sayfası ikinizce onaylandı
-- [ ] Tasarımcının bir deneme modeli Gizmo'da doğru ölçek ve renkle göründü
+- [x] Tasarımcının bir deneme modeli Gizmo'da doğru ölçek ve renkle göründü — atlas renkleri doğru; oyuncu rengi boyaması motor eksiği yüzünden 03'te

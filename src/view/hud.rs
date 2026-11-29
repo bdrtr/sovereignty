@@ -88,5 +88,5 @@ fn selection_line(world: &World) -> Option<String> {
         None => "idle".to_string(),
     };
     let repeat = if q.repeat { "   repeat on" } else { "" };
-    Some(format!("{building}: {doing}{repeat}   [Q train, Shift+Q ×5, R repeat, right click rally]"))
+    Some(format!("{building}: {doing}{repeat}   [R train, Shift+R ×5, G repeat, right click rally]"))
 }

@@ -15,7 +15,7 @@ center training villagers. Icons: [icons.md](icons.md).
 | sovereignty bar | top centre | 520 × 34 px | each player's points as a line in their colour, against the target |
 | minimap | bottom left | 260 × 240 px | fog, regions and owners, attack alerts |
 | selection | bottom centre | the width between | one thing: portrait, name, health, its queue (five slots), repeat and rally; many: one icon per kind with a count |
-| commands | bottom right | 3 × 4 buttons of 64 px, 6 px apart | the selection's commands; keys Q W E R / A S D F / Z X C V |
+| commands | bottom right | 3 × 4 buttons of 64 px, 6 px apart | the selection's commands; keys R T Y U / F G H J / V B N M |
 
 ## Phone held sideways, 844 × 390 dp
 
@@ -26,11 +26,12 @@ are 48 dp, the design document's smallest touch target, with no key letters. The
 — all army, idle villager, home base, last alert — sit at the right edge in a row over the grid: a
 column of four 48 dp buttons does not fit between the top strip and the grid.
 
-## Open questions
+## Decisions
 
-- **The grid's keys clash with the camera.** Q W E R / A S D F / Z X C V (section 10's grid) take
-  W, A, S and D, which also pan the camera (section 10's controls). Either the camera pans with the
-  arrows and the screen edge only, or the grid moves to other keys. Until it is decided the game
-  uses H, B, L (buildings), Q (train), R (repeat) and `.` (idle villager).
+- **Keys (2026-11-29).** W A S D pan the camera, so the grid takes the block to their right:
+  R T Y U / F G H J / V B N M, the grid's shape on the keyboard. Until the grid is drawn the game
+  already uses those places: with villagers selected R house, T barracks, Y lumber camp; with a
+  town center R trains a villager (Shift ×5) and G turns repeat on or off; `.` is the next idle
+  villager.
 - **The phone's bottom panels take 43% of the height** (168 of 390 dp), because three rows of 48 dp
-  buttons need 152 dp. A grid that folds away when nothing is selected would give the view back.
+  buttons need 152 dp: the grid folds away while nothing is selected (HUD v0).

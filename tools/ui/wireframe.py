@@ -22,11 +22,12 @@ WOOD, BRASS, PARCHMENT, INK = "#3a2a1c", "#b08d57", "#e8dcc0", "#2b2118"
 WORLD, NOTE = "#7d8a5e", "#c0392b"
 FONT = "Noto Sans, sans-serif"
 
-# The town center's command grid: 3 rows (Q W E R / A S D F / Z X C V) of 4; `None` is an empty slot.
+# The town center's command grid: 3 rows of 4, keyed R T Y U / F G H J / V B N M (the block right of
+# W A S D, which pan the camera); `None` is an empty slot.
 TOWN_CENTER_GRID = [
-    [("villager", "Q"), ("research", "W"), None, None],
-    [("rally_point", "A"), ("repeat", "S"), ("garrison", "D"), ("ungarrison", "F")],
-    [None, None, None, ("delete", "V")],
+    [("villager", "R"), ("research", "T"), None, None],
+    [("rally_point", "F"), ("repeat", "G"), ("garrison", "H"), ("ungarrison", "J")],
+    [None, None, None, ("delete", "M")],
 ]
 
 
@@ -130,7 +131,6 @@ def pc():
     svg.image(sel_x + 480, top + 108, 52, icon("repeat"))
     svg.image(sel_x + 540, top + 108, 52, icon("rally_point"))
     svg.text(sel_x + 160, top + 200, "Many selected: one icon per kind with its count, as in the queue row.", 13, BRASS)
-    svg.text(W / 2, top - 12, "Grid keys Q W E R / A S D F / Z X C V clash with WASD camera panning — open question", 16, NOTE, "middle", "bold")
     return svg
 
 

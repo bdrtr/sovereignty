@@ -3,7 +3,9 @@
 //! more shortens it, with less and less effect: n workers build `n^build_speedup` times as fast
 //! (match rules — the document's 2 workers ×1.7, 4 workers ×2.8). A foundation starts at
 //! `foundation_hp` of its hit points and gains the rest as it rises. Until it is finished a building
-//! takes no drop-off and gives no population.
+//! takes no drop-off and gives no population. Its builders then go back to work on their own (design
+//! document, section 10): to the nearest resource node — of a kind the building takes, if it takes
+//! any (the lumber camp's builders cut wood).
 
 use gizmo::prelude::*;
 
@@ -154,12 +156,29 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     let (kind, owner) = world.query::<&SimBuilding>().get(entity).map_or((String::new(), 0), |b| (b.kind.clone(), b.owner.0));
     tracing::debug!(step, building = %kind, owner, id = id.0, "building finished");
-    // Its builders have nothing more to do here.
     let builders: Vec<Entity> =
         world.query::<(Entity, &Worker)>().iter().filter(|(_, w)| w.task == Task::Build(id)).map(|(e, _)| e).collect();
+    let next = next_work(world, entity);
     for unit in builders {
-        set_task(world, unit, Task::Idle);
+        match next {
+            Some(node) => super::gather::assign(world, unit, node),
+            None => set_task(world, unit, Task::Idle),
+        }
     }
+}
+
+/// The resource node a finished building's builders go to: the nearest of a kind it takes, or of
+/// any kind if it takes none. Ties by id.
+fn next_work(world: &World, building: Entity) -> Option<SimId> {
+    let (accepts, at) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.accepts.clone(), t.position))?;
+    let index = world.get_resource::<SimIndex>()?;
+    let nodes = world.query::<(&super::resource::SimResource, &Transform)>();
+    index
+        .iter()
+        .filter_map(|(id, e)| nodes.get(e).map(|(n, t)| (id, n.resource, t.position)))
+        .filter(|(_, r, _)| accepts.is_empty() || accepts.contains(r))
+        .min_by(|a, b| a.2.distance(at).total_cmp(&b.2.distance(at)).then(a.0.cmp(&b.0)))
+        .map(|(id, _, _)| id)
 }
 
 /// A foundation's centre and building, if `site` is one still going up.

@@ -13,12 +13,12 @@
 //! 5. **Economy.** In a copy of `data/` where a berry bush holds 8 food, two villagers gather
 //!    berries and two wood: both stocks grow, emptied bushes vanish, and the berry gatherers move
 //!    on to the next bush by themselves instead of going idle.
-//! 6. **Construction.** The mouse selects the company, H starts a house and a click puts it down on
+//! 6. **Construction.** The mouse selects the company, R starts a house and a click puts it down on
 //!    open ground: its wood is paid, the foundation stands at the match rules' share of its hit
-//!    points, the four villagers walk over and raise it, and once it stands it gives its room. Then
-//!    `.` picks the idle villagers one by one.
+//!    points, the four villagers walk over and raise it, and once it stands it gives its room and
+//!    they go back to work. Stopped, `.` picks them one by one.
 //! 7. **Production.** In a copy of `data/` with 1000 food to start: a click selects the town center,
-//!    a right click on a berry bush sets its rally point, Shift+Q queues five villagers (a sixth is
+//!    a right click on a berry bush sets its rally point, Shift+R queues five villagers (a sixth is
 //!    refused: the queue is full) and pays for them; they come out and gather the bush. With the
 //!    population at its cap, one more is trained and waits at the door.
 
@@ -491,7 +491,7 @@ fn construction(dir: &Path) -> bool {
         tracing::error!("the building spot is not in view");
         return false;
     };
-    let h = code_from_name("h").expect("h is a key");
+    let h = code_from_name("r").expect("r is a key");
     run.input.on_key_pressed(h);
     run.frame(FRAME_DT, app::frame);
     run.input.on_key_released(h);
@@ -509,7 +509,7 @@ fn construction(dir: &Path) -> bool {
     let builds = run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Build { .. })).count());
     let laid = house_of(&run.world);
     if builds != 1 || laid.is_none() {
-        tracing::error!(builds, laid = laid.is_some(), "H and a click did not lay exactly one house");
+        tracing::error!(builds, laid = laid.is_some(), "R and a click did not lay exactly one house");
         return false;
     }
     let paid = wood_before.saturating_sub(wood(&run.world));
@@ -543,7 +543,24 @@ fn construction(dir: &Path) -> bool {
         tracing::error!(before = cap_before, after = cap(&run.world), "the finished house did not give its room");
         ok = false;
     }
-    // The builders stand idle now: `.` selects one, and again the next.
+    // The builders go back to work by themselves (to the nearest resource); stop them, and `.`
+    // selects one idle villager, and again the next.
+    let working = run.world.query::<(&sim::SimUnit, &sim::Worker)>().iter().filter(|(u, w)| u.owner == PlayerId(0) && !w.is_idle()).count();
+    if working < 4 {
+        tracing::error!(working, "the builders did not go back to work when the house was finished");
+        ok = false;
+    }
+    let ids: Vec<SimId> = {
+        let index = run.world.get_resource::<SimIndex>().expect("match started");
+        let workers = run.world.query::<&sim::Worker>();
+        index.iter().filter(|(_, e)| workers.get(*e).is_some()).map(|(id, _)| id).collect()
+    };
+    if let Some(mut queue) = run.world.get_resource_mut::<CommandQueue>() {
+        queue.push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Stop { units: ids } });
+    }
+    for _ in 0..6 {
+        run.frame(FRAME_DT, app::frame);
+    }
     let period = code_from_name("period").expect("period is a key");
     let mut picked = Vec::new();
     for _ in 0..2 {
@@ -660,15 +677,15 @@ fn production_run(run: &mut HeadlessFrames) -> bool {
     click_at(run, bush_at + Vec3::Y * 0.7, mouse::RIGHT);
 
     let (food_before, villagers_before) = (food(&run.world), villagers(&run.world));
-    press(run, "q", true);
-    press(run, "q", false);
+    press(run, "r", true);
+    press(run, "r", false);
     for _ in 0..6 {
         run.frame(FRAME_DT, app::frame);
     }
     let q = queue(&run.world).unwrap_or_default();
     let paid = food_before - food(&run.world);
     if q.items.len() != 5 || paid != 250 || q.rally != Some(sim::Rally::Node(bush)) {
-        tracing::error!(queued = q.items.len(), paid, rally = ?q.rally, "Shift+Q, Q and a right click did not queue five paid villagers rallied to the bush");
+        tracing::error!(queued = q.items.len(), paid, rally = ?q.rally, "Shift+R, R and a right click did not queue five paid villagers rallied to the bush");
         ok = false;
     }
 
@@ -690,7 +707,7 @@ fn production_run(run: &mut HeadlessFrames) -> bool {
 
     // The population is at its cap now: one more is trained and waits.
     let pop = sim::population(&run.world, PlayerId(0));
-    press(run, "q", false);
+    press(run, "r", false);
     for _ in 0..(30.0 / FRAME_DT) as u32 {
         run.frame(FRAME_DT, app::frame);
     }

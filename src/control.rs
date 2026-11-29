@@ -15,9 +15,10 @@ use crate::grid::CELL_SIZE;
 use crate::sim::{Command, CommandKind, CommandQueue, Construction, ProductionQueue, Rally, SimBuilding, SimClock, SimId, SimResource, SimUnit, Worker};
 use crate::view::{SimView, Viewer};
 
-/// The keys that start placing a building while the player's workers are selected — until the
-/// command grid (HUD v0) gives every building its button. W, A, S, D move the camera.
-const BUILD_KEYS: [(&str, &str); 3] = [("h", "house"), ("b", "barracks"), ("l", "lumber_camp")];
+/// The keys that start placing a building while the player's workers are selected: the first
+/// places of the villager's command grid (R T Y U / F G H J / V B N M; W A S D move the camera), so
+/// they stay when the grid is drawn (HUD v0).
+const BUILD_KEYS: [(&str, &str); 3] = [("r", "house"), ("t", "barracks"), ("y", "lumber_camp")];
 
 /// The key that selects the next idle worker and brings the camera to it (design document,
 /// section 10).
@@ -170,11 +171,11 @@ fn split(world: &World, views: &[Entity]) -> (Vec<SimId>, Vec<SimId>) {
     (b, u)
 }
 
-/// The keys that work a selected building's production — until the command grid (HUD v0) gives
-/// each its button: Q trains the first unit it trains (five with Shift), R turns repeat mode on
-/// (or off, when every selected building has it on).
-const TRAIN_KEY: &str = "q";
-const REPEAT_KEY: &str = "r";
+/// The keys that work a selected building's production, at their places in the town center's
+/// command grid: R trains the first unit it trains (five with Shift), G turns repeat mode on (or
+/// off, when every selected building has it on).
+const TRAIN_KEY: &str = "r";
+const REPEAT_KEY: &str = "g";
 const SHIFT_BATCH: usize = 5;
 
 /// Production orders from the keys, for the viewer's selected buildings that train.

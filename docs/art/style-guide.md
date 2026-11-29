@@ -6,6 +6,8 @@ is not. The numbers come from the design document; where a rule is measured, the
 
 ![The 13 common units as blockouts, through the game camera](blockouts-colour.png)
 
+The nations' architecture and the overall look are set by the [moodboards](moodboards.md).
+
 ## Camera and scale
 
 | | value | source of truth |

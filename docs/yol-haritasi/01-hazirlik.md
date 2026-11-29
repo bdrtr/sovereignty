@@ -48,7 +48,7 @@
 
 ### Tasarım hazırlığı
 - [x] `[TASARIM]` 13 ortak birliğin siluet eskizleri (siyah siluet testi)
-- [ ] `[TASARIM]` 4 ulus için mimari moodboard (Osmanlı, Moğol, Bizans, İngiltere)
+- [x] `[TASARIM]` 4 ulus için mimari moodboard (Osmanlı, Moğol, Bizans, İngiltere) — `docs/art/moodboards.md`
 - [x] `[TASARIM]` Ortak insan iskeleti ve at iskeleti taslağı
 - [x] `[TASARIM]` Model kabul kontrol listesini Blender'da `.glb` dışa aktarma ön ayarı olarak kur
 - [x] `[TASARIM]` İlk `.glb` deneme modelini Gizmo'da aç: ölçek, pivot ve materyal doğru mu — ölçü ve pivot doğru, atlas renkleri doğru; oyuncu rengi boyaması motor eksiği yüzünden 03'te

@@ -12,6 +12,7 @@ each unit's clips into its .glb.
 | militia | human | idle, walk, death, attack (a spear thrust) |
 | archer | human | idle, walk, death, attack (draw and loose) |
 | light_cavalry | mounted | idle, walk (a trot), death (the horse goes over), attack (the rider's spear) |
+| scout | mounted | the light cavalry's, but attack: a blow of the fist (it carries no spear) |
 
 A clip is data: for each bone, keys of (frame, (x, y, z)) rotations in degrees in the bone's own
 space, and keys of (frame, (x, y, z)) offsets of the whole body (the `root` bone, whose axes are
@@ -184,12 +185,23 @@ MOUNTED = {
     }, lift((0, 0.0), (24, 0.3), (32, 0.3))),
 }
 
+#: A mounted unit with no spear (the scout) strikes with its fist: the arm swings forward.
+SCOUT = {
+    **MOUNTED,
+    "attack": (24, {
+        "rider.upper_arm.R": swing((0, 0), (7, -25), (12, 80), (16, 80), (24, 0)),
+        "rider.spine": bend((0, 0), (7, -6), (12, 14), (16, 14), (24, 0)),
+        "neck": bend((0, 0), (10, -8), (16, 4), (24, 0)),
+    }, []),
+}
+
 #: unit -> (skeleton, clips).
 UNITS = {
     "villager": ("human", {**HUMAN, **VILLAGER}),
     "militia": ("human", {**steady_right_arm(HUMAN), "attack": THRUST}),
     "archer": ("human", {**HUMAN, "attack": SHOOT}),
     "light_cavalry": ("mounted", MOUNTED),
+    "scout": ("mounted", SCOUT),
 }
 
 

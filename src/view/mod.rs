@@ -2,7 +2,7 @@
 //!
 //! This layer reads the simulation and never writes it. Every simulated unit gets a view of its
 //! own: a root on the ground, which the player selects (`gizmo::rts`), with the body as its child:
-//! the unit's animated model where there is one ([`models`]), else a placeholder box. Each frame the root stands between the unit's previous
+//! its model where there is one ([`models`]: animated for a unit), else placeholder shapes. Each frame the root stands between the unit's previous
 //! and current step positions by the clock's blend, so movement is smooth at any frame rate while
 //! the simulation runs at 20 Hz. A building going up rises out of the ground as its work is done,
 //! and carries a health bar; so does a wounded unit. A unit that dies leaves its view lying on the
@@ -25,7 +25,7 @@ use gizmo::rts::{HealthBar, RingColour, Selectable};
 use crate::data::{Colour, GameData};
 use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimProjectile, SimResource, SimUnit, HZ};
 
-pub use models::UnitModels;
+pub use models::Models;
 pub use scene::spawn_scene;
 
 /// The view of one simulation object (unit, building or resource node), on its root entity.
@@ -253,10 +253,14 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
     if let Some(colour) = ring {
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
     }
-    if let (Shown::Unit(unit), Some(colour)) = (what, ring) {
-        if models::attach(world, root, &unit.kind, colour) {
-            parts.clear();
-        }
+    let modelled = match what {
+        Shown::Unit(unit) => models::attach(world, root, &unit.kind, ring, true),
+        Shown::Building(b) => models::attach(world, root, &b.kind, ring, false),
+        Shown::Resource(r) => models::attach(world, root, &r.kind, None, false),
+        Shown::Projectile(_) => false,
+    };
+    if modelled {
+        parts.clear();
     }
     for part in parts {
         let body = world.spawn_bundle((

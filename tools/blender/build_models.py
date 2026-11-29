@@ -3,7 +3,7 @@ template, given an LOD 1, saved, checked and exported by export_glb.py like any 
 
     blender --background --factory-startup --python tools/blender/build_models.py -- [name ...]
 
-With no names, builds phase 1's set (four units, four buildings, three resource nodes). Writes
+With no names, builds phase 1's set (five units, four buildings, three resource nodes). Writes
 assets/source/blockout/<name>.blend and assets/models/blockout/<name>.glb (+ _lod1.glb). A
 building's blockout must also fit the footprint data/buildings.ron gives it. Exits 1 if any model
 fails.
@@ -25,7 +25,7 @@ import sov  # noqa: E402
 import template  # noqa: E402
 
 PHASE1 = [
-    "villager", "militia", "archer", "light_cavalry",
+    "villager", "scout", "militia", "archer", "light_cavalry",
     "town_center", "house", "barracks", "lumber_camp",
     "tree", "berry_bush", "deer",
 ]

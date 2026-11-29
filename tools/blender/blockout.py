@@ -206,8 +206,9 @@ def villager(b):
 def scout(b):
     horse(b, coat="horse_grey")
     rider(b, tunic=PLAYER)
-    b.box((0.5, 0.06, 0.8), (0, 0.22, 2.4), PLAYER)  # cloak
-    b.cylinder(0.06, 0.35, (-0.35, -0.1, 2.5), "gold_trim", rot=(90, 0, 0), top=0.02)  # horn
+    with b.bone("rider.spine"):  # worn on the rider's back and at the side
+        b.box((0.5, 0.06, 0.8), (0, 0.22, 2.4), PLAYER)  # cloak
+        b.cylinder(0.06, 0.35, (-0.35, -0.1, 2.5), "gold_trim", rot=(90, 0, 0), top=0.02)  # horn
 
 
 def militia(b):

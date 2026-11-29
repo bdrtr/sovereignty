@@ -1,14 +1,16 @@
-//! Units drawn as their models: `<kind>.glb` from the models directory, skinned and animated
-//! (tools/blender/animations.py), in place of the placeholder box.
+//! Objects drawn as their models: `<kind>.glb` from the models directory, in place of the
+//! placeholder shapes — units skinned and animated (tools/blender/animations.py), buildings and
+//! resource nodes still.
 //!
-//! A unit's view gets a model child — a `GltfModel` the engine builds on its next drawn frame,
-//! with an `AnimationPlayer` — when [`UnitModels`] has a file for its kind. Each frame the model
-//! turns toward where the unit is going, takes its owner's colour on the part named
-//! `player_colour` (the material the art pipeline leaves white for that), and plays the clip the
-//! simulation's state calls for: working → `chop`, `gather` or `build`; fighting → `attack`;
-//! moving → `walk`; else `idle`. A dead unit plays `death` once and lies as it ends.
+//! A view gets a model child — a `GltfModel` the engine builds on its next drawn frame — when
+//! [`Models`] has a file for its kind. A unit's or a building's takes its owner's colour on the part
+//! named `player_colour` (the material the art pipeline leaves white for that). A unit's, each
+//! frame, also turns toward where the unit is going and plays the clip the simulation's state calls
+//! for: working → `chop`, `gather` or `build`; fighting → `attack`; moving → `walk`; else `idle`. A
+//! dead unit plays `death` once and lies as it ends. A building going up rises with its view's
+//! root, as the box did.
 //!
-//! Without [`UnitModels`] (the headless test, a tool) every unit stays a box.
+//! Without [`Models`] (the headless test, a tool) everything stays a box.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -32,14 +34,15 @@ const TURN_RATE: f32 = 8.0;
 /// Seconds a clip takes to blend into the next.
 const BLEND: f32 = 0.15;
 
-/// Which unit kinds have a model, and where the files are (a resource; the windowed game's).
-pub struct UnitModels {
+/// Which kinds — of unit, building, resource node — have a model, and where the files are (a
+/// resource; the windowed game's).
+pub struct Models {
     dir: PathBuf,
     kinds: BTreeSet<String>,
 }
 
-impl UnitModels {
-    /// The models in `dir`: one `<kind>.glb` per unit kind that has one.
+impl Models {
+    /// The models in `dir`: one `<kind>.glb` per kind that has one.
     pub fn load(dir: &Path) -> Self {
         let kinds: BTreeSet<String> = std::fs::read_dir(dir)
             .into_iter()
@@ -51,7 +54,7 @@ impl UnitModels {
                 (!kind.ends_with("_lod1")).then(|| kind.to_string())
             })
             .collect();
-        tracing::info!(dir = %dir.display(), models = kinds.len(), "unit models found");
+        tracing::info!(dir = %dir.display(), models = kinds.len(), "models found");
         Self { dir: dir.to_path_buf(), kinds }
     }
 
@@ -60,25 +63,31 @@ impl UnitModels {
     }
 }
 
-/// A unit view's model (on the view's root): the model's root entity and what has been done to it.
+/// A view's model (on the view's root): the model's root entity and what has been done to it.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ModelBody {
     body: Entity,
-    owner: Vec4,
+    /// The owner's colour, for the `player_colour` part (a resource node has none).
+    owner: Option<Vec4>,
     tinted: bool,
+    /// A unit's: it turns and plays clips.
+    animated: bool,
     /// Which way the model faces, radians about Y from +Z.
     heading: f32,
     clip: Option<&'static str>,
 }
 gizmo::core::impl_component!(ModelBody);
 
-/// Gives `root` its unit's model if there is one for `kind`; false when there is not, and the
-/// placeholder is drawn instead.
-pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Vec4) -> bool {
-    let Some(path) = world.get_resource::<UnitModels>().and_then(|m| m.path(kind)) else { return false };
-    let body = world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), GltfModel::new(path), AnimationPlayer::default()));
+/// Gives `root` the model of `kind` if there is one — `animated` for a unit — false when there is
+/// not, and the placeholder is drawn instead.
+pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<Vec4>, animated: bool) -> bool {
+    let Some(path) = world.get_resource::<Models>().and_then(|m| m.path(kind)) else { return false };
+    let body = world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), GltfModel::new(path)));
+    if animated {
+        world.add_component(body, AnimationPlayer::default());
+    }
     world.add_child(root, body);
-    world.add_component(root, ModelBody { body, owner, tinted: false, heading: 0.0, clip: None });
+    world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), animated, heading: 0.0, clip: None });
     true
 }
 
@@ -90,7 +99,16 @@ pub(super) fn update(world: &mut World, dt: f32) {
         world.query::<(Entity, &ModelBody)>().iter().map(|(e, m)| (e, *m, sims.get(e).map(|v| v.sim))).collect()
     };
     for (root, mut model, sim) in views {
-        if world.live(model.body).is_none() {
+        if world.live(model.body).is_none() || (model.tinted && !model.animated) {
+            continue;
+        }
+        if !model.tinted {
+            model.tinted = model.owner.is_some_and(|owner| tint(world, model.body, owner));
+        }
+        if !model.animated {
+            if let Some(mut m) = world.query_mut::<&mut ModelBody>().get_mut(root) {
+                *m = model;
+            }
             continue;
         }
         let velocity = sim.and_then(|s| world.query::<&Velocity>().get(s).map(|v| v.linear)).unwrap_or(Vec3::ZERO);
@@ -102,9 +120,6 @@ pub(super) fn update(world: &mut World, dt: f32) {
             if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(model.body) {
                 t.rotation = Quat::from_rotation_y(model.heading);
             }
-        }
-        if !model.tinted {
-            model.tinted = tint(world, model.body, model.owner);
         }
         let wanted = match sim {
             Some(sim) => clip_for(world, sim, moving),

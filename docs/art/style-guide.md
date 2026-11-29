@@ -136,6 +136,7 @@ real models keep the clips and gain their elbows and knees):
 | militia | `idle`, `walk` (the spear arm held steady), `death`, `attack` — a spear thrust |
 | archer | `idle`, `walk`, `death`, `attack` — the bow raised (upright: the bow follows the hand, which turns against the arm), drawn, loosed |
 | light cavalry | `idle`, `walk` — a trot, legs in diagonal pairs — `attack` — the rider's spear driven down and forward — `death` — the horse goes over on its side |
+| scout | the light cavalry's, but `attack` is a blow of the fist (it carries no spear) |
 
 A spear is rigid with the arm and reaches above the shoulder, so the arm swings *back* for the point
 to come forward: on the grey box the striking arm points behind the body. The real models hold the
@@ -145,6 +146,7 @@ weapon in the hand (`prop.R`) and bend the elbow instead.
 ![The militia's clips](militia-animations.png)
 ![The archer's clips](archer-animations.png)
 ![The light cavalry's clips](light-cavalry-animations.png)
+![The scout's clips](scout-animations.png)
 
 ## Interface
 

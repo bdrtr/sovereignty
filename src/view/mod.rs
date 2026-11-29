@@ -10,7 +10,6 @@
 //! shafts.
 
 pub mod camera;
-pub mod hud;
 mod placeholder;
 mod scene;
 

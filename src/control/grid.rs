@@ -1,0 +1,214 @@
+//! The command grid (design document, section 10): up to 3 × 4 commands for what is selected, keyed
+//! R T Y U / F G H J / V B N M — the block right of W A S D, which move the camera. One definition
+//! serves the keys and the HUD's buttons, so the two never disagree.
+//!
+//! - **Villagers:** R house, T barracks, Y lumber camp, U town center (placing it with the mouse);
+//!   F stop.
+//! - **Soldiers:** F stop; V aggressive, B defensive, N stand ground, M passive.
+//! - **A building that trains:** R its unit (Shift: five), G repeat mode.
+
+use gizmo::core::input::{code_from_name, Input};
+use gizmo::prelude::*;
+use gizmo::rts::{Placing, Selection};
+
+use crate::data::GameData;
+use crate::grid::CELL_SIZE;
+use crate::sim::{Combat, Command, CommandKind, CommandQueue, ProductionQueue, SimBuilding, SimClock, SimId, SimUnit, Stance, Worker};
+use crate::view::{SimView, Viewer};
+
+/// The grid's keys, row by row.
+pub const KEYS: [[&str; 4]; 3] = [["r", "t", "y", "u"], ["f", "g", "h", "j"], ["v", "b", "n", "m"]];
+/// How many units Shift and the train key queue.
+const SHIFT_BATCH: usize = 5;
+/// The buildings villagers place, in the grid's first row.
+const VILLAGER_BUILDS: [&str; 4] = ["house", "barracks", "lumber_camp", "town_center"];
+/// The stances, in the grid's third row.
+const STANCES: [Stance; 4] = [Stance::Aggressive, Stance::Defensive, Stance::StandGround, Stance::Passive];
+
+/// What a grid slot does.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// Start placing a building (its id).
+    Place(String),
+    /// Queue a unit (its id) at the selected buildings.
+    Train(String),
+    /// Turn repeat mode on (or off, when it is on everywhere).
+    Repeat,
+    Stance(Stance),
+    Stop,
+}
+
+/// One slot of the grid.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slot {
+    pub action: Action,
+    /// The icon's name in `assets/ui/icons/`.
+    pub icon: String,
+    /// Its key, as `KEYS` names it.
+    pub key: &'static str,
+    /// The thing's display name, for a tooltip.
+    pub label: String,
+    /// The setting it stands for is on (repeat mode, the stance every selected unit has).
+    pub on: bool,
+}
+
+/// The grid for the current selection: rows of four, `None` an empty slot.
+pub type Grid = [[Option<Slot>; 4]; 3];
+
+/// What the viewer has selected, by kind.
+#[derive(Default)]
+struct Selected {
+    workers: Vec<SimId>,
+    /// Units that fight and are not workers.
+    soldiers: Vec<(SimId, Stance)>,
+    /// Buildings that train: id, kind, repeat on.
+    trainers: Vec<(SimId, String, bool)>,
+    /// Every unit, for stop.
+    units: Vec<SimId>,
+}
+
+fn selected(world: &World) -> Selected {
+    let mut out = Selected::default();
+    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else { return out };
+    let Some(selection) = world.get_resource::<Selection>() else { return out };
+    let views = world.query::<&SimView>();
+    let units = world.query::<&SimUnit>();
+    let workers = world.query::<&Worker>();
+    let fighters = world.query::<&Combat>();
+    let buildings = world.query::<(&SimBuilding, &ProductionQueue)>();
+    for v in selection.entities().iter().filter_map(|&e| views.get(e)) {
+        if units.get(v.sim).is_some_and(|u| u.owner == viewer) {
+            out.units.push(v.id);
+            if workers.get(v.sim).is_some() {
+                out.workers.push(v.id);
+            } else if let Some(c) = fighters.get(v.sim) {
+                out.soldiers.push((v.id, c.stance));
+            }
+        } else if let Some((b, q)) = buildings.get(v.sim).filter(|(b, _)| b.owner == viewer) {
+            out.trainers.push((v.id, b.kind.clone(), q.repeat));
+        }
+    }
+    out
+}
+
+fn slot(row: usize, col: usize, action: Action, icon: &str, label: String, on: bool) -> Option<Slot> {
+    Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on })
+}
+
+/// The grid for what the viewer has selected (villagers first, then soldiers, then buildings).
+pub fn grid(world: &World) -> Grid {
+    let mut g: Grid = Default::default();
+    let sel = selected(world);
+    let Some(data) = world.get_resource::<GameData>() else { return g };
+    if !sel.workers.is_empty() {
+        for (col, b) in VILLAGER_BUILDS.iter().enumerate() {
+            if let Some(def) = data.buildings.get(*b).filter(|d| d.footprint.is_some()) {
+                g[0][col] = slot(0, col, Action::Place(b.to_string()), b, def.name.clone(), false);
+            }
+        }
+        g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
+    } else if !sel.soldiers.is_empty() {
+        g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
+        for (col, stance) in STANCES.iter().enumerate() {
+            let on = sel.soldiers.iter().all(|(_, s)| s == stance);
+            let (icon, label) = stance_icon(*stance);
+            g[2][col] = slot(2, col, Action::Stance(*stance), icon, label.into(), on);
+        }
+    } else if let Some((_, kind, _)) = sel.trainers.first() {
+        if let Some(unit) = data.buildings.get(kind).and_then(|b| b.trains.first()) {
+            let name = data.unit(unit).map_or(unit.clone(), |u| u.name.clone());
+            g[0][0] = slot(0, 0, Action::Train(unit.clone()), unit, name, false);
+        }
+        let on = sel.trainers.iter().all(|(_, _, r)| *r);
+        g[1][1] = slot(1, 1, Action::Repeat, "repeat", "Repeat".into(), on);
+    }
+    g
+}
+
+fn stance_icon(stance: Stance) -> (&'static str, &'static str) {
+    match stance {
+        Stance::Aggressive => ("stance_aggressive", "Aggressive"),
+        Stance::Defensive => ("stance_defensive", "Defensive"),
+        Stance::StandGround => ("stance_ground", "Stand ground"),
+        Stance::Passive => ("stance_passive", "Passive"),
+    }
+}
+
+/// Does what a slot says, for the current selection. `shift` queues five units.
+pub fn perform(world: &mut World, action: &Action, shift: bool) {
+    let sel = selected(world);
+    let kinds: Vec<CommandKind> = match action {
+        Action::Place(building) => {
+            if !sel.workers.is_empty() {
+                start_placing(world, building);
+            }
+            Vec::new()
+        }
+        Action::Train(unit) => {
+            let times = if shift { SHIFT_BATCH } else { 1 };
+            let Some(data) = world.get_resource::<GameData>() else { return };
+            sel.trainers
+                .iter()
+                .filter(|(_, kind, _)| data.buildings.get(kind).is_some_and(|b| b.trains.contains(unit)))
+                .flat_map(|(b, _, _)| (0..times).map(move |_| CommandKind::Train { building: *b, unit: unit.clone() }))
+                .collect()
+        }
+        Action::Repeat => {
+            let on = !sel.trainers.iter().all(|(_, _, r)| *r);
+            sel.trainers.iter().map(|(b, _, _)| CommandKind::Repeat { building: *b, on }).collect()
+        }
+        Action::Stance(stance) => {
+            let units: Vec<SimId> = sel.soldiers.iter().map(|(id, _)| *id).chain(sel.workers.iter().copied()).collect();
+            if units.is_empty() { Vec::new() } else { vec![CommandKind::SetStance { units, stance: *stance }] }
+        }
+        Action::Stop => {
+            if sel.units.is_empty() { Vec::new() } else { vec![CommandKind::Stop { units: sel.units }] }
+        }
+    };
+    queue(world, kinds);
+}
+
+/// The grid's keys this frame: each one pressed does its slot's action.
+pub fn keys(world: &mut World) {
+    let (pressed, shift) = {
+        let Some(input) = world.get_resource::<Input>() else { return };
+        let just = |name: &str| code_from_name(name).is_some_and(|k| input.is_key_just_pressed(k));
+        let held = |name: &str| code_from_name(name).is_some_and(|k| input.is_key_pressed(k));
+        let pressed: Vec<&'static str> = KEYS.iter().flatten().copied().filter(|k| just(k)).collect();
+        (pressed, held("lshift") || held("rshift"))
+    };
+    if pressed.is_empty() {
+        return;
+    }
+    let g = grid(world);
+    for key in pressed {
+        if let Some(slot) = g.iter().flatten().flatten().find(|s| s.key == key) {
+            perform(world, &slot.action.clone(), shift);
+        }
+    }
+}
+
+/// `gizmo::rts` shows the ghost of `building` and reports where it is put down.
+fn start_placing(world: &mut World, building: &str) {
+    if world.get_resource::<Placing>().is_some() {
+        return;
+    }
+    let placing = {
+        let Some(data) = world.get_resource::<GameData>() else { return };
+        let Some((w, d)) = data.buildings.get(building).and_then(|b| b.footprint) else { return };
+        let kind = data.buildings.keys().position(|k| k == building).expect("found above") as u32;
+        Placing { kind, size: ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32) }
+    };
+    tracing::debug!(building, "placing");
+    world.insert_resource(placing);
+}
+
+fn queue(world: &mut World, kinds: Vec<CommandKind>) {
+    let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
+    let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    let Some(mut queue) = world.get_resource_mut::<CommandQueue>() else { return };
+    for kind in kinds {
+        tracing::debug!(step, player = player.0, ?kind, "player order");
+        queue.push(Command { player, step, kind });
+    }
+}

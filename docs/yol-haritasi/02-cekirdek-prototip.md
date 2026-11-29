@@ -55,7 +55,7 @@
 - [x] `[OYUN]` Milis, Okçu, Hafif Süvari; karşılık bonusları (Milis süvariye +12, Okçu piyadeye +3, Hafif Süvari okçuya +6) — `--test`'in sekizinci sınaması (savaş): mızrakçılar süvari dalgasını yener
 - [x] `[OYUN]` Davranış modları: Saldırgan (gördüğüne saldırır), Savunmacı (varsayılan; 12 m kovala, dön), Yerinde dur, Pasif — ızgaranın üçüncü sırası V B N M; vurulan birlik saldırana döner
 - [x] `[OYUN]` Birim ayrışması ve grup yürüyüşü (`NavAgent::with_separation`) — motorda `steering_force` artık gerçek ivme sınırı (birimler 0,2 sn'de tam hıza çıkar), ayrışma hızlara harmanlanır
-- [ ] `[OYUN]` HUD v0: kaynak şeridi, nüfus, seçim paneli, komut ızgarası
+- [x] `[OYUN]` HUD v0: kaynak şeridi, nüfus, seçim paneli, komut ızgarası — `src/hud/`; ızgara tuşlarla ve tıklamayla aynı tanımdan (`control::grid`); mini harita faz 4'te
 - [x] `[OYUN]` Basit rakip: 3., 6. ve 9. dakikada betikli saldırı dalgaları (yapay zekâ değil) — `match.ron` `waves`; içerikleri oynanarak ayarlanacak
 - [x] `[OYUN]` Kazanma/kaybetme: Merkez yıkılırsa kaybedersin — `sim::victory`
 - [ ] `[OYUN]` `--test`: 10 dakikalık otomatik maç koşar, sonucu yazar

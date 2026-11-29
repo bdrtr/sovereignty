@@ -9,7 +9,7 @@ use gizmo::prelude::*;
 use gizmo::simple::{sync_transforms, SimpleAppExt, SimpleSceneState};
 use gizmo::ui::UiPlugin;
 
-use crate::control;
+use crate::{control, hud};
 use crate::data::{DataError, GameData};
 use crate::sim::{self, Scenario, SetupError};
 use crate::view::{self, camera::RtsCamera, Viewer};
@@ -114,25 +114,17 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         }
     }
     let error = world.get_resource::<DataFiles>().and_then(|f| f.error().map(str::to_owned));
-    view::hud::show_data_error(world, error.as_deref());
+    hud::show_data_error(world, error.as_deref());
 
     control::next_idle(world);
-    control::production_keys(world);
-    control::stance_keys(world);
-    control::start_placing(world);
+    control::grid::keys(world);
     let orders = gizmo::rts::rts_frame(world, dt);
     control::apply(world, &orders);
     sim::advance(world, dt);
     view::sync(world);
     sync_transforms(world);
     gizmo::rts::rts_overlays(world);
-    if let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) {
-        let stock = world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
-        let pop = sim::population(world, player);
-        let idle = sim::worker::idle_count(world, player);
-        view::hud::show_stock(world, stock, pop, idle);
-        view::hud::show_selection(world);
-    }
+    hud::update(world);
 }
 
 /// Opens the window and plays the test match until it is closed. The data and the scenario are
@@ -150,7 +142,9 @@ pub fn run_windowed() -> Result<(), Box<dyn std::error::Error>> {
             let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
                 scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
             });
-            view::hud::spawn(scene.world, font);
+            let icons = hud::Icons::load(scene.renderer, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/ui/icons"));
+            scene.world.insert_resource(icons);
+            hud::spawn(scene.world, font);
         })
         .replace_update(frame)
         .run()?;

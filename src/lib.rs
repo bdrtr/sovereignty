@@ -9,7 +9,8 @@
 //! | [`data`] | balance values read from `data/*.ron` | `grid` |
 //! | [`sim`] | the fixed-step simulation and its command queue | `grid`, `data` |
 //! | [`view`] | what is drawn: unit views, camera, scene | `grid`, `data`, `sim` (read only) |
-//! | [`control`] | the player's orders (from `gizmo::rts`) as simulation commands | `sim`, `view` |
+//! | [`control`] | the player's orders (from `gizmo::rts` and the command grid) as simulation commands | `sim`, `view` |
+//! | [`hud`] | what the player reads and clicks over the game: strip, selection panel, command grid | `sim` (read only), `view`, `control` |
 //! | [`app`] | the engine loop, starting a match | all of the above |
 //!
 //! The simulation never reaches into presentation, so it runs unchanged headless, in tests and
@@ -19,6 +20,7 @@ pub mod app;
 pub mod control;
 pub mod data;
 pub mod grid;
+pub mod hud;
 pub mod selftest;
 pub mod sim;
 pub mod view;

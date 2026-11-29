@@ -21,6 +21,7 @@ pub mod economy;
 pub mod gather;
 mod health;
 mod ids;
+pub mod notice;
 pub mod map;
 pub mod production;
 mod resource;
@@ -42,6 +43,7 @@ pub use economy::{population, Population, Stock, Stocks};
 pub use combat::{Combat, SimProjectile, Stance};
 pub use construction::{Construction, Refused};
 pub use victory::Outcome;
+pub use notice::{Notice, NoticeKind, Notices};
 pub use health::Health;
 pub use production::{ProductionQueue, Rally};
 pub use worker::{Task, Worker};
@@ -68,6 +70,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(CommandQueue::default());
     world.insert_resource(SimIndex::default());
     world.insert_resource(Outcome::default());
+    world.insert_resource(Notices::default());
     world.insert_resource(scenario.map.nav_grid());
     world.insert_resource(scenario.map.placement_grid());
     let mut stocks = Stocks::default();
@@ -435,6 +438,44 @@ mod tests {
         }
         let soldiers = plain.query::<&SimUnit>().iter().filter(|u| u.kind != "villager" && u.kind != "scout").count();
         assert!(soldiers < 20, "the battle was fought: {soldiers} of 20 soldiers stand");
+    }
+
+    /// A move ordered onto a building — a right click on one's own town center, or on its roof
+    /// beside the click circle — brings the units beside it, not nowhere (checked after a
+    /// playtest, 2026-11-29: the engine routes to the open ground nearest a blocked target).
+    #[test]
+    fn a_move_onto_a_building_walks_beside_it() {
+        let mut world = duel();
+        let (_, tc_entity) = town_center(&world, PlayerId(0));
+        let centre = world.query::<&Transform>().get(tc_entity).unwrap().position;
+        let (id, entity) = unit_of(&world, PlayerId(0), "scout");
+        // From 25 m out, toward the map's centre (open ground), so standing still cannot pass.
+        let away = Scenario::facing(Vec2::new(centre.x, centre.z)) * 25.0;
+        let start = centre + Vec3::new(away.x, 0.0, away.y);
+        world.query_mut::<&mut Transform>().get_mut(entity).unwrap().position = start;
+        world.query_mut::<&mut PrevPosition>().get_mut(entity).unwrap().0 = start;
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Move { units: vec![id], to: Vec2::new(centre.x, centre.z) } });
+        for _ in 0..(15 * HZ) {
+            step(&mut world);
+        }
+        let at = world.query::<&Transform>().get(entity).unwrap().position;
+        let footprint = world.query::<&SimBuilding>().get(tc_entity).unwrap().footprint;
+        let reach = footprint.max_element() * 0.5 * std::f32::consts::SQRT_2 + 2.5;
+        assert!(at.distance(centre) < reach, "the scout stopped {} m from the town center's centre", at.distance(centre));
+    }
+
+    /// A refused order tells its player why (playtest, 2026-11-29: "I can't train soldiers and
+    /// nothing says why"): a villager with 30 food in stock is short 20 of its 50.
+    #[test]
+    fn a_refused_order_tells_the_player_why() {
+        let mut world = duel();
+        let (tc, _) = town_center(&world, PlayerId(0));
+        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().food = 30 * economy::MICRO;
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Train { building: tc, unit: "villager".into() } });
+        step(&mut world);
+        let notice = world.get_resource::<Notices>().unwrap().latest(PlayerId(0)).map(|n| n.kind);
+        assert_eq!(notice, Some(NoticeKind::CannotAfford(economy::Shortfall { food: 20, wood: 0, gold: 0 })));
+        assert!(world.get_resource::<Notices>().unwrap().latest(PlayerId(1)).is_none(), "the other player is told nothing");
     }
 
     /// Regression (2026-11-29): repeat mode turned on before the first unit could be paid for had

@@ -60,16 +60,15 @@ impl Strip {
             place(world, *text, Vec2::new(x + ICON + 8.0, 0.0), Vec2::new(ITEM - ICON - 16.0, HEIGHT), true);
             set_text(world, *text, &value);
         }
-        // Between the items and the age; in a window too narrow for both, in the age's place — when
-        // the next raid comes matters more than the age's name.
+        // Between the items and the age; in a window too narrow for that, just under the strip at
+        // the left.
         let next = next_raid(world);
         let between = 16.0 + ITEMS.len() as f32 * ITEM;
-        let roomy = between + 200.0 < window.x - 216.0;
-        let raid_at = if roomy { between } else { window.x - 216.0 };
+        let raid_at = if between + 200.0 < window.x - 216.0 { Vec2::new(between, 0.0) } else { Vec2::new(16.0, HEIGHT + 4.0) };
         let coming = next.is_some();
-        place(world, self.raid, Vec2::new(raid_at, 0.0), Vec2::new(200.0, HEIGHT), coming);
+        place(world, self.raid, raid_at, Vec2::new(200.0, if raid_at.y > 0.0 { 24.0 } else { HEIGHT }), coming);
         set_text(world, self.raid, &next.unwrap_or_default());
-        place(world, self.age, Vec2::new(window.x - 216.0, 0.0), Vec2::new(200.0, HEIGHT), roomy || !coming);
+        place(world, self.age, Vec2::new(window.x - 216.0, 0.0), Vec2::new(200.0, HEIGHT), true);
         set_text(world, self.age, "Tribal Age");
     }
 }

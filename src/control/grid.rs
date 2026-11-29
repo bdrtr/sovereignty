@@ -11,9 +11,9 @@ use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::rts::{Placing, Selection};
 
-use crate::data::GameData;
+use crate::data::{Cost, GameData};
 use crate::grid::CELL_SIZE;
-use crate::sim::{Combat, Command, CommandKind, CommandQueue, ProductionQueue, SimBuilding, SimClock, SimId, SimUnit, Stance, Worker};
+use crate::sim::{Combat, Command, CommandKind, CommandQueue, ProductionQueue, SimBuilding, SimClock, SimId, SimUnit, Stance, Stock, Stocks, Worker};
 use crate::view::{SimView, Viewer};
 
 /// The grid's keys, row by row.
@@ -50,6 +50,10 @@ pub struct Slot {
     pub label: String,
     /// The setting it stands for is on (repeat mode, the stance every selected unit has).
     pub on: bool,
+    /// What it costs, for something built or trained.
+    pub cost: Option<Cost>,
+    /// The viewer's stock covers the cost (true for what costs nothing).
+    pub affordable: bool,
 }
 
 /// The grid for the current selection: rows of four, `None` an empty slot.
@@ -92,7 +96,13 @@ fn selected(world: &World) -> Selected {
 }
 
 fn slot(row: usize, col: usize, action: Action, icon: &str, label: String, on: bool) -> Option<Slot> {
-    Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on })
+    Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on, cost: None, affordable: true })
+}
+
+/// A slot for something that costs `cost`, against the viewer's `stock`.
+fn priced(row: usize, col: usize, action: Action, icon: &str, label: String, cost: Cost, stock: &Stock) -> Option<Slot> {
+    let affordable = stock.covers(&Stock::from_cost(cost));
+    Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on: false, cost: Some(cost), affordable })
 }
 
 /// The grid for what the viewer has selected (villagers first, then soldiers, then buildings).
@@ -100,10 +110,14 @@ pub fn grid(world: &World) -> Grid {
     let mut g: Grid = Default::default();
     let sel = selected(world);
     let Some(data) = world.get_resource::<GameData>() else { return g };
+    let stock = world
+        .get_resource::<Viewer>()
+        .and_then(|v| world.get_resource::<Stocks>().and_then(|s| s.0.get(&v.player).copied()))
+        .unwrap_or_default();
     if !sel.workers.is_empty() {
         for (col, b) in VILLAGER_BUILDS.iter().enumerate() {
             if let Some(def) = data.buildings.get(*b).filter(|d| d.footprint.is_some()) {
-                g[0][col] = slot(0, col, Action::Place(b.to_string()), b, def.name.clone(), false);
+                g[0][col] = priced(0, col, Action::Place(b.to_string()), b, def.name.clone(), def.cost, &stock);
             }
         }
         g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
@@ -115,9 +129,8 @@ pub fn grid(world: &World) -> Grid {
             g[2][col] = slot(2, col, Action::Stance(*stance), icon, label.into(), on);
         }
     } else if let Some((_, kind, _)) = sel.trainers.first() {
-        if let Some(unit) = data.buildings.get(kind).and_then(|b| b.trains.first()) {
-            let name = data.unit(unit).map_or(unit.clone(), |u| u.name.clone());
-            g[0][0] = slot(0, 0, Action::Train(unit.clone()), unit, name, false);
+        if let Some((unit, def)) = data.buildings.get(kind).and_then(|b| b.trains.first()).and_then(|u| Some((u, data.unit(u)?))) {
+            g[0][0] = priced(0, 0, Action::Train(unit.clone()), unit, def.name.clone(), def.cost, &stock);
         }
         let on = sel.trainers.iter().all(|(_, _, r)| *r);
         g[1][1] = slot(1, 1, Action::Repeat, "repeat", "Repeat".into(), on);

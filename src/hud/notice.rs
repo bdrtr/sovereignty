@@ -1,0 +1,75 @@
+//! The simulation's last word to the viewer (`sim::Notices`), for a few seconds above the selection
+//! panel: why the order they gave did not happen — "Not enough food: 25 more" — or that a unit waits
+//! for a house.
+
+use gizmo::prelude::*;
+use gizmo::renderer::components::TextAnchor;
+use gizmo::renderer::text::FontId;
+
+use super::{label, node, place, set_text, WOOD};
+use crate::sim::economy::Shortfall;
+use crate::sim::{NoticeKind, Notices, SimClock, HZ};
+use crate::view::Viewer;
+
+/// How long a notice stays, seconds.
+const SHOWN_S: u64 = 3;
+const WIDTH: f32 = 560.0;
+const HEIGHT: f32 = 34.0;
+/// Its bottom edge, pixels above the window's (over the selection panel).
+const ABOVE: f32 = 190.0;
+
+pub(super) struct NoticeLine {
+    panel: Entity,
+    text: Entity,
+}
+
+impl NoticeLine {
+    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
+        Self { panel: node(world, WOOD, 1.0), text: label(world, font, 17.0, TextAnchor::Center) }
+    }
+
+    pub(super) fn update(&self, world: &mut World, window: Vec2) {
+        let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+        let shown = world
+            .get_resource::<Viewer>()
+            .and_then(|v| world.get_resource::<Notices>()?.latest(v.player))
+            .filter(|n| now < n.step + SHOWN_S * u64::from(HZ))
+            .map(|n| words(n.kind));
+        // Over the selection panel, placed by the same rule: centred, but never over the grid.
+        let x = ((window.x - WIDTH) / 2.0).min(window.x - super::command_grid::WIDTH - WIDTH - 12.0).max(0.0);
+        let at = Vec2::new(x, window.y - ABOVE - HEIGHT);
+        place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown.is_some());
+        place(world, self.text, at, Vec2::new(WIDTH, HEIGHT), shown.is_some());
+        set_text(world, self.text, &shown.unwrap_or_default());
+    }
+}
+
+/// A notice in plain words.
+fn words(kind: NoticeKind) -> String {
+    match kind {
+        NoticeKind::CannotAfford(short) => format!("Not enough {}", lacking(short)),
+        NoticeKind::QueueFull => "The queue is full".into(),
+        NoticeKind::NotBuilt => "Not built yet".into(),
+        NoticeKind::PlaceTaken => "Something is in the way".into(),
+        NoticeKind::NeedsHouse => "Population limit reached: build a house".into(),
+    }
+}
+
+/// "food: 25 more", "food and gold: 25 and 10 more".
+fn lacking(short: Shortfall) -> String {
+    let parts: Vec<(&str, u64)> = [("food", short.food), ("wood", short.wood), ("gold", short.gold)].into_iter().filter(|(_, n)| *n > 0).collect();
+    let names: Vec<&str> = parts.iter().map(|(name, _)| *name).collect();
+    let amounts: Vec<String> = parts.iter().map(|(_, n)| n.to_string()).collect();
+    format!("{}: {} more", names.join(" and "), amounts.join(" and "))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shortfall_reads_as_what_and_how_much() {
+        assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 0 })), "Not enough food: 25 more");
+        assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 10 })), "Not enough food and gold: 25 and 10 more");
+    }
+}

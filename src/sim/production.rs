@@ -13,7 +13,7 @@ use gizmo::prelude::*;
 use super::building::SimBuilding;
 use super::clock::HZ;
 use super::construction::Construction;
-use super::economy::{population, Stock, Stocks};
+use super::economy::{population, Shortfall, Stock, Stocks};
 use super::ids::{SimId, SimIndex};
 use super::resource::SimResource;
 use super::worker::Worker;
@@ -60,14 +60,16 @@ impl ProductionQueue {
 /// Why a unit was not queued.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
-    /// Not one of the player's buildings, or still going up.
+    /// Not one of the player's buildings.
     NotABuilding,
+    /// Still going up.
+    NotBuilt,
     /// This building does not train that unit (or the unit has no training time).
     DoesNotTrain,
     /// The queue holds `queue_limit` units already.
     Full,
-    /// The player's stock does not cover the unit's cost.
-    CannotAfford,
+    /// The player's stock does not cover the unit's cost by this much.
+    CannotAfford(Shortfall),
 }
 
 /// The training time of `unit`, steps; `None` if it has none.
@@ -78,7 +80,7 @@ pub fn train_steps(data: &GameData, unit: &str) -> Option<u64> {
 
 /// Queues `unit` at `building` for `player`, paying for it.
 pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: &str) -> Result<(), Refused> {
-    let entity = trainer(world, player, building).ok_or(Refused::NotABuilding)?;
+    let entity = trainer(world, player, building).ok_or_else(|| if going_up(world, player, building) { Refused::NotBuilt } else { Refused::NotABuilding })?;
     let (cost, limit) = {
         let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
         let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
@@ -92,7 +94,8 @@ pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: 
         return Err(Refused::Full);
     }
     if !pay(world, player, &cost) {
-        return Err(Refused::CannotAfford);
+        let have = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
+        return Err(Refused::CannotAfford(have.shortfall(&cost)));
     }
     if let Some(mut queue) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
         queue.items.push_back(unit.to_string());
@@ -171,6 +174,7 @@ fn advance(world: &mut World, id: SimId, entity: Entity) {
     if pop.used + def.pop > pop.cap {
         if !queue.housed {
             tracing::debug!(building = id.0, owner = owner.0, unit = %front, used = pop.used, cap = pop.cap, "trained, waiting for room");
+            super::notice::tell(world, owner, super::notice::NoticeKind::NeedsHouse);
             if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
                 q.housed = true;
             }
@@ -238,6 +242,12 @@ fn node_at(world: &World, node: SimId) -> Option<Vec3> {
 }
 
 /// The entity of `building` if it is `player`'s, finished, and trains units.
+/// Whether `building` is one of `player`'s, still going up.
+fn going_up(world: &World, player: PlayerId, building: SimId) -> bool {
+    let Some(e) = world.get_resource::<SimIndex>().and_then(|i| i.entity(building)) else { return false };
+    world.query::<&SimBuilding>().get(e).is_some_and(|b| b.owner == player) && world.query::<&Construction>().get(e).is_some()
+}
+
 fn trainer(world: &World, player: PlayerId, building: SimId) -> Option<Entity> {
     let e = world.get_resource::<SimIndex>()?.entity(building)?;
     let owned = world.query::<&SimBuilding>().get(e).is_some_and(|b| b.owner == player);

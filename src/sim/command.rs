@@ -8,6 +8,7 @@ use super::combat::{self, Combat, Stance};
 use super::construction;
 use super::production::{self, Rally};
 use super::gather;
+use super::notice::{self, NoticeKind};
 use super::worker::{self, Worker};
 use super::ids::{SimId, SimIndex};
 use super::resource::SimResource;
@@ -100,7 +101,18 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             match production::train(world, command.player, *building, unit) {
                 Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, "unit queued"),
                 // The player's screen showed it possible; under latency it may no longer be.
-                Err(refused) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, ?refused, "unit not queued"),
+                Err(refused) => {
+                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, ?refused, "unit not queued");
+                    let kind = match refused {
+                        production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        production::Refused::Full => Some(NoticeKind::QueueFull),
+                        production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
+                        production::Refused::NotABuilding | production::Refused::DoesNotTrain => None,
+                    };
+                    if let Some(kind) = kind {
+                        notice::tell(world, command.player, kind);
+                    }
+                }
             }
             return;
         }
@@ -193,6 +205,14 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             // The player's screen showed a free, affordable spot; under latency it may no longer be.
             Err(refused) => {
                 tracing::debug!(step = command.step, player = command.player.0, building = %building, ?refused, "foundation not laid");
+                let kind = match refused {
+                    construction::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                    construction::Refused::Taken => Some(NoticeKind::PlaceTaken),
+                    construction::Refused::Unknown | construction::Refused::NoFootprint => None,
+                };
+                if let Some(kind) = kind {
+                    notice::tell(world, command.player, kind);
+                }
             }
         },
         CommandKind::Construct { site, .. } => set_to_build(world, &own, *site),

@@ -43,8 +43,8 @@ pub enum Refused {
     NoFootprint,
     /// A building, a tree or the map's edge is in the way.
     Taken,
-    /// The player's stock does not cover its cost.
-    CannotAfford,
+    /// The player's stock does not cover its cost by this much.
+    CannotAfford(super::economy::Shortfall),
 }
 
 /// Lays a foundation of `kind` for `player` as near `at` as the grid allows and takes its cost
@@ -55,9 +55,9 @@ pub(super) fn place(world: &mut World, player: PlayerId, kind: &str, at: Vec2) -
         (data.buildings.get(kind).cloned().ok_or(Refused::Unknown)?, data.rules.foundation_hp)
     };
     let cost = Stock::from_cost(def.cost);
-    let affords = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).map(|s| s.covers(&cost))).unwrap_or(false);
-    if !affords {
-        return Err(Refused::CannotAfford);
+    let have = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
+    if !have.covers(&cost) {
+        return Err(Refused::CannotAfford(have.shortfall(&cost)));
     }
     let (id, entity) = building::spawn(world, &def, player, Vec3::new(at.x, 0.0, at.y)).map_err(|b| match b {
         Blocked::NoFootprint => Refused::NoFootprint,

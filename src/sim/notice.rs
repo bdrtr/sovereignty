@@ -1,0 +1,60 @@
+//! What the simulation tells a player when it does not do what they asked (a resource the screen
+//! reads): an order it refused, and why — the stock does not cover the cost, the queue is full, the
+//! building is still going up, the ground is taken — and a unit trained but waiting for a house.
+//!
+//! An output, like the log: no step reads it back, and it is not in `state_hash`. A server would
+//! send each player their own.
+
+use std::collections::VecDeque;
+
+use gizmo::prelude::*;
+
+use super::economy::Shortfall;
+use super::{PlayerId, SimClock};
+
+/// How many notices are kept: the screen shows the latest few seconds' only.
+const KEPT: usize = 32;
+
+/// Why an order did not happen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoticeKind {
+    /// The stock is short by this much.
+    CannotAfford(Shortfall),
+    /// The building's queue holds as many units as it can.
+    QueueFull,
+    /// The building is still going up.
+    NotBuilt,
+    /// Something is in the way where the building was to go.
+    PlaceTaken,
+    /// A unit is trained but the population cap has no room: it waits at the door.
+    NeedsHouse,
+}
+
+/// One notice: to whom, when (the step), what.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Notice {
+    pub player: PlayerId,
+    pub step: u64,
+    pub kind: NoticeKind,
+}
+
+/// The latest notices, oldest first (a resource).
+#[derive(Default)]
+pub struct Notices(VecDeque<Notice>);
+
+impl Notices {
+    /// `player`'s latest notice, if any.
+    pub fn latest(&self, player: PlayerId) -> Option<Notice> {
+        self.0.iter().rev().find(|n| n.player == player).copied()
+    }
+}
+
+/// Tells `player` `kind`, at this step.
+pub(super) fn tell(world: &mut World, player: PlayerId, kind: NoticeKind) {
+    let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    let Some(mut notices) = world.get_resource_mut::<Notices>() else { return };
+    if notices.0.len() == KEPT {
+        notices.0.pop_front();
+    }
+    notices.0.push_back(Notice { player, step, kind });
+}

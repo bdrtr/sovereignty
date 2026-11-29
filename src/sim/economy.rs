@@ -55,6 +55,12 @@ impl Stock {
     }
 
     /// Whole units of `resource`, rounded down: what the player is shown.
+    /// What this stock lacks of `price`, in whole units (rounded up).
+    pub fn shortfall(&self, price: &Stock) -> Shortfall {
+        let short = |have: u64, need: u64| need.saturating_sub(have).div_ceil(MICRO);
+        Shortfall { food: short(self.food, price.food), wood: short(self.wood, price.wood), gold: short(self.gold, price.gold) }
+    }
+
     pub fn whole(&self, resource: Resource) -> u64 {
         let micro = match resource {
             Resource::Food => self.food,
@@ -76,6 +82,14 @@ impl Stock {
 /// Every player's stock (a resource), ordered by player.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Stocks(pub BTreeMap<PlayerId, Stock>);
+
+/// How much of each resource a price is short by, whole units.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Shortfall {
+    pub food: u64,
+    pub wood: u64,
+    pub gold: u64,
+}
 
 /// A player's population: what their units take and what their buildings provide, the latter
 /// capped by the match rules. Counted when asked, never stored, so it cannot drift.

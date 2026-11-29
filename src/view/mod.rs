@@ -1,16 +1,18 @@
 //! Presentation: what the player sees of the simulation.
 //!
 //! This layer reads the simulation and never writes it. Every simulated unit gets a view of its
-//! own: a root on the ground, which the player selects (`gizmo::rts`), with the body as its child
-//! (a placeholder box until models arrive). Each frame the root stands between the unit's previous
+//! own: a root on the ground, which the player selects (`gizmo::rts`), with the body as its child:
+//! the unit's animated model where there is one ([`models`]), else a placeholder box. Each frame the root stands between the unit's previous
 //! and current step positions by the clock's blend, so movement is smooth at any frame rate while
 //! the simulation runs at 20 Hz. A building going up rises out of the ground as its work is done,
 //! and carries a health bar; so does a wounded unit. A unit that dies leaves its view lying on the
-//! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it). Arrows fly as thin
+//! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it): a model plays its death,
+//! a box tips over. Arrows fly as thin
 //! shafts with a short trail, and a blow or an arrow that lands throws sparks ([`effects`]).
 
 pub mod camera;
 mod effects;
+mod models;
 mod placeholder;
 mod scene;
 
@@ -23,6 +25,7 @@ use gizmo::rts::{HealthBar, RingColour, Selectable};
 use crate::data::{Colour, GameData};
 use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimProjectile, SimResource, SimUnit, HZ};
 
+pub use models::UnitModels;
 pub use scene::spawn_scene;
 
 /// The view of one simulation object (unit, building or resource node), on its root entity.
@@ -95,8 +98,9 @@ const RESOURCE_KINDS: u32 = 2000;
 
 /// Brings the views up to date with the simulation: a view for every new object, none for one that
 /// is gone, every unit's view at its blended position (buildings and nodes do not move), and every
-/// building's height and health bar as its construction and hit points stand.
-pub fn sync(world: &mut World) {
+/// building's height and health bar as its construction and hit points stand. `dt` is the frame's
+/// time, seconds (models turn and blend by it).
+pub fn sync(world: &mut World, dt: f32) {
     if world.get_resource::<ViewIndex>().is_none() {
         world.insert_resource(ViewIndex::default());
     }
@@ -169,6 +173,7 @@ pub fn sync(world: &mut World) {
             }
         }
     }
+    models::update(world, dt);
 }
 
 /// A unit's health bar, kept up to date (the overlays draw it while it is selected or hurt).
@@ -180,9 +185,11 @@ fn show_health(world: &mut World, sim: Entity, view: Entity) {
     }
 }
 
-/// A unit's view lies down and stops being something the player can select or command.
+/// A unit's view lies down — a model plays its death ([`models::update`]), a box tips over — and
+/// stops being something the player can select or command.
 fn fall(world: &mut World, view: Entity, until: u64) {
-    if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
+    let tips = world.query::<&models::ModelBody>().get(view).is_none();
+    if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view).filter(|_| tips) {
         // On its side across the screen (a body tipped toward the camera reads as one standing), and
         // flattened, so the dead are told from the living at a glance.
         t.rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2) * t.rotation;
@@ -200,7 +207,7 @@ fn fall(world: &mut World, view: Entity, until: u64) {
 /// A view: a root on the ground the player can select, with its placeholder body as children.
 fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3) -> Entity {
     let viewer = world.get_resource::<Viewer>().map(|v| v.player);
-    let (selectable, ring, parts) = {
+    let (selectable, ring, mut parts) = {
         let data = world.get_resource::<GameData>().expect("sim::setup inserts the game data");
         let owner_colour = |owner: PlayerId| {
             let players = &data.palette.players;
@@ -245,6 +252,11 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
     }
     if let Some(colour) = ring {
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
+    }
+    if let (Shown::Unit(unit), Some(colour)) = (what, ring) {
+        if models::attach(world, root, &unit.kind, colour) {
+            parts.clear();
+        }
     }
     for part in parts {
         let body = world.spawn_bundle((

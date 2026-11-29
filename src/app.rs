@@ -88,7 +88,7 @@ pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> 
     if let Some(mut style) = world.get_resource_mut::<gizmo::rts::RtsStyle>() {
         style.bars = gizmo::rts::BarMode::SelectedAndDamaged;
     }
-    view::sync(world);
+    view::sync(world, 0.0);
     tracing::info!(
         players = scenario.players.len(),
         units = world.get_resource::<sim::SimIndex>().map_or(0, |i| i.len()),
@@ -121,7 +121,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     let orders = gizmo::rts::rts_frame(world, dt);
     control::apply(world, &orders);
     sim::advance(world, dt);
-    view::sync(world);
+    view::sync(world, dt);
     sync_transforms(world);
     gizmo::rts::rts_overlays(world);
     hud::update(world);
@@ -202,6 +202,8 @@ pub fn run_window(files: DataFiles, stats: Option<FrameStats>) -> Result<(), Box
         .add_plugin(UiPlugin)
         .with_simple_scene(move |scene, _state| {
             let files = files.take().expect("the scene is built once");
+            // Before the match starts, so its first views are drawn as models.
+            scene.world.insert_resource(view::UnitModels::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/models/blockout")));
             start_match(scene.world, files, &scenario).expect("the scenario was validated against this data");
             let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
                 scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")

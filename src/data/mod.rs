@@ -116,6 +116,13 @@ impl GameData {
     }
 }
 
+/// Every file [`GameData::load`] reads from `dir`, as it stands now: what to watch for changes.
+pub fn files(dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "techs.ron", "palette.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
+    files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
+    files
+}
+
 /// The repository's `data/` directory: `SOVEREIGNTY_DATA` when set, else the one beside the manifest.
 pub fn default_dir() -> PathBuf {
     std::env::var_os("SOVEREIGNTY_DATA")

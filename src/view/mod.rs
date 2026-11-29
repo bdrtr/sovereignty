@@ -7,6 +7,7 @@
 //! the simulation runs at 20 Hz.
 
 pub mod camera;
+pub mod hud;
 mod placeholder;
 mod scene;
 

@@ -52,6 +52,30 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     Ok(())
 }
 
+/// Puts new game data in place between two steps, and gives existing units their new stats.
+///
+/// A development tool for tuning balance while playing (the data files reloaded, see
+/// `app::DataFiles`). It bypasses the command queue, so a replay does not record it: never call it
+/// in a multiplayer match or a recorded one. A unit whose kind has left the data keeps its stats.
+pub fn replace_data(world: &mut World, data: GameData) {
+    let mut updated = 0;
+    let mut orphaned = 0;
+    for (unit, mut agent) in world.query_mut::<(&SimUnit, &mut gizmo::ai::NavAgent)>().iter_mut() {
+        match data.unit(&unit.kind) {
+            Some(def) => {
+                agent.max_speed = def.speed;
+                updated += 1;
+            }
+            None => orphaned += 1,
+        }
+    }
+    if orphaned > 0 {
+        tracing::warn!(orphaned, "units whose kind is no longer in units.ron keep their old stats");
+    }
+    tracing::info!(updated, step = world.get_resource::<SimClock>().map_or(0, |c| c.step), "game data replaced");
+    world.insert_resource(data);
+}
+
 /// Runs as many steps as `frame_dt` holds; returns how many ran.
 pub fn advance(world: &mut World, frame_dt: f32) -> u32 {
     let steps = world.get_resource_mut::<SimClock>().map_or(0, |mut clock| clock.take_steps(frame_dt));

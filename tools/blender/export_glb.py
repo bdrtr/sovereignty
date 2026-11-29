@@ -10,8 +10,10 @@ check passes, and the process exits 1 so a batch script stops.
 Checks, each printed with its measurement:
   1. the `model` collection holds meshes, and an LOD 1;
   2. triangles within the budget for the kind, LOD 1 within its own;
-  3. transforms applied (scale 1, no rotation); the lowest point at z = 0 and the centre of what
-     touches the ground (feet, hooves, wheels) on the origin;
+  3. transforms applied (scale 1, no rotation); the lowest point at z = 0; the pivot at the origin —
+     for a unit or prop the centre of what touches the ground (feet, hooves, wheels: a weapon
+     reaching forward must not move it), for a building the centre of its footprint (its bounds:
+     a gate in a wall must not move it);
   4. only the `atlas` and `player_colour` materials, the atlas sampling only used swatch cells;
   5. units: at least 20% of the surface in the player colour;
   6. buildings: the footprint fits whole 2 m cells;
@@ -129,9 +131,13 @@ def run_checks(kind: str, rig: str) -> Report:
         applied = all(abs(s - 1.0) < 1e-4 for s in obj.scale) and all(abs(a) < 1e-4 for a in obj.rotation_euler)
         r.check(applied, f"3. {obj.name}: scale and rotation applied", f"scale {tuple(round(s, 3) for s in obj.scale)}")
     lo, hi = world_bounds(lod0)
-    cx, cy = contact_centre(lod0)
     r.check(abs(lo.z) <= PIVOT_TOLERANCE, "3. stands on the ground (lowest point at z = 0)", f"{lo.z:.3f} m")
-    r.check(math.hypot(cx, cy) <= CENTRE_TOLERANCE, "3. stands on its pivot (centre of what touches the ground)", f"{cx:.2f}, {cy:.2f} m")
+    if kind == "building":
+        cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
+        r.check(math.hypot(cx, cy) <= CENTRE_TOLERANCE, "3. centred on its footprint (bounds)", f"{cx:.2f}, {cy:.2f} m")
+    else:
+        cx, cy = contact_centre(lod0)
+        r.check(math.hypot(cx, cy) <= CENTRE_TOLERANCE, "3. stands on its pivot (centre of what touches the ground)", f"{cx:.2f}, {cy:.2f} m")
 
     names = {s.material.name for o in lod0 + lod1 for s in o.material_slots if s.material}
     r.check(names <= sov.ALLOWED_MATERIALS, "4. only the atlas and player_colour materials", ", ".join(sorted(names)))

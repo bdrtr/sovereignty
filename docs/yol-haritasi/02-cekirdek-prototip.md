@@ -15,15 +15,15 @@
 - [x] `[MOTOR #1]` `gizmo-rts`: bina hayaleti ve 2 m yerleşim ızgarası; geçerli yer yeşil, geçersiz kırmızı
 - [x] `[MOTOR #1]` `gizmo-rts`: kontrol grupları (Ctrl+1–9)
 - [x] `[MOTOR #1]` `komutan` demosunu `gizmo-rts` üzerine taşı; `--test` modu geçiyor — `--test` artık fareyle kutu çizip sağ tıkla emir veriyor
-- [ ] `[MOTOR #2]` Oyun verisi (RON) için sıcak yeniden yükleme: dosya değişince kaynak yeniden kurulur, olay yayınlanır
-- [ ] `[MOTOR #2]` Hatalı RON'da oyun çökmez, son geçerli veri kalır ve ekrana hata yazar
+- [x] `[MOTOR #2]` Oyun verisi (RON) için sıcak yeniden yükleme: dosya değişince kaynak yeniden kurulur, olay yayınlanır — `gizmo::app::hot_data::HotData<T>`, demo `canli_veri`
+- [x] `[MOTOR #2]` Hatalı RON'da oyun çökmez, son geçerli veri kalır ve ekrana hata yazar — Sovereignty'de hata ekranın sol üstünde
 - [x] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
 - [x] `[OYUN]` Sovereignty'yi `gizmo-rts`'e geçir — `control` modülü, `--test`'te gerçek girdili sınama
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Gri kutu (geçici) modeller: Köylü, Milis, Okçu, Hafif Süvari
-- [ ] `[TASARIM]` Gri kutu binalar: Merkez, Ev, Kışla, Kereste Kampı
-- [ ] `[TASARIM]` Kaynak düğümleri: ağaç, meyve çalısı, av hayvanı (geçici)
+- [x] `[TASARIM]` Gri kutu (geçici) modeller: Köylü, Milis, Okçu, Hafif Süvari — `assets/models/blockout/`
+- [x] `[TASARIM]` Gri kutu binalar: Merkez, Ev, Kışla, Kereste Kampı — Kışla 8×8, Kereste Kampı 6×6 m (dokümanda yoktu, belirlendi)
+- [x] `[TASARIM]` Kaynak düğümleri: ağaç, meyve çalısı, av hayvanı (geçici) — ağaç, meyve çalısı, geyik
 
 ---
 
@@ -75,4 +75,4 @@
   - Evet → 03'e geç
   - Hayır → en büyük 3 sorunu bu dosyanın sonuna yaz, çöz, tekrar oynat
 - [ ] `[MOTOR #1]` ve `[MOTOR #2]` motorda yayında, testleri geçiyor
-- [ ] Dengede bir değer RON'dan, oyun kapatılmadan değiştirildi ve çalıştı
+- [x] Dengede bir değer RON'dan, oyun kapatılmadan değiştirildi ve çalıştı — `--test`'in dördüncü sınaması (köylü hızı 2,2 → 4,4)

@@ -82,7 +82,7 @@ cargo run --release --bin preview -- assets/models/my_model.glb
 |---|---|---|
 | 1 | meshes in `model`, and an LOD 1 (objects named `*_lod1`) | count |
 | 2 | triangles: unit ≤ 800 (LOD 1 ≤ 300), building ≤ 3000 (≤ 1000), prop ≤ 1500 (≤ 500) | after modifiers |
-| 3 | scale and rotation applied; lowest point at z = 0; the centre of what touches the ground (feet, hooves, wheels) on the origin | ± 2 cm, ± 15 cm |
+| 3 | scale and rotation applied; lowest point at z = 0; pivot on the origin — a unit's or prop's is the centre of what touches the ground (feet, hooves, wheels), a building's the centre of its footprint | ± 2 cm, ± 15 cm |
 | 4 | only `atlas` and `player_colour`; every atlas face inside a used swatch | material names, UV cells |
 | 5 | units: ≥ 20% of the surface in the player colour | face area |
 | 6 | buildings: footprint reported in 2 m cells | bounds |
@@ -113,12 +113,24 @@ with the game's animation code.
 
 Weapons are held in the right hand (−X), shields and bows in the left (+X).
 
+## Grey boxes
+
+Phase 1 plays with grey-box models: the blockouts taken through the whole pipeline
+(`tools/blender/build_models.py`, into `assets/models/blockout/`). A building's blockout must also
+fit the footprint `data/buildings.ron` gives it, so the art and the rules cannot disagree. The pivot
+of a unit or prop is the centre of what touches the ground; a building's is the centre of its
+footprint.
+
+![Phase 1 grey boxes through the game camera](phase1-blockouts.png)
+
 ## Rebuilding everything
 
 ```bash
-for s in atlas template rigs silhouettes scale_sheet test_model; do
+for s in atlas template rigs silhouettes scale_sheet build_models; do
   blender --background --factory-startup --python tools/blender/$s.py
 done
+# any set of blockouts side by side, through the game camera:
+blender --background --factory-startup --python tools/blender/sheet.py -- out.png house barracks
 ```
 
 A glTF export preset with the same settings is in `tools/blender/presets/` for exporting by hand; the

@@ -8,7 +8,12 @@
 //! 3. **The player's hand.** The mouse drags a box over the player's company and right-clicks the
 //!    ground: exactly the player's units are selected, the click becomes a `Move` command through
 //!    the queue, and the company walks.
+//! 4. **Balance while playing.** In a copy of `data/`, the villager's speed is raised while a
+//!    match runs: the units take it without a restart; a broken file is refused and the speed stays.
 
+use std::path::{Path, PathBuf};
+
+use gizmo::ai::NavAgent;
 use gizmo::core::input::mouse;
 use gizmo::prelude::*;
 use gizmo::rts::Selection;
@@ -16,7 +21,6 @@ use gizmo::simple::HeadlessFrames;
 use gizmo::ui::UiPlugin;
 
 use crate::app;
-use crate::data::GameData;
 use crate::sim::{self, Command, CommandKind, CommandQueue, PlayerId, Scenario, UnitIndex, UnitId};
 use crate::view::{UnitView, ViewIndex, Viewer};
 
@@ -25,22 +29,22 @@ const FRAME_DT: f32 = 1.0 / 60.0;
 const EMPTY_MATCH_S: f32 = 60.0;
 
 pub fn run() -> bool {
-    let data = match app::load_data() {
-        Ok(data) => data,
-        Err(e) => {
-            tracing::error!("{e}");
-            return false;
-        }
-    };
-    let empty = empty_match(&data);
-    let deterministic = determinism(&data);
-    let hand = player_control(&data);
-    let passed = empty && deterministic && hand;
+    let dir = crate::data::default_dir();
+    if let Err(e) = app::load_data_from(&dir) {
+        tracing::error!("{e}");
+        return false;
+    }
+    let empty = empty_match(&dir);
+    let deterministic = determinism(&dir);
+    let hand = player_control(&dir);
+    let balance = balance_reload(&dir);
+    let passed = empty && deterministic && hand && balance;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
+        verdict(balance),
         verdict(passed)
     );
     passed
@@ -50,11 +54,18 @@ fn verdict(ok: bool) -> &'static str {
     if ok { "ok" } else { "FAILED" }
 }
 
-/// A started test duel in a headless runner.
-fn headless_match(data: &GameData) -> Option<HeadlessFrames> {
+/// A started test duel in a headless runner, its data loaded (and watched) from `dir`.
+fn headless_match(dir: &Path) -> Option<HeadlessFrames> {
+    let files = match app::load_data_from(dir) {
+        Ok(files) => files,
+        Err(e) => {
+            tracing::error!("{e}");
+            return None;
+        }
+    };
     let mut world = World::new();
     world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    if let Err(e) = app::start_match(&mut world, data.clone(), &Scenario::test_duel()) {
+    if let Err(e) = app::start_match(&mut world, files, &Scenario::test_duel()) {
         tracing::error!("{e}");
         return None;
     }
@@ -67,8 +78,8 @@ fn positions(world: &World) -> Vec<(UnitId, Vec3)> {
     index.iter().filter_map(|(id, e)| transforms.get(e).map(|t| (id, t.position))).collect()
 }
 
-fn empty_match(data: &GameData) -> bool {
-    let Some(mut run) = headless_match(data) else { return false };
+fn empty_match(dir: &Path) -> bool {
+    let Some(mut run) = headless_match(dir) else { return false };
     let start = positions(&run.world);
     let frames = (EMPTY_MATCH_S / FRAME_DT).round() as u32;
     for _ in 0..frames {
@@ -127,8 +138,8 @@ struct RunEnd {
 }
 
 /// Runs the scripted orders for `seconds` of frames.
-fn scripted_run(data: &GameData, seconds: f32) -> Option<RunEnd> {
-    let mut run = headless_match(data)?;
+fn scripted_run(dir: &Path, seconds: f32) -> Option<RunEnd> {
+    let mut run = headless_match(dir)?;
     let orders = scripted_orders(&run.world);
     let mut queue = run.world.get_resource_mut::<CommandQueue>().expect("match started");
     for order in orders {
@@ -142,9 +153,9 @@ fn scripted_run(data: &GameData, seconds: f32) -> Option<RunEnd> {
     Some(RunEnd { hash: sim::state_hash(&run.world), positions: positions(&run.world), applied })
 }
 
-fn determinism(data: &GameData) -> bool {
+fn determinism(dir: &Path) -> bool {
     const SECONDS: f32 = 40.0;
-    let (Some(a), Some(b)) = (scripted_run(data, SECONDS), scripted_run(data, SECONDS)) else { return false };
+    let (Some(a), Some(b)) = (scripted_run(dir, SECONDS), scripted_run(dir, SECONDS)) else { return false };
     let mut ok = true;
     if a.hash != b.hash {
         tracing::error!(first = a.hash, second = b.hash, "two runs of the same orders diverged");
@@ -177,8 +188,8 @@ fn own_views(world: &World) -> Vec<(Entity, Vec3)> {
         .collect()
 }
 
-fn player_control(data: &GameData) -> bool {
-    let Some(mut run) = headless_match(data) else { return false };
+fn player_control(dir: &Path) -> bool {
+    let Some(mut run) = headless_match(dir) else { return false };
     run.frame(FRAME_DT, app::frame);
     let own = own_views(&run.world);
     let screen: Vec<Vec2> = own.iter().filter_map(|&(_, at)| gizmo::pointer::world_to_screen(&run.world, at)).collect();
@@ -240,5 +251,91 @@ fn player_control(data: &GameData) -> bool {
         ok = false;
     }
     tracing::info!(selected = selected.len(), moves, closer, "player control");
+    ok
+}
+
+/// Copies `from` (a `data/` directory, one level of subdirectories) into a fresh temporary one.
+fn copy_data(from: &Path) -> std::io::Result<PathBuf> {
+    let to = std::env::temp_dir().join(format!("sovereignty-balance-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&to);
+    std::fs::create_dir_all(&to)?;
+    for entry in std::fs::read_dir(from)? {
+        let path = entry?.path();
+        let target = to.join(path.file_name().expect("a directory entry has a name"));
+        if path.is_dir() {
+            std::fs::create_dir_all(&target)?;
+            for inner in std::fs::read_dir(&path)? {
+                let inner = inner?.path();
+                std::fs::copy(&inner, target.join(inner.file_name().expect("named")))?;
+            }
+        } else {
+            std::fs::copy(&path, &target)?;
+        }
+    }
+    Ok(to)
+}
+
+/// Writes `text` to `path` with a modification time `tick` seconds past a fixed point, so the
+/// change shows even where the file system's clock is coarse.
+fn rewrite(path: &Path, text: &str, tick: u64) -> std::io::Result<()> {
+    std::fs::write(path, text)?;
+    std::fs::File::options()
+        .write(true)
+        .open(path)?
+        .set_modified(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(3_000_000 + tick))
+}
+
+/// The top speed of every villager in the simulation.
+fn villager_speeds(world: &World) -> Vec<f32> {
+    world.query::<(&sim::SimUnit, &NavAgent)>().iter().filter(|(u, _)| u.kind == "villager").map(|(_, a)| a.max_speed).collect()
+}
+
+fn balance_reload(dir: &Path) -> bool {
+    let copy = match copy_data(dir) {
+        Ok(copy) => copy,
+        Err(e) => {
+            tracing::error!("cannot copy the data for the test: {e}");
+            return false;
+        }
+    };
+    let result = (|| {
+        let units = copy.join("units.ron");
+        let original = std::fs::read_to_string(&units).ok()?;
+        let mut run = headless_match(&copy)?;
+        run.frame(FRAME_DT, app::frame);
+        let before = villager_speeds(&run.world);
+
+        let faster = original.replacen("speed: 2.2,", "speed: 4.4,", 1);
+        rewrite(&units, &faster, 1).ok()?;
+        for _ in 0..(1.0 / FRAME_DT) as u32 {
+            run.frame(FRAME_DT, app::frame);
+        }
+        let after = villager_speeds(&run.world);
+
+        rewrite(&units, &faster.replacen("speed: 4.4,", "speed: 4.4,,", 1), 2).ok()?;
+        for _ in 0..(1.0 / FRAME_DT) as u32 {
+            run.frame(FRAME_DT, app::frame);
+        }
+        let refused = run.world.get_resource::<app::DataFiles>().and_then(|f| f.error().map(str::to_owned));
+        let kept = villager_speeds(&run.world);
+        Some((before, after, refused, kept))
+    })();
+    let _ = std::fs::remove_dir_all(&copy);
+
+    let Some((before, after, refused, kept)) = result else {
+        tracing::error!("the balance reload check could not run");
+        return false;
+    };
+    let all = |speeds: &[f32], v: f32| !speeds.is_empty() && speeds.iter().all(|s| (s - v).abs() < 1e-4);
+    let mut ok = true;
+    if !all(&before, 2.2) || !all(&after, 4.4) {
+        tracing::error!(?before, ?after, "the villagers did not take the new speed while the match ran");
+        ok = false;
+    }
+    if refused.is_none() || !all(&kept, 4.4) {
+        tracing::error!(?refused, ?kept, "a broken file was not refused with the last good data kept");
+        ok = false;
+    }
+    tracing::info!(villagers = after.len(), refused = refused.is_some(), "balance reload");
     ok
 }

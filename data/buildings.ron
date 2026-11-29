@@ -1,6 +1,6 @@
 // Buildings — design document, section 4. Every number is a first balance value.
-// Schema: src/data/schema.rs → BuildingDef. `footprint` is a multiple of the 2 m grid; the design
-// document gives none yet for the barracks and the lumber camp (decided in phase 1).
+// Schema: src/data/schema.rs → BuildingDef. `footprint` is a multiple of the 2 m grid. The
+// barracks' and the lumber camp's were set in phase 1 (2026-11-29), the design document having none.
 [
     (
         id: "town_center",
@@ -33,6 +33,8 @@
         cost: (wood: 150),
         hp: 1500,
         build_time: 50,
+        // Four houses' worth of ground: smaller than the town center, far from the castle.
+        footprint: (8, 8),
         // Swordsman and standard bearer join once they are in units.ron.
         trains: ["militia"],
     ),
@@ -43,6 +45,8 @@
         cost: (wood: 100),
         hp: 800,
         build_time: 35,
+        // Room for villagers to drop wood on every side, small enough to sit between trees.
+        footprint: (6, 6),
         accepts: [Wood],
         sight: 6,
     ),

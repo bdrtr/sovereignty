@@ -271,3 +271,135 @@ def build_unit(name: str):
     builder = Builder()
     UNITS[name](builder)
     return builder.to_object(name)
+
+
+# --- the four tribal-age buildings (design document, section 4: "Kabile" look) ---------------------
+# A building stands on its footprint's centre, its door facing -Y. Player colour is in its flags and
+# awnings (design document, section 10).
+
+def gable_roof(b: Builder, width, depth, eave, ridge, swatch, y=0.0):
+    """Two roof planes meeting in a ridge along Y, from eave height to ridge height."""
+    rise = ridge - eave
+    half = width / 2
+    slope = math.hypot(half, rise)
+    angle = math.degrees(math.atan2(rise, half))
+    for side in (-1, 1):
+        # A positive turn about Y lowers a plank's +X end: the left plank (side -1) turns positive so
+        # its inner end rises to the ridge, the right one negative.
+        b.box((slope + 0.2, depth, 0.18), (side * half / 2, y, eave + rise / 2), swatch, rot=(0, side * angle, 0))
+
+
+def banner(b: Builder, at, height=4.0, size=(0.8, 0.5)):
+    b.cylinder(0.05, height, (at[0], at[1], height / 2), "raw_wood")
+    b.box((size[0], 0.04, size[1]), (at[0] + size[0] / 2, at[1], height - size[1] / 2), PLAYER)
+
+
+def town_center(b):
+    # A long timber hall around a fire, on a footprint of 10 x 10 m.
+    b.box((9.6, 9.6, 0.3), (0, 0, 0.15), "dark_timber")  # a timber deck
+    b.box((7.2, 5.0, 2.6), (0, 0.6, 1.6), "raw_wood")
+    gable_roof(b, 7.8, 5.6, 2.9, 5.2, "thatch", y=0.6)
+    b.box((1.4, 0.2, 1.9), (0, -1.95, 1.25), "dark_timber")  # door
+    b.box((0.8, 0.8, 0.9), (0, 1.8, 5.3), "cut_stone")  # smoke hole, on the ridge
+    for x in (-3.2, 3.2):
+        b.box((0.3, 0.3, 3.2), (x, -2.2, 1.6), "dark_timber")  # porch posts
+    b.box((7.6, 1.4, 0.15), (0, -2.6, 3.1), PLAYER)  # awning over the porch
+    b.cylinder(0.9, 0.35, (-3.0, -3.8, 0.35), "cut_stone", segments=8)  # fire pit
+    banner(b, (3.5, -4.2), 5.0, (1.2, 0.8))  # inside the deck, so the hall stays centred on its footprint
+
+
+def house(b):
+    # A thatched hut, 4 x 4 m.
+    b.box((3.2, 3.2, 2.0), (0, 0, 1.0), "plaster")
+    b.cylinder(2.6, 2.0, (0, 0, 3.0), "thatch", top=0.0, segments=4, rot=(0, 0, 45))
+    b.box((0.9, 0.15, 1.5), (0, -1.62, 0.75), "dark_timber")
+    b.box((0.5, 0.04, 0.35), (1.4, -1.65, 2.1), PLAYER)  # a hanging cloth
+
+
+def barracks(b):
+    # A tent inside a stake palisade, 8 x 8 m.
+    for i in range(20):
+        a = i / 20 * 2 * math.pi
+        if abs(math.sin(a) + 1) < 0.2:  # leave a gate on the south side
+            continue
+        b.cylinder(0.14, 2.2, (3.6 * math.cos(a), 3.6 * math.sin(a), 1.1), "raw_wood", segments=5)
+    for x in (-1.15, 1.15):  # gateposts framing the gap, which also centre the palisade on its footprint
+        b.box((0.3, 0.3, 2.8), (x, -3.6, 1.4), "dark_timber")
+    b.cylinder(2.4, 3.2, (0, 0.4, 1.6), "felt", top=0.15, segments=8)
+    b.cylinder(2.45, 0.5, (0, 0.4, 0.9), PLAYER, top=2.3, segments=8)  # a painted band
+    b.box((1.8, 0.12, 1.2), (2.0, -1.6, 0.9), "raw_wood")  # weapon rack
+    for x in (1.4, 1.9, 2.4):
+        b.cylinder(0.03, 2.0, (x, -1.7, 1.0), "steel")
+    banner(b, (-2.6, -2.6), 4.2)
+
+
+def lumber_camp(b):
+    # An open lean-to and log piles, 6 x 6 m.
+    for x in (-2.0, 2.0):
+        b.box((0.25, 0.25, 2.8), (x, 1.2, 1.4), "dark_timber")
+        b.box((0.25, 0.25, 1.8), (x, -0.8, 0.9), "dark_timber")
+    b.box((4.8, 2.6, 0.15), (0, 0.2, 2.35), "thatch", rot=(-22, 0, 0))
+    for i, (x, z) in enumerate(((-1.2, 0.3), (-0.6, 0.3), (0.0, 0.3), (-0.9, 0.8), (-0.3, 0.8))):
+        b.cylinder(0.28, 2.4, (x, 0.6, z), "raw_wood", rot=(90, 0, 0), segments=6)
+    b.cylinder(0.45, 0.6, (1.6, -1.3, 0.3), "raw_wood", segments=8)  # chopping block
+    b.box((2.0, 0.08, 0.8), (0, 1.35, 2.0), PLAYER)  # a cloth on the back wall
+
+
+BUILDINGS = {
+    "town_center": town_center,
+    "house": house,
+    "barracks": barracks,
+    "lumber_camp": lumber_camp,
+}
+
+
+# --- resource nodes ---------------------------------------------------------------------------------
+
+def tree(b):
+    b.cylinder(0.3, 2.4, (0, 0, 1.2), "dark_timber", segments=6)
+    b.cylinder(1.9, 2.6, (0, 0, 3.4), "leaf_dark", top=0.9, segments=7)
+    b.cylinder(1.4, 2.4, (0, 0, 5.2), "leaf", top=0.0, segments=7)
+
+
+def berry_bush(b):
+    for (x, y, r) in ((0, -0.2, 0.8), (0.55, 0.2, 0.6), (-0.55, 0.2, 0.55)):
+        b.ball(r, (x, y, r), "leaf")  # resting on the ground, not sunk into it
+    for (x, y, z) in ((0.3, -0.6, 0.9), (-0.4, -0.4, 0.7), (0.7, -0.2, 0.6), (0.0, -0.7, 0.4), (-0.7, 0.1, 0.9)):
+        b.ball(0.12, (x, y, z), "berry")
+
+
+def deer(b):
+    # A deer at 1.3x scale, lighter than a horse.
+    b.box((0.4, 1.3, 0.55), (0, 0, 1.25), "deer_coat")
+    for x in (-0.13, 0.13):
+        for y in (-0.48, 0.5):
+            b.box((0.09, 0.09, 1.0), (x, y, 0.5), "deer_coat")
+    b.box((0.2, 0.25, 0.65), (0, -0.7, 1.65), "deer_coat", rot=(30, 0, 0))
+    b.box((0.18, 0.42, 0.2), (0, -0.95, 1.95), "deer_coat")
+    for x in (-0.1, 0.1):
+        b.box((0.04, 0.04, 0.5), (x, -0.85, 2.3), "dark_timber", rot=(-15, x * 200, 0))  # antlers
+
+
+PROPS = {
+    "tree": tree,
+    "berry_bush": berry_bush,
+    "deer": deer,
+}
+
+
+def kind_of(name: str) -> str:
+    """The acceptance budget a blockout is checked against: unit, building or prop."""
+    if name in UNITS:
+        return "unit"
+    if name in BUILDINGS:
+        return "building"
+    if name in PROPS:
+        return "prop"
+    raise SystemExit(f"blockout.py: no blockout named '{name}'")
+
+
+def build(name: str):
+    """Any blockout by name: a unit, a building or a prop."""
+    builder = Builder()
+    {**UNITS, **BUILDINGS, **PROPS}[name](builder)
+    return builder.to_object(name)

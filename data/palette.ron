@@ -45,5 +45,9 @@
         (name: "steel", colour: "#A8ADB3"),
         (name: "horse_bay", colour: "#6E4426"),
         (name: "horse_grey", colour: "#9C968C"),
+        (name: "leaf", colour: "#5B7A38"),
+        (name: "leaf_dark", colour: "#3F5A2A"),
+        (name: "berry", colour: "#A3283A"),
+        (name: "deer_coat", colour: "#8F5E3A"),
     ],
 )

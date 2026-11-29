@@ -1,6 +1,9 @@
 //! Glue between the engine's loop and the game's layers. The same [`frame`] runs in the window and
 //! in the headless test, so the test exercises what the player runs.
 
+use std::path::Path;
+
+use gizmo::app::hot_data::{poll_resource, HotData, Reload};
 use gizmo::core::input::Input;
 use gizmo::prelude::*;
 use gizmo::simple::{sync_transforms, SimpleAppExt, SimpleSceneState};
@@ -41,10 +44,21 @@ impl From<SetupError> for StartError {
     }
 }
 
-/// Loads `data/`, logging what was read.
-pub fn load_data() -> Result<GameData, DataError> {
-    let dir = crate::data::default_dir();
-    let data = GameData::load(&dir)?;
+/// The game data, reloaded when its files change (a resource). While the game runs, a saved
+/// balance file takes effect between two steps; a refused one leaves the last good data and its
+/// message on screen. A development tool: see [`sim::replace_data`].
+pub type DataFiles = HotData<GameData>;
+
+/// Loads the repository's `data/` (or `SOVEREIGNTY_DATA`), watching its files.
+pub fn load_data() -> Result<DataFiles, DataError> {
+    load_data_from(&crate::data::default_dir())
+}
+
+/// Loads `dir`, watching its files, and logs what was read.
+pub fn load_data_from(dir: &Path) -> Result<DataFiles, DataError> {
+    let owned = dir.to_path_buf();
+    let files = HotData::load(crate::data::files(dir), move |_| GameData::load(&owned))?;
+    let data = files.get();
     tracing::info!(
         dir = %dir.display(),
         units = data.units.len(),
@@ -53,14 +67,16 @@ pub fn load_data() -> Result<GameData, DataError> {
         nations = data.nations.len(),
         "game data loaded"
     );
-    Ok(data)
+    Ok(files)
 }
 
-/// Builds a match and its scene in `world`, seen by the scenario's first player. Needs no window
-/// or GPU.
-pub fn start_match(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(), StartError> {
+/// Builds a match and its scene in `world`, seen by the scenario's first player, and keeps the
+/// data files watched. Needs no window or GPU.
+pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> Result<(), StartError> {
+    let data = files.get().clone();
     let palette = data.palette.clone();
     sim::setup(world, data, scenario)?;
+    world.insert_resource(files);
     let first = scenario.players.first();
     world.insert_resource(Viewer { player: first.map_or(sim::PlayerId(0), |p| p.player) });
     let camera = RtsCamera::new(first.map_or(Vec2::ZERO, |p| p.base), scenario.map.half_extent());
@@ -86,6 +102,15 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         camera.apply(world);
         world.insert_resource(camera);
     }
+    if poll_resource::<GameData>(world, dt) == Some(Reload::Reloaded) {
+        let data = world.get_resource::<DataFiles>().map(|f| f.get().clone());
+        if let Some(data) = data {
+            sim::replace_data(world, data);
+        }
+    }
+    let error = world.get_resource::<DataFiles>().and_then(|f| f.error().map(str::to_owned));
+    view::hud::show_data_error(world, error.as_deref());
+
     let orders = gizmo::rts::rts_frame(world, dt);
     control::apply(world, &orders);
     sim::advance(world, dt);
@@ -97,13 +122,19 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
 /// Opens the window and plays the test match until it is closed. The data and the scenario are
 /// checked before the window opens, so a bad file ends the program with its message, not a blank window.
 pub fn run_windowed() -> Result<(), Box<dyn std::error::Error>> {
-    let data = load_data()?;
+    let files = load_data()?;
     let scenario = Scenario::test_duel();
-    scenario.validate(&data)?;
+    scenario.validate(files.get())?;
+    let mut files = Some(files);
     App::<SimpleSceneState>::new("Sovereignty", 1600, 900)
         .add_plugin(UiPlugin)
         .with_simple_scene(move |scene, _state| {
-            start_match(scene.world, data.clone(), &scenario).expect("the scenario was validated against this data");
+            let files = files.take().expect("the scene is built once");
+            start_match(scene.world, files, &scenario).expect("the scenario was validated against this data");
+            let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
+                scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
+            });
+            view::hud::spawn_data_error_label(scene.world, font);
         })
         .replace_update(frame)
         .run()?;

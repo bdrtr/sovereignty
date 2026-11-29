@@ -59,6 +59,10 @@ Rules that keep it that way:
   (`deny_unknown_fields`, so a typo is an error). A value the design document does not give yet is
   left out (`Option`) and noted, not invented.
 - **Time is exact.** The clock accumulates integer nanoseconds; never sum frame times in `f32`.
+- **Data reloads while the game runs, as a development tool.** `app::DataFiles` watches `data/`;
+  a saved file reaches the simulation through `sim::replace_data` between two steps, outside the
+  command queue — so never in a multiplayer or recorded match. A refused file keeps the last good
+  data and shows its message.
 - One job per module; when a file starts doing two things, split it.
 
 ## Art pipeline
@@ -67,7 +71,8 @@ You are also the team's artist. Models, rigs, renders and the atlas are made by 
 `tools/blender/` (Blender 5.2, run headless) and generated images come from Artlist. Rules and
 commands are in `docs/art/style-guide.md`. A model goes in only through
 `tools/blender/export_glb.py` (it refuses anything that breaks the acceptance checklist) and is
-looked at with `cargo run --release --bin preview -- <file.glb>`. Look at every render you make before
+looked at with `cargo run --release --bin preview -- <file.glb>`. Grey boxes are built with
+`tools/blender/build_models.py`; `tools/blender/sheet.py` renders a set side by side. Look at every render you make before
 calling it done, and say what is wrong with it.
 
 ## Logging

@@ -115,6 +115,12 @@ impl GameData {
         if let Some(n) = r.start_nodes.iter().find(|n| !self.resources.contains_key(&n.kind)) {
             return Err(invalid(file, format!("lays out \"{}\", which is not in resources.ron", n.kind)));
         }
+        if !(r.build_speedup > 0.0 && r.build_speedup <= 1.0) {
+            return Err(invalid(file, format!("build_speedup {} must be above 0 and at most 1", r.build_speedup)));
+        }
+        if !(r.foundation_hp > 0.0 && r.foundation_hp <= 1.0) {
+            return Err(invalid(file, format!("foundation_hp {} must be above 0 and at most 1", r.foundation_hp)));
+        }
         if let Some(n) = r.start_nodes.iter().find(|n| n.distance.0 <= 0.0 || n.distance.1 < n.distance.0) {
             return Err(invalid(file, format!("\"{}\": distance must be (nearest, farthest) with 0 < nearest <= farthest", n.kind)));
         }
@@ -264,7 +270,7 @@ mod tests {
             std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
         }
         // Rules that name nothing, so the empty units.ron below is the only thing wrong.
-        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [])").unwrap();
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1)").unwrap();
         std::fs::write(dir.join("units.ron"), "[]").unwrap();
         std::fs::write(
             dir.join("buildings.ron"),

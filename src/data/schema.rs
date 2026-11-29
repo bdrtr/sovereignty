@@ -177,6 +177,11 @@ pub struct MatchRules {
     pub start_units: Vec<String>,
     /// The resource nodes laid around every base.
     pub start_nodes: Vec<StartNodes>,
+    /// How much each more worker at a foundation helps: `n` workers build `n^build_speedup` times
+    /// as fast as one. Between 0 (no help) and 1 (every worker counts in full).
+    pub build_speedup: f32,
+    /// A foundation's hit points when it is placed, as a share of the finished building's.
+    pub foundation_hp: f32,
 }
 
 /// What a technology does. The set grows in phase 2.

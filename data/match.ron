@@ -15,4 +15,10 @@
         // Eight deer farther out, on the other side.
         (kind: "deer", count: 8, distance: (16, 22), bearing: (-110, 70)),
     ],
+    // Section 4: "each more villager shortens the time with less effect (2 villagers ×1.7, 4
+    // villagers ×2.8)". n villagers build n^0.75 times as fast as one: 2 → ×1.68, 4 → ×2.83.
+    // The curve between and beyond those two points was set in phase 1 (2026-11-29).
+    build_speedup: 0.75,
+    // Phase 1 roadmap: "a half-built building starts at 10% hp".
+    foundation_hp: 0.1,
 )

@@ -4,7 +4,9 @@
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
 
-use super::gather::{self, Gatherer, Task};
+use super::construction;
+use super::gather;
+use super::worker::{self, Worker};
 use super::ids::{SimId, SimIndex};
 use super::resource::SimResource;
 use super::unit::SimUnit;
@@ -17,8 +19,13 @@ pub enum CommandKind {
     Move { units: Vec<SimId>, to: Vec2 },
     /// Stop the units where they are.
     Stop { units: Vec<SimId> },
-    /// Work a resource node: gatherers gather it, other units walk to it.
+    /// Work a resource node: workers gather it, other units walk to it.
     Gather { units: Vec<SimId>, node: SimId },
+    /// Lay a foundation of `building` (id in `data/buildings.ron`) as near world `(x, z)` `at` as
+    /// the grid allows, paying for it, and set the workers among `units` to build it.
+    Build { units: Vec<SimId>, building: String, at: Vec2 },
+    /// Set the workers among `units` to build `site`, one of the player's foundations.
+    Construct { units: Vec<SimId>, site: SimId },
 }
 
 /// Who, at which step, what.
@@ -74,7 +81,11 @@ impl CommandQueue {
 /// dropped with a warning (a client that sends one is buggy or cheating); an order for a unit that
 /// has died meanwhile is normal under latency and only noted at `debug`.
 pub(super) fn apply(world: &mut World, command: &Command) {
-    let (CommandKind::Move { units, .. } | CommandKind::Stop { units } | CommandKind::Gather { units, .. }) = &command.kind;
+    let (CommandKind::Move { units, .. }
+    | CommandKind::Stop { units }
+    | CommandKind::Gather { units, .. }
+    | CommandKind::Build { units, .. }
+    | CommandKind::Construct { units, .. }) = &command.kind;
     let mut own = Vec::with_capacity(units.len());
     let (mut gone, mut foreign) = (0usize, 0usize);
     {
@@ -102,7 +113,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     match &command.kind {
         CommandKind::Move { to, .. } => {
             for e in own {
-                drop_task(world, e);
+                worker::drop_task(world, e);
                 if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
                     agent.set_target(Vec3::new(to.x, 0.0, to.y));
                 }
@@ -110,7 +121,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         }
         CommandKind::Stop { .. } => {
             for e in own {
-                drop_task(world, e);
+                worker::drop_task(world, e);
                 if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
                     agent.clear_target();
                 }
@@ -126,20 +137,33 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 return;
             };
             for e in own {
-                if world.query::<&Gatherer>().get(e).is_some() {
+                if world.query::<&Worker>().get(e).is_some() {
                     gather::assign(world, e, *node);
                 } else if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
                     agent.set_target(node_at);
                 }
             }
         }
+        CommandKind::Build { building, at, .. } => match construction::place(world, command.player, building, *at) {
+            Ok((site, _)) => {
+                tracing::debug!(step = command.step, player = command.player.0, building = %building, site = site.0, "foundation laid");
+                set_to_build(world, &own, site);
+            }
+            // The player's screen showed a free, affordable spot; under latency it may no longer be.
+            Err(refused) => {
+                tracing::debug!(step = command.step, player = command.player.0, building = %building, ?refused, "foundation not laid");
+            }
+        },
+        CommandKind::Construct { site, .. } => set_to_build(world, &own, *site),
     }
 }
 
-/// A new order replaces a gatherer's work (it keeps what it carries).
-fn drop_task(world: &mut World, unit: Entity) {
-    if let Some(mut g) = world.query_mut::<&mut Gatherer>().get_mut(unit) {
-        g.task = Task::Idle;
+/// The workers among `units` build `site`; the others are not builders and stay as they are.
+fn set_to_build(world: &mut World, units: &[Entity], site: SimId) {
+    for &e in units {
+        if world.query::<&Worker>().get(e).is_some() {
+            construction::assign(world, e, site);
+        }
     }
 }
 

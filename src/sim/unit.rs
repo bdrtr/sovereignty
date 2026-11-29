@@ -3,7 +3,7 @@ use gizmo::physics::Velocity;
 use gizmo::prelude::*;
 
 use super::ids::{SimId, SimIndex};
-use super::gather::Gatherer;
+use super::worker::Worker;
 use super::PlayerId;
 use crate::data::UnitDef;
 
@@ -24,9 +24,9 @@ gizmo::core::impl_component!(PrevPosition);
 
 /// Arrival radius of a walk order, metres.
 const ARRIVAL_RADIUS: f32 = 0.6;
-/// How far short of where it was sent a unit may stop, metres: the pathfinder calls an agent that
-/// has slowed (a neighbour in the way, or just setting off) arrived within 2.5 arrival radii of its
-/// last waypoint (`gizmo_ai` `path_force`).
+/// How far short of where it was sent a unit may stop, metres: the pathfinder calls an agent that a
+/// crowd holds back (nearly stopped, no progress for half a second) arrived within 2.5 arrival
+/// radii of its last waypoint (`gizmo_ai::NavAgent::arrival_radius`).
 pub(super) const ARRIVAL_SLACK: f32 = ARRIVAL_RADIUS * 2.5;
 /// How hard an agent turns toward its route; high, so units do not drift past corners.
 const STEERING: f32 = 12.0;
@@ -47,7 +47,7 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
         PrevPosition(at),
     ));
     if let Some(carry) = def.carry {
-        world.add_component(entity, Gatherer::new(carry));
+        world.add_component(entity, Worker::new(carry));
     }
     world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
 }

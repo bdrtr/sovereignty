@@ -1,0 +1,184 @@
+//! Construction (design document, section 4). A building goes down as a foundation, paid for when it
+//! is placed, and the workers at it raise it. One worker needs the building's `build_time`; each
+//! more shortens it, with less and less effect: n workers build `n^build_speedup` times as fast
+//! (match rules — the document's 2 workers ×1.7, 4 workers ×2.8). A foundation starts at
+//! `foundation_hp` of its hit points and gains the rest as it rises. Until it is finished a building
+//! takes no drop-off and gives no population.
+
+use gizmo::prelude::*;
+
+use super::building::{self, Blocked, SimBuilding, STAND_OFF};
+use super::clock::HZ;
+use super::economy::{Stock, Stocks, MICRO};
+use super::health::Health;
+use super::ids::{SimId, SimIndex};
+use super::worker::{position, set_task, standing, stop, walk, Task, Worker, AT_SPOT};
+use super::PlayerId;
+use crate::data::GameData;
+
+/// A building still going up. Work is counted in micro worker-steps: one worker at the site adds
+/// [`MICRO`] a step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Construction {
+    pub work_done: u64,
+    pub work_total: u64,
+}
+gizmo::core::impl_component!(Construction);
+
+impl Construction {
+    /// How far along it is, 0 to 1.
+    pub fn progress(&self) -> f32 {
+        (self.work_done as f64 / self.work_total.max(1) as f64) as f32
+    }
+}
+
+/// Why a building was not placed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// No building of that id in the data.
+    Unknown,
+    /// Its data gives it no footprint.
+    NoFootprint,
+    /// A building, a tree or the map's edge is in the way.
+    Taken,
+    /// The player's stock does not cover its cost.
+    CannotAfford,
+}
+
+/// Lays a foundation of `kind` for `player` as near `at` as the grid allows and takes its cost
+/// from the player's stock.
+pub(super) fn place(world: &mut World, player: PlayerId, kind: &str, at: Vec2) -> Result<(SimId, Entity), Refused> {
+    let (def, foundation_hp) = {
+        let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
+        (data.buildings.get(kind).cloned().ok_or(Refused::Unknown)?, data.rules.foundation_hp)
+    };
+    let cost = Stock::from_cost(def.cost);
+    let affords = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).map(|s| s.covers(&cost))).unwrap_or(false);
+    if !affords {
+        return Err(Refused::CannotAfford);
+    }
+    let (id, entity) = building::spawn(world, &def, player, Vec3::new(at.x, 0.0, at.y)).map_err(|b| match b {
+        Blocked::NoFootprint => Refused::NoFootprint,
+        Blocked::Taken => Refused::Taken,
+    })?;
+    if let Some(mut stocks) = world.get_resource_mut::<Stocks>() {
+        if let Some(stock) = stocks.0.get_mut(&player) {
+            stock.pay(&cost);
+        }
+    }
+    let work_total = ((def.build_time * HZ as f32).round() as u64).max(1) * MICRO;
+    world.add_component(entity, Construction { work_done: 0, work_total });
+    if let Some(mut health) = world.query_mut::<&mut Health>().get_mut(entity) {
+        health.hp = health.max * foundation_hp;
+    }
+    Ok((id, entity))
+}
+
+/// Sends a worker to build `site`. Nothing happens if the site is not one of the worker owner's
+/// foundations (finished, gone, or someone else's).
+pub(super) fn assign(world: &mut World, unit: Entity, site: SimId) {
+    let owner = world.query::<&super::unit::SimUnit>().get(unit).map(|u| u.owner);
+    let Some((centre, b)) = site_of(world, site).filter(|(_, b)| Some(b.owner) == owner) else { return };
+    set_task(world, unit, Task::Build(site));
+    let from = position(world, unit);
+    walk(world, unit, b.stand_spot(centre, from));
+}
+
+/// A worker's step on its way to (or at) `site`: it walks up to the foundation and stays; when the
+/// site is finished or gone it has nothing more to do here.
+pub(super) fn approach(world: &mut World, unit: Entity, site: SimId) {
+    let Some((centre, b)) = site_of(world, site) else { return set_task(world, unit, Task::Idle) };
+    let at = position(world, unit);
+    if b.distance_to(centre, at) <= STAND_OFF + AT_SPOT {
+        if !standing(world, unit) {
+            stop(world, unit);
+        }
+    } else if standing(world, unit) {
+        walk(world, unit, b.stand_spot(centre, at));
+    }
+}
+
+/// One step of every foundation's work, in id order: as much as the workers at it do together.
+pub(super) fn step(world: &mut World) {
+    let exponent = match world.get_resource::<GameData>() {
+        Some(data) => data.rules.build_speedup,
+        None => return,
+    };
+    let sites: Vec<(SimId, Entity)> = {
+        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let sites = world.query::<&Construction>();
+        index.iter().filter(|(_, e)| sites.get(*e).is_some()).collect()
+    };
+    if sites.is_empty() {
+        return;
+    }
+    // Who is at which site this step.
+    let mut at_site: std::collections::BTreeMap<SimId, u32> = std::collections::BTreeMap::new();
+    {
+        let workers = world.query::<(&Worker, &Transform)>();
+        let buildings = world.query::<(&SimBuilding, &Transform)>();
+        let index = world.get_resource::<SimIndex>().expect("checked above");
+        for (w, t) in workers.iter() {
+            let Task::Build(site) = w.task else { continue };
+            let Some((b, bt)) = index.entity(site).and_then(|e| buildings.get(e)) else { continue };
+            if b.distance_to(bt.position, t.position) <= STAND_OFF + AT_SPOT {
+                *at_site.entry(site).or_default() += 1;
+            }
+        }
+    }
+    for (id, entity) in sites {
+        let Some(&builders) = at_site.get(&id) else { continue };
+        let Some(before) = world.query::<&Construction>().get(entity).copied() else { continue };
+        let done = (before.work_done + speedup(builders, exponent)).min(before.work_total);
+        let gained = (done - before.work_done) as f32 / before.work_total as f32;
+        if let Some(mut c) = world.query_mut::<&mut Construction>().get_mut(entity) {
+            c.work_done = done;
+        }
+        let rules_hp = world.get_resource::<GameData>().map_or(0.0, |d| d.rules.foundation_hp);
+        if let Some(mut health) = world.query_mut::<&mut Health>().get_mut(entity) {
+            health.hp = (health.hp + health.max * (1.0 - rules_hp) * gained).min(health.max);
+        }
+        if done == before.work_total {
+            finish(world, id, entity);
+        }
+    }
+}
+
+/// The work a step of `builders` workers together does, micro worker-steps.
+pub fn speedup(builders: u32, exponent: f32) -> u64 {
+    (f64::from(builders).powf(f64::from(exponent)) * MICRO as f64).round() as u64
+}
+
+fn finish(world: &mut World, id: SimId, entity: Entity) {
+    world.remove_component::<Construction>(entity);
+    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    let (kind, owner) = world.query::<&SimBuilding>().get(entity).map_or((String::new(), 0), |b| (b.kind.clone(), b.owner.0));
+    tracing::debug!(step, building = %kind, owner, id = id.0, "building finished");
+    // Its builders have nothing more to do here.
+    let builders: Vec<Entity> =
+        world.query::<(Entity, &Worker)>().iter().filter(|(_, w)| w.task == Task::Build(id)).map(|(e, _)| e).collect();
+    for unit in builders {
+        set_task(world, unit, Task::Idle);
+    }
+}
+
+/// A foundation's centre and building, if `site` is one still going up.
+fn site_of(world: &World, site: SimId) -> Option<(Vec3, SimBuilding)> {
+    let entity = world.get_resource::<SimIndex>()?.entity(site)?;
+    world.query::<&Construction>().get(entity)?;
+    world.query::<(&SimBuilding, &Transform)>().get(entity).map(|(b, t)| (t.position, b.clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn more_builders_build_faster_by_the_design_documents_curve() {
+        // build_speedup 0.75: 2 workers ×1.68, 4 workers ×2.83 — the document's ×1.7 and ×2.8.
+        let one = speedup(1, 0.75) as f64;
+        assert_eq!(one, MICRO as f64);
+        assert!((speedup(2, 0.75) as f64 / one - 1.7).abs() < 0.03);
+        assert!((speedup(4, 0.75) as f64 / one - 2.8).abs() < 0.04);
+    }
+}

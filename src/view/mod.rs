@@ -4,7 +4,8 @@
 //! own: a root on the ground, which the player selects (`gizmo::rts`), with the body as its child
 //! (a placeholder box until models arrive). Each frame the root stands between the unit's previous
 //! and current step positions by the clock's blend, so movement is smooth at any frame rate while
-//! the simulation runs at 20 Hz.
+//! the simulation runs at 20 Hz. A building going up rises out of the ground as its work is done,
+//! and carries a health bar.
 
 pub mod camera;
 pub mod hud;
@@ -15,10 +16,10 @@ use std::collections::BTreeMap;
 
 use gizmo::core::hierarchy::HierarchyExt;
 use gizmo::prelude::*;
-use gizmo::rts::{RingColour, Selectable};
+use gizmo::rts::{HealthBar, RingColour, Selectable};
 
 use crate::data::{Colour, GameData};
-use crate::sim::{PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimResource, SimUnit};
+use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimResource, SimUnit};
 
 pub use scene::spawn_scene;
 
@@ -65,13 +66,17 @@ enum Shown {
     Resource(SimResource),
 }
 
+/// How tall a foundation stands before any work is done, as a share of the finished building.
+const FOUNDATION_HEIGHT: f32 = 0.12;
+
 /// Selection kinds: a unit's is its place in units.ron, a building's and a node's are offset so a
 /// double click never mixes them.
 const BUILDING_KINDS: u32 = 1000;
 const RESOURCE_KINDS: u32 = 2000;
 
 /// Brings the views up to date with the simulation: a view for every new object, none for one that
-/// is gone, and every unit's view at its blended position (buildings and nodes do not move).
+/// is gone, every unit's view at its blended position (buildings and nodes do not move), and every
+/// building's height and health bar as its construction and hit points stand.
 pub fn sync(world: &mut World) {
     if world.get_resource::<ViewIndex>().is_none() {
         world.insert_resource(ViewIndex::default());
@@ -103,15 +108,20 @@ pub fn sync(world: &mut World) {
     for (sim, id, what, at) in shown {
         let existing = world.get_resource::<ViewIndex>().expect("inserted above").views.get(&id).copied();
         match existing {
-            Some(view) => {
-                if matches!(what, Shown::Unit(_)) {
+            Some(view) => match what {
+                Shown::Unit(_) => {
                     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
                         t.position = at;
                     }
                 }
-            }
+                Shown::Building(_) => show_building_state(world, sim, view),
+                Shown::Resource(_) => {}
+            },
             None => {
                 let view = spawn_view(world, sim, id, &what, at);
+                if matches!(what, Shown::Building(_)) {
+                    show_building_state(world, sim, view);
+                }
                 world.get_resource_mut::<ViewIndex>().expect("inserted above").views.insert(id, view);
             }
         }
@@ -168,6 +178,35 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         world.add_child(root, body);
     }
     root
+}
+
+/// The view of `id` and where it stands, if it has one.
+pub fn view_of(world: &World, id: SimId) -> Option<(Entity, Vec3)> {
+    let view = *world.get_resource::<ViewIndex>()?.views.get(&id)?;
+    let at = world.query::<&Transform>().get(view)?.position;
+    Some((view, at))
+}
+
+/// A building view's height (it rises with the work done) and health bar (while it is going up or
+/// damaged).
+fn show_building_state(world: &mut World, sim: Entity, view: Entity) {
+    let progress = world.query::<&Construction>().get(sim).map(|c| c.progress());
+    let health = world.query::<&Health>().get(sim).copied();
+    if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
+        t.scale.y = progress.map_or(1.0, |p| FOUNDATION_HEIGHT + (1.0 - FOUNDATION_HEIGHT) * p);
+    }
+    let bar = health.filter(|h| progress.is_some() || h.hp < h.max).map(|h| HealthBar { fraction: h.fraction() });
+    let has = world.query::<&HealthBar>().get(view).is_some();
+    match (bar, has) {
+        (Some(bar), true) => {
+            if let Some(mut b) = world.query_mut::<&mut HealthBar>().get_mut(view) {
+                *b = bar;
+            }
+        }
+        (Some(bar), false) => world.add_component(view, bar),
+        (None, true) => world.remove_component::<HealthBar>(view),
+        (None, false) => {}
+    }
 }
 
 /// The place of `key` among a data file's ids: a stable number for a kind.

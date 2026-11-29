@@ -83,6 +83,11 @@ pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> 
     view::spawn_scene(world, &scenario.map, &palette, &camera);
     world.insert_resource(camera);
     gizmo::rts::rts_setup(world);
+    // Bars over the selection and over anything not at full health: a foundation going up, later a
+    // wounded unit or a burning building.
+    if let Some(mut style) = world.get_resource_mut::<gizmo::rts::RtsStyle>() {
+        style.bars = gizmo::rts::BarMode::SelectedAndDamaged;
+    }
     view::sync(world);
     tracing::info!(
         players = scenario.players.len(),
@@ -111,6 +116,8 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     let error = world.get_resource::<DataFiles>().and_then(|f| f.error().map(str::to_owned));
     view::hud::show_data_error(world, error.as_deref());
 
+    control::next_idle(world);
+    control::start_placing(world);
     let orders = gizmo::rts::rts_frame(world, dt);
     control::apply(world, &orders);
     sim::advance(world, dt);
@@ -120,7 +127,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     if let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) {
         let stock = world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
         let pop = sim::population(world, player);
-        let idle = sim::gather::idle_count(world, player);
+        let idle = sim::worker::idle_count(world, player);
         view::hud::show_stock(world, stock, pop, idle);
     }
 }

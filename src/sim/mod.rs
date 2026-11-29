@@ -7,20 +7,24 @@
 //!
 //! One step, in the document's order (later phases fill the gaps):
 //! 1. apply the commands due ([`CommandQueue`]);
-//! 2. economy: gathering ([`gather`]); construction and production *(phase 1, next)*;
+//! 2. economy: the workers' tasks — gathering and building ([`worker`]); the foundations' progress
+//!    ([`construction`]); production *(phase 1, next)*;
 //! 3. movement: pathfinding writes velocities, the step moves the units;
 //! 4. combat, sight, regions and victory *(phases 1–4)*.
 
 mod building;
 mod clock;
 mod command;
+pub mod construction;
 pub mod economy;
 pub mod gather;
+mod health;
 mod ids;
 pub mod map;
 mod resource;
 mod scenario;
 mod unit;
+pub mod worker;
 
 use std::hash::{Hash, Hasher};
 
@@ -31,7 +35,9 @@ pub use building::SimBuilding;
 pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
 pub use command::{Command, CommandKind, CommandQueue};
 pub use economy::{population, Population, Stock, Stocks};
-pub use gather::{Gatherer, Task};
+pub use construction::{Construction, Refused};
+pub use health::Health;
+pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
 pub use scenario::{PlayerStart, Scenario, SetupError, START_SPACING};
@@ -63,7 +69,9 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
         let centre = Vec3::new(start.base.x, 0.0, start.base.y);
         for kind in &rules.start_buildings {
             let def = data.buildings.get(kind).expect("checked by GameData::load");
-            building::spawn_finished(world, def, start.player, centre);
+            if let Err(blocked) = building::spawn(world, def, start.player, centre) {
+                tracing::warn!(building = %kind, player = start.player.0, ?blocked, "a start building could not stand; left out");
+            }
         }
         // Nodes keep clear of the base's buildings and the ring of cells around them.
         let mut reserved = {
@@ -134,7 +142,8 @@ pub fn step(world: &mut World) {
         command::apply(world, command);
     }
 
-    gather::step(world);
+    worker::step(world);
+    construction::step(world);
     movement(world);
 
     if let Some(mut clock) = world.get_resource_mut::<SimClock>() {
@@ -155,8 +164,8 @@ fn movement(world: &mut World) {
 }
 
 /// A hash of the simulation's state, for comparing two runs bit for bit: the step, every player's
-/// stock, and every object — units (owner, kind, position, what a gatherer carries and does),
-/// resource nodes (what is left), buildings (owner, kind). FNV-1a, so the value is the same in
+/// stock, and every object — units (owner, kind, position, what a worker carries and does),
+/// resource nodes (what is left), buildings (owner, kind, hit points, construction). FNV-1a, so the value is the same in
 /// every build and can be written into a replay.
 pub fn state_hash(world: &World) -> u64 {
     let mut h = Fnv1a::default();
@@ -169,7 +178,9 @@ pub fn state_hash(world: &World) -> u64 {
     }
     let Some(index) = world.get_resource::<SimIndex>() else { return h.finish() };
     let units = world.query::<(&SimUnit, &Transform)>();
-    let gatherers = world.query::<&Gatherer>();
+    let workers = world.query::<&Worker>();
+    let health = world.query::<&Health>();
+    let sites = world.query::<&Construction>();
     let nodes = world.query::<&SimResource>();
     let buildings = world.query::<&SimBuilding>();
     for (id, entity) in index.iter() {
@@ -180,7 +191,7 @@ pub fn state_hash(world: &World) -> u64 {
             for c in t.position.to_array() {
                 c.to_bits().hash(&mut h);
             }
-            if let Some(g) = gatherers.get(entity) {
+            if let Some(g) = workers.get(entity) {
                 g.carrying.map(|(r, m)| (r as u8, m)).hash(&mut h);
                 format!("{:?}", g.task).hash(&mut h);
             }
@@ -191,6 +202,8 @@ pub fn state_hash(world: &World) -> u64 {
         if let Some(b) = buildings.get(entity) {
             b.owner.hash(&mut h);
             b.kind.hash(&mut h);
+            health.get(entity).map(|hp| hp.hp.to_bits()).hash(&mut h);
+            sites.get(entity).copied().hash(&mut h);
         }
     }
     h.finish()

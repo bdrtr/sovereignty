@@ -13,11 +13,15 @@
 //! 5. **Economy.** In a copy of `data/` where a berry bush holds 8 food, two villagers gather
 //!    berries and two wood: both stocks grow, emptied bushes vanish, and the berry gatherers move
 //!    on to the next bush by themselves instead of going idle.
+//! 6. **Construction.** The mouse selects the company, H starts a house and a click puts it down on
+//!    open ground: its wood is paid, the foundation stands at the match rules' share of its hit
+//!    points, the four villagers walk over and raise it, and once it stands it gives its room. Then
+//!    `.` picks the idle villagers one by one.
 
 use std::path::{Path, PathBuf};
 
 use gizmo::ai::NavAgent;
-use gizmo::core::input::mouse;
+use gizmo::core::input::{code_from_name, mouse};
 use gizmo::prelude::*;
 use gizmo::rts::Selection;
 use gizmo::simple::HeadlessFrames;
@@ -42,14 +46,16 @@ pub fn run() -> bool {
     let hand = player_control(&dir);
     let balance = balance_reload(&dir);
     let economy = economy(&dir);
-    let passed = empty && deterministic && hand && balance && economy;
+    let construction = construction(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
         verdict(balance),
         verdict(economy),
+        verdict(construction),
         verdict(passed)
     );
     passed
@@ -122,7 +128,8 @@ fn empty_match(dir: &Path) -> bool {
 }
 
 /// The orders both determinism runs play: player 0's first three units walk to the map's centre at
-/// step 20, player 1's whole line-up elsewhere at step 40, and player 0 stops one of its walkers at step 200.
+/// step 20 and its fourth gathers wood, player 1's whole line-up walks elsewhere at step 40, player 0
+/// stops one of its walkers at step 200, and player 1's villagers build a house there at step 300.
 fn scripted_orders(world: &World) -> Vec<Command> {
     let index = world.get_resource::<SimIndex>().expect("match started");
     let units = world.query::<&sim::SimUnit>();
@@ -137,6 +144,7 @@ fn scripted_orders(world: &World) -> Vec<Command> {
         Command { player: PlayerId(0), step: 25, kind: CommandKind::Gather { units: vec![p0[3]], node: tree } },
         Command { player: PlayerId(1), step: 40, kind: CommandKind::Move { units: p1.clone(), to: Vec2::new(20.0, -20.0) } },
         Command { player: PlayerId(0), step: 200, kind: CommandKind::Stop { units: vec![p0[2]] } },
+        Command { player: PlayerId(1), step: 300, kind: CommandKind::Build { units: p1.clone(), building: "house".into(), at: Vec2::new(26.0, -20.0) } },
     ]
 }
 
@@ -171,7 +179,7 @@ fn determinism(dir: &Path) -> bool {
         tracing::error!(first = a.hash, second = b.hash, "two runs of the same orders diverged");
         ok = false;
     }
-    if a.applied.len() != 4 {
+    if a.applied.len() != 5 {
         tracing::error!(applied = a.applied.len(), "not every scripted order was applied");
         ok = false;
     }
@@ -198,14 +206,13 @@ fn own_views(world: &World) -> Vec<(Entity, Vec3)> {
         .collect()
 }
 
-fn player_control(dir: &Path) -> bool {
-    let Some(mut run) = headless_match(dir) else { return false };
-    run.frame(FRAME_DT, app::frame);
+/// Drags a box with the mouse over every unit of the viewer's: `None` if some are not in view.
+fn select_company(run: &mut HeadlessFrames) -> Option<Vec<(Entity, Vec3)>> {
     let own = own_views(&run.world);
     let screen: Vec<Vec2> = own.iter().filter_map(|&(_, at)| gizmo::pointer::world_to_screen(&run.world, at)).collect();
     if screen.len() != own.len() || own.is_empty() {
         tracing::error!(visible = screen.len(), own = own.len(), "the player's company is not all in view at the start");
-        return false;
+        return None;
     }
     let lo = screen.iter().fold(Vec2::splat(f32::INFINITY), |a, &p| a.min(p)) - Vec2::splat(30.0);
     let hi = screen.iter().fold(Vec2::splat(f32::NEG_INFINITY), |a, &p| a.max(p)) + Vec2::splat(30.0);
@@ -216,6 +223,13 @@ fn player_control(dir: &Path) -> bool {
     run.frame(FRAME_DT, app::frame);
     run.input.on_mouse_button_released(mouse::LEFT);
     run.frame(FRAME_DT, app::frame);
+    Some(own)
+}
+
+fn player_control(dir: &Path) -> bool {
+    let Some(mut run) = headless_match(dir) else { return false };
+    run.frame(FRAME_DT, app::frame);
+    let Some(own) = select_company(&mut run) else { return false };
 
     let mut ok = true;
     let selected: Vec<Entity> = run.world.get_resource::<Selection>().map(|s| s.entities().to_vec()).unwrap_or_default();
@@ -401,7 +415,7 @@ fn economy(dir: &Path) -> bool {
         }
         let stock = run.world.get_resource::<sim::Stocks>()?.0.get(&PlayerId(0)).copied()?;
         let bushes_after = count_nodes(&run.world, "berry_bush");
-        let idle = sim::gather::idle_count(&run.world, PlayerId(0));
+        let idle = sim::worker::idle_count(&run.world, PlayerId(0));
         Some((start_stock, stock, bushes_before, bushes_after, idle))
     })();
     let _ = std::fs::remove_dir_all(&copy);
@@ -429,5 +443,121 @@ fn economy(dir: &Path) -> bool {
         ok = false;
     }
     tracing::info!(food, wood, bushes_emptied = bushes_before - bushes_after, idle, "economy");
+    ok
+}
+
+/// Player 0's house and its state: hit points, and whether it is still going up.
+fn house_of(world: &World) -> Option<(f32, bool)> {
+    world
+        .query::<(&sim::SimBuilding, &sim::Health, Option<&sim::Construction>)>()
+        .iter()
+        .find(|(b, _, _)| b.owner == PlayerId(0) && b.kind == "house")
+        .map(|(_, h, site)| (h.hp, site.is_some()))
+}
+
+fn construction(dir: &Path) -> bool {
+    let Some(mut run) = headless_match(dir) else { return false };
+    run.frame(FRAME_DT, app::frame);
+    let (house_cost, house_hp, house_pop, foundation_hp) = {
+        let Some(data) = run.world.get_resource::<crate::data::GameData>() else { return false };
+        let Some(house) = data.buildings.get("house") else {
+            tracing::error!("no house in buildings.ron");
+            return false;
+        };
+        (house.cost.wood, house.hp, house.pop, data.rules.foundation_hp)
+    };
+    let wood = |world: &World| world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&PlayerId(0)).map(|s| s.whole(crate::data::Resource::Wood))).unwrap_or(0);
+    let cap = |world: &World| sim::population(world, PlayerId(0)).cap;
+    let (wood_before, cap_before) = (wood(&run.world), cap(&run.world));
+
+    let Some(own) = select_company(&mut run) else { return false };
+    // Open ground 16 m from the base toward the map's centre, past where the company lines up.
+    let centre = own.iter().map(|(_, p)| *p).sum::<Vec3>() / own.len() as f32;
+    let base = Vec2::new(centre.x, centre.z);
+    let ahead = Scenario::facing(base);
+    let spot = Vec3::new(centre.x + ahead.x * 8.0, 0.0, centre.z + ahead.y * 8.0);
+    let Some(aim) = gizmo::pointer::world_to_screen(&run.world, spot) else {
+        tracing::error!("the building spot is not in view");
+        return false;
+    };
+    let h = code_from_name("h").expect("h is a key");
+    run.input.on_key_pressed(h);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_key_released(h);
+    run.input.set_mouse_position(aim.x, aim.y);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_pressed(mouse::LEFT);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_released(mouse::LEFT);
+    // The order goes in at the next step; a step is three frames.
+    for _ in 0..6 {
+        run.frame(FRAME_DT, app::frame);
+    }
+
+    let mut ok = true;
+    let builds = run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Build { .. })).count());
+    let laid = house_of(&run.world);
+    if builds != 1 || laid.is_none() {
+        tracing::error!(builds, laid = laid.is_some(), "H and a click did not lay exactly one house");
+        return false;
+    }
+    let paid = wood_before.saturating_sub(wood(&run.world));
+    if paid != u64::from(house_cost) {
+        tracing::error!(paid, cost = house_cost, "the house's wood was not paid");
+        ok = false;
+    }
+    let start_hp = laid.map_or(0.0, |(hp, _)| hp);
+    if (start_hp - house_hp * foundation_hp).abs() > house_hp * 0.02 {
+        tracing::error!(start_hp, expected = house_hp * foundation_hp, "the foundation did not start at the rules' share of its hit points");
+        ok = false;
+    }
+    let mut finished_at = None;
+    for frame in 0..(40.0 / FRAME_DT) as u32 {
+        run.frame(FRAME_DT, app::frame);
+        if house_of(&run.world).is_some_and(|(_, going_up)| !going_up) {
+            finished_at = Some(frame as f32 * FRAME_DT);
+            break;
+        }
+    }
+    let Some(seconds) = finished_at else {
+        tracing::error!(state = ?house_of(&run.world), "the house was not finished within 40 s");
+        return false;
+    };
+    let end_hp = house_of(&run.world).map_or(0.0, |(hp, _)| hp);
+    if (end_hp - house_hp).abs() > 0.5 {
+        tracing::error!(end_hp, house_hp, "the finished house is not at full hit points");
+        ok = false;
+    }
+    if cap(&run.world) != (cap_before + house_pop).min(run.world.get_resource::<crate::data::GameData>().map_or(0, |d| d.rules.pop_cap)) {
+        tracing::error!(before = cap_before, after = cap(&run.world), "the finished house did not give its room");
+        ok = false;
+    }
+    // The builders stand idle now: `.` selects one, and again the next.
+    let period = code_from_name("period").expect("period is a key");
+    let mut picked = Vec::new();
+    for _ in 0..2 {
+        run.input.on_key_pressed(period);
+        run.frame(FRAME_DT, app::frame);
+        run.input.on_key_released(period);
+        run.frame(FRAME_DT, app::frame);
+        let selected = run.world.get_resource::<Selection>().map(|s| s.entities().to_vec()).unwrap_or_default();
+        let idle_view = {
+            let views = run.world.query::<&SimView>();
+            selected.first().and_then(|&e| views.get(e).map(|v| v.id))
+        };
+        let idle = sim::worker::idle(&run.world, PlayerId(0));
+        match (selected.len(), idle_view) {
+            (1, Some(id)) if idle.contains(&id) => picked.push(id),
+            _ => {
+                tracing::error!(selected = selected.len(), idle = idle.len(), "`.` did not select one idle villager");
+                ok = false;
+            }
+        }
+    }
+    if picked.len() == 2 && picked[0] == picked[1] {
+        tracing::error!(?picked, "`.` pressed twice picked the same villager");
+        ok = false;
+    }
+    tracing::info!(seconds, paid, start_hp, end_hp, cap = cap(&run.world), picked = picked.len(), "construction");
     ok
 }

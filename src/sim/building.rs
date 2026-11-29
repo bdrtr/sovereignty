@@ -1,14 +1,19 @@
-//! Buildings in the simulation. Phase 1 starts with finished ones; construction comes next.
+//! Buildings in the simulation: where they stand and what ground they take. A building still going
+//! up carries [`super::construction::Construction`] as well.
 
 use gizmo::ai::NavGrid;
 use gizmo::prelude::*;
 
 use gizmo::rts::{CellRect, PlacementGrid};
 
+use super::health::Health;
 use super::ids::{SimId, SimIndex};
 use super::PlayerId;
 use crate::data::{BuildingDef, Resource};
 use crate::grid::CELL_SIZE;
+
+/// How far outside a building's footprint a worker is sent to stand — to unload, to build — metres.
+pub(super) const STAND_OFF: f32 = 0.6;
 
 /// A building in the simulation, standing on its footprint's centre.
 #[derive(Clone, Debug)]
@@ -31,20 +36,48 @@ impl SimBuilding {
         let d = (Vec2::new(point.x - centre.x, point.z - centre.z).abs() - half).max(Vec2::ZERO);
         d.length()
     }
+
+    /// Where a worker coming from `from` stands at the building: the nearest point of the
+    /// footprint, stepped [`STAND_OFF`] out of it.
+    pub fn stand_spot(&self, centre: Vec3, from: Vec3) -> Vec3 {
+        let half = self.footprint * 0.5 + Vec2::splat(STAND_OFF);
+        let local = Vec2::new(from.x - centre.x, from.z - centre.z).clamp(-half, half);
+        // From inside the footprint, out through the nearest side.
+        let local = if local.abs().cmplt(half).all() {
+            let to_x = half.x - local.x.abs();
+            let to_z = half.y - local.y.abs();
+            if to_x <= to_z {
+                Vec2::new(half.x.copysign(local.x), local.y)
+            } else {
+                Vec2::new(local.x, half.y.copysign(local.y))
+            }
+        } else {
+            local
+        };
+        Vec3::new(centre.x + local.x, 0.0, centre.z + local.y)
+    }
 }
 
-/// Puts a finished building of `def` on the ground as near `at` as the grid allows — a footprint
-/// covers whole cells, so it snaps (`gizmo_rts::PlacementGrid::footprint_at`) — marks its cells
-/// taken and blocks them for pathfinding. `None` when it has no footprint or its cells are not free.
-pub(super) fn spawn_finished(world: &mut World, def: &BuildingDef, owner: PlayerId, at: Vec3) -> Option<SimId> {
-    let (w, d) = def.footprint?;
+/// Why a building cannot stand where it was asked to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blocked {
+    /// Its data has no footprint.
+    NoFootprint,
+    /// A building, a tree or the map's edge is in the way.
+    Taken,
+}
+
+/// Puts a building of `def` on the ground as near `at` as the grid allows — a footprint covers
+/// whole cells, so it snaps (`gizmo_rts::PlacementGrid::footprint_at`) — at full health, marks its
+/// cells taken and blocks them for pathfinding.
+pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: Vec3) -> Result<(SimId, Entity), Blocked> {
+    let (w, d) = def.footprint.ok_or(Blocked::NoFootprint)?;
     let size = ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32);
     let (cells, centre) = {
-        let grid = world.get_resource::<PlacementGrid>()?;
+        let grid = world.get_resource::<PlacementGrid>().expect("sim::setup inserts the PlacementGrid");
         let cells = grid.footprint_at(at, size);
         if !grid.is_free(cells) {
-            tracing::warn!(building = %def.id, owner = owner.0, "its cells are taken; not built");
-            return None;
+            return Err(Blocked::Taken);
         }
         (cells, grid.centre_of(cells))
     };
@@ -53,9 +86,10 @@ pub(super) fn spawn_finished(world: &mut World, def: &BuildingDef, owner: Player
         Transform::new(centre),
         GlobalTransform::default(),
         SimBuilding { id, owner, kind: def.id.clone(), footprint: Vec2::new(w, d), accepts: def.accepts.clone() },
+        Health::full(def.hp),
     ));
     occupy(world, cells, true);
-    Some(world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity))
+    Ok((world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity), entity))
 }
 
 /// Marks `cells` taken (or free) on the placement grid and blocks (or frees) them for pathfinding —
@@ -81,10 +115,24 @@ pub(super) fn occupy(world: &mut World, cells: CellRect, taken: bool) {
 mod tests {
     use super::*;
 
+    fn house() -> SimBuilding {
+        SimBuilding { id: SimId(0), owner: PlayerId(0), kind: "house".into(), footprint: Vec2::new(4.0, 4.0), accepts: vec![] }
+    }
+
     #[test]
     fn distance_is_to_the_footprints_edge() {
-        let b = SimBuilding { id: SimId(0), owner: PlayerId(0), kind: "house".into(), footprint: Vec2::new(4.0, 4.0), accepts: vec![] };
+        let b = house();
         assert_eq!(b.distance_to(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)), 0.0);
         assert!((b.distance_to(Vec3::ZERO, Vec3::new(5.0, 0.0, 0.0)) - 3.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_worker_stands_just_outside_the_nearest_side() {
+        let b = house();
+        // From outside: the nearest edge point, stepped out.
+        assert_eq!(b.stand_spot(Vec3::ZERO, Vec3::new(9.0, 0.0, 1.0)), Vec3::new(2.0 + STAND_OFF, 0.0, 1.0));
+        // From inside (a worker the foundation went down on): out through the nearest side.
+        assert_eq!(b.stand_spot(Vec3::ZERO, Vec3::new(0.5, 0.0, -1.5)), Vec3::new(0.5, 0.0, -2.0 - STAND_OFF));
+        assert!((b.distance_to(Vec3::ZERO, b.stand_spot(Vec3::ZERO, Vec3::new(0.5, 0.0, -1.5))) - STAND_OFF).abs() < 1e-6);
     }
 }

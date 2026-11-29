@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use gizmo::prelude::*;
 
 use super::building::SimBuilding;
+use super::construction::Construction;
 use super::unit::SimUnit;
 use super::{PlayerId, HZ};
 use crate::data::{Cost, GameData, Resource};
@@ -38,6 +39,19 @@ impl Stock {
 
     pub fn add(&mut self, resource: Resource, micro: u64) {
         *self.slot(resource) += micro;
+    }
+
+    /// Whether this stock holds at least `price` of every resource.
+    pub fn covers(&self, price: &Stock) -> bool {
+        self.food >= price.food && self.wood >= price.wood && self.gold >= price.gold
+    }
+
+    /// Takes `price` out; what the stock does not hold is not taken (check [`covers`](Self::covers)
+    /// first).
+    pub fn pay(&mut self, price: &Stock) {
+        self.food = self.food.saturating_sub(price.food);
+        self.wood = self.wood.saturating_sub(price.wood);
+        self.gold = self.gold.saturating_sub(price.gold);
     }
 
     /// Whole units of `resource`, rounded down: what the player is shown.
@@ -79,10 +93,12 @@ pub fn population(world: &World, player: PlayerId) -> Population {
         .filter(|u| u.owner == player)
         .filter_map(|u| data.unit(&u.kind).map(|d| d.pop))
         .sum();
+    // A building gives its room once it stands.
     let provided: u32 = world
-        .query::<&SimBuilding>()
+        .query::<(&SimBuilding, Option<&Construction>)>()
         .iter()
-        .filter(|b| b.owner == player)
+        .filter(|(b, site)| b.owner == player && site.is_none())
+        .map(|(b, _)| b)
         .filter_map(|b| data.buildings.get(&b.kind).map(|d| d.pop))
         .sum();
     Population { used, cap: provided.min(data.rules.pop_cap) }

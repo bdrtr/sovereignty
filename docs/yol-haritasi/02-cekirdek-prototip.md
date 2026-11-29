@@ -33,8 +33,8 @@
 - [x] `[OYUN]` `Gatherer`: köylü 10 birim taşır, en yakın bırakma binasına götürür — `sim::gather`; taşıma `units.ron` `carry`, bırakma `buildings.ron` `accepts`
 - [x] `[OYUN]` Odun ve Yiyecek (av + çalı) toplama; dokümandaki hızlarla — hızlar mikro-birimde tam sayı (0,45/sn = adım başına 22 500); av şimdilik avlanmadan, düğüm gibi toplanıyor (avlama savaşla gelir)
 - [x] `[OYUN]` Otomatik köylü: işi biten 8 m içindeki aynı türe geçer — yoksa bırakma binasına en yakın aynı türe; `--test`'in beşinci sınaması (ekonomi)
-- [ ] `[OYUN]` Boşta köylü sayacı ve `.` tuşu
-- [ ] `[OYUN]` İnşaat: `Construction`, birden fazla köylü hızlandırır (×1,7 / ×2,8), yarım bina %10 canla başlar
+- [x] `[OYUN]` Boşta köylü sayacı ve `.` tuşu — sayaç HUD'da; `.` sıradaki boştaki köylüyü seçip kamerayı ona çevirir (motora `period` tuş adı eklendi)
+- [x] `[OYUN]` İnşaat: `Construction`, birden fazla köylü hızlandırır (×1,7 / ×2,8), yarım bina %10 canla başlar — n köylü n^0,75 kat hızlı (2 → ×1,68, 4 → ×2,83; `match.ron` `build_speedup`), temel `foundation_hp` ile başlar; `--test`'in altıncı sınaması (inşaat)
 - [ ] `[OYUN]` Binalar: Merkez, Ev, Kışla, Kereste Kampı
 - [ ] `[OYUN]` Üretim kuyruğu (en fazla 5), toplanma noktası, "tekrar" modu (kaynak oldukça üretmeye devam)
 - [ ] `[OYUN]` Nüfus: Merkez +10, Ev +5, sınır 150

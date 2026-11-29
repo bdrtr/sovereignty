@@ -41,6 +41,11 @@ impl RtsCamera {
         Self { focus: focus.clamp(bounds.0, bounds.1), height: START_HEIGHT, bounds, drag_from: None }
     }
 
+    /// Centres the view on `at`, as far as the map's edge allows.
+    pub fn look_at(&mut self, at: Vec2) {
+        self.focus = at.clamp(self.bounds.0, self.bounds.1);
+    }
+
     /// Where the eye is: south of the focus, as far back as the tilt needs.
     pub fn eye(&self) -> Vec3 {
         let back = self.height / TILT_DEG.to_radians().tan();

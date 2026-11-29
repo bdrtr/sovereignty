@@ -2,6 +2,8 @@ use gizmo::ai::NavAgent;
 use gizmo::physics::Velocity;
 use gizmo::prelude::*;
 
+use super::combat;
+use super::health::Health;
 use super::ids::{SimId, SimIndex};
 use super::worker::Worker;
 use super::PlayerId;
@@ -46,8 +48,12 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
         SimUnit { id, owner, kind: def.id.clone() },
         PrevPosition(at),
     ));
+    world.add_component(entity, Health::full(def.hp));
     if let Some(carry) = def.carry {
         world.add_component(entity, Worker::new(carry));
+    }
+    if let Some(c) = combat::new_combat(def, at) {
+        world.add_component(entity, c);
     }
     world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
 }

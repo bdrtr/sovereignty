@@ -21,6 +21,9 @@
 //!    a right click on a berry bush sets its rally point, Shift+R queues five villagers (a sixth is
 //!    refused: the queue is full) and pays for them; they come out and gather the bush. With the
 //!    population at its cap, one more is trained and waits at the door.
+//! 8. **Combat.** In a copy of `data/` where the first player starts with six militia and a wave of
+//!    four light cavalry and two archers comes at second 1: the spearmen's bonus against cavalry
+//!    wins it — the wave dies, some militia live, arrows fly — and two runs end in the same state.
 
 use std::path::{Path, PathBuf};
 
@@ -52,9 +55,10 @@ pub fn run() -> bool {
     let economy = economy(&dir);
     let construction = construction(&dir);
     let production = production(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production;
+    let combat = combat(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -62,6 +66,7 @@ pub fn run() -> bool {
         verdict(economy),
         verdict(construction),
         verdict(production),
+        verdict(combat),
         verdict(passed)
     );
     passed
@@ -552,8 +557,8 @@ fn construction(dir: &Path) -> bool {
     }
     let ids: Vec<SimId> = {
         let index = run.world.get_resource::<SimIndex>().expect("match started");
-        let workers = run.world.query::<&sim::Worker>();
-        index.iter().filter(|(_, e)| workers.get(*e).is_some()).map(|(id, _)| id).collect()
+        let workers = run.world.query::<(&sim::SimUnit, &sim::Worker)>();
+        index.iter().filter(|(_, e)| workers.get(*e).is_some_and(|(u, _)| u.owner == PlayerId(0))).map(|(id, _)| id).collect()
     };
     if let Some(mut queue) = run.world.get_resource_mut::<CommandQueue>() {
         queue.push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Stop { units: ids } });
@@ -718,5 +723,67 @@ fn production_run(run: &mut HeadlessFrames) -> bool {
         ok = false;
     }
     tracing::info!(paid, trained, gathering, pop = after.used, cap = after.cap, housed = q.housed, "production");
+    ok
+}
+
+/// One combat run in the data at `dir`: (state hash, the wave's units left, the first player's
+/// militia left, whether an arrow flew).
+fn combat_run(dir: &Path) -> Option<(u64, usize, usize, bool)> {
+    let mut run = headless_match(dir)?;
+    let mut arrows = false;
+    let count = |world: &World, player: u8, kind: Option<&str>| {
+        world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == PlayerId(player) && kind.is_none_or(|k| u.kind == k)).count()
+    };
+    for _ in 0..(90.0 / FRAME_DT) as u32 {
+        run.frame(FRAME_DT, app::frame);
+        arrows |= run.world.query::<&sim::SimProjectile>().iter().next().is_some();
+    }
+    let wave = count(&run.world, 1, Some("light_cavalry")) + count(&run.world, 1, Some("archer"));
+    Some((sim::state_hash(&run.world), wave, count(&run.world, 0, Some("militia")), arrows))
+}
+
+fn combat(dir: &Path) -> bool {
+    let copy = match copy_data(dir) {
+        Ok(copy) => copy,
+        Err(e) => {
+            tracing::error!("cannot copy the data for the test: {e}");
+            return false;
+        }
+    };
+    let result = (|| {
+        let rules = copy.join("match.ron");
+        let text = std::fs::read_to_string(&rules).ok()?;
+        let start = text.find("start_units:")?;
+        let end = start + text[start..].find(']')? + 1;
+        let waves = text.find("waves: [")?;
+        let waves_end = waves + text[waves..].find("\n    ],")? + 7;
+        let text = format!(
+            "{}start_units: [\"militia\", \"militia\", \"militia\", \"militia\", \"militia\", \"militia\"]{}waves: [(at: 1, units: [(\"light_cavalry\", 4), (\"archer\", 2)])],{}",
+            &text[..start],
+            &text[end..waves],
+            &text[waves_end..]
+        );
+        std::fs::write(&rules, text).ok()?;
+        Some((combat_run(&copy)?, combat_run(&copy)?))
+    })();
+    let _ = std::fs::remove_dir_all(&copy);
+    let Some(((hash, wave_left, militia_left, arrows), (again, ..))) = result else {
+        tracing::error!("the combat check could not run");
+        return false;
+    };
+    let mut ok = true;
+    if wave_left != 0 || militia_left == 0 {
+        tracing::error!(wave_left, militia_left, "the spearmen did not beat the cavalry wave");
+        ok = false;
+    }
+    if !arrows {
+        tracing::error!("no arrow flew");
+        ok = false;
+    }
+    if hash != again {
+        tracing::error!(first = hash, second = again, "two runs of the same fight diverged");
+        ok = false;
+    }
+    tracing::info!(wave_left, militia_left, arrows, hash, "combat");
     ok
 }

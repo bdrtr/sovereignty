@@ -23,4 +23,11 @@
     foundation_hp: 0.1,
     // Phase 1 roadmap: "a production queue of at most 5".
     queue_limit: 5,
+    // Phase 1's scripted opponent (roadmap: waves at minutes 3, 6 and 9). What each brings was set
+    // in phase 1 (2026-11-29), to be tuned by playing.
+    waves: [
+        (at: 180, units: [("militia", 3)]),
+        (at: 360, units: [("militia", 3), ("archer", 2)]),
+        (at: 540, units: [("militia", 4), ("archer", 3), ("light_cavalry", 2)]),
+    ],
 )

@@ -49,15 +49,15 @@
 
 ## Hafta 5–6: Savaş ve ilk oynanış
 
-- [ ] `[OYUN]` `Attack` ve `Armor` bileşenleri; hasar = en az 1, (saldırı + bonus − zırh)
-- [ ] `[OYUN]` Yakın saldırı ve mermili saldırı (ok); bekleme süresi
-- [ ] `[OYUN]` Ölüm, ceset 5 sn sonra kaybolur
-- [ ] `[OYUN]` Milis, Okçu, Hafif Süvari; karşılık bonusları (Milis süvariye +12, Okçu piyadeye +3, Hafif Süvari okçuya +6)
-- [ ] `[OYUN]` Davranış modları: Saldırgan (gördüğüne saldırır), Savunmacı (varsayılan; 12 m kovala, dön), Yerinde dur, Pasif
-- [ ] `[OYUN]` Birim ayrışması ve grup yürüyüşü (`NavAgent::with_separation`)
+- [x] `[OYUN]` `Attack` ve `Armor` bileşenleri; hasar = en az 1, (saldırı + bonus − zırh) — `sim::combat`; saldırı ve zırh veriden, birimde `Combat` ve `Health`
+- [x] `[OYUN]` Yakın saldırı ve mermili saldırı (ok); bekleme süresi — 2 sn, ok 25 m/sn (belgede yoktu, belirlendi ve belgeye yazıldı)
+- [x] `[OYUN]` Ölüm, ceset 5 sn sonra kaybolur — simülasyon ölüyü hemen kaldırır, ceset görünümündür
+- [x] `[OYUN]` Milis, Okçu, Hafif Süvari; karşılık bonusları (Milis süvariye +12, Okçu piyadeye +3, Hafif Süvari okçuya +6) — `--test`'in sekizinci sınaması (savaş): mızrakçılar süvari dalgasını yener
+- [x] `[OYUN]` Davranış modları: Saldırgan (gördüğüne saldırır), Savunmacı (varsayılan; 12 m kovala, dön), Yerinde dur, Pasif — ızgaranın üçüncü sırası V B N M; vurulan birlik saldırana döner
+- [x] `[OYUN]` Birim ayrışması ve grup yürüyüşü (`NavAgent::with_separation`) — motorda `steering_force` artık gerçek ivme sınırı (birimler 0,2 sn'de tam hıza çıkar), ayrışma hızlara harmanlanır
 - [ ] `[OYUN]` HUD v0: kaynak şeridi, nüfus, seçim paneli, komut ızgarası
-- [ ] `[OYUN]` Basit rakip: 3., 6. ve 9. dakikada betikli saldırı dalgaları (yapay zekâ değil)
-- [ ] `[OYUN]` Kazanma/kaybetme: Merkez yıkılırsa kaybedersin
+- [x] `[OYUN]` Basit rakip: 3., 6. ve 9. dakikada betikli saldırı dalgaları (yapay zekâ değil) — `match.ron` `waves`; içerikleri oynanarak ayarlanacak
+- [x] `[OYUN]` Kazanma/kaybetme: Merkez yıkılırsa kaybedersin — `sim::victory`
 - [ ] `[OYUN]` `--test`: 10 dakikalık otomatik maç koşar, sonucu yazar
 - [ ] `[TEST]` 150 birimde kare hızını ölç ve not al
 

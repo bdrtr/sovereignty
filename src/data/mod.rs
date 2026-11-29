@@ -90,6 +90,12 @@ impl GameData {
                 if attack.kind == AttackKind::Pierce && attack.range <= 0.0 {
                     return Err(invalid(file, format!("\"{}\": a pierce attack needs a range", u.id)));
                 }
+                if attack.kind == AttackKind::Pierce && !attack.projectile_speed.is_some_and(|s| s > 0.0) {
+                    return Err(invalid(file, format!("\"{}\": a pierce attack needs a projectile_speed above zero", u.id)));
+                }
+                if attack.interval <= 0.0 || attack.damage < 0.0 {
+                    return Err(invalid(file, format!("\"{}\": an attack needs an interval above zero and no negative damage", u.id)));
+                }
             }
         }
         Ok(())
@@ -117,6 +123,9 @@ impl GameData {
         }
         if !(r.build_speedup > 0.0 && r.build_speedup <= 1.0) {
             return Err(invalid(file, format!("build_speedup {} must be above 0 and at most 1", r.build_speedup)));
+        }
+        if let Some((u, _)) = r.waves.iter().flat_map(|w| w.units.iter()).find(|(u, _)| !self.units.contains_key(u)) {
+            return Err(invalid(file, format!("a wave sends \"{u}\", which is not in units.ron")));
         }
         if r.queue_limit == 0 {
             return Err(invalid(file, "queue_limit must be at least 1".to_string()));

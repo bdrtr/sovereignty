@@ -1,0 +1,428 @@
+//! Combat (design document, sections 5 and 13): picking a target, closing in, striking at the
+//! attack's interval, arrows in flight, damage, death.
+//!
+//! Damage is `max(1, attack + bonus − armour)`: a bonus for each of the target's tags the attack
+//! names, the target's melee or pierce armour by the attack's kind. A melee blow lands at once; a
+//! pierce attack fires a [`SimProjectile`] that flies at the attack's speed and lands on its target
+//! (it does not miss; it is lost if the target dies first). Whatever reaches 0 hit points is removed
+//! the same step — a building frees its ground; the corpse is the view's.
+//!
+//! Who a unit fights on its own depends on its [`Stance`] (design document, section 5: aggressive,
+//! defensive — the default — stand ground, passive); a unit that is hit with nothing to fight turns
+//! on whoever hit it, unless it is passive or standing its ground (an archer shooting from beyond a
+//! spearman's sight is not left to shoot). A player's attack order is followed whatever the stance. Villagers start passive: they fight when told to. Every choice is made in [`SimId`]
+//! order, nearest first and ties by id, so it is the same on every machine.
+
+use gizmo::ai::NavAgent;
+use gizmo::prelude::*;
+
+use super::building::{occupy, SimBuilding};
+use super::clock::HZ;
+use super::health::Health;
+use super::ids::{SimId, SimIndex};
+use super::unit::{PrevPosition, SimUnit};
+use super::PlayerId;
+use crate::data::{AttackKind, GameData, UnitDef};
+use crate::grid::CELL_SIZE;
+
+/// How far a defensive unit chases from where it stood before it turns back, metres (design
+/// document, section 5).
+pub const DEFENSIVE_CHASE: f32 = 12.0;
+/// Centre to centre, how close a melee attacker strikes a unit from, metres: two bodies (0.4 m
+/// each) and the reach of an arm and a weapon.
+const MELEE_REACH: f32 = 1.4;
+/// How far outside a building's footprint a melee attacker strikes it from, metres.
+const BUILDING_REACH: f32 = 1.2;
+/// Where an arrow leaves the archer and aims at its target: chest height, metres.
+const SHOT_HEIGHT: f32 = 1.5;
+/// How close an arrow comes to its target's chest before it lands, metres.
+const ARROW_LANDS: f32 = 0.3;
+/// How far a target may move before a chaser is sent after it again, metres.
+const RETARGET: f32 = 0.5;
+
+/// How a unit fights on its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Stance {
+    /// Attacks whatever it sees, even on the move, and chases it.
+    Aggressive,
+    /// Attacks what it sees while standing; chases up to [`DEFENSIVE_CHASE`] from its post, then
+    /// goes back.
+    Defensive,
+    /// Attacks only what comes within reach, and never moves for it.
+    StandGround,
+    /// Never attacks on its own.
+    Passive,
+}
+
+/// A unit that can fight: its stance, what it fights, and where it stands guard.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Combat {
+    pub stance: Stance,
+    pub target: Option<SimId>,
+    /// The target came from the player's order: followed whatever the stance.
+    pub ordered: bool,
+    /// Where it last stood idle: a defensive unit goes back here after a chase.
+    pub post: Vec3,
+    /// Steps until it may strike again.
+    pub cooldown: u32,
+    /// Where an attack-move goes: with nothing to fight, an aggressive unit walks on toward it.
+    pub goal: Option<Vec3>,
+    /// The last enemy that hit it.
+    pub hit_by: Option<SimId>,
+}
+gizmo::core::impl_component!(Combat);
+
+/// An arrow in flight.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SimProjectile {
+    pub id: SimId,
+    pub owner: PlayerId,
+    pub target: SimId,
+    /// What it does when it lands, decided when it was fired.
+    pub damage: f32,
+    /// Who loosed it.
+    pub from: SimId,
+    /// Metres per step.
+    pub step_length: f32,
+}
+gizmo::core::impl_component!(SimProjectile);
+
+/// The combat state a new unit of `def` starts with, if it can fight.
+pub(super) fn new_combat(def: &UnitDef, at: Vec3) -> Option<Combat> {
+    def.attack.as_ref()?;
+    let stance = if def.carry.is_some() { Stance::Passive } else { Stance::Defensive };
+    Some(Combat { stance, target: None, ordered: false, post: at, cooldown: 0, goal: None, hit_by: None })
+}
+
+/// The player's attack order: `unit` goes for `target` whatever its stance.
+pub(super) fn order_attack(world: &mut World, unit: Entity, target: SimId) {
+    if let Some(mut c) = world.query_mut::<&mut Combat>().get_mut(unit) {
+        c.target = Some(target);
+        c.ordered = true;
+    }
+}
+
+/// A move or a stop: the unit stops fighting (its next post is where it ends up).
+pub(super) fn disengage(world: &mut World, unit: Entity) {
+    if let Some(mut c) = world.query_mut::<&mut Combat>().get_mut(unit) {
+        c.target = None;
+        c.ordered = false;
+        c.goal = None;
+    }
+}
+
+/// An attack-move: `unit` turns aggressive and makes for `goal`, fighting whatever it meets.
+pub(super) fn attack_move(world: &mut World, unit: Entity, goal: Vec3) {
+    if let Some(mut c) = world.query_mut::<&mut Combat>().get_mut(unit) {
+        c.stance = Stance::Aggressive;
+        c.goal = Some(goal);
+        c.target = None;
+        c.ordered = false;
+    }
+    walk(world, unit, goal);
+}
+
+pub(super) fn set_stance(world: &mut World, unit: Entity, stance: Stance) {
+    if let Some(mut c) = world.query_mut::<&mut Combat>().get_mut(unit) {
+        c.stance = stance;
+        if stance == Stance::Passive && !c.ordered {
+            c.target = None;
+        }
+    }
+}
+
+/// One step of combat: every fighter in id order, then the arrows, then the dead are removed.
+/// Returns how many objects died.
+pub(super) fn step(world: &mut World) -> usize {
+    let fighters: Vec<Entity> = {
+        let Some(index) = world.get_resource::<SimIndex>() else { return 0 };
+        let fighters = world.query::<&Combat>();
+        index.iter().filter(|(_, e)| fighters.get(*e).is_some()).map(|(_, e)| e).collect()
+    };
+    for unit in fighters {
+        think(world, unit);
+    }
+    fly(world);
+    bury(world)
+}
+
+/// What one fighter does this step.
+fn think(world: &mut World, unit: Entity) {
+    let Some(mut c) = world.query::<&Combat>().get(unit).cloned() else { return };
+    let Some((owner, kind)) = world.query::<&SimUnit>().get(unit).map(|u| (u.owner, u.kind.clone())) else { return };
+    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&kind).cloned()) else { return };
+    let Some(attack) = def.attack.clone() else { return };
+    let at = position(world, unit);
+    let standing = world.query::<&NavAgent>().get(unit).is_none_or(|a| a.target.is_none());
+    c.cooldown = c.cooldown.saturating_sub(1);
+
+    // A target that died, or changed hands, is dropped.
+    if c.target.is_some_and(|t| target_of(world, t, owner).is_none()) {
+        c.target = None;
+        c.ordered = false;
+    }
+    if c.target.is_none() && standing {
+        c.post = at;
+    }
+    // Looking for one: whoever hit it, then whatever its stance lets it see.
+    let reach = attack.range;
+    let hit_by = c.hit_by.take().filter(|&h| target_of(world, h, owner).is_some());
+    if c.target.is_none() && matches!(c.stance, Stance::Aggressive | Stance::Defensive) {
+        c.target = hit_by;
+    }
+    if c.target.is_none() {
+        c.target = match c.stance {
+            Stance::Aggressive => nearest_enemy(world, owner, at, def.sight, true),
+            Stance::Defensive if standing => nearest_enemy(world, owner, at, def.sight, false),
+            Stance::StandGround => nearest_enemy(world, owner, at, reach + MELEE_REACH, false),
+            _ => None,
+        };
+    }
+    // A defensive unit goes no further than its leash.
+    if c.stance == Stance::Defensive && !c.ordered && c.target.is_some() && at.distance(c.post) > DEFENSIVE_CHASE {
+        c.target = None;
+        walk(world, unit, c.post);
+    }
+
+    if let Some(target) = c.target {
+        let Some((target_entity, target_at, building)) = target_of(world, target, owner) else { return };
+        let in_reach = match &building {
+            Some(b) => b.distance_to(target_at, at) <= reach + BUILDING_REACH,
+            None => at.distance(target_at) <= reach + MELEE_REACH,
+        };
+        if in_reach {
+            stop(world, unit);
+            if c.cooldown == 0 {
+                strike(world, unit, &def, owner, target, target_entity, at, target_at);
+                c.cooldown = ((attack.interval * HZ as f32).round() as u32).max(1);
+            }
+        } else if c.stance != Stance::StandGround || c.ordered {
+            let goal = building.as_ref().map_or(target_at, |b| b.stand_spot(target_at, at));
+            let walking_to = world.query::<&NavAgent>().get(unit).and_then(|a| a.target);
+            if walking_to.is_none_or(|w| w.distance(goal) > RETARGET) {
+                walk(world, unit, goal);
+            }
+        }
+    } else if let (Some(goal), true) = (c.goal, standing) {
+        if at.distance(goal) > MELEE_REACH {
+            walk(world, unit, goal);
+        }
+    } else if c.stance == Stance::Defensive && standing && at.distance(c.post) > 1.0 {
+        walk(world, unit, c.post);
+    }
+    if let Some(mut slot) = world.query_mut::<&mut Combat>().get_mut(unit) {
+        *slot = c;
+    }
+}
+
+/// A blow, or an arrow loosed.
+#[allow(clippy::too_many_arguments)]
+fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, target: SimId, target_entity: Entity, at: Vec3, target_at: Vec3) {
+    let Some(attack) = &def.attack else { return };
+    let amount = damage(world, def, target_entity);
+    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    let Some(me) = world.query::<&SimUnit>().get(unit).map(|u| u.id) else { return };
+    let id = Some(me.0);
+    match attack.kind {
+        AttackKind::Melee => {
+            hurt(world, target_entity, amount, me);
+            tracing::trace!(step, unit = ?id, target = target.0, amount, "blow");
+        }
+        AttackKind::Pierce => {
+            let speed = attack.projectile_speed.unwrap_or(1.0);
+            let from = Vec3::new(at.x, SHOT_HEIGHT, at.z);
+            let pid = world.get_resource::<SimIndex>().expect("sim::setup").peek();
+            let arrow = world.spawn_bundle((
+                Transform::new(from).with_rotation(facing(from, Vec3::new(target_at.x, SHOT_HEIGHT, target_at.z))),
+                GlobalTransform::default(),
+                PrevPosition(from),
+                SimProjectile { id: pid, owner, target, damage: amount, from: me, step_length: speed / HZ as f32 },
+            ));
+            world.get_resource_mut::<SimIndex>().expect("checked").insert(arrow);
+            tracing::trace!(step, unit = ?id, target = target.0, amount, "arrow loosed");
+        }
+    }
+}
+
+/// `max(1, attack + bonuses − armour)` of `def`'s attack on `target`.
+fn damage(world: &World, def: &UnitDef, target: Entity) -> f32 {
+    let Some(attack) = &def.attack else { return 0.0 };
+    let target_def = world
+        .query::<&SimUnit>()
+        .get(target)
+        .and_then(|u| world.get_resource::<GameData>().and_then(|d| d.unit(&u.kind).cloned()));
+    let (tags, armour) = target_def.map_or((Vec::new(), 0.0), |d| {
+        let armour = match attack.kind {
+            AttackKind::Melee => d.armor.melee,
+            AttackKind::Pierce => d.armor.pierce,
+        };
+        (d.tags, armour)
+    });
+    let bonus: f32 = attack.bonuses.iter().filter(|b| tags.contains(&b.against)).map(|b| b.amount).sum();
+    (attack.damage + bonus - armour).max(1.0)
+}
+
+fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
+    if let Some(mut h) = world.query_mut::<&mut Health>().get_mut(target) {
+        h.hp -= amount;
+    }
+    if let Some(mut c) = world.query_mut::<&mut Combat>().get_mut(target) {
+        c.hit_by = Some(by);
+    }
+}
+
+/// Arrows fly toward their target's chest and land when they reach it.
+fn fly(world: &mut World) {
+    let arrows: Vec<(Entity, SimProjectile)> = {
+        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let arrows = world.query::<&SimProjectile>();
+        index.iter().filter_map(|(_, e)| arrows.get(e).map(|p| (e, p.clone()))).collect()
+    };
+    for (arrow, p) in arrows {
+        let target = world.get_resource::<SimIndex>().and_then(|i| i.entity(p.target));
+        let aim = target.and_then(|t| world.query::<&Transform>().get(t).map(|tr| Vec3::new(tr.position.x, SHOT_HEIGHT, tr.position.z)));
+        let Some((target, aim)) = target.zip(aim) else {
+            remove(world, p.id, arrow);
+            continue;
+        };
+        let at = position(world, arrow);
+        let to = aim - at;
+        if to.length() <= p.step_length + ARROW_LANDS {
+            hurt(world, target, p.damage, p.from);
+            remove(world, p.id, arrow);
+        } else if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(arrow) {
+            t.position = at + to.normalize() * p.step_length;
+            t.rotation = facing(at, aim);
+        }
+    }
+}
+
+/// Removes everything at 0 hit points or below. Returns how many.
+fn bury(world: &mut World) -> usize {
+    let dead: Vec<(SimId, Entity)> = {
+        let Some(index) = world.get_resource::<SimIndex>() else { return 0 };
+        let health = world.query::<&Health>();
+        index.iter().filter(|(_, e)| health.get(*e).is_some_and(|h| h.hp <= 0.0)).collect()
+    };
+    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    for &(id, entity) in &dead {
+        if let Some((b, at)) = world.query::<(&SimBuilding, &Transform)>().get(entity).map(|(b, t)| (b.clone(), t.position)) {
+            let cells = world.get_resource::<gizmo::rts::PlacementGrid>().map(|g| {
+                let size = ((b.footprint.x / CELL_SIZE).round() as u32, (b.footprint.y / CELL_SIZE).round() as u32);
+                g.footprint_at(at, size)
+            });
+            if let Some(cells) = cells {
+                occupy(world, cells, false);
+            }
+            tracing::debug!(step, id = id.0, building = %b.kind, owner = b.owner.0, "building destroyed");
+        } else if let Some(u) = world.query::<&SimUnit>().get(entity).cloned() {
+            tracing::debug!(step, id = id.0, unit = %u.kind, owner = u.owner.0, "unit killed");
+        }
+        remove(world, id, entity);
+    }
+    dead.len()
+}
+
+fn remove(world: &mut World, id: SimId, entity: Entity) {
+    world.get_resource_mut::<SimIndex>().expect("sim::setup").remove(id);
+    if let Some(e) = world.live(entity) {
+        world.despawn(e);
+    }
+}
+
+/// `target` if it is alive and `owner`'s enemy: its entity, where it stands, and its building if it
+/// is one.
+fn target_of(world: &World, target: SimId, owner: PlayerId) -> Option<(Entity, Vec3, Option<SimBuilding>)> {
+    let e = world.get_resource::<SimIndex>()?.entity(target)?;
+    let at = world.query::<&Transform>().get(e)?.position;
+    if let Some(u) = world.query::<&SimUnit>().get(e) {
+        return (u.owner != owner).then_some((e, at, None));
+    }
+    let b = world.query::<&SimBuilding>().get(e)?.clone();
+    (b.owner != owner).then_some((e, at, Some(b)))
+}
+
+/// The nearest enemy unit within `radius` (and, with `buildings`, the nearest enemy building when
+/// no unit is), ties by id.
+fn nearest_enemy(world: &World, owner: PlayerId, at: Vec3, radius: f32, buildings: bool) -> Option<SimId> {
+    let index = world.get_resource::<SimIndex>()?;
+    let units = world.query::<(&SimUnit, &Transform)>();
+    let best = index
+        .iter()
+        .filter_map(|(id, e)| units.get(e).filter(|(u, _)| u.owner != owner).map(|(_, t)| (id, t.position.distance(at))))
+        .filter(|(_, d)| *d <= radius)
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    if best.is_some() || !buildings {
+        return best.map(|(id, _)| id);
+    }
+    let sites = world.query::<(&SimBuilding, &Transform)>();
+    index
+        .iter()
+        .filter_map(|(id, e)| sites.get(e).filter(|(b, _)| b.owner != owner).map(|(b, t)| (id, b.distance_to(t.position, at))))
+        .filter(|(_, d)| *d <= radius)
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+        .map(|(id, _)| id)
+}
+
+fn position(world: &World, e: Entity) -> Vec3 {
+    world.query::<&Transform>().get(e).map_or(Vec3::ZERO, |t| t.position)
+}
+
+fn walk(world: &mut World, unit: Entity, to: Vec3) {
+    if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(unit) {
+        agent.set_target(Vec3::new(to.x, 0.0, to.z));
+    }
+}
+
+fn stop(world: &mut World, unit: Entity) {
+    if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(unit) {
+        if agent.target.is_some() {
+            agent.clear_target();
+        }
+    }
+}
+
+/// A rotation that points an arrow's +Z from `from` to `to`.
+fn facing(from: Vec3, to: Vec3) -> Quat {
+    let d = (to - from).normalize_or(Vec3::Z);
+    Quat::from_rotation_arc(Vec3::Z, d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::{Armor, Attack, Bonus, Cost};
+
+    fn unit(tags: &[&str], armor: Armor, attack: Option<Attack>) -> UnitDef {
+        UnitDef {
+            id: "x".into(),
+            name: "X".into(),
+            age: crate::data::Age::Tribal,
+            cost: Cost::default(),
+            hp: 50.0,
+            attack,
+            speed: 2.0,
+            armor,
+            sight: 10.0,
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+            pop: 1,
+            carry: None,
+            train_time: None,
+        }
+    }
+
+    #[test]
+    fn damage_is_attack_plus_bonus_less_armour_and_at_least_one() {
+        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None };
+        let militia = unit(&["infantry"], Armor::default(), Some(spear));
+        let mut world = World::new();
+        let mut data = GameData::load(&crate::data::default_dir()).unwrap();
+        data.units.insert("horse".into(), UnitDef { id: "horse".into(), ..unit(&["cavalry"], Armor { melee: 1.0, pierce: 2.0 }, None) });
+        data.units.insert("wall".into(), UnitDef { id: "wall".into(), ..unit(&[], Armor { melee: 30.0, pierce: 0.0 }, None) });
+        world.insert_resource(data);
+        let horse = world.spawn_bundle((SimUnit { id: SimId(1), owner: PlayerId(1), kind: "horse".into() },));
+        let wall = world.spawn_bundle((SimUnit { id: SimId(2), owner: PlayerId(1), kind: "wall".into() },));
+        assert_eq!(damage(&world, &militia, horse), 4.0 + 12.0 - 1.0);
+        assert_eq!(damage(&world, &militia, wall), 1.0);
+    }
+}

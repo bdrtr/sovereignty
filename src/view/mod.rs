@@ -5,7 +5,9 @@
 //! (a placeholder box until models arrive). Each frame the root stands between the unit's previous
 //! and current step positions by the clock's blend, so movement is smooth at any frame rate while
 //! the simulation runs at 20 Hz. A building going up rises out of the ground as its work is done,
-//! and carries a health bar.
+//! and carries a health bar; so does a wounded unit. A unit that dies leaves its view lying on the
+//! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it). Arrows fly as thin
+//! shafts.
 
 pub mod camera;
 pub mod hud;
@@ -19,7 +21,7 @@ use gizmo::prelude::*;
 use gizmo::rts::{HealthBar, RingColour, Selectable};
 
 use crate::data::{Colour, GameData};
-use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimResource, SimUnit};
+use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimProjectile, SimResource, SimUnit, HZ};
 
 pub use scene::spawn_scene;
 
@@ -64,7 +66,24 @@ enum Shown {
     Unit(SimUnit),
     Building(SimBuilding),
     Resource(SimResource),
+    /// An arrow, and which way it points.
+    Projectile(Quat),
 }
+
+/// How long a dead unit lies on the ground, seconds (roadmap, core prototype).
+pub const CORPSE_SECONDS: u64 = 5;
+
+/// A unit's view (so its view knows to fall when the unit dies).
+#[derive(Clone, Copy, Debug)]
+struct UnitView;
+gizmo::core::impl_component!(UnitView);
+
+/// A dead unit's view, lying on the ground until the simulation step `until`.
+#[derive(Clone, Copy, Debug)]
+struct Corpse {
+    until: u64,
+}
+gizmo::core::impl_component!(Corpse);
 
 /// How tall a foundation stands before any work is done, as a share of the finished building.
 const FOUNDATION_HEIGHT: f32 = 0.12;
@@ -91,6 +110,13 @@ pub fn sync(world: &mut World) {
     );
     shown.extend(world.query::<(Entity, &SimBuilding, &Transform)>().iter().map(|(e, b, t)| (e, b.id, Shown::Building(b.clone()), t.position)));
     shown.extend(world.query::<(Entity, &SimResource, &Transform)>().iter().map(|(e, r, t)| (e, r.id, Shown::Resource(r.clone()), t.position)));
+    shown.extend(
+        world
+            .query::<(Entity, &SimProjectile, &Transform, &PrevPosition)>()
+            .iter()
+            .map(|(e, p, t, prev)| (e, p.id, Shown::Projectile(t.rotation), prev.0.lerp(t.position, alpha))),
+    );
+    let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
 
     let stale: Vec<(SimId, Entity)> = {
         let index = world.get_resource::<ViewIndex>().expect("inserted above");
@@ -99,10 +125,19 @@ pub fn sync(world: &mut World) {
     };
     for (id, view) in stale {
         world.get_resource_mut::<ViewIndex>().expect("inserted above").views.remove(&id);
-        if let Some(e) = world.live(view) {
+        let Some(e) = world.live(view) else { continue };
+        if world.query::<&UnitView>().get(view).is_some() {
+            fall(world, view, now + CORPSE_SECONDS * u64::from(HZ));
+        } else {
             world.despawn_recursive(e);
         }
         tracing::trace!(id = id.0, "view removed");
+    }
+    let buried: Vec<Entity> = world.query::<(Entity, &Corpse)>().iter().filter(|(_, c)| c.until <= now).map(|(e, _)| e).collect();
+    for e in buried {
+        if let Some(e) = world.live(e) {
+            world.despawn_recursive(e);
+        }
     }
 
     for (sim, id, what, at) in shown {
@@ -113,9 +148,16 @@ pub fn sync(world: &mut World) {
                     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
                         t.position = at;
                     }
+                    show_health(world, sim, view);
                 }
                 Shown::Building(_) => show_building_state(world, sim, view),
                 Shown::Resource(_) => {}
+                Shown::Projectile(rotation) => {
+                    if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
+                        t.position = at;
+                        t.rotation = rotation;
+                    }
+                }
             },
             None => {
                 let view = spawn_view(world, sim, id, &what, at);
@@ -126,6 +168,29 @@ pub fn sync(world: &mut World) {
             }
         }
     }
+}
+
+/// A unit's health bar, kept up to date (the overlays draw it while it is selected or hurt).
+fn show_health(world: &mut World, sim: Entity, view: Entity) {
+    let Some(fraction) = world.query::<&Health>().get(sim).map(|h| h.fraction()) else { return };
+    match world.query_mut::<&mut HealthBar>().get_mut(view) {
+        Some(mut bar) => bar.fraction = fraction,
+        None => world.add_component(view, HealthBar { fraction }),
+    }
+}
+
+/// A unit's view lies down and stops being something the player can select or command.
+fn fall(world: &mut World, view: Entity, until: u64) {
+    if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
+        t.rotation = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2) * t.rotation;
+        t.position.y = 0.3;
+    }
+    world.remove_component::<Selectable>(view);
+    world.remove_component::<HealthBar>(view);
+    world.remove_component::<RingColour>(view);
+    world.remove_component::<SimView>(view);
+    world.remove_component::<UnitView>(view);
+    world.add_component(view, Corpse { until });
 }
 
 /// A view: a root on the ground the player can select, with its placeholder body as children.
@@ -144,14 +209,14 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
                 let kind = place(data.units.keys(), &unit.kind);
                 let radius = half.x.max(half.z) + 0.15;
                 let selectable = if viewer == Some(unit.owner) { Selectable::unit(kind, radius, half.y) } else { Selectable::click_only(kind, radius, half.y) };
-                (selectable, Some(owner_colour(unit.owner)), placeholder::unit_body(half, owner_colour(unit.owner)))
+                (Some(selectable), Some(owner_colour(unit.owner)), placeholder::unit_body(half, owner_colour(unit.owner)))
             }
             Shown::Building(b) => {
                 let kind = BUILDING_KINDS + place(data.buildings.keys(), &b.kind);
                 let height = placeholder::building_height(b.footprint);
                 let radius = b.footprint.max_element() * 0.5;
                 (
-                    Selectable::click_only(kind, radius, height * 0.5),
+                    Some(Selectable::click_only(kind, radius, height * 0.5)),
                     Some(owner_colour(b.owner)),
                     placeholder::building_body(b.footprint, swatch("raw_wood"), owner_colour(b.owner)),
                 )
@@ -159,11 +224,18 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
             Shown::Resource(r) => {
                 let kind = RESOURCE_KINDS + place(data.resources.keys(), &r.kind);
                 let colours = placeholder::NodeColours { wood: swatch("dark_timber"), leaf: swatch("leaf"), leaf_dark: swatch("leaf_dark"), berry: swatch("berry"), coat: swatch("deer_coat") };
-                (Selectable::click_only(kind, r.radius, 1.0), None, placeholder::node_body(&r.kind, &colours))
+                (Some(Selectable::click_only(kind, r.radius, 1.0)), None, placeholder::node_body(&r.kind, &colours))
             }
+            Shown::Projectile(_) => (None, None, placeholder::arrow_body(swatch("dark_timber"))),
         }
     };
-    let root = world.spawn_bundle((Transform::new(at), GlobalTransform::default(), SimView { id, sim }, selectable));
+    let root = world.spawn_bundle((Transform::new(at), GlobalTransform::default(), SimView { id, sim }));
+    if let Some(selectable) = selectable {
+        world.add_component(world.live(root).expect("just spawned"), selectable);
+    }
+    if matches!(what, Shown::Unit(_)) {
+        world.add_component(world.live(root).expect("just spawned"), UnitView);
+    }
     if let Some(colour) = ring {
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
     }

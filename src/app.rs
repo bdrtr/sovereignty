@@ -118,6 +118,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
 
     control::next_idle(world);
     control::production_keys(world);
+    control::stance_keys(world);
     control::start_placing(world);
     let orders = gizmo::rts::rts_frame(world, dt);
     control::apply(world, &orders);

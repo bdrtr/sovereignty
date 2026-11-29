@@ -1,7 +1,8 @@
 // Units — design document, section 5. Every number is a first balance value.
 // Schema: src/data/schema.rs → UnitDef. A resource left out of a cost is 0; armour left out is 0/0.
-// Training times are not in the design document. The villager's 25 s and the militia's 21 s were
-// set in phase 1 (2026-11-29) so the two buildings that train can; the rest are left out until then.
+// Training times: the villager's 25 s and the militia's 21 s were set in phase 1 (2026-11-29) and
+// written into the design document; the rest come with their buildings. Attack intervals (2 s) and
+// the arrow's speed (25 m/s) are not in the design document either: set in phase 1 (2026-11-29).
 [
     (
         id: "villager",
@@ -9,7 +10,7 @@
         age: Tribal,
         cost: (food: 50),
         hp: 25,
-        attack: (damage: 3, kind: Melee),
+        attack: (damage: 3, kind: Melee, interval: 2),
         speed: 2.2,
         sight: 8,
         tags: ["villager"],
@@ -22,7 +23,7 @@
         age: Tribal,
         cost: (food: 80),
         hp: 45,
-        attack: (damage: 3, kind: Melee),
+        attack: (damage: 3, kind: Melee, interval: 2),
         speed: 3.8,
         armor: (pierce: 2),
         sight: 16,
@@ -34,7 +35,7 @@
         age: Tribal,
         cost: (food: 35, wood: 25),
         hp: 45,
-        attack: (damage: 4, kind: Melee, bonuses: [(against: "cavalry", amount: 12)]),
+        attack: (damage: 4, kind: Melee, bonuses: [(against: "cavalry", amount: 12)], interval: 2),
         speed: 2.0,
         sight: 10,
         tags: ["infantry", "spearman"],
@@ -46,7 +47,7 @@
         age: Kingdom,
         cost: (wood: 25, gold: 45),
         hp: 30,
-        attack: (damage: 5, kind: Pierce, range: 8, bonuses: [(against: "infantry", amount: 3)]),
+        attack: (damage: 5, kind: Pierce, range: 8, bonuses: [(against: "infantry", amount: 3)], interval: 2, projectile_speed: 25),
         speed: 2.0,
         sight: 11,
         tags: ["archer"],
@@ -57,7 +58,7 @@
         age: Kingdom,
         cost: (food: 80),
         hp: 90,
-        attack: (damage: 6, kind: Melee, bonuses: [(against: "archer", amount: 6), (against: "siege", amount: 6)]),
+        attack: (damage: 6, kind: Melee, bonuses: [(against: "archer", amount: 6), (against: "siege", amount: 6)], interval: 2),
         speed: 3.6,
         armor: (pierce: 2),
         sight: 10,

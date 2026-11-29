@@ -12,7 +12,10 @@ use gizmo::rts::{OrderKind, OrderRequest, OrderTarget, PlacementConfirmed, Place
 
 use crate::data::GameData;
 use crate::grid::CELL_SIZE;
-use crate::sim::{Command, CommandKind, CommandQueue, Construction, ProductionQueue, Rally, SimBuilding, SimClock, SimId, SimResource, SimUnit, Worker};
+use crate::sim::{
+    Combat, Command, CommandKind, CommandQueue, Construction, ProductionQueue, Rally, SimBuilding, SimClock, SimId, SimResource, SimUnit, Stance,
+    Worker,
+};
 use crate::view::{SimView, Viewer};
 
 /// The keys that start placing a building while the player's workers are selected: the first
@@ -46,6 +49,41 @@ pub fn next_idle(world: &mut World) {
         camera.look_at(Vec2::new(at.x, at.z));
     }
     tracing::debug!(unit = next.0, idle = idle.len(), "next idle worker");
+}
+
+/// The stance keys while units that fight are selected: the third row of the soldiers' command grid.
+const STANCE_KEYS: [(&str, Stance); 4] =
+    [("v", Stance::Aggressive), ("b", Stance::Defensive), ("n", Stance::StandGround), ("m", Stance::Passive)];
+
+/// On a stance key: the viewer's selected units that fight take that stance.
+pub fn stance_keys(world: &mut World) {
+    let stance = {
+        let Some(input) = world.get_resource::<Input>() else { return };
+        STANCE_KEYS.iter().find(|(key, _)| code_from_name(key).is_some_and(|k| input.is_key_just_pressed(k))).map(|(_, s)| *s)
+    };
+    let Some(stance) = stance else { return };
+    let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
+    let units: Vec<SimId> = {
+        let Some(selection) = world.get_resource::<Selection>() else { return };
+        let views = world.query::<&SimView>();
+        let fighters = world.query::<(&SimUnit, &Combat)>();
+        selection
+            .entities()
+            .iter()
+            .filter_map(|&e| views.get(e))
+            .filter(|v| fighters.get(v.sim).is_some_and(|(u, _)| u.owner == player))
+            .map(|v| v.id)
+            .collect()
+    };
+    if units.is_empty() {
+        return;
+    }
+    let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    let kind = CommandKind::SetStance { units, stance };
+    tracing::debug!(step, player = player.0, ?kind, "player order");
+    if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
+        queue.push(Command { player, step, kind });
+    }
 }
 
 /// Starts placing a building when its key is pressed with one of the viewer's workers selected:
@@ -120,11 +158,21 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
                 // A right click on a tree, a bush, a deer: gather it.
                 return Some(CommandKind::Gather { units, node: id });
             }
+            let viewer = world.get_resource::<Viewer>().map(|v| v.player);
+            let owner = world
+                .query::<&SimUnit>()
+                .get(sim)
+                .map(|u| u.owner)
+                .or_else(|| world.query::<&SimBuilding>().get(sim).map(|b| b.owner));
+            if owner.is_some() && owner != viewer {
+                // Someone else's unit or building: attack it.
+                return Some(CommandKind::Attack { units, target: id });
+            }
             if world.query::<&Construction>().get(sim).is_some() {
                 // On a foundation: build it (the simulation checks it is the player's own).
                 return Some(CommandKind::Construct { units, site: id });
             }
-            // On a unit or a building: walk to it, until attacking and garrisoning exist.
+            // On one of the player's own units or buildings: walk to it, until garrisoning exists.
             let at = world.query::<&Transform>().get(sim)?.position;
             Some(CommandKind::Move { units, to: Vec2::new(at.x, at.z) })
         }

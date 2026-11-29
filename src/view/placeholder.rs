@@ -59,6 +59,11 @@ pub struct NodeColours {
     pub coat: Vec4,
 }
 
+/// An arrow: a thin shaft along +Z.
+pub fn arrow_body(wood: Vec4) -> Vec<Part> {
+    vec![part(Vec3::ZERO, Vec3::new(0.03, 0.03, 0.45), "standard_cube", wood)]
+}
+
 /// A resource node by its kind; an unknown kind is a plain grey block.
 pub fn node_body(kind: &str, c: &NodeColours) -> Vec<Part> {
     match kind {

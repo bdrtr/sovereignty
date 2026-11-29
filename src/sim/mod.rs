@@ -14,6 +14,7 @@
 
 mod building;
 mod clock;
+pub mod combat;
 mod command;
 pub mod construction;
 pub mod economy;
@@ -25,6 +26,8 @@ pub mod production;
 mod resource;
 mod scenario;
 mod unit;
+pub mod victory;
+mod waves;
 pub mod worker;
 
 use std::hash::{Hash, Hasher};
@@ -36,7 +39,9 @@ pub use building::SimBuilding;
 pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
 pub use command::{Command, CommandKind, CommandQueue};
 pub use economy::{population, Population, Stock, Stocks};
+pub use combat::{Combat, SimProjectile, Stance};
 pub use construction::{Construction, Refused};
+pub use victory::Outcome;
 pub use health::Health;
 pub use production::{ProductionQueue, Rally};
 pub use worker::{Task, Worker};
@@ -62,6 +67,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(SimClock::default());
     world.insert_resource(CommandQueue::default());
     world.insert_resource(SimIndex::default());
+    world.insert_resource(Outcome::default());
     world.insert_resource(scenario.map.nav_grid());
     world.insert_resource(scenario.map.placement_grid());
     let mut stocks = Stocks::default();
@@ -138,6 +144,10 @@ pub fn advance(world: &mut World, frame_dt: f32) -> u32 {
 
 /// One step.
 pub fn step(world: &mut World) {
+    // Where everything stood before this step moves it: the views blend from here.
+    for (mut prev, t) in world.query_mut::<(&mut PrevPosition, &Transform)>().iter_mut() {
+        prev.0 = t.position;
+    }
     let now = world.get_resource::<SimClock>().map_or(0, |clock| clock.step);
     let due = world.get_resource_mut::<CommandQueue>().map(|mut queue| queue.take_due(now)).unwrap_or_default();
     for command in &due {
@@ -147,6 +157,9 @@ pub fn step(world: &mut World) {
     worker::step(world);
     construction::step(world);
     production::step(world);
+    waves::step(world);
+    combat::step(world);
+    victory::step(world);
     movement(world);
 
     if let Some(mut clock) = world.get_resource_mut::<SimClock>() {
@@ -157,9 +170,6 @@ pub fn step(world: &mut World) {
 /// Pathfinding steers (writes `Velocity`); the step integrates. No physics body is involved: units
 /// are agents on the ground plane.
 fn movement(world: &mut World) {
-    for (mut prev, t) in world.query_mut::<(&mut PrevPosition, &Transform)>().iter_mut() {
-        prev.0 = t.position;
-    }
     gizmo::ai::system::ai_frame(world, DT);
     for (mut t, v, _) in world.query_mut::<(&mut Transform, &Velocity, &SimUnit)>().iter_mut() {
         t.position += Vec3::new(v.linear.x, 0.0, v.linear.z) * DT;
@@ -168,7 +178,8 @@ fn movement(world: &mut World) {
 
 /// A hash of the simulation's state, for comparing two runs bit for bit: the step, every player's
 /// stock, and every object — units (owner, kind, position, what a worker carries and does),
-/// resource nodes (what is left), buildings (owner, kind, hit points, construction, production). FNV-1a, so the value is the same in
+/// resource nodes (what is left), buildings (owner, kind, hit points, construction, production),
+/// units' hit points and combat, arrows in flight. FNV-1a, so the value is the same in
 /// every build and can be written into a replay.
 pub fn state_hash(world: &World) -> u64 {
     let mut h = Fnv1a::default();
@@ -187,6 +198,8 @@ pub fn state_hash(world: &World) -> u64 {
     let queues = world.query::<&ProductionQueue>();
     let nodes = world.query::<&SimResource>();
     let buildings = world.query::<&SimBuilding>();
+    let fighters = world.query::<&Combat>();
+    let arrows = world.query::<(&SimProjectile, &Transform)>();
     for (id, entity) in index.iter() {
         id.hash(&mut h);
         if let Some((unit, t)) = units.get(entity) {
@@ -198,6 +211,16 @@ pub fn state_hash(world: &World) -> u64 {
             if let Some(g) = workers.get(entity) {
                 g.carrying.map(|(r, m)| (r as u8, m)).hash(&mut h);
                 format!("{:?}", g.task).hash(&mut h);
+            }
+            health.get(entity).map(|hp| hp.hp.to_bits()).hash(&mut h);
+            if let Some(c) = fighters.get(entity) {
+                format!("{:?}", c).hash(&mut h);
+            }
+        }
+        if let Some((p, t)) = arrows.get(entity) {
+            (p.target, p.damage.to_bits()).hash(&mut h);
+            for c in t.position.to_array() {
+                c.to_bits().hash(&mut h);
             }
         }
         if let Some(node) = nodes.get(entity) {

@@ -67,6 +67,11 @@ pub struct Attack {
     pub range: f32,
     #[serde(default)]
     pub bonuses: Vec<Bonus>,
+    /// Seconds between two blows or shots.
+    pub interval: f32,
+    /// Metres per second of what a pierce attack fires; needed for pierce, unused for melee.
+    #[serde(default)]
+    pub projectile_speed: Option<f32>,
 }
 
 /// A unit type.
@@ -188,6 +193,18 @@ pub struct MatchRules {
     pub foundation_hp: f32,
     /// How many units a building's production queue holds.
     pub queue_limit: u32,
+    /// Phase 1's scripted opponent: waves of the second player's units that attack-move on the
+    /// first player's town center.
+    #[serde(default)]
+    pub waves: Vec<Wave>,
+}
+
+/// One attack wave: at `at` seconds into the match, these units (`(id, count)`).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wave {
+    pub at: f32,
+    pub units: Vec<(String, u32)>,
 }
 
 /// What a technology does. The set grows in phase 2.

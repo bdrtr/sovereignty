@@ -4,6 +4,7 @@
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
 
+use super::combat::{self, Combat, Stance};
 use super::construction;
 use super::production::{self, Rally};
 use super::gather;
@@ -33,6 +34,11 @@ pub enum CommandKind {
     SetRally { buildings: Vec<SimId>, rally: Rally },
     /// Repeat mode on or off at `building`.
     Repeat { building: SimId, on: bool },
+    /// The units that can fight go for `target` (another player's unit or building), whatever their
+    /// stance; the others walk to it.
+    Attack { units: Vec<SimId>, target: SimId },
+    /// How the units fight on their own.
+    SetStance { units: Vec<SimId>, stance: Stance },
 }
 
 /// Who, at which step, what.
@@ -112,7 +118,9 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     | CommandKind::Stop { units }
     | CommandKind::Gather { units, .. }
     | CommandKind::Build { units, .. }
-    | CommandKind::Construct { units, .. }) = &command.kind
+    | CommandKind::Construct { units, .. }
+    | CommandKind::Attack { units, .. }
+    | CommandKind::SetStance { units, .. }) = &command.kind
     else {
         return;
     };
@@ -144,6 +152,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         CommandKind::Move { to, .. } => {
             for e in own {
                 worker::drop_task(world, e);
+                combat::disengage(world, e);
                 if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
                     agent.set_target(Vec3::new(to.x, 0.0, to.y));
                 }
@@ -152,6 +161,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         CommandKind::Stop { .. } => {
             for e in own {
                 worker::drop_task(world, e);
+                combat::disengage(world, e);
                 if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
                     agent.clear_target();
                 }
@@ -167,6 +177,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 return;
             };
             for e in own {
+                combat::disengage(world, e);
                 if world.query::<&Worker>().get(e).is_some() {
                     gather::assign(world, e, *node);
                 } else if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
@@ -185,6 +196,29 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
         },
         CommandKind::Construct { site, .. } => set_to_build(world, &own, *site),
+        CommandKind::Attack { target, .. } => {
+            let target_at = world
+                .get_resource::<SimIndex>()
+                .and_then(|i| i.entity(*target))
+                .and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
+            let Some(target_at) = target_at else {
+                tracing::debug!(step = command.step, target = target.0, "attack order on something already gone");
+                return;
+            };
+            for e in own {
+                worker::drop_task(world, e);
+                if world.query::<&Combat>().get(e).is_some() {
+                    combat::order_attack(world, e, *target);
+                } else if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
+                    agent.set_target(target_at);
+                }
+            }
+        }
+        CommandKind::SetStance { stance, .. } => {
+            for e in own {
+                combat::set_stance(world, e, *stance);
+            }
+        }
         CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } => {}
     }
 }
@@ -193,6 +227,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
 fn set_to_build(world: &mut World, units: &[Entity], site: SimId) {
     for &e in units {
         if world.query::<&Worker>().get(e).is_some() {
+            combat::disengage(world, e);
             construction::assign(world, e, site);
         }
     }

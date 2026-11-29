@@ -117,6 +117,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     view::hud::show_data_error(world, error.as_deref());
 
     control::next_idle(world);
+    control::production_keys(world);
     control::start_placing(world);
     let orders = gizmo::rts::rts_frame(world, dt);
     control::apply(world, &orders);
@@ -129,6 +130,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         let pop = sim::population(world, player);
         let idle = sim::worker::idle_count(world, player);
         view::hud::show_stock(world, stock, pop, idle);
+        view::hud::show_selection(world);
     }
 }
 

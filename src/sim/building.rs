@@ -8,6 +8,7 @@ use gizmo::rts::{CellRect, PlacementGrid};
 
 use super::health::Health;
 use super::ids::{SimId, SimIndex};
+use super::production::ProductionQueue;
 use super::PlayerId;
 use crate::data::{BuildingDef, Resource};
 use crate::grid::CELL_SIZE;
@@ -88,6 +89,9 @@ pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: V
         SimBuilding { id, owner, kind: def.id.clone(), footprint: Vec2::new(w, d), accepts: def.accepts.clone() },
         Health::full(def.hp),
     ));
+    if !def.trains.is_empty() {
+        world.add_component(entity, ProductionQueue::default());
+    }
     occupy(world, cells, true);
     Ok((world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity), entity))
 }

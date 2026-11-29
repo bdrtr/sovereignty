@@ -12,7 +12,7 @@ use gizmo::rts::{OrderKind, OrderRequest, OrderTarget, PlacementConfirmed, Place
 
 use crate::data::GameData;
 use crate::grid::CELL_SIZE;
-use crate::sim::{Command, CommandKind, CommandQueue, Construction, SimClock, SimId, SimResource, SimUnit, Worker};
+use crate::sim::{Command, CommandKind, CommandQueue, Construction, ProductionQueue, Rally, SimBuilding, SimClock, SimId, SimResource, SimUnit, Worker};
 use crate::view::{SimView, Viewer};
 
 /// The keys that start placing a building while the player's workers are selected — until the
@@ -80,7 +80,7 @@ pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
     let commands: Vec<Command> = frame
         .orders
         .iter()
-        .filter_map(|order| command(world, order))
+        .flat_map(|order| commands(world, order))
         .chain(frame.placed.and_then(|placed| build(world, &placed)))
         .map(|kind| Command { player, step, kind })
         .collect();
@@ -94,13 +94,22 @@ pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
     queued
 }
 
-/// What an order means for the simulation, if anything yet. Phase 1 knows walking, stopping and
-/// gathering; attacking and building join as the simulation learns them.
-fn command(world: &World, order: &OrderRequest) -> Option<CommandKind> {
-    let units = sim_ids(world, &order.units);
-    if units.is_empty() {
-        return None;
+/// What an order means for the simulation. Units and buildings in one selection hear it
+/// differently: units walk, stop, gather, build; buildings that train take a right click as their
+/// rally point.
+fn commands(world: &World, order: &OrderRequest) -> Vec<CommandKind> {
+    let (buildings, units) = split(world, &order.units);
+    let mut out = Vec::new();
+    if !units.is_empty() {
+        out.extend(unit_command(world, order, units));
     }
+    if !buildings.is_empty() {
+        out.extend(rally_command(world, order, buildings));
+    }
+    out
+}
+
+fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Option<CommandKind> {
     match (order.kind, order.target) {
         (OrderKind::Stop, _) => Some(CommandKind::Stop { units }),
         (OrderKind::Smart, Some(OrderTarget::Ground(at))) => Some(CommandKind::Move { units, to: Vec2::new(at.x, at.z) }),
@@ -121,6 +130,96 @@ fn command(world: &World, order: &OrderRequest) -> Option<CommandKind> {
         _ => {
             tracing::debug!(kind = ?order.kind, "order the simulation has no command for yet");
             None
+        }
+    }
+}
+
+/// A right click with training buildings selected: a rally point on the ground, or on a resource
+/// node for the workers to gather.
+fn rally_command(world: &World, order: &OrderRequest, buildings: Vec<SimId>) -> Option<CommandKind> {
+    let rally = match (order.kind, order.target) {
+        (OrderKind::Smart, Some(OrderTarget::Ground(at))) => Rally::Ground(Vec2::new(at.x, at.z)),
+        (OrderKind::Smart, Some(OrderTarget::Entity(view))) => {
+            let (id, sim) = world.query::<&SimView>().get(view).map(|v| (v.id, v.sim))?;
+            if world.query::<&SimResource>().get(sim).is_some() {
+                Rally::Node(id)
+            } else {
+                let at = world.query::<&Transform>().get(sim)?.position;
+                Rally::Ground(Vec2::new(at.x, at.z))
+            }
+        }
+        _ => return None,
+    };
+    Some(CommandKind::SetRally { buildings, rally })
+}
+
+/// The simulation ids behind selected views, split into training buildings and everything else
+/// (the simulation checks ownership).
+fn split(world: &World, views: &[Entity]) -> (Vec<SimId>, Vec<SimId>) {
+    let sim_views = world.query::<&SimView>();
+    let trainers = world.query::<&ProductionQueue>();
+    let buildings = world.query::<&SimBuilding>();
+    let (mut b, mut u) = (Vec::new(), Vec::new());
+    for v in views.iter().filter_map(|&v| sim_views.get(v)) {
+        if trainers.get(v.sim).is_some() {
+            b.push(v.id);
+        } else if buildings.get(v.sim).is_none() {
+            u.push(v.id);
+        }
+    }
+    (b, u)
+}
+
+/// The keys that work a selected building's production — until the command grid (HUD v0) gives
+/// each its button: Q trains the first unit it trains (five with Shift), R turns repeat mode on
+/// (or off, when every selected building has it on).
+const TRAIN_KEY: &str = "q";
+const REPEAT_KEY: &str = "r";
+const SHIFT_BATCH: usize = 5;
+
+/// Production orders from the keys, for the viewer's selected buildings that train.
+pub fn production_keys(world: &mut World) {
+    let (train, repeat, shift) = {
+        let Some(input) = world.get_resource::<Input>() else { return };
+        let just = |name: &str| code_from_name(name).is_some_and(|k| input.is_key_just_pressed(k));
+        let held = |name: &str| code_from_name(name).is_some_and(|k| input.is_key_pressed(k));
+        (just(TRAIN_KEY), just(REPEAT_KEY), held("lshift") || held("rshift"))
+    };
+    if !train && !repeat {
+        return;
+    }
+    let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
+    let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    let selected: Vec<(SimId, Option<String>, bool)> = {
+        let Some(selection) = world.get_resource::<Selection>() else { return };
+        let Some(data) = world.get_resource::<GameData>() else { return };
+        let views = world.query::<&SimView>();
+        let sims = world.query::<(&SimBuilding, &ProductionQueue)>();
+        selection
+            .entities()
+            .iter()
+            .filter_map(|&e| views.get(e))
+            .filter_map(|v| sims.get(v.sim).filter(|(b, _)| b.owner == player).map(|(b, q)| (v.id, b, q.repeat)))
+            .map(|(id, b, on)| (id, data.buildings.get(&b.kind).and_then(|d| d.trains.first().cloned()), on))
+            .collect()
+    };
+    let mut kinds = Vec::new();
+    if train {
+        for (building, unit, _) in &selected {
+            if let Some(unit) = unit {
+                let times = if shift { SHIFT_BATCH } else { 1 };
+                kinds.extend((0..times).map(|_| CommandKind::Train { building: *building, unit: unit.clone() }));
+            }
+        }
+    }
+    if repeat {
+        let on = !selected.iter().all(|(_, _, on)| *on);
+        kinds.extend(selected.iter().map(|(building, _, _)| CommandKind::Repeat { building: *building, on }));
+    }
+    if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
+        for kind in kinds {
+            tracing::debug!(step, player = player.0, ?kind, "player order");
+            queue.push(Command { player, step, kind });
         }
     }
 }
@@ -146,10 +245,4 @@ fn selected_workers(world: &World) -> Vec<SimId> {
         .filter(|v| sims.get(v.sim).is_some_and(|(u, _)| u.owner == viewer))
         .map(|v| v.id)
         .collect()
-}
-
-/// The simulation ids behind selected views, in selection order. The simulation checks ownership.
-fn sim_ids(world: &World, views: &[Entity]) -> Vec<SimId> {
-    let sim_views = world.query::<&SimView>();
-    views.iter().filter_map(|&v| sim_views.get(v).map(|s| s.id)).collect()
 }

@@ -17,6 +17,10 @@
 //!    open ground: its wood is paid, the foundation stands at the match rules' share of its hit
 //!    points, the four villagers walk over and raise it, and once it stands it gives its room. Then
 //!    `.` picks the idle villagers one by one.
+//! 7. **Production.** In a copy of `data/` with 1000 food to start: a click selects the town center,
+//!    a right click on a berry bush sets its rally point, Shift+Q queues five villagers (a sixth is
+//!    refused: the queue is full) and pays for them; they come out and gather the bush. With the
+//!    population at its cap, one more is trained and waits at the door.
 
 use std::path::{Path, PathBuf};
 
@@ -47,15 +51,17 @@ pub fn run() -> bool {
     let balance = balance_reload(&dir);
     let economy = economy(&dir);
     let construction = construction(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction;
+    let production = production(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
         verdict(balance),
         verdict(economy),
         verdict(construction),
+        verdict(production),
         verdict(passed)
     );
     passed
@@ -129,7 +135,8 @@ fn empty_match(dir: &Path) -> bool {
 
 /// The orders both determinism runs play: player 0's first three units walk to the map's centre at
 /// step 20 and its fourth gathers wood, player 1's whole line-up walks elsewhere at step 40, player 0
-/// stops one of its walkers at step 200, and player 1's villagers build a house there at step 300.
+/// stops one of its walkers at step 200, and player 1's villagers build a house there at step 300;
+/// player 1's town center trains villagers in repeat mode from step 10.
 fn scripted_orders(world: &World) -> Vec<Command> {
     let index = world.get_resource::<SimIndex>().expect("match started");
     let units = world.query::<&sim::SimUnit>();
@@ -139,12 +146,16 @@ fn scripted_orders(world: &World) -> Vec<Command> {
     let (p0, p1) = (of(0), of(1));
     let home = positions(world).first().map_or(Vec3::ZERO, |(_, p)| *p);
     let tree = nearest_node(world, "tree", home).expect("a forest by every base");
+    let buildings = world.query::<&sim::SimBuilding>();
+    let tc1 = index.iter().find(|&(_, e)| buildings.get(e).is_some_and(|b| b.owner == PlayerId(1) && b.kind == "town_center")).map(|(id, _)| id).expect("every base has a town center");
     vec![
         Command { player: PlayerId(0), step: 20, kind: CommandKind::Move { units: p0[..3].to_vec(), to: Vec2::ZERO } },
         Command { player: PlayerId(0), step: 25, kind: CommandKind::Gather { units: vec![p0[3]], node: tree } },
         Command { player: PlayerId(1), step: 40, kind: CommandKind::Move { units: p1.clone(), to: Vec2::new(20.0, -20.0) } },
         Command { player: PlayerId(0), step: 200, kind: CommandKind::Stop { units: vec![p0[2]] } },
         Command { player: PlayerId(1), step: 300, kind: CommandKind::Build { units: p1.clone(), building: "house".into(), at: Vec2::new(26.0, -20.0) } },
+        Command { player: PlayerId(1), step: 10, kind: CommandKind::Train { building: tc1, unit: "villager".into() } },
+        Command { player: PlayerId(1), step: 10, kind: CommandKind::Repeat { building: tc1, on: true } },
     ]
 }
 
@@ -179,7 +190,7 @@ fn determinism(dir: &Path) -> bool {
         tracing::error!(first = a.hash, second = b.hash, "two runs of the same orders diverged");
         ok = false;
     }
-    if a.applied.len() != 5 {
+    if a.applied.len() != 7 {
         tracing::error!(applied = a.applied.len(), "not every scripted order was applied");
         ok = false;
     }
@@ -559,5 +570,136 @@ fn construction(dir: &Path) -> bool {
         ok = false;
     }
     tracing::info!(seconds, paid, start_hp, end_hp, cap = cap(&run.world), picked = picked.len(), "construction");
+    ok
+}
+
+/// Clicks (presses and releases) `button` at world point `at`; `false` if it is not in view.
+fn click_at(run: &mut HeadlessFrames, at: Vec3, button: u32) -> bool {
+    let Some(p) = gizmo::pointer::world_to_screen(&run.world, at) else { return false };
+    run.input.set_mouse_position(p.x, p.y);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_pressed(button);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_released(button);
+    run.frame(FRAME_DT, app::frame);
+    true
+}
+
+/// Presses `key` for a frame, with Shift held if `shift`.
+fn press(run: &mut HeadlessFrames, key: &str, shift: bool) {
+    let code = code_from_name(key).expect("a named key");
+    let lshift = code_from_name("lshift").expect("a named key");
+    if shift {
+        run.input.on_key_pressed(lshift);
+    }
+    run.input.on_key_pressed(code);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_key_released(code);
+    if shift {
+        run.input.on_key_released(lshift);
+    }
+    run.frame(FRAME_DT, app::frame);
+}
+
+/// Player 0's town center: its simulation entity and where it stands.
+fn town_center(world: &World) -> Option<(Entity, Vec3)> {
+    world.query::<(Entity, &sim::SimBuilding, &Transform)>().iter().find(|(_, b, _)| b.owner == PlayerId(0) && b.kind == "town_center").map(|(e, _, t)| (e, t.position))
+}
+
+fn production(dir: &Path) -> bool {
+    let copy = match copy_data(dir) {
+        Ok(copy) => copy,
+        Err(e) => {
+            tracing::error!("cannot copy the data for the test: {e}");
+            return false;
+        }
+    };
+    let result = (|| {
+        let rules = copy.join("match.ron");
+        let text = std::fs::read_to_string(&rules).ok()?;
+        std::fs::write(&rules, text.replacen("starting_stock: (food: 200,", "starting_stock: (food: 1000,", 1)).ok()?;
+        let mut run = headless_match(&copy)?;
+        run.frame(FRAME_DT, app::frame);
+        Some(production_run(&mut run))
+    })();
+    let _ = std::fs::remove_dir_all(&copy);
+    result.unwrap_or_else(|| {
+        tracing::error!("the production check could not run");
+        false
+    })
+}
+
+fn production_run(run: &mut HeadlessFrames) -> bool {
+    let food = |world: &World| world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&PlayerId(0)).map(|s| s.whole(crate::data::Resource::Food))).unwrap_or(0);
+    let villagers = |world: &World| world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == PlayerId(0) && u.kind == "villager").count();
+    let queue = |world: &World| town_center(world).and_then(|(e, _)| world.query::<&sim::ProductionQueue>().get(e).cloned());
+    let Some((_, tc_at)) = town_center(&run.world) else {
+        tracing::error!("player 0 has no town center");
+        return false;
+    };
+    let mut ok = true;
+
+    // Select the town center, and send its villagers to the nearest berry bush.
+    if !click_at(run, tc_at + Vec3::Y * 2.0, mouse::LEFT) {
+        tracing::error!("the town center is not in view");
+        return false;
+    }
+    let selected = run.world.get_resource::<Selection>().map(|s| s.entities().to_vec()).unwrap_or_default();
+    let tc_selected = selected.len() == 1 && run.world.query::<&SimView>().get(selected[0]).is_some_and(|v| Some(v.sim) == town_center(&run.world).map(|(e, _)| e));
+    if !tc_selected {
+        tracing::error!(selected = selected.len(), "a click on the town center did not select it alone");
+        return false;
+    }
+    let Some(bush) = nearest_node(&run.world, "berry_bush", tc_at) else { return false };
+    let bush_at = {
+        let index = run.world.get_resource::<SimIndex>();
+        let e = index.and_then(|i| i.entity(bush));
+        e.and_then(|e| run.world.query::<&Transform>().get(e).map(|t| t.position))
+    };
+    let Some(bush_at) = bush_at else { return false };
+    click_at(run, bush_at + Vec3::Y * 0.7, mouse::RIGHT);
+
+    let (food_before, villagers_before) = (food(&run.world), villagers(&run.world));
+    press(run, "q", true);
+    press(run, "q", false);
+    for _ in 0..6 {
+        run.frame(FRAME_DT, app::frame);
+    }
+    let q = queue(&run.world).unwrap_or_default();
+    let paid = food_before - food(&run.world);
+    if q.items.len() != 5 || paid != 250 || q.rally != Some(sim::Rally::Node(bush)) {
+        tracing::error!(queued = q.items.len(), paid, rally = ?q.rally, "Shift+Q, Q and a right click did not queue five paid villagers rallied to the bush");
+        ok = false;
+    }
+
+    // Five villagers at 25 s: they come out and go to the bush.
+    for _ in 0..(130.0 / FRAME_DT) as u32 {
+        run.frame(FRAME_DT, app::frame);
+    }
+    let trained = villagers(&run.world) - villagers_before;
+    let gathering = run
+        .world
+        .query::<(&sim::SimUnit, &sim::Worker)>()
+        .iter()
+        .filter(|(u, w)| u.owner == PlayerId(0) && matches!(w.task, sim::Task::ToNode(_) | sim::Task::Gathering(_) | sim::Task::ToDrop { .. }))
+        .count();
+    if trained != 5 || gathering < 5 {
+        tracing::error!(trained, gathering, "the five villagers did not come out and gather at the rally point");
+        ok = false;
+    }
+
+    // The population is at its cap now: one more is trained and waits.
+    let pop = sim::population(&run.world, PlayerId(0));
+    press(run, "q", false);
+    for _ in 0..(30.0 / FRAME_DT) as u32 {
+        run.frame(FRAME_DT, app::frame);
+    }
+    let q = queue(&run.world).unwrap_or_default();
+    let after = sim::population(&run.world, PlayerId(0));
+    if pop.used != pop.cap || !q.housed || q.items.len() != 1 || after.used != pop.used {
+        tracing::error!(used = pop.used, cap = pop.cap, housed = q.housed, queued = q.items.len(), "at the population cap a trained villager did not wait");
+        ok = false;
+    }
+    tracing::info!(paid, trained, gathering, pop = after.used, cap = after.cap, housed = q.housed, "production");
     ok
 }

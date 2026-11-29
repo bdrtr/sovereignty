@@ -1,0 +1,240 @@
+//! Production (design document, sections 2 and 13). A finished building that trains units has a
+//! [`ProductionQueue`]: up to the match rules' `queue_limit` units, each paid for when it joins the
+//! queue and trained one after another in its `train_time`. A unit that would pass the population
+//! cap waits at the door, trained, until there is room. A new unit walks to the building's rally
+//! point — onto a resource node, a worker starts gathering it. In repeat mode the building queues
+//! its last unit again whenever its queue runs empty, as soon as the stock pays for it.
+
+use std::collections::VecDeque;
+
+use gizmo::ai::NavAgent;
+use gizmo::prelude::*;
+
+use super::building::SimBuilding;
+use super::clock::HZ;
+use super::construction::Construction;
+use super::economy::{population, Stock, Stocks};
+use super::ids::{SimId, SimIndex};
+use super::resource::SimResource;
+use super::worker::Worker;
+use super::{gather, unit, PlayerId};
+use crate::data::GameData;
+
+/// Where a building's new units go.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Rally {
+    /// A point on the ground, world `(x, z)`.
+    Ground(Vec2),
+    /// A resource node: workers gather it, other units walk to it.
+    Node(SimId),
+}
+
+/// What a building is training (a component on finished buildings that train units).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ProductionQueue {
+    /// Unit ids in `data/units.ron`, paid for, the first in training.
+    pub items: VecDeque<String>,
+    /// Steps the first item has been in training.
+    pub progress: u64,
+    pub rally: Option<Rally>,
+    /// Keep training the last unit queued: whenever the queue runs empty, it is queued again as
+    /// soon as the stock pays for it.
+    pub repeat: bool,
+    /// The last unit queued here, the one repeat mode trains.
+    pub last: Option<String>,
+    /// The first item is trained and waits for room under the population cap.
+    pub housed: bool,
+}
+gizmo::core::impl_component!(ProductionQueue);
+
+impl ProductionQueue {
+    /// How far the first item is, 0 to 1, given its training time in steps.
+    pub fn fraction(&self, total_steps: u64) -> f32 {
+        (self.progress as f32 / total_steps.max(1) as f32).min(1.0)
+    }
+}
+
+/// Why a unit was not queued.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// Not one of the player's buildings, or still going up.
+    NotABuilding,
+    /// This building does not train that unit (or the unit has no training time).
+    DoesNotTrain,
+    /// The queue holds `queue_limit` units already.
+    Full,
+    /// The player's stock does not cover the unit's cost.
+    CannotAfford,
+}
+
+/// The training time of `unit`, steps; `None` if it has none.
+pub fn train_steps(data: &GameData, unit: &str) -> Option<u64> {
+    let seconds = data.unit(unit)?.train_time?;
+    Some(((seconds * HZ as f32).round() as u64).max(1))
+}
+
+/// Queues `unit` at `building` for `player`, paying for it.
+pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: &str) -> Result<(), Refused> {
+    let entity = trainer(world, player, building).ok_or(Refused::NotABuilding)?;
+    let (cost, limit) = {
+        let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
+        let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
+        let trains = data.buildings.get(&kind).is_some_and(|b| b.trains.iter().any(|u| u == unit));
+        if !trains || train_steps(&data, unit).is_none() {
+            return Err(Refused::DoesNotTrain);
+        }
+        (Stock::from_cost(data.unit(unit).map(|u| u.cost).unwrap_or_default()), data.rules.queue_limit as usize)
+    };
+    if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
+        return Err(Refused::Full);
+    }
+    if !pay(world, player, &cost) {
+        return Err(Refused::CannotAfford);
+    }
+    if let Some(mut queue) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+        queue.items.push_back(unit.to_string());
+        queue.last = Some(unit.to_string());
+    }
+    Ok(())
+}
+
+/// Sets the rally point of the player's `buildings` that train.
+pub(super) fn set_rally(world: &mut World, player: PlayerId, buildings: &[SimId], rally: Rally) {
+    for &b in buildings {
+        if let Some(e) = trainer(world, player, b) {
+            if let Some(mut queue) = world.query_mut::<&mut ProductionQueue>().get_mut(e) {
+                queue.rally = Some(rally);
+            }
+        }
+    }
+}
+
+/// Turns repeat mode on or off at the player's `building`.
+pub(super) fn set_repeat(world: &mut World, player: PlayerId, building: SimId, on: bool) {
+    if let Some(e) = trainer(world, player, building) {
+        if let Some(mut queue) = world.query_mut::<&mut ProductionQueue>().get_mut(e) {
+            queue.repeat = on;
+        }
+    }
+}
+
+/// One step of every queue, in building id order.
+pub(super) fn step(world: &mut World) {
+    let queues: Vec<(SimId, Entity)> = {
+        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let queues = world.query::<&ProductionQueue>();
+        let sites = world.query::<&Construction>();
+        index.iter().filter(|(_, e)| queues.get(*e).is_some_and(|q| !q.items.is_empty() || q.repeat) && sites.get(*e).is_none()).collect()
+    };
+    for (id, entity) in queues {
+        advance(world, id, entity);
+    }
+}
+
+fn advance(world: &mut World, id: SimId, entity: Entity) {
+    let Some(queue) = world.query::<&ProductionQueue>().get(entity).cloned() else { return };
+    let Some(owner) = world.query::<&SimBuilding>().get(entity).map(|b| b.owner) else { return };
+    let Some(front) = queue.items.front().cloned() else {
+        // Repeat mode with nothing queued: queue the last unit again once the stock pays for it.
+        if let (true, Some(last)) = (queue.repeat, queue.last) {
+            let cost = world.get_resource::<GameData>().and_then(|d| d.unit(&last).map(|u| Stock::from_cost(u.cost)));
+            if cost.is_some_and(|cost| pay(world, owner, &cost)) {
+                if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+                    q.items.push_back(last);
+                }
+            }
+        }
+        return;
+    };
+    let (total, def) = {
+        let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
+        (train_steps(&data, &front).unwrap_or(1), data.unit(&front).cloned())
+    };
+    let Some(def) = def else { return };
+    if queue.progress < total {
+        if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+            q.progress += 1;
+        }
+        return;
+    }
+    // Trained: out it comes, if the population cap has room.
+    let pop = population(world, owner);
+    if pop.used + def.pop > pop.cap {
+        if !queue.housed {
+            tracing::debug!(building = id.0, owner = owner.0, unit = %front, used = pop.used, cap = pop.cap, "trained, waiting for room");
+            if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+                q.housed = true;
+            }
+        }
+        return;
+    }
+    let door = door(world, entity, queue.rally);
+    let unit_id = unit::spawn(world, &def, owner, door);
+    if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+        q.items.pop_front();
+        q.progress = 0;
+        q.housed = false;
+    }
+    tracing::debug!(building = id.0, owner = owner.0, unit = %front, id = unit_id.0, "unit trained");
+    if let Some(rally) = queue.rally {
+        send_to_rally(world, unit_id, rally);
+    }
+}
+
+/// Where a new unit comes out: the building's side toward its rally point (or toward the map's
+/// centre when it has none).
+fn door(world: &World, building: Entity, rally: Option<Rally>) -> Vec3 {
+    let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else {
+        return Vec3::ZERO;
+    };
+    let toward = match rally {
+        Some(Rally::Ground(p)) => Vec3::new(p.x, 0.0, p.y),
+        Some(Rally::Node(n)) => node_at(world, n).unwrap_or(Vec3::ZERO),
+        None => Vec3::ZERO,
+    };
+    b.stand_spot(centre, toward)
+}
+
+fn send_to_rally(world: &mut World, unit: SimId, rally: Rally) {
+    let Some(entity) = world.get_resource::<SimIndex>().and_then(|i| i.entity(unit)) else { return };
+    match rally {
+        Rally::Node(node) if world.query::<&Worker>().get(entity).is_some() && node_at(world, node).is_some() => {
+            gather::assign(world, entity, node);
+        }
+        _ => {
+            let to = match rally {
+                Rally::Ground(p) => Some(Vec3::new(p.x, 0.0, p.y)),
+                Rally::Node(n) => node_at(world, n),
+            };
+            if let (Some(to), Some(mut agent)) = (to, world.query_mut::<&mut NavAgent>().get_mut(entity)) {
+                agent.set_target(to);
+            }
+        }
+    }
+}
+
+fn node_at(world: &World, node: SimId) -> Option<Vec3> {
+    let e = world.get_resource::<SimIndex>()?.entity(node)?;
+    world.query::<(&SimResource, &Transform)>().get(e).map(|(_, t)| t.position)
+}
+
+/// The entity of `building` if it is `player`'s, finished, and trains units.
+fn trainer(world: &World, player: PlayerId, building: SimId) -> Option<Entity> {
+    let e = world.get_resource::<SimIndex>()?.entity(building)?;
+    let owned = world.query::<&SimBuilding>().get(e).is_some_and(|b| b.owner == player);
+    let finished = world.query::<&Construction>().get(e).is_none();
+    let trains = world.query::<&ProductionQueue>().get(e).is_some();
+    (owned && finished && trains).then_some(e)
+}
+
+/// Takes `cost` from the player's stock if it covers it.
+fn pay(world: &mut World, player: PlayerId, cost: &Stock) -> bool {
+    let Some(mut stocks) = world.get_resource_mut::<Stocks>() else { return false };
+    match stocks.0.get_mut(&player) {
+        Some(stock) if stock.covers(cost) => {
+            stock.pay(cost);
+            true
+        }
+        _ => false,
+    }
+}

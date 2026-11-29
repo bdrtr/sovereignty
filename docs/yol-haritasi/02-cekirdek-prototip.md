@@ -35,9 +35,9 @@
 - [x] `[OYUN]` Otomatik köylü: işi biten 8 m içindeki aynı türe geçer — yoksa bırakma binasına en yakın aynı türe; `--test`'in beşinci sınaması (ekonomi)
 - [x] `[OYUN]` Boşta köylü sayacı ve `.` tuşu — sayaç HUD'da; `.` sıradaki boştaki köylüyü seçip kamerayı ona çevirir (motora `period` tuş adı eklendi)
 - [x] `[OYUN]` İnşaat: `Construction`, birden fazla köylü hızlandırır (×1,7 / ×2,8), yarım bina %10 canla başlar — n köylü n^0,75 kat hızlı (2 → ×1,68, 4 → ×2,83; `match.ron` `build_speedup`), temel `foundation_hp` ile başlar; `--test`'in altıncı sınaması (inşaat)
-- [ ] `[OYUN]` Binalar: Merkez, Ev, Kışla, Kereste Kampı
-- [ ] `[OYUN]` Üretim kuyruğu (en fazla 5), toplanma noktası, "tekrar" modu (kaynak oldukça üretmeye devam)
-- [ ] `[OYUN]` Nüfus: Merkez +10, Ev +5, sınır 150
+- [x] `[OYUN]` Binalar: Merkez, Ev, Kışla, Kereste Kampı — Merkez köylü üretir ve her kaynağı alır, Ev nüfus verir, Kışla milis üretir, Kereste Kampı odun alır; Ev/Kışla/Kamp H/B/L ile yerleştirilir (Merkez'in kısayolu komut ızgarasıyla gelecek)
+- [x] `[OYUN]` Üretim kuyruğu (en fazla 5), toplanma noktası, "tekrar" modu (kaynak oldukça üretmeye devam) — `sim::production`; Q / Shift+Q ×5 / R, bina seçiliyken sağ tık toplanma noktası (kaynağa konursa köylüler toplamaya başlar); üretim süreleri belgede yoktu: köylü 25 s, milis 21 s belirlendi; `--test`'in yedinci sınaması
+- [x] `[OYUN]` Nüfus: Merkez +10, Ev +5, sınır 150 — sınırda üretilen birim kapıda bekler ("needs a house")
 - [x] `[OYUN]` Başlangıç: 200 Y, 200 O, 100 A, 1 Merkez, 4 köylü, 1 izci — `data/match.ron`; çalı, orman ve geyik her üssün çevresine aynı düzende, merkeze dönük
 
 ### Tasarım (paralel)

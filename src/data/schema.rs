@@ -96,6 +96,10 @@ pub struct UnitDef {
     /// What a gatherer carries at most, of one resource; left out for units that do not gather.
     #[serde(default)]
     pub carry: Option<u32>,
+    /// Seconds to train one; left out where the design document gives none yet (such a unit cannot
+    /// be trained).
+    #[serde(default)]
+    pub train_time: Option<f32>,
 }
 
 fn one() -> u32 {
@@ -182,6 +186,8 @@ pub struct MatchRules {
     pub build_speedup: f32,
     /// A foundation's hit points when it is placed, as a share of the finished building's.
     pub foundation_hp: f32,
+    /// How many units a building's production queue holds.
+    pub queue_limit: u32,
 }
 
 /// What a technology does. The set grows in phase 2.

@@ -5,6 +5,7 @@ use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
 
 use super::construction;
+use super::production::{self, Rally};
 use super::gather;
 use super::worker::{self, Worker};
 use super::ids::{SimId, SimIndex};
@@ -26,6 +27,12 @@ pub enum CommandKind {
     Build { units: Vec<SimId>, building: String, at: Vec2 },
     /// Set the workers among `units` to build `site`, one of the player's foundations.
     Construct { units: Vec<SimId>, site: SimId },
+    /// Queue a `unit` (id in `data/units.ron`) at `building`, paying for it.
+    Train { building: SimId, unit: String },
+    /// Where the `buildings`' new units go.
+    SetRally { buildings: Vec<SimId>, rally: Rally },
+    /// Repeat mode on or off at `building`.
+    Repeat { building: SimId, on: bool },
 }
 
 /// Who, at which step, what.
@@ -81,11 +88,34 @@ impl CommandQueue {
 /// dropped with a warning (a client that sends one is buggy or cheating); an order for a unit that
 /// has died meanwhile is normal under latency and only noted at `debug`.
 pub(super) fn apply(world: &mut World, command: &Command) {
+    // Orders to buildings: the simulation checks the player owns them.
+    match &command.kind {
+        CommandKind::Train { building, unit } => {
+            match production::train(world, command.player, *building, unit) {
+                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, "unit queued"),
+                // The player's screen showed it possible; under latency it may no longer be.
+                Err(refused) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, ?refused, "unit not queued"),
+            }
+            return;
+        }
+        CommandKind::SetRally { buildings, rally } => {
+            tracing::debug!(step = command.step, player = command.player.0, buildings = buildings.len(), ?rally, "rally point");
+            return production::set_rally(world, command.player, buildings, *rally);
+        }
+        CommandKind::Repeat { building, on } => {
+            tracing::debug!(step = command.step, player = command.player.0, building = building.0, on, "repeat mode");
+            return production::set_repeat(world, command.player, *building, *on);
+        }
+        _ => {}
+    }
     let (CommandKind::Move { units, .. }
     | CommandKind::Stop { units }
     | CommandKind::Gather { units, .. }
     | CommandKind::Build { units, .. }
-    | CommandKind::Construct { units, .. }) = &command.kind;
+    | CommandKind::Construct { units, .. }) = &command.kind
+    else {
+        return;
+    };
     let mut own = Vec::with_capacity(units.len());
     let (mut gone, mut foreign) = (0usize, 0usize);
     {
@@ -155,6 +185,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
         },
         CommandKind::Construct { site, .. } => set_to_build(world, &own, *site),
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } => {}
     }
 }
 

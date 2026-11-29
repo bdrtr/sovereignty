@@ -1,6 +1,7 @@
 // Units — design document, section 5. Every number is a first balance value.
 // Schema: src/data/schema.rs → UnitDef. A resource left out of a cost is 0; armour left out is 0/0.
-// Training times are not in the design document yet; they arrive with the production queue (phase 1).
+// Training times are not in the design document. The villager's 25 s and the militia's 21 s were
+// set in phase 1 (2026-11-29) so the two buildings that train can; the rest are left out until then.
 [
     (
         id: "villager",
@@ -13,6 +14,7 @@
         sight: 8,
         tags: ["villager"],
         carry: 10,
+        train_time: 25,
     ),
     (
         id: "scout",
@@ -36,6 +38,7 @@
         speed: 2.0,
         sight: 10,
         tags: ["infantry", "spearman"],
+        train_time: 21,
     ),
     (
         id: "archer",

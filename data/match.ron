@@ -21,4 +21,6 @@
     build_speedup: 0.75,
     // Phase 1 roadmap: "a half-built building starts at 10% hp".
     foundation_hp: 0.1,
+    // Phase 1 roadmap: "a production queue of at most 5".
+    queue_limit: 5,
 )

@@ -8,7 +8,7 @@
 //! One step, in the document's order (later phases fill the gaps):
 //! 1. apply the commands due ([`CommandQueue`]);
 //! 2. economy: the workers' tasks — gathering and building ([`worker`]); the foundations' progress
-//!    ([`construction`]); production *(phase 1, next)*;
+//!    ([`construction`]); the production queues ([`production`]);
 //! 3. movement: pathfinding writes velocities, the step moves the units;
 //! 4. combat, sight, regions and victory *(phases 1–4)*.
 
@@ -21,6 +21,7 @@ pub mod gather;
 mod health;
 mod ids;
 pub mod map;
+pub mod production;
 mod resource;
 mod scenario;
 mod unit;
@@ -37,6 +38,7 @@ pub use command::{Command, CommandKind, CommandQueue};
 pub use economy::{population, Population, Stock, Stocks};
 pub use construction::{Construction, Refused};
 pub use health::Health;
+pub use production::{ProductionQueue, Rally};
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
@@ -144,6 +146,7 @@ pub fn step(world: &mut World) {
 
     worker::step(world);
     construction::step(world);
+    production::step(world);
     movement(world);
 
     if let Some(mut clock) = world.get_resource_mut::<SimClock>() {
@@ -165,7 +168,7 @@ fn movement(world: &mut World) {
 
 /// A hash of the simulation's state, for comparing two runs bit for bit: the step, every player's
 /// stock, and every object — units (owner, kind, position, what a worker carries and does),
-/// resource nodes (what is left), buildings (owner, kind, hit points, construction). FNV-1a, so the value is the same in
+/// resource nodes (what is left), buildings (owner, kind, hit points, construction, production). FNV-1a, so the value is the same in
 /// every build and can be written into a replay.
 pub fn state_hash(world: &World) -> u64 {
     let mut h = Fnv1a::default();
@@ -181,6 +184,7 @@ pub fn state_hash(world: &World) -> u64 {
     let workers = world.query::<&Worker>();
     let health = world.query::<&Health>();
     let sites = world.query::<&Construction>();
+    let queues = world.query::<&ProductionQueue>();
     let nodes = world.query::<&SimResource>();
     let buildings = world.query::<&SimBuilding>();
     for (id, entity) in index.iter() {
@@ -204,6 +208,9 @@ pub fn state_hash(world: &World) -> u64 {
             b.kind.hash(&mut h);
             health.get(entity).map(|hp| hp.hp.to_bits()).hash(&mut h);
             sites.get(entity).copied().hash(&mut h);
+            if let Some(q) = queues.get(entity) {
+                format!("{:?}", q).hash(&mut h);
+            }
         }
     }
     h.finish()
@@ -265,6 +272,46 @@ mod tests {
         let walked = world.query::<&Transform>().get(entity).unwrap().position.distance(from);
         // Its speed for 5 s, less about a second the engine's agents take to reach full speed.
         assert!(walked > speed * 4.0, "walked {walked} m in 5 s at {speed} m/s");
+    }
+
+    fn town_center(world: &World, player: PlayerId) -> (SimId, Entity) {
+        let index = world.get_resource::<SimIndex>().unwrap();
+        let buildings = world.query::<&SimBuilding>();
+        let found = index.iter().find(|(_, e)| buildings.get(*e).is_some_and(|b| b.owner == player && b.kind == "town_center")).unwrap();
+        found
+    }
+
+    fn food(world: &World) -> u64 {
+        world.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food)
+    }
+
+    #[test]
+    fn repeat_mode_trains_again_whenever_the_stock_pays() {
+        let mut world = duel();
+        let (tc, entity) = town_center(&world, PlayerId(0));
+        {
+            let mut queue = world.get_resource_mut::<CommandQueue>().unwrap();
+            queue.push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Train { building: tc, unit: "villager".into() } });
+            queue.push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Repeat { building: tc, on: true } });
+        }
+        step(&mut world);
+        assert_eq!(food(&world), 150, "the first villager is paid when queued");
+        // Its 25 s: out it comes, and the next is queued and paid at once.
+        for _ in 0..(25 * HZ + 2) {
+            step(&mut world);
+        }
+        let queued = world.query::<&ProductionQueue>().get(entity).unwrap().items.len();
+        assert_eq!((queued, food(&world)), (1, 100));
+        // With no food the queue runs empty and waits; food comes, and it trains again.
+        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().food = 0;
+        for _ in 0..(25 * HZ + 2) {
+            step(&mut world);
+        }
+        assert!(world.query::<&ProductionQueue>().get(entity).unwrap().items.is_empty(), "nothing to pay with");
+        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().add(crate::data::Resource::Food, 60 * economy::MICRO);
+        step(&mut world);
+        assert_eq!(world.query::<&ProductionQueue>().get(entity).unwrap().items.len(), 1, "queued again once paid for");
+        assert_eq!(food(&world), 10);
     }
 
     #[test]

@@ -6,10 +6,15 @@ left is +X and its right -X, as the rigs' .L/.R bones (rigs.py): weapons in the 
 shields and bows in the left (+X). Every part is either a palette swatch (UVs at that swatch's
 atlas cell) or the player-colour slot.
 
+A part built inside `with b.bone("thigh.L"):` follows that bone of the shared skeleton when the
+model is skinned (a vertex group of that name, weight 1): blockouts are rigid parts, so each part
+follows one bone whole. Parts built outside any `bone` belong to no bone.
+
     from blockout import build_unit, UNITS
     obj = build_unit("militia")
 """
 
+import contextlib
 import math
 import sys
 from pathlib import Path
@@ -32,9 +37,28 @@ class Builder:
     def __init__(self):
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
+        self.deform = self.bm.verts.layers.deform.verify()
         self.cells = {name: i for i, name in enumerate(atlas.swatch_names())}
+        #: Vertex group names, by index, in the order first used.
+        self.groups: list[str] = []
+        self._bone: str | None = None
+
+    @contextlib.contextmanager
+    def bone(self, name: str):
+        """The parts built inside follow bone `name`."""
+        outer, self._bone = self._bone, name
+        try:
+            yield
+        finally:
+            self._bone = outer
 
     def _finish(self, verts, swatch):
+        if self._bone is not None:
+            if self._bone not in self.groups:
+                self.groups.append(self._bone)
+            group = self.groups.index(self._bone)
+            for v in verts:
+                v[self.deform][group] = 1.0
         faces = {f for v in verts for f in v.link_faces}
         if swatch == PLAYER:
             slot, uv = 1, (0.5, 0.5)
@@ -75,6 +99,8 @@ class Builder:
         mesh.materials.append(atlas_material())
         mesh.materials.append(player_material())
         obj = bpy.data.objects.new(name, mesh)
+        for group in self.groups:
+            obj.vertex_groups.new(name=group)
         bpy.context.scene.collection.objects.link(obj)
         return obj
 
@@ -105,12 +131,16 @@ def player_material():
 def human(b: Builder, tunic=PLAYER, legs="dark_timber", head="skin", z=0.0, seated=False):
     """A 2.3 m figure (1.3x real scale), joints as rigs.HUMAN. Seated riders lose their legs."""
     if not seated:
-        for x in (-0.11, 0.11):
-            b.box((0.16, 0.16, 1.0), (x, 0, z + 0.5), legs)
-    b.box((0.46, 0.26, 0.8), (0, 0, z + 1.4), tunic)
-    for x in (-0.31, 0.31):
-        b.box((0.12, 0.12, 0.72), (x, 0, z + 1.4), tunic)
-    b.ball(0.19, (0, 0, z + 2.09), head)  # crown at 2.28 m
+        for x, side in ((-0.11, "R"), (0.11, "L")):
+            with b.bone(f"thigh.{side}"):
+                b.box((0.16, 0.16, 1.0), (x, 0, z + 0.5), legs)
+    with b.bone("spine"):
+        b.box((0.46, 0.26, 0.8), (0, 0, z + 1.4), tunic)
+    for x, side in ((-0.31, "R"), (0.31, "L")):
+        with b.bone(f"upper_arm.{side}"):
+            b.box((0.12, 0.12, 0.72), (x, 0, z + 1.4), tunic)
+    with b.bone("head"):
+        b.ball(0.19, (0, 0, z + 2.09), head)  # crown at 2.28 m
 
 
 def horse(b: Builder, coat="horse_bay"):
@@ -142,10 +172,13 @@ def wheel(b: Builder, radius, loc, swatch="raw_wood"):
 
 def villager(b):
     human(b, tunic=PLAYER, legs="plaster")
-    b.cylinder(0.24, 0.25, (0, 0, 2.2), PLAYER, top=0.06)  # hood
-    b.box((0.48, 0.28, 0.12), (0, 0, 1.0), "dark_timber")  # belt
-    b.box((0.05, 0.05, 1.0), (-0.38, 0.05, 1.35), "raw_wood", rot=(0, -20, 0))  # axe haft
-    b.box((0.05, 0.28, 0.2), (-0.55, 0.05, 1.8), "steel")  # axe head
+    with b.bone("head"):
+        b.cylinder(0.24, 0.25, (0, 0, 2.2), PLAYER, top=0.06)  # hood
+    with b.bone("hips"):
+        b.box((0.48, 0.28, 0.12), (0, 0, 1.0), "dark_timber")  # belt
+    with b.bone("upper_arm.R"):  # the axe is held in the right arm, rigid with it
+        b.box((0.05, 0.05, 1.0), (-0.38, 0.05, 1.35), "raw_wood", rot=(0, -20, 0))  # axe haft
+        b.box((0.05, 0.28, 0.2), (-0.55, 0.05, 1.8), "steel")  # axe head
 
 
 def scout(b):

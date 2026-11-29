@@ -18,7 +18,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
+import animations  # noqa: E402
 import blockout  # noqa: E402
+import rigs  # noqa: E402
 import sov  # noqa: E402
 import template  # noqa: E402
 
@@ -27,6 +29,10 @@ PHASE1 = [
     "town_center", "house", "barracks", "lumber_camp",
     "tree", "berry_bush", "deer",
 ]
+#: The units skinned to the human skeleton and given the clips of animations.py. The others are
+#: grey boxes without a skeleton until their animations come (units v0, phase 1 weeks 5–6): their
+#: weapons are not bound to bones yet.
+ANIMATED = ("villager",)
 #: Share of LOD 0's triangles LOD 1 keeps.
 LOD1_RATIO = 0.45
 #: How far a building may reach past its footprint, metres (roof eaves and flags overhang a little).
@@ -83,10 +89,22 @@ def build_one(name: str, prints: dict) -> bool:
     bpy.context.view_layer.objects.active = lod
     bpy.ops.object.modifier_apply(modifier=decimate.name)
 
+    # An animated unit is skinned to the shared human skeleton (its parts name their bones,
+    # blockout.Builder.bone) and given the clips.
+    rigged = name in ANIMATED
+    if rigged:
+        rig = rigs.armature(sov.HUMAN_RIG, rigs.HUMAN, 0.0)
+        bpy.context.scene.collection.objects.unlink(rig)
+        model.objects.link(rig)
+        animations.skin(obj, rig)
+        animations.skin(lod, rig)
+        clips = animations.animate(rig)
+        print(f"  [ok] {name}: skinned to {rig.name}, clips {', '.join(c.name for c in clips)}")
+
     sov.save(source)
     result = subprocess.run(
         [bpy.app.binary_path, "--background", str(source), "--python", str(Path(__file__).parent / "export_glb.py"), "--",
-         "--kind", kind, "--out", str(glb)],
+         "--kind", kind, "--out", str(glb)] + (["--rig", "human"] if rigged else []),
         capture_output=True, text=True,
     )
     for line in result.stdout.splitlines():

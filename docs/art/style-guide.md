@@ -113,6 +113,25 @@ with the game's animation code.
 
 Weapons are held in the right hand (−X), shields and bows in the left (+X).
 
+## Animations
+
+Clips are written once, on the shared skeleton, by `tools/blender/animations.py`: a clip is data —
+for each bone, keyed rotations in its own space (and the hips' height) — so every unit on the
+skeleton can play it. A blockout says which bone each of its parts follows
+(`with b.bone("thigh.L"):` in `blockout.py`); `build_models.py` skins the units in its `ANIMATED`
+list and writes every clip into their GLB, and `export_glb.py` refuses one with a vertex no bone
+moves. 24 frames a second, every clip a loop.
+
+v0, the villager's: `idle`, `walk` (one stride a second at 24 frames), `chop`, `gather`, `build`.
+The grey box is rigid parts, so it swings and bends at the hip and the shoulder only; the real model
+keeps the clips and gains its elbows and knees.
+
+![The villager's clips, six poses each, seen from the left (it faces left)](villager-animations.png)
+
+## Interface
+
+The HUD's layout and sizes: [ui.md](ui.md). The icons and how they are made: [icons.md](icons.md).
+
 ## Grey boxes
 
 Phase 1 plays with grey-box models: the blockouts taken through the whole pipeline

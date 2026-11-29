@@ -41,9 +41,9 @@
 - [x] `[OYUN]` Başlangıç: 200 Y, 200 O, 100 A, 1 Merkez, 4 köylü, 1 izci — `data/match.ron`; çalı, orman ve geyik her üssün çevresine aynı düzende, merkeze dönük
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Arayüz tel kafes çizimi: üst şerit, mini harita yeri, seçim paneli, 3×4 komut ızgarası
-- [ ] `[TASARIM]` Simge seti v0 (~30 simge): kaynaklar, 4 bina, 4 birlik, temel komutlar
-- [ ] `[TASARIM]` Köylü animasyonları v0: yürüme, odun kesme, toplama, inşa
+- [x] `[TASARIM]` Arayüz tel kafes çizimi: üst şerit, mini harita yeri, seçim paneli, 3×4 komut ızgarası — `docs/art/ui.md`, PC ve yatay telefon (`tools/ui/wireframe.py`); açık soru: ızgara tuşları WASD kamerayla çakışıyor
+- [x] `[TASARIM]` Simge seti v0 (~30 simge): kaynaklar, 4 bina, 4 birlik, temel komutlar — 32 simge, 64 ve 128 px, `assets/ui/icons/` (`docs/art/icons.md`)
+- [x] `[TASARIM]` Köylü animasyonları v0: yürüme, odun kesme, toplama, inşa — ve bekleme; ortak iskelette (`tools/blender/animations.py`), `villager.glb` içinde
 
 ---
 

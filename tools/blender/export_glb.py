@@ -17,7 +17,9 @@ Checks, each printed with its measurement:
   4. only the `atlas` and `player_colour` materials, the atlas sampling only used swatch cells;
   5. units: at least 20% of the surface in the player colour;
   6. buildings: the footprint fits whole 2 m cells;
-  7. rigged units: the shared skeleton's bones, by name.
+  7. rigged units: the shared skeleton's bones, by name;
+  8. rigged units: every vertex follows a deforming bone (none is left behind when the body moves).
+A rigged unit is written with its skeleton and every action on it (the animation clips).
 The silhouette test stays a human judgement: render through the template's game cameras.
 """
 
@@ -157,12 +159,20 @@ def run_checks(kind: str, rig: str) -> Report:
         arm = next((o for o in bpy.data.objects if o.type == "ARMATURE" and o.name == (sov.HUMAN_RIG if rig == "human" else sov.HORSE_RIG)), None)
         found = {b.name for b in arm.data.bones} if arm else set()
         r.check(found == expected, f"7. the shared {rig} skeleton", f"missing {sorted(expected - found)}" if expected - found else f"{len(found)} bones")
+        if arm is not None:
+            deform = {b.name for b in arm.data.bones if b.use_deform}
+            loose = 0
+            for obj in lod0 + lod1:
+                names = {g.index: g.name for g in obj.vertex_groups}
+                loose += sum(1 for v in obj.data.vertices if not any(names.get(g.group) in deform and g.weight > 0 for g in v.groups))
+            r.check(loose == 0, "8. every vertex follows a bone", f"{loose} vertices follow none" if loose else "")
     return r
 
 
-def export(objects, path: Path):
+def export(objects, path: Path, rig=None):
+    """Writes `objects` as a GLB; with `rig`, also the skeleton they are skinned to and its actions."""
     bpy.ops.object.select_all(action="DESELECT")
-    for obj in objects:
+    for obj in objects + ([rig] if rig else []):
         obj.select_set(True)
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
@@ -177,7 +187,9 @@ def export(objects, path: Path):
         export_image_format="AUTO",
         export_cameras=False,
         export_lights=False,
-        export_animations=False,
+        export_skins=rig is not None,
+        export_animations=rig is not None,
+        export_animation_mode="ACTIONS",
     )
     print(f"exported {path.relative_to(sov.REPO) if path.is_relative_to(sov.REPO) else path}")
 
@@ -196,8 +208,9 @@ def main():
         print(f"{report.failures} check(s) failed; nothing exported")
         sys.exit(1)
     lod0, lod1 = model_meshes()
-    export(lod0, out)
-    export(lod1, out.with_name(out.stem + "_lod1.glb"))
+    rig = bpy.data.objects.get({"human": sov.HUMAN_RIG, "horse": sov.HORSE_RIG}.get(a.rig, ""))
+    export(lod0, out, rig)
+    export(lod1, out.with_name(out.stem + "_lod1.glb"), rig)
 
 
 if __name__ == "__main__":

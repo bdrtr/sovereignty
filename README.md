@@ -1,0 +1,43 @@
+# Sovereignty
+
+A real-time strategy game where four nations — Ottomans, Mongols, Byzantium and England — fight
+for regions and sovereignty from the Middle Ages to the early Industrial Age (1000–1800), in
+matches of 20–25 minutes. You win by holding ground, not only by destroying your rival: regions
+earn Sovereignty Points, and roads, rails and sea lanes tie an empire together.
+
+Sovereignty is free and open source, and it is the showcase of the [Gizmo](https://github.com/bdrtr/Gizmo)
+engine: ships that float on the engine's own physics, walls that shatter, deterministic replays, a
+3D scene in the browser. It is planned for PC (Windows, Linux, macOS), Android and the web.
+
+**Status:** phase 0 (preparation). The design and the roadmap are in [`docs/`](docs/README.md).
+
+## Building
+
+The engine is a path dependency on a checkout beside this repository:
+
+```
+~/Documents/
+├── sovereignty/      ← this repository
+└── tools/Gizmo/      ← https://github.com/bdrtr/Gizmo
+```
+
+```bash
+cargo run --release              # the game
+cargo run --release -- --test    # plays headless and exits 0 or 1 (what CI runs)
+cargo test                       # unit tests
+```
+
+Logging goes to stderr; `GIZMO_LOG=info` (or `debug`, `trace`) shows more, `GIZMO_LOG=off` none.
+Balance values live in [`data/`](data) as RON files; `SOVEREIGNTY_DATA=<dir>` loads another copy.
+
+Linux needs `libasound2-dev libudev-dev pkg-config libwayland-dev libxkbcommon-dev` (Debian/Ubuntu
+names). Game assets are stored with [Git LFS](https://git-lfs.com): run `git lfs install` once.
+
+## License
+
+Two licenses cover two different things:
+
+- **Code** (`src/`, `data/`, build files): MIT or Apache-2.0, at your option — see
+  [`LICENSE-MIT`](LICENSE-MIT) and [`LICENSE-APACHE`](LICENSE-APACHE).
+- **Assets** (`assets/`: models, textures, animations, icons, music, sounds): all rights reserved —
+  see [`ASSETS-LICENSE`](ASSETS-LICENSE). A fork must bring its own.

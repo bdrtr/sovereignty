@@ -1,0 +1,8 @@
+/target
+*.orig
+*.rej
+
+# Exports of the design document: the source is the online document (docs/README.md);
+# these are copies taken from it, and they go stale.
+/docs/yol-haritasi/*.pdf
+/docs/yol-haritasi/*.zip

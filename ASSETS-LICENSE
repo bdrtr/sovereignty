@@ -1,0 +1,14 @@
+Sovereignty — Asset License
+
+Copyright (c) 2026 Bedir and the Sovereignty team. All rights reserved.
+
+The contents of the `assets/` directory — 3D models, textures, animations, icons, UI art, music,
+sound effects and voice recordings — are NOT covered by the open-source license. They may not be
+copied, modified, distributed or used in another project without written permission. A fork of
+this repository must use its own assets.
+
+The source code (`src/`, `data/` and build files) is offered under the MIT or
+Apache-2.0 license; see LICENSE-MIT and LICENSE-APACHE.
+
+Third-party placeholder assets (e.g. KayKit, Quaternius) remain under their own licenses; each sits
+in its own directory with its license file.

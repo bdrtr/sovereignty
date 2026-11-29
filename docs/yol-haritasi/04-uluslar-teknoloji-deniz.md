@@ -1,0 +1,108 @@
+# 04 — Uluslar, teknoloji, deniz
+
+**Süre:** 11 hafta (29 Mar 2027 – 13 Haz 2027)
+**Amaç:** Dört ulus, Çağ IV, kuşatma, tüm teknolojiler, donanma ve raylı taşımacılık.
+**Önceki dosya:** `03-ekonomi-caglar-lojistik.md` · **Sonraki dosya:** `05-egemenlik-sis-yapay-zeka.md`
+
+---
+
+## Hafta 1–2: Kalabalık animasyonu ve ulus sistemi
+
+- [ ] `[MOTOR #5]` Kalabalık animasyonu: GPU skinning veya animasyon dokusu (VAT) ile instanced karakterler
+- [ ] `[MOTOR #5]` Benchmark: 600 animasyonlu birim; `animation_lod` ile birlikte ölç
+- [ ] `[MOTOR #5]` Demo + `--test`, belgeler güncellendi
+- [ ] `[OYUN]` Ulus sistemi: `NationDef`'ten bonus uygulayıcı (çarpan, indirim, açma, özel bina)
+- [ ] `[OYUN]` `data/nations/osmanli.ron`, `mogol.ron`, `bizans.ron`, `ingiltere.ron`
+- [ ] `[OYUN]` Ulus seçim ekranı (geçici)
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Moğol mimari kiti + palet atlası
+- [ ] `[TASARIM]` Ortak birliklere ulus varyantları: başlık, kalkan, kumaş (Osmanlı ile başla)
+
+---
+
+## Hafta 3–4: Çağ IV, Kale ve kuşatma
+
+- [ ] `[OYUN]` Çağ IV (Egemenlik) geçişi; şart: 1 Kale + 1 Üniversite
+- [ ] `[OYUN]` Kale: ulus özel birliği, +10 nüfus, ok, 20 birlik sığınma
+- [ ] `[OYUN]` Üniversite, Tapınak (Osmanlı'da Külliye), Topane, Taş Sur ve Kapı, Taş Kule
+- [ ] `[OYUN]` Birlikler: Ağır Süvari, Rahip/Şifacı, Koçbaşı, Mancınık, Top
+- [ ] `[OYUN]` Kuşatma: binaya hasar, alan hasarı, en kısa menzil, kurulma/toplanma
+- [ ] `[OYUN]` Bina hasar durumları ve Voronoi yıkım (`Breakable`); parçalar 4 sn'de kaybolur
+- [ ] `[OYUN]` Yükseltme hatları III→IV
+- [ ] `[OYUN]` Harika binası (zafer koşulu 05'te)
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Bizans mimari kiti + palet atlası
+- [ ] `[TASARIM]` Çağ III–IV Osmanlı binaları; Kale, Topane, Külliye, Büyük Cami (harika)
+- [ ] `[TASARIM]` Kuşatma araçları: Koçbaşı, Mancınık, Top
+
+---
+
+## Hafta 5–6: Uluslar ve teknolojiler
+
+- [ ] `[OYUN]` Özel birlikler: Yeniçeri, Mangudai, Katafrakt, Uzun Yaycı
+- [ ] `[OYUN]` Süper birlikler ve sınırları: Şahi Topu, Keşik Muhafızı, Rum Ateşi Sifonu, Kraliyet Şövalyesi
+- [ ] `[OYUN]` Özel binalar: Külliye, Ordugâh (taşınabilir), Tema Kalesi, Tepe Kalesi
+- [ ] `[OYUN]` Moğol taşınabilir binalar: paketle, taşı, 20 sn'de kur
+- [ ] `[OYUN]` Askerî teknolojiler: Demirci II–III. kademe, Talim, Seferberlik, Nallama, Kan Hattı, Başparmak Halkası, Barut Döküm, Fitil, Kuşatma Mühendisliği
+- [ ] `[OYUN]` Savunma teknolojileri: Bekçi Feneri, Mimarlık, Balistik, Mazgal, Kızgın Yağ, Kimya, Şifa Ustalığı, Burcu Sağlamlaştırma
+- [ ] `[TASARIM]` Eksik 4 ulus teknolojisini dokümanda tanımla (her ulusa biri III, biri IV; şu an ulus başına yalnız biri yazılı)
+- [ ] `[OYUN]` Ulus teknolojileri (her ulusa 2, toplam 8): Devşirme, Nerge, Tema Sistemi, Yay Kanunu + yukarıda tanımlanan 4'ü
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` İngiltere mimari kiti + palet atlası
+- [ ] `[TASARIM]` 4 özel birlik ve 4 süper birlik modeli + animasyonları
+- [ ] `[TASARIM]` 4 ulusun sancak motifleri (hilal, tuğ, Bizans, aslan)
+
+---
+
+## Hafta 7–9: Deniz ve donanma
+
+- [ ] `[MOTOR #16]` Su katmanında yol bulma: sığ/derin, kıyı algılama, gemi çarpışmadan kaçınma
+- [ ] `[MOTOR #17]` Hafif yüzdürme: kinematik gövde + görsel sallanma; batarken `FluidZone` tam fiziğe geçiş
+- [ ] `[MOTOR #17]` Benchmark: 50 gemi; demo + `--test`
+- [ ] `[OYUN]` Kıyı test haritası: deniz, sığlık, derin su
+- [ ] `[OYUN]` Liman, Tersane, Kıyı Kulesi
+- [ ] `[OYUN]` Gemiler: Balıkçı Teknesi, Nakliye Gemisi, Ticaret Gemisi, Kadırga, Ateş Gemisi, Kuşatma Gemisi, Kalyon
+- [ ] `[OYUN]` Balık kaynağı: sığlık (800 Y), açık deniz sürüsü (1.200 Y)
+- [ ] `[OYUN]` Çıkarma: bindir, yanaş, 10 birlik 5 sn'de iner; batan nakliyede birlikler ölür
+- [ ] `[OYUN]` Gemi onarımı (Liman/Tersane yakınında 2 can/sn)
+- [ ] `[OYUN]` Kara–deniz ateşi: okçu ve kuleler gemiye, gemiler kıyıya
+- [ ] `[OYUN]` Deniz lojistiği: iki Liman arası Nakliye hattı (200 kapasite)
+- [ ] `[OYUN]` Denizcilik teknolojileri: Balık Ağı, Pusula, Ticaret Filosu, Kalafat, Uzun Kürek, Deniz Topçuluğu
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Liman, Tersane, Kıyı Kulesi (4 ulus)
+- [ ] `[TASARIM]` 7 gemi modeli; ulusa göre yelken deseni ve sancak
+- [ ] `[TASARIM]` Gemi animasyonları: kürek, yelken, batma
+- [ ] `[TASARIM]` Su ve kıyı görünümü (PC tam, mobil/web sade)
+
+---
+
+## Hafta 10–11: Raylar ve toparlama
+
+- [ ] `[MOTOR #15]` Ray hareketi: hat grafiği, makas, blok sinyali (vagonlar çarpışmaz)
+- [ ] `[MOTOR #15]` Demo + `--test`, belgeler güncellendi
+- [ ] `[OYUN]` Vagon Rayı döşeme (yol aracını genişlet), parça başına 150 can, yıkılabilir
+- [ ] `[OYUN]` İstasyon (1.500 depo), Atlı Vagon (150 kapasite, 7 m/sn)
+- [ ] `[OYUN]` Makas ve Demir Ray teknolojileri
+- [ ] `[OYUN]` Ulusların deniz ve lojistik bonusları
+- [ ] `[TEST]` Her ulusla 1 iç test maçı (toplam 4); "her ulus farklı hissettiriyor mu?" notları
+- [ ] `[TEST]` Kıyı haritasında kara–deniz maçı
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Ray, istasyon, Atlı Vagon modelleri ve animasyonu
+- [ ] `[TASARIM]` İlk müzik temaları (4 ulus × başlangıç teması)
+- [ ] `[TASARIM]` Bizans, Moğol, İngiltere Çağ I–IV binalarının eksikleri
+
+---
+
+## Kapı — 04'ü bitirmek için
+
+- [ ] 4 ulus oynanabiliyor ve iç testte her biri farklı hissettiriyor
+- [ ] Kuşatma ve parçalanarak yıkım çalışıyor
+- [ ] Donanma ve çıkarma çalışıyor; Kıyı haritasında kara–deniz maçı oynandı
+- [ ] Ray hattı + Atlı Vagon çalışıyor, vagonlar çarpışmıyor
+- [ ] `[MOTOR #5]`, `#15`, `#16`, `#17` motorda yayında, testleri geçiyor
+- [ ] 600 birim + 30 gemide PC'de 60 fps

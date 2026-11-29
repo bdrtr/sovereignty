@@ -1,0 +1,82 @@
+# 05 — Egemenlik, sis, yapay zekâ
+
+**Süre:** 8 hafta (14 Haz 2027 – 8 Ağu 2027)
+**Amaç:** Oyunu oyun yapan sistemler: bölgeler, Egemenlik Puanı, savaş sisi, mini harita, gerçek haritalar ve yapay zekâ rakip.
+**Önceki dosya:** `04-uluslar-teknoloji-deniz.md` · **Sonraki dosya:** `06-mobil-ve-web.md`
+
+---
+
+## Hafta 1–2: Arazi, sis ve mini harita
+
+- [ ] `[MOTOR #8]` `Terrain`'i genişlet: boyanabilir zemin (`dunya`daki arazi gölgelendiricisinden), bina için düzleştirme (yükseklik, kodda üretme ve `terrain_collider` zaten var)
+- [ ] `[MOTOR #6]` 3B savaş sisi: oyuncu başına görüş ızgarası (2 m) ve üç durum (keşfedilmemiş / keşfedilmiş / görünür); ızgarayı motordaki `FogOfWar` çizimine bağla (çizim 2026-11-27'den beri var)
+- [ ] `[MOTOR #6]` Görünmeyen birimleri çizmeme; keşfedilmiş alanda binaların "hayalet" kopyası
+- [ ] `[MOTOR #7]` Mini harita bileşeni: simgeler, sis, bölge renkleri, tıkla/dokun → kamera oraya (viewport'lu kamera ve çalışırken boyanan sprite üstüne)
+- [ ] `[MOTOR]` Demolar + `--test`, belgeler güncellendi
+- [ ] `[OYUN]` Görüş yarıçapları (veriden), yükseklikte +2 m, saniyede 5 güncelleme
+- [ ] `[OYUN]` Yükseklik bonusu: tepedeki birlik %25 fazla vurur
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Arazi dokuları: çimen, toprak, kaya, kum, kar yok (3 harita için)
+- [ ] `[TASARIM]` Sis görünümü: siyah, gri, hayalet bina stili
+
+---
+
+## Hafta 3–4: Bölgeler ve Egemenlik
+
+- [ ] `[OYUN]` Bölge sistemi: bölge sınırları, sancak noktası (8 m), değer (1 / 1,5 / 0,5)
+- [ ] `[OYUN]` Ele geçirme: 30 sn, ek askerle ×3'e kadar, Sancaktar ×2, çekişmeli durum, 10 sn'de geri dolma, köylü ve kuşatma alamaz
+- [ ] `[OYUN]` Başlangıç bölgesi: Merkez ayaktayken alınamaz
+- [ ] `[OYUN]` EP akışı: bölge değeri × çağ çarpanı + harika +3/sn
+- [ ] `[OYUN]` Bağlı bölge: yol/ray/deniz ile Merkez'e bağlıysa +%25 vergi ve +0,25 değer
+- [ ] `[OYUN]` Bölge vergisi 0,5 A/sn; Vergi Defteri, Bankacılık, Divan, Kutsal Sancak, Menzil Teşkilatı teknolojileri
+- [ ] `[OYUN]` Deniz bölgeleri: şamandıra kulesi, yalnız savaş gemileri alır, boğaz kontrolü
+- [ ] `[OYUN]` İkmal kuralı (test edilecek): bağlantısız bölgede 90 sn sonra −%10 saldırı
+- [ ] `[OYUN]` Kazanma koşulları: Egemenlik (6.000), Fetih, Harika (5 dk)
+- [ ] `[OYUN]` %75 uyarısı, Direniş bonusu, teslim olma
+- [ ] `[OYUN]` Üstte Egemenlik çubuğu
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Sancak noktası modeli ve sahibinin renginde ışık sütunu
+- [ ] `[TASARIM]` Deniz şamandıra kulesi
+- [ ] `[TASARIM]` Son HUD tasarımı: üst şerit, Egemenlik çubuğu, mini harita çerçevesi, seçim paneli, komut ızgarası
+
+---
+
+## Hafta 5–6: Haritalar ve yapay zekâ temeli
+
+- [ ] `[OYUN]` Harita üretici: şablon + tohum, ayna simetri, kaynak yerleşimi
+- [ ] `[OYUN]` Anadolu Yaylası, Bozkır, Kıyı şablonları; 1v1 / 2v2 / 4 kişilik boyutlar
+- [ ] `[OYUN]` Maç ayarları ekranı: harita, boyut, ulus, EP hedefi, harika zaferi, başlangıç çağı, nüfus sınırı
+- [ ] `[OYUN]` Yapay zekâ strateji katmanı (utility AI, saniyede 1): ekonomi, ordu, bölge, savunma, çağ, harika puanları
+- [ ] `[OYUN]` Plan katmanı (GOAP): hedef → bina, birlik, teknoloji sırası
+- [ ] `[OYUN]` Açılış dosyaları: `data/ai/openings/` (4 ulus, ilk 5 dakika)
+- [ ] `[OYUN]` Birim katmanı (behavior tree): hedef seçimi, geri çekilme, okçu mesafe koruma
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` 3 haritanın süs varlıkları (Higgsfield + Blender'da sadeleştirme): kaya kümeleri, çalılar, harabeler
+- [ ] `[TASARIM]` Efektler: toz, yangın (%33 canda), vuruş, ölüm
+
+---
+
+## Hafta 7–8: Yapay zekâ derinliği ve test düzeni
+
+- [ ] `[OYUN]` Ordu bileşimi: görülen düşmana karşılık tablosuyla üretim
+- [ ] `[OYUN]` Lojistik yapay zekâsı: uzak madene Ambar + Kâğnı, Çağ III'te ray; rakip taşıyıcılara baskın
+- [ ] `[OYUN]` Deniz yapay zekâsı: balık ekonomisi, deniz bölgeleri, çıkarma planı
+- [ ] `[OYUN]` Orta zorluk ayarı (1,5 sn tepki, ×1,0 toplama, hilesiz)
+- [ ] `[TEST]` Gece AI–AI betiği: 100 maç, `--test` modu ile
+- [ ] `[TEST]` Rapor: ulus başına kazanma oranı, ortalama maç süresi, çağ geçiş dakikaları
+- [ ] `[TEST]` Raporla ilk denge turu (RON'dan)
+- [ ] `[TEST]` Yapay zekâya karşı 5 tam maç oyna, notları al
+
+---
+
+## Kapı — Dikey dilim kapısı (06'ya geçmeden önce)
+
+- [ ] Yapay zekâya karşı başından sonuna 20–25 dakikalık tam maç oynanıyor
+- [ ] Bu maçta tüm sistemler çalışıyor: ekonomi, lojistik, çağlar, uluslar, donanma, bölgeler, EP, sis, mini harita
+- [ ] Üç kazanma koşulu da test edildi
+- [ ] Gece AI–AI raporu üretiliyor; hiçbir ulus %40'ın altında veya %60'ın üstünde değil
+- [ ] `[MOTOR #6]`, `#7`, `#8` motorda yayında, testleri geçiyor
+- [ ] Karar: proje devam mı? (Gerekirse bu noktada PC + web erken sürümü GitHub'da yayımlanabilir)

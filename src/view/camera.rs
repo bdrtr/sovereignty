@@ -1,0 +1,134 @@
+//! The strategy camera (design document, section 10): perspective, 55° tilt, 35° field of view,
+//! north always up.
+//!
+//! The camera looks at a focus point on the ground from 18–45 m up. The focus pans with WASD or
+//! the arrow keys, the screen edge and a middle-button drag, and stops at the map's edge.
+
+use gizmo::core::input::{mouse, Input};
+use gizmo::prelude::*;
+
+/// Tilt below the horizon, degrees.
+pub const TILT_DEG: f32 = 55.0;
+/// Vertical field of view, degrees.
+pub const FOV_DEG: f32 = 35.0;
+pub const MIN_HEIGHT: f32 = 18.0;
+pub const MAX_HEIGHT: f32 = 45.0;
+/// Opening height on PC; phones open at 26 m (phase 5).
+pub const START_HEIGHT: f32 = 30.0;
+/// The view pans when the pointer is this close to the window's edge, pixels.
+const EDGE_PX: f32 = 8.0;
+/// Pan speed per metre of height, per second: as quick across the screen from any height.
+const PAN_PER_HEIGHT: f32 = 1.1;
+/// Height change per wheel line, metres.
+const ZOOM_PER_LINE: f32 = 2.0;
+
+/// The camera's state (a resource).
+#[derive(Clone, Debug)]
+pub struct RtsCamera {
+    /// The ground point looked at, world `(x, z)`.
+    pub focus: Vec2,
+    pub height: f32,
+    /// Where the focus may go: `(min, max)`.
+    pub bounds: (Vec2, Vec2),
+    /// The pointer's last position during a middle-button drag.
+    drag_from: Option<Vec2>,
+}
+
+impl RtsCamera {
+    /// A camera over `focus`, kept within a square of `half_extent` around the origin.
+    pub fn new(focus: Vec2, half_extent: f32) -> Self {
+        let bounds = (Vec2::splat(-half_extent), Vec2::splat(half_extent));
+        Self { focus: focus.clamp(bounds.0, bounds.1), height: START_HEIGHT, bounds, drag_from: None }
+    }
+
+    /// Where the eye is: south of the focus, as far back as the tilt needs.
+    pub fn eye(&self) -> Vec3 {
+        let back = self.height / TILT_DEG.to_radians().tan();
+        Vec3::new(self.focus.x, self.height, self.focus.y + back)
+    }
+
+    /// Facing north (−Z), tilted down.
+    pub fn rotation() -> Quat {
+        Quat::from_rotation_x(-TILT_DEG.to_radians())
+    }
+
+    /// One frame of input. `window` is the window's size in pixels.
+    pub fn update(&mut self, input: &Input, window: Vec2, dt: f32) {
+        let (ax, ay) = input.move_axis();
+        let mut pan = Vec2::new(ax, -ay);
+        let (mx, my) = input.mouse_position();
+        let pointer = Vec2::new(mx, my);
+        if self.drag_from.is_none() && input.cursor_inside() && input.is_focused() {
+            pan += edge_pan(pointer, window);
+        }
+        self.focus += pan.clamp_length_max(1.0) * self.height * PAN_PER_HEIGHT * dt;
+
+        // Middle-button drag: the ground under the pointer moves with it.
+        if input.is_mouse_button_pressed(mouse::MIDDLE) {
+            if let Some(from) = self.drag_from {
+                let metres_per_px = 2.0 * self.height * (FOV_DEG.to_radians() * 0.5).tan() / window.y.max(1.0);
+                self.focus -= (pointer - from) * metres_per_px;
+            }
+            self.drag_from = Some(pointer);
+        } else {
+            self.drag_from = None;
+        }
+
+        self.height = (self.height - input.mouse_scroll() * ZOOM_PER_LINE).clamp(MIN_HEIGHT, MAX_HEIGHT);
+        self.focus = self.focus.clamp(self.bounds.0, self.bounds.1);
+    }
+
+    /// Moves the world's primary camera to this state.
+    pub fn apply(&self, world: &mut World) {
+        let Some(camera) = world.query::<(Entity, &Camera)>().iter().find(|(_, c)| c.primary).map(|(e, _)| e) else {
+            tracing::warn!("no primary camera to move");
+            return;
+        };
+        if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(camera) {
+            t.position = self.eye();
+            t.rotation = Self::rotation();
+        }
+    }
+}
+
+/// −1, 0 or 1 on each axis, by how close the pointer is to the window's edges.
+fn edge_pan(pointer: Vec2, window: Vec2) -> Vec2 {
+    let axis = |p: f32, size: f32| {
+        if p <= EDGE_PX {
+            -1.0
+        } else if p >= size - EDGE_PX {
+            1.0
+        } else {
+            0.0
+        }
+    };
+    Vec2::new(axis(pointer.x, window.x), axis(pointer.y, window.y))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_eye_looks_at_the_focus() {
+        let cam = RtsCamera::new(Vec2::new(10.0, -20.0), 80.0);
+        let eye = cam.eye();
+        let forward = RtsCamera::rotation() * Vec3::NEG_Z;
+        let ground = eye + forward * (-eye.y / forward.y);
+        assert!(ground.distance(Vec3::new(10.0, 0.0, -20.0)) < 1e-3, "{ground:?}");
+    }
+
+    #[test]
+    fn the_focus_stays_on_the_map() {
+        let cam = RtsCamera::new(Vec2::new(500.0, -500.0), 80.0);
+        assert_eq!(cam.focus, Vec2::new(80.0, -80.0));
+    }
+
+    #[test]
+    fn the_edges_pan_outward() {
+        let window = Vec2::new(1280.0, 720.0);
+        assert_eq!(edge_pan(Vec2::new(2.0, 360.0), window), Vec2::new(-1.0, 0.0));
+        assert_eq!(edge_pan(Vec2::new(640.0, 719.0), window), Vec2::new(0.0, 1.0));
+        assert_eq!(edge_pan(Vec2::new(640.0, 360.0), window), Vec2::ZERO);
+    }
+}

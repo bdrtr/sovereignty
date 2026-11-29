@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  # The engine commit the game builds against. `main` while both move together; a tag at release.
+  GIZMO_REF: main
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # Cargo.toml finds the engine at `../tools/Gizmo`, so lay the two out as on the dev machine.
+      - uses: actions/checkout@v4
+        with:
+          path: sovereignty
+      - uses: actions/checkout@v4
+        with:
+          repository: bdrtr/Gizmo
+          ref: ${{ env.GIZMO_REF }}
+          path: tools/Gizmo
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config libwayland-dev libxkbcommon-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sovereignty
+      - name: Clippy
+        working-directory: sovereignty
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Unit tests
+        working-directory: sovereignty
+        run: cargo test
+      - name: Headless self-test
+        working-directory: sovereignty
+        # No display at all: a build that ignored `--test` and opened a window would fail here.
+        run: |
+          cargo build --release
+          env -u DISPLAY -u WAYLAND_DISPLAY GIZMO_LOG=info ./target/release/sovereignty --test

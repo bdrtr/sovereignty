@@ -1,0 +1,64 @@
+# 06 — Mobil ve web
+
+**Süre:** 6 hafta (9 Ağu 2027 – 19 Eyl 2027)
+**Amaç:** Aynı oyun Android'de (Google Play) ve tarayıcıda (kendi VPS'inde) akıcı oynansın.
+**Önceki dosya:** `05-egemenlik-sis-yapay-zeka.md` · **Sonraki dosya:** `07-icerik-sanayi-cila.md`
+
+---
+
+## Hafta 1–2: Android derlemesi ve dokunmatik kontroller
+
+- [ ] `[OYUN]` Android derlemesi (`demo-android` ve `scripts/android-apk.sh` kalıbıyla), `aarch64`
+- [ ] `[OYUN]` Arka plana alınıp geri gelince yüzeyin yeniden kurulması test edildi
+- [ ] `[OYUN]` Dokunmatik kontroller:
+  - [ ] Dokun = seç, çift dokun = aynı türü seç
+  - [ ] Tek parmak sürükle = kamera kaydır
+  - [ ] Basılı tut (0,3 sn) + sürükle = kutuyla seçim
+  - [ ] İki parmak kıstır = yakınlaş/uzaklaş
+  - [ ] Seçiliyken hedefe dokun = yürü / saldır / topla
+  - [ ] Bina yerleştirme: hayaleti sürükle, onay düğmesi
+  - [ ] Yol/ray çizme: parmakla çiz, onayla
+  - [ ] Hat atama: "Hat" düğmesi + iki depoya dokunma
+- [ ] `[OYUN]` Sağ kenarda hızlı düğmeler: Tüm ordu, Boşta köylü, Ana üs, Son uyarı, Lojistik görünümü
+- [ ] `[OYUN]` `DisplayScale` ve `SafeArea` ile HUD yerleşimi
+- [ ] `[YAYIN]` Google Play geliştirici hesabı, uygulama kaydı, iç test kanalı
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Mobil HUD düzeni: dokunma hedefleri en az 48 dp
+- [ ] `[TASARIM]` Simgelerin küçük ekranda okunurluk testi; gerekirse sadeleştir
+
+---
+
+## Hafta 3–4: Performans
+
+- [ ] `[OYUN]` Mobil ve web'de nüfus sınırı 100
+- [ ] `[OYUN]` LOD geçişleri: birlik ve binalarda uzak modeller
+- [ ] `[OYUN]` Web/Android sade render yolunda blob gölge ve seçim halkası
+- [ ] `[TEST]` Orta seviye bir Android telefonda 400 birim: hedef 30 fps
+- [ ] `[TEST]` Profil: simülasyon adımı ≤ 8 ms
+- [ ] `[TEST]` 25 dakikalık maçta ısınma ve pil tüketimi ölçümü
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Düşük LOD modeller: birlik ~300 üçgen, bina ~1.000 üçgen
+- [ ] `[TASARIM]` Mobil için doku boyutu kontrolü
+
+---
+
+## Hafta 5–6: Web sürümü
+
+- [ ] `[OYUN]` `wasm32` derlemesi (`demo-web` kalıbıyla)
+- [ ] `[OYUN]` Varlıkları parça parça yükleme: önce menü ve ilk harita, gerisi arka planda
+- [ ] `[OYUN]` Yükleme ekranı ve ilerleme çubuğu
+- [ ] `[OYUN]` Web'de fare varsa PC, dokunmatik ekranda mobil kontroller
+- [ ] `[YAYIN]` VPS'te HTTPS ile statik barındırma; doğru MIME türleri ve sıkıştırma
+- [ ] `[TEST]` Chrome, Firefox, Safari'de tam maç
+- [ ] `[TEST]` İndirme boyutunu ölç ve not et
+
+---
+
+## Kapı — 07'ye geçmeden önce
+
+- [ ] Orta seviye Android telefonda 30 fps ile tam maç oynandı
+- [ ] Dokunmatik kontrollerle tam maç oynandı (sadece telefonla, fare olmadan)
+- [ ] Web sürümü VPS'te açılıyor, tarayıcıda tam maç oynandı
+- [ ] Google Play iç test kanalına APK yüklendi

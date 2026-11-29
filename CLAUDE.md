@@ -1,0 +1,78 @@
+# CLAUDE.md
+
+Guidance for Claude Code working in this repository.
+
+## What this is
+
+Sovereignty, a real-time strategy game on the Gizmo engine. The design document (link in
+`docs/README.md`) says what the game is; `docs/yol-haritasi/` says in which order it is built. Work
+follows the roadmap: one phase file at a time, its boxes ticked as work lands, no next phase before
+its gate.
+
+The engine is a path dependency on `../tools/Gizmo`. Engine work (`[MOTOR]` items) is done **in that
+repository, under its own CLAUDE.md** — feature → regression test → demo with `--test` →
+`docs/STATUS.md` and `docs/CAPABILITY_GAPS.md` — and only what the current phase needs.
+
+## Language
+
+Everything in this repository is English: code, comments, data, commit messages, docs. The roadmap
+files under `docs/yol-haritasi/` are the owner's Turkish planning documents and stay as they are.
+In-game text in other languages comes through localisation, never hard-coded strings.
+
+## Gates (all must pass before a commit)
+
+```bash
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --release && env -u DISPLAY -u WAYLAND_DISPLAY ./target/release/sovereignty --test
+```
+
+`--test` plays headless and fails on its own checks **or on any error logged during the run**, by
+the engine or the game. To look at a frame:
+`GIZMO_SCREENSHOT=/path/frame.png GIZMO_SCREENSHOT_FRAME=120 GIZMO_SCREENSHOT_EXIT=1 ./target/release/sovereignty`.
+
+The machine has ~13 GB RAM: `.cargo/config.toml` caps `jobs = 4` and `[profile.dev]` keeps
+`codegen-units = 4`. Do not lift them.
+
+## Architecture
+
+Layers, each depending only on those above it (also in `src/lib.rs`):
+
+| module | owns | may use |
+|---|---|---|
+| `grid` | the 2 m cell shared by placement, pathfinding and sight | — |
+| `data` | balance values from `data/*.ron`, parsed and cross-checked | `grid` |
+| `sim` | fixed 20 Hz step, command queue, units, map, scenario | `grid`, `data` |
+| `view` | what is drawn: unit views, camera, scene | the above, `sim` read-only |
+| `app` | engine loop, input → commands, starting a match | everything |
+
+Rules that keep it that way:
+
+- **`sim` never imports `view` or `app`, never touches render types**, and runs without a window.
+  It will run on the authoritative server unchanged.
+- **The simulation changes only through `CommandQueue`.** Input, AI and network all become
+  `Command`s; nothing else writes simulation state. Same commands → same `sim::state_hash`.
+- **Simulation identity is `UnitId`, never `Entity`.** Commands, replays and the network refer to
+  `UnitId`; entities are local to one process.
+- **No balance number in code.** It goes in `data/` with its schema in `src/data/schema.rs`
+  (`deny_unknown_fields`, so a typo is an error). A value the design document does not give yet is
+  left out (`Option`) and noted, not invented.
+- **Time is exact.** The clock accumulates integer nanoseconds; never sum frame times in `f32`.
+- One job per module; when a file starts doing two things, split it.
+
+## Logging
+
+Through `tracing`, printed by the engine's console subscriber (`GIZMO_LOG` = `error` | `warn`
+(default) | `info` | `debug` | `trace` | `off`). Do not install another subscriber: the engine's
+counts errors, which is how `--test` fails on them.
+
+| level | when | example |
+|---|---|---|
+| `error` | something is wrong and what was asked did not happen; fails `--test` | data file does not parse, a check in `--test` failed |
+| `warn` | recovered, but someone should look | an order for another player's units, the clock dropping a backlog |
+| `info` | lifecycle, a few lines per match | data loaded with counts, match started |
+| `debug` | each decision worth replaying in your head | every command applied |
+| `trace` | per step or per frame detail | — |
+
+Every event carries structured fields (`step`, `player`, `unit`, counts) rather than values
+formatted into the message, and the message says what happened in plain words.

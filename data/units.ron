@@ -1,0 +1,50 @@
+// Units — design document, section 5. Every number is a first balance value.
+// Schema: src/data/schema.rs → UnitDef. A resource left out of a cost is 0; armour left out is 0/0.
+// Training times are not in the design document yet; they arrive with the production queue (phase 1).
+[
+    (
+        id: "villager",
+        name: "Villager",
+        age: Tribal,
+        cost: (food: 50),
+        hp: 25,
+        attack: (damage: 3, kind: Melee),
+        speed: 2.2,
+        sight: 8,
+        tags: ["villager"],
+    ),
+    (
+        id: "militia",
+        name: "Militia",
+        age: Tribal,
+        cost: (food: 35, wood: 25),
+        hp: 45,
+        attack: (damage: 4, kind: Melee, bonuses: [(against: "cavalry", amount: 12)]),
+        speed: 2.0,
+        sight: 10,
+        tags: ["infantry", "spearman"],
+    ),
+    (
+        id: "archer",
+        name: "Archer",
+        age: Kingdom,
+        cost: (wood: 25, gold: 45),
+        hp: 30,
+        attack: (damage: 5, kind: Pierce, range: 8, bonuses: [(against: "infantry", amount: 3)]),
+        speed: 2.0,
+        sight: 11,
+        tags: ["archer"],
+    ),
+    (
+        id: "light_cavalry",
+        name: "Light Cavalry",
+        age: Kingdom,
+        cost: (food: 80),
+        hp: 90,
+        attack: (damage: 6, kind: Melee, bonuses: [(against: "archer", amount: 6), (against: "siege", amount: 6)]),
+        speed: 3.6,
+        armor: (pierce: 2),
+        sight: 10,
+        tags: ["cavalry"],
+    ),
+]

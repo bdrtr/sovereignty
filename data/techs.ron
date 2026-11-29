@@ -1,0 +1,13 @@
+// Technologies — design document, section 7. Filled in phase 2; for now one entry shows the schema.
+// Schema: src/data/schema.rs → TechDef, Effect.
+[
+    (
+        id: "double_axe",
+        name: "Double Axe",
+        age: Tribal,
+        building: "lumber_camp",
+        cost: (food: 100, wood: 50),
+        time: 25,
+        effects: [Multiply(tag: "villager", stat: "wood_gather_rate", by: 1.15)],
+    ),
+]

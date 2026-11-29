@@ -1,0 +1,22 @@
+//! Sovereignty — a real-time strategy game of regions and sovereignty, from the Middle Ages to the
+//! early Industrial Age, built on the Gizmo engine.
+//!
+//! Layers, each depending only on the ones before it:
+//!
+//! | module | owns | may use |
+//! |---|---|---|
+//! | [`grid`] | the 2 m cell every system shares | — |
+//! | [`data`] | balance values read from `data/*.ron` | `grid` |
+//! | [`sim`] | the fixed-step simulation and its command queue | `grid`, `data` |
+//! | [`view`] | what is drawn: unit views, camera, scene | `grid`, `data`, `sim` (read only) |
+//! | [`app`] | the engine loop, input, starting a match | all of the above |
+//!
+//! The simulation never reaches into presentation, so it runs unchanged headless, in tests and
+//! later on the authoritative server.
+
+pub mod app;
+pub mod data;
+pub mod grid;
+pub mod selftest;
+pub mod sim;
+pub mod view;

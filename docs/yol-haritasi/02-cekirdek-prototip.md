@@ -1,0 +1,78 @@
+# 02 — Çekirdek prototip
+
+**Süre:** 6 hafta (21 Ara 2026 – 31 Oca 2027)
+**Amaç:** Toplama, inşa, üretim ve savaşın olduğu, 10 dakika oynanabilen ilk sürüm. Asıl soru: oyun eğlenceli mi?
+**Önceki dosya:** `01-hazirlik.md` · **Sonraki dosya:** `03-ekonomi-caglar-lojistik.md`
+
+---
+
+## Hafta 1–2: RTS altyapısı motora
+
+- [ ] `[MOTOR #1]` `gizmo-rts`: seçim — tıklama, kutuyla seçim, çift tıkla aynı türü seçme (`komutan`daki koddan taşı)
+- [ ] `[MOTOR #1]` `gizmo-rts`: `Selected` bileşeni, oyuncu renginde seçim halkası
+- [ ] `[MOTOR #1]` `gizmo-rts`: birimin üstünde can çubuğu
+- [ ] `[MOTOR #1]` `gizmo-rts`: komut API'si — Yürü, Saldır, Topla, İnşa et, Dur; Shift ile sıralı emir
+- [ ] `[MOTOR #1]` `gizmo-rts`: bina hayaleti ve 2 m yerleşim ızgarası; geçerli yer yeşil, geçersiz kırmızı
+- [ ] `[MOTOR #1]` `gizmo-rts`: kontrol grupları (Ctrl+1–9)
+- [ ] `[MOTOR #1]` `komutan` demosunu `gizmo-rts` üzerine taşı; `--test` modu geçiyor
+- [ ] `[MOTOR #2]` Oyun verisi (RON) için sıcak yeniden yükleme: dosya değişince kaynak yeniden kurulur, olay yayınlanır
+- [ ] `[MOTOR #2]` Hatalı RON'da oyun çökmez, son geçerli veri kalır ve ekrana hata yazar
+- [ ] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
+- [ ] `[OYUN]` Sovereignty'yi `gizmo-rts`'e geçir
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Gri kutu (geçici) modeller: Köylü, Milis, Okçu, Hafif Süvari
+- [ ] `[TASARIM]` Gri kutu binalar: Merkez, Ev, Kışla, Kereste Kampı
+- [ ] `[TASARIM]` Kaynak düğümleri: ağaç, meyve çalısı, av hayvanı (geçici)
+
+---
+
+## Hafta 3–4: Ekonomi çekirdeği
+
+- [ ] `[OYUN]` `ResourceNode`: tür, kalan miktar; tükenince kaybolur
+- [ ] `[OYUN]` `Gatherer`: köylü 10 birim taşır, en yakın bırakma binasına götürür
+- [ ] `[OYUN]` Odun ve Yiyecek (av + çalı) toplama; dokümandaki hızlarla
+- [ ] `[OYUN]` Otomatik köylü: işi biten 8 m içindeki aynı türe geçer
+- [ ] `[OYUN]` Boşta köylü sayacı ve `.` tuşu
+- [ ] `[OYUN]` İnşaat: `Construction`, birden fazla köylü hızlandırır (×1,7 / ×2,8), yarım bina %10 canla başlar
+- [ ] `[OYUN]` Binalar: Merkez, Ev, Kışla, Kereste Kampı
+- [ ] `[OYUN]` Üretim kuyruğu (en fazla 5), toplanma noktası, "tekrar" modu (kaynak oldukça üretmeye devam)
+- [ ] `[OYUN]` Nüfus: Merkez +10, Ev +5, sınır 150
+- [ ] `[OYUN]` Başlangıç: 200 Y, 200 O, 100 A, 1 Merkez, 4 köylü, 1 izci
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Arayüz tel kafes çizimi: üst şerit, mini harita yeri, seçim paneli, 3×4 komut ızgarası
+- [ ] `[TASARIM]` Simge seti v0 (~30 simge): kaynaklar, 4 bina, 4 birlik, temel komutlar
+- [ ] `[TASARIM]` Köylü animasyonları v0: yürüme, odun kesme, toplama, inşa
+
+---
+
+## Hafta 5–6: Savaş ve ilk oynanış
+
+- [ ] `[OYUN]` `Attack` ve `Armor` bileşenleri; hasar = en az 1, (saldırı + bonus − zırh)
+- [ ] `[OYUN]` Yakın saldırı ve mermili saldırı (ok); bekleme süresi
+- [ ] `[OYUN]` Ölüm, ceset 5 sn sonra kaybolur
+- [ ] `[OYUN]` Milis, Okçu, Hafif Süvari; karşılık bonusları (Milis süvariye +12, Okçu piyadeye +3, Hafif Süvari okçuya +6)
+- [ ] `[OYUN]` Davranış modları: Saldırgan (gördüğüne saldırır), Savunmacı (varsayılan; 12 m kovala, dön), Yerinde dur, Pasif
+- [ ] `[OYUN]` Birim ayrışması ve grup yürüyüşü (`NavAgent::with_separation`)
+- [ ] `[OYUN]` HUD v0: kaynak şeridi, nüfus, seçim paneli, komut ızgarası
+- [ ] `[OYUN]` Basit rakip: 3., 6. ve 9. dakikada betikli saldırı dalgaları (yapay zekâ değil)
+- [ ] `[OYUN]` Kazanma/kaybetme: Merkez yıkılırsa kaybedersin
+- [ ] `[OYUN]` `--test`: 10 dakikalık otomatik maç koşar, sonucu yazar
+- [ ] `[TEST]` 150 birimde kare hızını ölç ve not al
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Birlik animasyonları v0: bekleme, yürüme, saldırı, ölüm
+- [ ] `[TASARIM]` Basit efektler: ok izi, vuruş kıvılcımı
+
+---
+
+## Kapı — Prototip kapısı (03'e geçmeden önce)
+
+- [ ] 10 dakikalık maç baştan sona oynanıyor: topla → inşa et → üret → savaş
+- [ ] 3 dış oyuncuya oynatıldı; her birinden not alındı
+- [ ] Notlar okundu ve karar verildi: **eğlenceli mi?**
+  - Evet → 03'e geç
+  - Hayır → en büyük 3 sorunu bu dosyanın sonuna yaz, çöz, tekrar oynat
+- [ ] `[MOTOR #1]` ve `[MOTOR #2]` motorda yayında, testleri geçiyor
+- [ ] Dengede bir değer RON'dan, oyun kapatılmadan değiştirildi ve çalıştı

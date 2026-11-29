@@ -1,0 +1,10 @@
+# This machine has ~13 GB of RAM and each rustc holds 1–2 GB. The same cap as the engine's: Gizmo's
+# .cargo/config.toml applies only inside that repository and does not reach this one.
+[build]
+jobs = 4
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "lto=off"]
+
+[target.wasm32-unknown-unknown]
+rustflags = ['--cfg', 'getrandom_backend="wasm_js"']

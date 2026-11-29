@@ -1,0 +1,90 @@
+# 03 — Ekonomi, çağlar, lojistik
+
+**Süre:** 8 hafta (1 Şub 2027 – 28 Mar 2027)
+**Amaç:** Üç kaynaklı tam ekonomi, Çağ I–III, teknolojiler ve yol + Kâğnı ile çalışan lojistik ağı.
+**Önceki dosya:** `02-cekirdek-prototip.md` · **Sonraki dosya:** `04-uluslar-teknoloji-deniz.md`
+
+---
+
+## Hafta 1–2: Motor altyapısı
+
+- [ ] `[MOTOR #4]` Fizik gövdesi olmadan uzamsal sorgu: fizikteki `spatial_hash`'i oyun mantığına aç ("10 m içindeki en yakın düşman", "şu dairedeki birimler")
+- [ ] `[MOTOR #4]` Benchmark: 600 birimde her adımda sorgu süresi
+- [ ] `[MOTOR #13]` `NavGrid`'e hücre başına maliyet / hız çarpanı (yol hücreleri ucuz ve hızlı)
+- [ ] `[MOTOR #3]` Akış alanı (flow field) yol bulma: aynı hedefe giden grup için tek alan
+- [ ] `[MOTOR #3]` Grup ve dizi hareketi: önde yakın dövüşçü, arkada okçu, en yavaşın hızıyla
+- [ ] `[MOTOR #3]` Demo: 300 birim tek emirle karşıya yürür; `--test` geçiyor
+- [ ] `[MOTOR #18]` Genel graf yardımcıları: bağlılık, en kısa hat (`gizmo-rts` içinde)
+- [ ] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
+- [ ] `[OYUN]` Hareketi flow field'a, hedef aramayı uzamsal sorguya geçir
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Osmanlı mimari kiti (~40 parça): duvar, çatı, kapı, pencere, kubbe, süs
+- [ ] `[TASARIM]` Osmanlı palet atlası (1024²)
+
+---
+
+## Hafta 3–4: Tam ekonomi ve çağlar
+
+- [ ] `[OYUN]` Altın: maden (2.500), Maden Kampı, toplama
+- [ ] `[OYUN]` Değirmen, Çiftlik (300 Y), yeniden ekim sırası
+- [ ] `[OYUN]` Teknoloji sistemi (veri tabanlı): ön şart, maliyet, süre, etki tipleri (çarpan, açma, dönüştürme)
+- [ ] `[OYUN]` Ekonomi teknolojileri: El Arabası, Tekerlekli Araba, Nüfus Sayımı, Çift Balta, Bıçkı Testeresi, Hızar, Saban, Sulama, Üç Tarla, Altın Madenciliği, Derin Galeri
+- [ ] `[OYUN]` Çağ atlama I → II → III: maliyet, süre, şart, Merkez meşgul
+- [ ] `[OYUN]` Çağ geçişinde binalar yeni modele geçer, can oranı korunur; bildirim ve müzik tetikleyici
+- [ ] `[OYUN]` Ahşap Çit (Çağ I, parça başına 2 O, 200 can): yol aracıyla aynı sürükle-döşe
+- [ ] `[OYUN]` Krallık binaları: Okçu Meydanı, Ahır, Demirci, Pazar, Ahşap Sur ve Kapı, Ok Kulesi, Gözcü Kulesi yükseltmesi
+- [ ] `[OYUN]` Birlikler: Kılıçlı, Sancaktar, İzci, Kervan
+- [ ] `[OYUN]` Demirci teknolojileri (I. kademe): Demir Döküm, Sertleştirilmiş Oklar, Pul Zırh, At Zırhı, Deri Yelek
+- [ ] `[OYUN]` Yükseltme hatları I→II (Milis → Mızraklı, 100 Y + 75 A) ve II→III: sahadaki birlikler anında yeni modele geçer
+- [ ] `[OYUN]` Pazar: 100'lük takas, %3 fiyat kayması, 60 sn'de dengeye dönüş; Kervan ticareti; Ticaret Yolları teknolojisi (III: Kervan +%20 hız, +%10 altın)
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Osmanlı Çağ I ve II binaları: Merkez, Ev, Kışla, Kereste, Değirmen, Maden Kampı, Okçu Meydanı, Ahır, Demirci, Pazar
+- [ ] `[TASARIM]` Hasar durumu modelleri (%66, %33) — önce Merkez ve Ev
+- [ ] `[TASARIM]` Kaynak düğümleri son hali: ağaç türleri, altın madeni, çalı, av hayvanları
+
+---
+
+## Hafta 5–6: Lojistik
+
+- [ ] `[MOTOR #14]` Eğri boyunca araziye oturan şerit mesh üretimi (yol, ray, köprü için ortak)
+- [ ] `[MOTOR #14]` Demo + `--test`
+- [ ] `[OYUN]` Ana stok kuralı: Merkez'in 30 m çevresindeki bırakma anında hesaba geçer
+- [ ] `[OYUN]` Yerel depo: uzak kamp ve Ambar'da stok birikir (Ambar 600), üstünde sayaç
+- [ ] `[OYUN]` Ambar binası
+- [ ] `[OYUN]` Yol döşeme aracı: tıkla, sürükle, en kısa geçerli rota önerisi, canlı maliyet; köylüler hattı inşa eder
+- [ ] `[OYUN]` Patika (I, +%25) ve Taş Yol (II, +%50, taşıyıcılara +%75); `NavGrid` maliyetine bağla
+- [ ] `[OYUN]` Köprü (II, 12 m'ye kadar)
+- [ ] `[OYUN]` Kâğnı (60 kapasite) ve hat atama: kaynak deposu → hedef depo, otomatik mekik
+- [ ] `[OYUN]` Bağlı depo hesabı: Merkez'e yolla bağlı depolar (graf yardımcısıyla)
+- [ ] `[OYUN]` Lojistiğe saldırı: taşıyıcılar öldürülebilir, depo yıkılınca kaynağın yarısı yağmalanır
+- [ ] `[OYUN]` Lojistik görünümü (L tuşu): hatlar, depo doluluğu, akış okları
+- [ ] `[OYUN]` Lojistik teknolojileri: Dingil Yağı, Büyük Ambar
+
+### Tasarım (paralel)
+- [ ] `[TASARIM]` Patika, taş yol ve köprü görselleri (şerit mesh için doku)
+- [ ] `[TASARIM]` Ambar modeli; Kâğnı + öküz, yürüyüş ve yük boşaltma animasyonu
+- [ ] `[TASARIM]` Kâğnı üstünde görünen yükler: kütük, çuval, altın sandığı
+- [ ] `[TASARIM]` Köylü animasyonları son hali (7 animasyon)
+
+---
+
+## Hafta 7–8: Ölçüm ve toparlama
+
+- [ ] `[TEST]` 100 m uzak madende yöntem başına saniyede taşınan altını ölç; dokümandaki tabloyla karşılaştır
+- [ ] `[TEST]` 150 birimle PC'de 60 fps; değilse profil çıkar, düzelt
+- [ ] `[TEST]` Sıcak yeniden yükleme ile 10 denge ayarı dene, sonuçları not et
+- [ ] `[OYUN]` `--test`: 15 dakikalık ekonomi maçı (Çağ III'e ulaşan otomatik oyuncu)
+- [ ] `[OYUN]` Hata listesi temizliği
+- [ ] `[TASARIM]` Simge seti v1: yeni bina, birlik, teknoloji simgeleri
+
+---
+
+## Kapı — 04'e geçmeden önce
+
+- [ ] 15 dakikalık ekonomi oyunu oynanıyor; Çağ III'e ulaşılabiliyor
+- [ ] Uzak madene taş yol + Kâğnı hattı çalışıyor; taşıma hızı belirgin şekilde artıyor
+- [ ] 150 birim PC'de 60 fps
+- [ ] `[MOTOR #3]`, `#4`, `#13`, `#14`, `#18` motorda yayında, testleri geçiyor
+- [ ] Osmanlı Çağ I–II binaları oyunda gerçek modelleriyle görünüyor

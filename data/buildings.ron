@@ -1,0 +1,49 @@
+// Buildings — design document, section 4. Every number is a first balance value.
+// Schema: src/data/schema.rs → BuildingDef. `footprint` is a multiple of the 2 m grid; the design
+// document gives none yet for the barracks and the lumber camp (decided in phase 1).
+[
+    (
+        id: "town_center",
+        name: "Town Center",
+        age: Tribal,
+        cost: (wood: 275, gold: 100),
+        hp: 2400,
+        build_time: 150,
+        footprint: (10, 10),
+        pop: 10,
+        trains: ["villager"],
+        accepts: [Food, Wood, Gold],
+        sight: 12,
+    ),
+    (
+        id: "house",
+        name: "House",
+        age: Tribal,
+        cost: (wood: 30),
+        hp: 600,
+        build_time: 25,
+        footprint: (4, 4),
+        pop: 5,
+        sight: 6,
+    ),
+    (
+        id: "barracks",
+        name: "Barracks",
+        age: Tribal,
+        cost: (wood: 150),
+        hp: 1500,
+        build_time: 50,
+        // Swordsman and standard bearer join once they are in units.ron.
+        trains: ["militia"],
+    ),
+    (
+        id: "lumber_camp",
+        name: "Lumber Camp",
+        age: Tribal,
+        cost: (wood: 100),
+        hp: 800,
+        build_time: 35,
+        accepts: [Wood],
+        sight: 6,
+    ),
+]

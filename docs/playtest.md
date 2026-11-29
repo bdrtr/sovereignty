@@ -58,3 +58,19 @@ Read all three notes together.
 What the game itself already shows: the 10-minute loop runs start to end (`--test`'s ninth check,
 a scripted player); units are drawn as their animated models; Victory or Defeat when a town center
 falls; the next raid's countdown along the top.
+
+## Found so far
+
+The owner's own sessions (2026-11-29 and 30), before the three outside ones:
+
+| what the player met | done |
+|---|---|
+| Couldn't train soldiers and nothing said why | the simulation tells the player why an order was refused (`sim::notice`, shown over the selection panel); the grid dims what the stock cannot pay for and shows each button's cost on hover |
+| Couldn't tell what villagers would do at a tree or a building | the cursor shows what a right click would do: chop, gather, hunt, build, attack (`hud/cursor.rs`, `gizmo::rts::under_pointer`) |
+| "Can't attack the enemy" | a left click on an enemy selects it; the following right click was an order for that enemy, refused. Orders now go to one's own units only, and the cursor shows swords where a right click attacks |
+| Units go where clicked, but nothing shows where | a ring marks the last order's target for 0.6 s (`gizmo::rts` overlays) |
+| The houses and trees look poor | grey boxes until the art of phase 2 (`03-ekonomi-caglar-lojistik.md`: the Ottoman kit, the age I–II buildings, the resource nodes' final look) |
+
+Open: in three sessions a few units at a time found no route ("some agents could not be routed")
+after an order; normal play (`--test`) never does. Likely a right click on a tree inside the forest,
+which no open cell reaches. To look at with the next session's log.

@@ -23,6 +23,12 @@ impl MapSpec {
         (self.size / CELL_SIZE).round() as i32
     }
 
+    /// The placement grid over the whole map, every cell free: where buildings and blocking
+    /// resource nodes take room. It shares its cells with [`nav_grid`](Self::nav_grid).
+    pub fn placement_grid(&self) -> gizmo::rts::PlacementGrid {
+        gizmo::rts::PlacementGrid::centred(CELL_SIZE, self.cells() as u32, self.cells() as u32)
+    }
+
     /// The pathfinding grid over the whole map, empty of obstacles.
     pub fn nav_grid(&self) -> NavGrid {
         let mut grid = NavGrid::centred_on(CELL_SIZE, self.cells(), self.cells(), Vec3::ZERO);

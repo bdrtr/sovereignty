@@ -4,16 +4,21 @@
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
 
-use super::unit::{SimUnit, UnitId, UnitIndex};
+use super::gather::{self, Gatherer, Task};
+use super::ids::{SimId, SimIndex};
+use super::resource::SimResource;
+use super::unit::SimUnit;
 use super::PlayerId;
 
 /// What a command does.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommandKind {
     /// Walk the units to a point on the ground, world `(x, z)`.
-    Move { units: Vec<UnitId>, to: Vec2 },
+    Move { units: Vec<SimId>, to: Vec2 },
     /// Stop the units where they are.
-    Stop { units: Vec<UnitId> },
+    Stop { units: Vec<SimId> },
+    /// Work a resource node: gatherers gather it, other units walk to it.
+    Gather { units: Vec<SimId>, node: SimId },
 }
 
 /// Who, at which step, what.
@@ -69,11 +74,11 @@ impl CommandQueue {
 /// dropped with a warning (a client that sends one is buggy or cheating); an order for a unit that
 /// has died meanwhile is normal under latency and only noted at `debug`.
 pub(super) fn apply(world: &mut World, command: &Command) {
-    let (CommandKind::Move { units, .. } | CommandKind::Stop { units }) = &command.kind;
+    let (CommandKind::Move { units, .. } | CommandKind::Stop { units } | CommandKind::Gather { units, .. }) = &command.kind;
     let mut own = Vec::with_capacity(units.len());
     let (mut gone, mut foreign) = (0usize, 0usize);
     {
-        let Some(index) = world.get_resource::<UnitIndex>() else {
+        let Some(index) = world.get_resource::<SimIndex>() else {
             tracing::error!(step = command.step, "command applied before sim::setup");
             return;
         };
@@ -94,13 +99,47 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     }
     tracing::debug!(step = command.step, player = command.player.0, units = own.len(), kind = ?command.kind, "command");
 
-    let mut agents = world.query_mut::<&mut NavAgent>();
-    for e in own {
-        let Some(mut agent) = agents.get_mut(e) else { continue };
-        match &command.kind {
-            CommandKind::Move { to, .. } => agent.set_target(Vec3::new(to.x, 0.0, to.y)),
-            CommandKind::Stop { .. } => agent.clear_target(),
+    match &command.kind {
+        CommandKind::Move { to, .. } => {
+            for e in own {
+                drop_task(world, e);
+                if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
+                    agent.set_target(Vec3::new(to.x, 0.0, to.y));
+                }
+            }
         }
+        CommandKind::Stop { .. } => {
+            for e in own {
+                drop_task(world, e);
+                if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
+                    agent.clear_target();
+                }
+            }
+        }
+        CommandKind::Gather { node, .. } => {
+            let node_at = world
+                .get_resource::<SimIndex>()
+                .and_then(|i| i.entity(*node))
+                .and_then(|e| world.query::<(&SimResource, &Transform)>().get(e).map(|(_, t)| t.position));
+            let Some(node_at) = node_at else {
+                tracing::debug!(step = command.step, node = node.0, "gather order for a node that is gone");
+                return;
+            };
+            for e in own {
+                if world.query::<&Gatherer>().get(e).is_some() {
+                    gather::assign(world, e, *node);
+                } else if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
+                    agent.set_target(node_at);
+                }
+            }
+        }
+    }
+}
+
+/// A new order replaces a gatherer's work (it keeps what it carries).
+fn drop_task(world: &mut World, unit: Entity) {
+    if let Some(mut g) = world.query_mut::<&mut Gatherer>().get_mut(unit) {
+        g.task = Task::Idle;
     }
 }
 
@@ -109,7 +148,7 @@ mod tests {
     use super::*;
 
     fn stop(player: u8, step: u64) -> Command {
-        Command { player: PlayerId(player), step, kind: CommandKind::Stop { units: vec![UnitId(player.into())] } }
+        Command { player: PlayerId(player), step, kind: CommandKind::Stop { units: vec![SimId(player.into())] } }
     }
 
     #[test]

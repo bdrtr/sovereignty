@@ -25,21 +25,27 @@ pub struct GameData {
     pub buildings: BTreeMap<String, BuildingDef>,
     pub techs: BTreeMap<String, TechDef>,
     pub nations: BTreeMap<String, NationDef>,
+    pub resources: BTreeMap<String, ResourceDef>,
+    pub rules: MatchRules,
     pub palette: Palette,
 }
 
 impl GameData {
-    /// Reads `units.ron`, `buildings.ron` and `palette.ron` (required), `techs.ron` and
-    /// `nations/*.ron` (when present) from `dir`.
+    /// Reads `units.ron`, `buildings.ron`, `resources.ron`, `match.ron` and `palette.ron`
+    /// (required), `techs.ron` and `nations/*.ron` (when present) from `dir`.
     pub fn load(dir: &Path) -> Result<Self, DataError> {
         let units_file = dir.join("units.ron");
         let buildings_file = dir.join("buildings.ron");
         let techs_file = dir.join("techs.ron");
         let palette_file = dir.join("palette.ron");
+        let resources_file = dir.join("resources.ron");
+        let rules_file = dir.join("match.ron");
 
         let units: Vec<UnitDef> = read_ron(&units_file)?;
         let buildings: Vec<BuildingDef> = read_ron(&buildings_file)?;
         let techs: Vec<TechDef> = if techs_file.exists() { read_ron(&techs_file)? } else { Vec::new() };
+        let resources: Vec<ResourceDef> = read_ron(&resources_file)?;
+        let rules: MatchRules = read_ron(&rules_file)?;
         let palette: Palette = read_ron(&palette_file)?;
         if let Some(problem) = palette.problem() {
             return Err(invalid(&palette_file, problem));
@@ -59,9 +65,13 @@ impl GameData {
             buildings: by_id(&buildings_file, buildings, |b| &b.id)?,
             techs: by_id(&techs_file, techs, |t| &t.id)?,
             nations,
+            resources: by_id(&resources_file, resources, |r| &r.id)?,
+            rules,
             palette,
         };
         data.check_units(&units_file)?;
+        data.check_resources(&resources_file)?;
+        data.check_rules(&rules_file)?;
         data.check_buildings(&buildings_file)?;
         data.check_techs(&techs_file)?;
         Ok(data)
@@ -81,6 +91,32 @@ impl GameData {
                     return Err(invalid(file, format!("\"{}\": a pierce attack needs a range", u.id)));
                 }
             }
+        }
+        Ok(())
+    }
+
+    fn check_resources(&self, file: &Path) -> Result<(), DataError> {
+        for r in self.resources.values() {
+            if r.amount == 0 || r.rate <= 0.0 || r.radius <= 0.0 {
+                return Err(invalid(file, format!("\"{}\": amount, rate and radius must be above zero", r.id)));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_rules(&self, file: &Path) -> Result<(), DataError> {
+        let r = &self.rules;
+        if let Some(b) = r.start_buildings.iter().find(|b| !self.buildings.contains_key(*b)) {
+            return Err(invalid(file, format!("starts with building \"{b}\", which is not in buildings.ron")));
+        }
+        if let Some(u) = r.start_units.iter().find(|u| !self.units.contains_key(*u)) {
+            return Err(invalid(file, format!("starts with unit \"{u}\", which is not in units.ron")));
+        }
+        if let Some(n) = r.start_nodes.iter().find(|n| !self.resources.contains_key(&n.kind)) {
+            return Err(invalid(file, format!("lays out \"{}\", which is not in resources.ron", n.kind)));
+        }
+        if let Some(n) = r.start_nodes.iter().find(|n| n.distance.0 <= 0.0 || n.distance.1 < n.distance.0) {
+            return Err(invalid(file, format!("\"{}\": distance must be (nearest, farthest) with 0 < nearest <= farthest", n.kind)));
         }
         Ok(())
     }
@@ -118,7 +154,7 @@ impl GameData {
 
 /// Every file [`GameData::load`] reads from `dir`, as it stands now: what to watch for changes.
 pub fn files(dir: &Path) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "techs.ron", "palette.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
+    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "match.ron", "palette.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
     files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
     files
 }
@@ -224,7 +260,11 @@ mod tests {
     fn a_building_training_a_missing_unit_is_rejected() {
         let dir = std::env::temp_dir().join(format!("sovereignty-data-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::copy(default_dir().join("palette.ron"), dir.join("palette.ron")).unwrap();
+        for f in ["palette.ron", "resources.ron"] {
+            std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
+        }
+        // Rules that name nothing, so the empty units.ron below is the only thing wrong.
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [])").unwrap();
         std::fs::write(dir.join("units.ron"), "[]").unwrap();
         std::fs::write(
             dir.join("buildings.ron"),

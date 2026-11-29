@@ -93,6 +93,9 @@ pub struct UnitDef {
     /// Population taken.
     #[serde(default = "one")]
     pub pop: u32,
+    /// What a gatherer carries at most, of one resource; left out for units that do not gather.
+    #[serde(default)]
+    pub carry: Option<u32>,
 }
 
 fn one() -> u32 {
@@ -126,6 +129,54 @@ pub struct BuildingDef {
     /// Sight radius, metres; left out where the design document's sight table has none.
     #[serde(default)]
     pub sight: Option<f32>,
+}
+
+/// A kind of resource node on the map: a tree, a berry bush, a deer, a gold mine.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceDef {
+    pub id: String,
+    pub name: String,
+    pub resource: Resource,
+    /// What one node holds when the match starts.
+    pub amount: u32,
+    /// What one gatherer takes from it per second.
+    pub rate: f32,
+    /// Radius a gatherer works from, metres; the node blocks paths when `blocks`.
+    pub radius: f32,
+    #[serde(default)]
+    pub blocks: bool,
+}
+
+/// How many of a resource node start around a base, and how far from its centre.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StartNodes {
+    /// Id in `data/resources.ron`.
+    pub kind: String,
+    pub count: u32,
+    /// Distance from the base's centre, metres: `(nearest, farthest)`.
+    pub distance: (f32, f32),
+    /// Where around the base they lie: `(bearing, width)` in degrees, the bearing measured
+    /// clockwise from the direction toward the map's centre, so every player's start mirrors the
+    /// others'. A forest is a narrow patch; berries ring the base.
+    pub bearing: (f32, f32),
+}
+
+/// The rules every match starts from (`data/match.ron`).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatchRules {
+    /// Each player's stock at the start, before their nation's bonus.
+    pub starting_stock: Cost,
+    /// The population no player may pass.
+    pub pop_cap: u32,
+    /// Buildings every player starts with, complete, around the base's centre (the first on it).
+    pub start_buildings: Vec<String>,
+    /// Units every player starts with.
+    pub start_units: Vec<String>,
+    /// The resource nodes laid around every base.
+    pub start_nodes: Vec<StartNodes>,
 }
 
 /// What a technology does. The set grows in phase 2.

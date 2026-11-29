@@ -1,0 +1,18 @@
+// Match rules — design document, sections 2 and 9. Every number is a first balance value.
+// Schema: src/data/schema.rs → MatchRules.
+(
+    starting_stock: (food: 200, wood: 200, gold: 100),
+    // 150 on PC; phones and the browser get 100 (phase 5).
+    pop_cap: 150,
+    start_buildings: ["town_center"],
+    start_units: ["villager", "villager", "villager", "villager", "scout"],
+    start_nodes: [
+        // Six berry bushes close to the town center, ahead and to the forest's side — not straight
+        // ahead, where the units line up and walk out toward the map's centre.
+        (kind: "berry_bush", count: 6, distance: (9, 11), bearing: (50, 50)),
+        // One large forest 12–18 m away, to one side.
+        (kind: "tree", count: 24, distance: (12, 18), bearing: (100, 50)),
+        // Eight deer farther out, on the other side.
+        (kind: "deer", count: 8, distance: (16, 22), bearing: (-110, 70)),
+    ],
+)

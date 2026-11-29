@@ -7,26 +7,35 @@
 //!
 //! One step, in the document's order (later phases fill the gaps):
 //! 1. apply the commands due ([`CommandQueue`]);
-//! 2. economy, construction and production *(phase 1)*;
+//! 2. economy: gathering ([`gather`]); construction and production *(phase 1, next)*;
 //! 3. movement: pathfinding writes velocities, the step moves the units;
 //! 4. combat, sight, regions and victory *(phases 1–4)*.
 
+mod building;
 mod clock;
 mod command;
+pub mod economy;
+pub mod gather;
+mod ids;
 pub mod map;
+mod resource;
 mod scenario;
 mod unit;
 
 use std::hash::{Hash, Hasher};
 
-
 use gizmo::physics::Velocity;
 use gizmo::prelude::*;
 
+pub use building::SimBuilding;
 pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
 pub use command::{Command, CommandKind, CommandQueue};
+pub use economy::{population, Population, Stock, Stocks};
+pub use gather::{Gatherer, Task};
+pub use ids::{SimId, SimIndex};
+pub use resource::SimResource;
 pub use scenario::{PlayerStart, Scenario, SetupError, START_SPACING};
-pub use unit::{PrevPosition, SimUnit, UnitId, UnitIndex};
+pub use unit::{PrevPosition, SimUnit};
 
 use crate::data::GameData;
 
@@ -34,20 +43,52 @@ use crate::data::GameData;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PlayerId(pub u8);
 
+/// How far around a base its buildings are looked for when keeping resource nodes clear, metres.
+const BASE_CLEARING: f32 = 12.0;
+
 /// Builds a match in an empty world: the data, the clock, the command queue, the map's
-/// pathfinding grid and every player's starting units.
+/// pathfinding grid, and for every player the starting stock and what the match rules give a
+/// base — its buildings, the resource nodes around it, then its units.
 pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(), SetupError> {
     scenario.validate(&data)?;
     world.insert_resource(SimClock::default());
     world.insert_resource(CommandQueue::default());
-    world.insert_resource(UnitIndex::default());
+    world.insert_resource(SimIndex::default());
     world.insert_resource(scenario.map.nav_grid());
+    world.insert_resource(scenario.map.placement_grid());
+    let mut stocks = Stocks::default();
+    let rules = data.rules.clone();
     for start in &scenario.players {
-        for (i, kind) in start.units.iter().enumerate() {
-            let def = data.unit(kind).expect("validated above");
+        stocks.0.insert(start.player, Stock::from_cost(rules.starting_stock));
+        let centre = Vec3::new(start.base.x, 0.0, start.base.y);
+        for kind in &rules.start_buildings {
+            let def = data.buildings.get(kind).expect("checked by GameData::load");
+            building::spawn_finished(world, def, start.player, centre);
+        }
+        // Nodes keep clear of the base's buildings and the ring of cells around them.
+        let mut reserved = {
+            let grid = world.get_resource::<gizmo::rts::PlacementGrid>().expect("inserted above");
+            let mut reserved = Scenario::clearing(start.base, &grid, BASE_CLEARING);
+            // And the spots the starting units line up on.
+            reserved.extend((0..rules.start_units.len()).map(|i| grid.cell_at(Scenario::start_position(start.base, i))));
+            reserved
+        };
+        for nodes in &rules.start_nodes {
+            let def = data.resources.get(&nodes.kind).expect("checked by GameData::load");
+            let spots = {
+                let grid = world.get_resource::<gizmo::rts::PlacementGrid>().expect("inserted above");
+                Scenario::node_positions(start.base, nodes, &grid, &mut reserved)
+            };
+            for at in spots {
+                resource::spawn(world, def, at);
+            }
+        }
+        for (i, kind) in rules.start_units.iter().enumerate() {
+            let def = data.unit(kind).expect("checked by GameData::load");
             unit::spawn(world, def, start.player, Scenario::start_position(start.base, i));
         }
     }
+    world.insert_resource(stocks);
     world.insert_resource(data);
     Ok(())
 }
@@ -93,6 +134,7 @@ pub fn step(world: &mut World) {
         command::apply(world, command);
     }
 
+    gather::step(world);
     movement(world);
 
     if let Some(mut clock) = world.get_resource_mut::<SimClock>() {
@@ -112,23 +154,43 @@ fn movement(world: &mut World) {
     }
 }
 
-/// A hash of the simulation's state, for comparing two runs bit for bit. Covers the step and every
-/// unit's id, owner, kind and position. FNV-1a, so the value is the same in every build and can be
-/// written into a replay.
+/// A hash of the simulation's state, for comparing two runs bit for bit: the step, every player's
+/// stock, and every object — units (owner, kind, position, what a gatherer carries and does),
+/// resource nodes (what is left), buildings (owner, kind). FNV-1a, so the value is the same in
+/// every build and can be written into a replay.
 pub fn state_hash(world: &World) -> u64 {
     let mut h = Fnv1a::default();
     world.get_resource::<SimClock>().map_or(0, |c| c.step).hash(&mut h);
-    if let Some(index) = world.get_resource::<UnitIndex>() {
-        let units = world.query::<(&SimUnit, &Transform)>();
-        for (id, entity) in index.iter() {
-            id.hash(&mut h);
-            if let Some((unit, t)) = units.get(entity) {
-                unit.owner.hash(&mut h);
-                unit.kind.hash(&mut h);
-                for c in t.position.to_array() {
-                    c.to_bits().hash(&mut h);
-                }
+    if let Some(stocks) = world.get_resource::<Stocks>() {
+        for (player, stock) in &stocks.0 {
+            player.hash(&mut h);
+            stock.hash(&mut h);
+        }
+    }
+    let Some(index) = world.get_resource::<SimIndex>() else { return h.finish() };
+    let units = world.query::<(&SimUnit, &Transform)>();
+    let gatherers = world.query::<&Gatherer>();
+    let nodes = world.query::<&SimResource>();
+    let buildings = world.query::<&SimBuilding>();
+    for (id, entity) in index.iter() {
+        id.hash(&mut h);
+        if let Some((unit, t)) = units.get(entity) {
+            unit.owner.hash(&mut h);
+            unit.kind.hash(&mut h);
+            for c in t.position.to_array() {
+                c.to_bits().hash(&mut h);
             }
+            if let Some(g) = gatherers.get(entity) {
+                g.carrying.map(|(r, m)| (r as u8, m)).hash(&mut h);
+                format!("{:?}", g.task).hash(&mut h);
+            }
+        }
+        if let Some(node) = nodes.get(entity) {
+            node.remaining.hash(&mut h);
+        }
+        if let Some(b) = buildings.get(entity) {
+            b.owner.hash(&mut h);
+            b.kind.hash(&mut h);
         }
     }
     h.finish()
@@ -154,3 +216,59 @@ impl Hasher for Fnv1a {
         self.0
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A started test duel from the repository's data.
+    fn duel() -> World {
+        let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        let mut world = World::new();
+        setup(&mut world, data, &Scenario::test_duel()).expect("the test duel sets up");
+        world
+    }
+
+    fn unit_of(world: &World, player: PlayerId, kind: &str) -> (SimId, Entity) {
+        let index = world.get_resource::<SimIndex>().unwrap();
+        let units = world.query::<&SimUnit>();
+        let found = index.iter().find(|(_, e)| units.get(*e).is_some_and(|u| u.owner == player && u.kind == kind)).unwrap();
+        found
+    }
+
+    #[test]
+    fn a_unit_walks_at_its_speed_across_open_ground() {
+        let mut world = duel();
+        // The scout stands in the front row with nobody ahead of it.
+        let (id, entity) = unit_of(&world, PlayerId(0), "scout");
+        let speed = world.get_resource::<GameData>().unwrap().units["scout"].speed;
+        let from = world.query::<&Transform>().get(entity).unwrap().position;
+        // 30 m toward the map's centre: open ground, the start's nodes lie to the sides.
+        let to = Vec2::new(from.x, from.z) + Scenario::facing(Vec2::new(from.x, from.z)) * 30.0;
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Move { units: vec![id], to } });
+        for _ in 0..(5 * HZ) {
+            step(&mut world);
+        }
+        let walked = world.query::<&Transform>().get(entity).unwrap().position.distance(from);
+        // Its speed for 5 s, less about a second the engine's agents take to reach full speed.
+        assert!(walked > speed * 4.0, "walked {walked} m in 5 s at {speed} m/s");
+    }
+
+    #[test]
+    fn a_buildings_cells_are_taken_and_blocked_together() {
+        let world = duel();
+        let placement = world.get_resource::<gizmo::rts::PlacementGrid>().unwrap();
+        let nav = world.get_resource::<gizmo::ai::NavGrid>().unwrap();
+        let (b, at) = world.query::<(&SimBuilding, &Transform)>().iter().map(|(b, t)| (b.clone(), t.position)).next().unwrap();
+        let half = b.footprint * 0.5;
+        // Every cell centre inside the footprint is taken and unwalkable; the ring outside is free.
+        for (dx, dz, inside) in [(0.0, 0.0, true), (half.x - 1.0, half.y - 1.0, true), (half.x + 1.0, 0.0, false), (0.0, -half.y - 1.0, false)] {
+            let p = at + Vec3::new(dx, 0.0, dz);
+            let (x, z) = placement.cell_at(p);
+            let taken = !placement.is_free(gizmo::rts::CellRect { x, z, width: 1, depth: 1 });
+            let blocked = !nav.is_walkable(nav.world_to_grid(p));
+            assert_eq!((taken, blocked), (inside, inside), "{p:?}");
+        }
+    }
+}
+

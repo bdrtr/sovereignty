@@ -1,0 +1,102 @@
+//! Each player's stock and population.
+//!
+//! Amounts are kept in micro-units — a millionth of one food, wood or gold — as integers. The
+//! design document's gather rates divide into whole micro-units per 20 Hz step (0.45/s is 22 500),
+//! so the economy accumulates no rounding and comes out the same, bit for bit, on every machine:
+//! what multiplayer and replays stand on.
+
+use std::collections::BTreeMap;
+
+use gizmo::prelude::*;
+
+use super::building::SimBuilding;
+use super::unit::SimUnit;
+use super::{PlayerId, HZ};
+use crate::data::{Cost, GameData, Resource};
+
+/// One unit of a resource, in micro-units.
+pub const MICRO: u64 = 1_000_000;
+
+/// Micro-units per step for a rate given per second.
+pub fn per_step(per_second: f32) -> u64 {
+    (f64::from(per_second) * MICRO as f64 / f64::from(HZ)).round() as u64
+}
+
+/// A player's resources, micro-units.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Stock {
+    pub food: u64,
+    pub wood: u64,
+    pub gold: u64,
+}
+
+impl Stock {
+    /// A stock of whole units.
+    pub fn from_cost(cost: Cost) -> Self {
+        Self { food: u64::from(cost.food) * MICRO, wood: u64::from(cost.wood) * MICRO, gold: u64::from(cost.gold) * MICRO }
+    }
+
+    pub fn add(&mut self, resource: Resource, micro: u64) {
+        *self.slot(resource) += micro;
+    }
+
+    /// Whole units of `resource`, rounded down: what the player is shown.
+    pub fn whole(&self, resource: Resource) -> u64 {
+        let micro = match resource {
+            Resource::Food => self.food,
+            Resource::Wood => self.wood,
+            Resource::Gold => self.gold,
+        };
+        micro / MICRO
+    }
+
+    fn slot(&mut self, resource: Resource) -> &mut u64 {
+        match resource {
+            Resource::Food => &mut self.food,
+            Resource::Wood => &mut self.wood,
+            Resource::Gold => &mut self.gold,
+        }
+    }
+}
+
+/// Every player's stock (a resource), ordered by player.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stocks(pub BTreeMap<PlayerId, Stock>);
+
+/// A player's population: what their units take and what their buildings provide, the latter
+/// capped by the match rules. Counted when asked, never stored, so it cannot drift.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Population {
+    pub used: u32,
+    pub cap: u32,
+}
+
+pub fn population(world: &World, player: PlayerId) -> Population {
+    let Some(data) = world.get_resource::<GameData>() else { return Population { used: 0, cap: 0 } };
+    let used = world
+        .query::<&SimUnit>()
+        .iter()
+        .filter(|u| u.owner == player)
+        .filter_map(|u| data.unit(&u.kind).map(|d| d.pop))
+        .sum();
+    let provided: u32 = world
+        .query::<&SimBuilding>()
+        .iter()
+        .filter(|b| b.owner == player)
+        .filter_map(|b| data.buildings.get(&b.kind).map(|d| d.pop))
+        .sum();
+    Population { used, cap: provided.min(data.rules.pop_cap) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_design_rates_are_whole_micro_units_per_step() {
+        for (rate, micro) in [(0.45, 22_500), (0.35, 17_500), (0.40, 20_000), (0.33, 16_500), (0.30, 15_000)] {
+            assert_eq!(per_step(rate), micro, "{rate}");
+            assert_eq!(micro * u64::from(HZ), (f64::from(rate) * MICRO as f64).round() as u64, "{rate}/s exactly");
+        }
+    }
+}

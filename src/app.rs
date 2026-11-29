@@ -86,7 +86,7 @@ pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> 
     view::sync(world);
     tracing::info!(
         players = scenario.players.len(),
-        units = world.get_resource::<sim::UnitIndex>().map_or(0, |i| i.len()),
+        units = world.get_resource::<sim::SimIndex>().map_or(0, |i| i.len()),
         map_size = scenario.map.size,
         "match started"
     );
@@ -117,6 +117,12 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     view::sync(world);
     sync_transforms(world);
     gizmo::rts::rts_overlays(world);
+    if let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) {
+        let stock = world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
+        let pop = sim::population(world, player);
+        let idle = sim::gather::idle_count(world, player);
+        view::hud::show_stock(world, stock, pop, idle);
+    }
 }
 
 /// Opens the window and plays the test match until it is closed. The data and the scenario are
@@ -134,7 +140,7 @@ pub fn run_windowed() -> Result<(), Box<dyn std::error::Error>> {
             let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
                 scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
             });
-            view::hud::spawn_data_error_label(scene.world, font);
+            view::hud::spawn(scene.world, font);
         })
         .replace_update(frame)
         .run()?;

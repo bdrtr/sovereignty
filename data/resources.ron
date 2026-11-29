@@ -1,0 +1,32 @@
+// Resource nodes — design document, sections 2 and 9. Every number is a first balance value.
+// Schema: src/data/schema.rs → ResourceDef. `rate` is per gatherer per second.
+// A tree's 100 wood was set in phase 1 and written into the design document's section 2 table.
+[
+    (
+        id: "tree",
+        name: "Tree",
+        resource: Wood,
+        amount: 100,
+        rate: 0.40,
+        radius: 0.9,
+        blocks: true,
+    ),
+    (
+        id: "berry_bush",
+        name: "Berry Bush",
+        resource: Food,
+        amount: 125,
+        rate: 0.35,
+        radius: 0.9,
+        blocks: true,
+    ),
+    (
+        // Hunted where it stands in phase 1; herding and killing it come later.
+        id: "deer",
+        name: "Deer",
+        resource: Food,
+        amount: 100,
+        rate: 0.45,
+        radius: 0.7,
+    ),
+]

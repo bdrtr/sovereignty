@@ -10,6 +10,9 @@
 //!    the queue, and the company walks.
 //! 4. **Balance while playing.** In a copy of `data/`, the villager's speed is raised while a
 //!    match runs: the units take it without a restart; a broken file is refused and the speed stays.
+//! 5. **Economy.** In a copy of `data/` where a berry bush holds 8 food, two villagers gather
+//!    berries and two wood: both stocks grow, emptied bushes vanish, and the berry gatherers move
+//!    on to the next bush by themselves instead of going idle.
 
 use std::path::{Path, PathBuf};
 
@@ -21,8 +24,8 @@ use gizmo::simple::HeadlessFrames;
 use gizmo::ui::UiPlugin;
 
 use crate::app;
-use crate::sim::{self, Command, CommandKind, CommandQueue, PlayerId, Scenario, UnitIndex, UnitId};
-use crate::view::{UnitView, ViewIndex, Viewer};
+use crate::sim::{self, Command, CommandKind, CommandQueue, PlayerId, Scenario, SimIndex, SimId};
+use crate::view::{SimView, ViewIndex, Viewer};
 
 /// Frames are a 60th of a second, as in a window at 60 Hz.
 const FRAME_DT: f32 = 1.0 / 60.0;
@@ -38,13 +41,15 @@ pub fn run() -> bool {
     let deterministic = determinism(&dir);
     let hand = player_control(&dir);
     let balance = balance_reload(&dir);
-    let passed = empty && deterministic && hand && balance;
+    let economy = economy(&dir);
+    let passed = empty && deterministic && hand && balance && economy;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
         verdict(balance),
+        verdict(economy),
         verdict(passed)
     );
     passed
@@ -72,10 +77,11 @@ fn headless_match(dir: &Path) -> Option<HeadlessFrames> {
     Some(HeadlessFrames::new(world).add_plugin(UiPlugin))
 }
 
-fn positions(world: &World) -> Vec<(UnitId, Vec3)> {
-    let Some(index) = world.get_resource::<UnitIndex>() else { return Vec::new() };
-    let transforms = world.query::<&Transform>();
-    index.iter().filter_map(|(id, e)| transforms.get(e).map(|t| (id, t.position))).collect()
+/// Every unit's position, in id order.
+fn positions(world: &World) -> Vec<(SimId, Vec3)> {
+    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let units = world.query::<(&sim::SimUnit, &Transform)>();
+    index.iter().filter_map(|(id, e)| units.get(e).map(|(_, t)| (id, t.position))).collect()
 }
 
 fn empty_match(dir: &Path) -> bool {
@@ -90,6 +96,7 @@ fn empty_match(dir: &Path) -> bool {
     let expected_steps = (EMPTY_MATCH_S * sim::HZ as f32).round() as u64;
     let end = positions(world);
     let views = world.get_resource::<ViewIndex>().map_or(0, |v| v.len());
+    let objects = world.get_resource::<SimIndex>().map_or(0, |i| i.len());
     let drift = start.iter().zip(&end).map(|((_, a), (_, b))| a.distance(*b)).fold(0.0f32, f32::max);
 
     let mut ok = true;
@@ -106,8 +113,8 @@ fn empty_match(dir: &Path) -> bool {
         tracing::error!(drift, "units moved without orders");
         ok = false;
     }
-    if views != end.len() {
-        tracing::error!(views, units = end.len(), "not every unit is drawn");
+    if views != objects {
+        tracing::error!(views, objects, "not every simulation object is drawn");
         ok = false;
     }
     tracing::info!(steps, units = end.len(), views, drift, "empty match");
@@ -117,14 +124,17 @@ fn empty_match(dir: &Path) -> bool {
 /// The orders both determinism runs play: player 0's first three units walk to the map's centre at
 /// step 20, player 1's whole line-up elsewhere at step 40, and player 0 stops one of its walkers at step 200.
 fn scripted_orders(world: &World) -> Vec<Command> {
-    let index = world.get_resource::<UnitIndex>().expect("match started");
+    let index = world.get_resource::<SimIndex>().expect("match started");
     let units = world.query::<&sim::SimUnit>();
-    let of = |player: u8| -> Vec<UnitId> {
+    let of = |player: u8| -> Vec<SimId> {
         index.iter().filter(|&(_, e)| units.get(e).is_some_and(|u| u.owner == PlayerId(player))).map(|(id, _)| id).collect()
     };
     let (p0, p1) = (of(0), of(1));
+    let home = positions(world).first().map_or(Vec3::ZERO, |(_, p)| *p);
+    let tree = nearest_node(world, "tree", home).expect("a forest by every base");
     vec![
         Command { player: PlayerId(0), step: 20, kind: CommandKind::Move { units: p0[..3].to_vec(), to: Vec2::ZERO } },
+        Command { player: PlayerId(0), step: 25, kind: CommandKind::Gather { units: vec![p0[3]], node: tree } },
         Command { player: PlayerId(1), step: 40, kind: CommandKind::Move { units: p1.clone(), to: Vec2::new(20.0, -20.0) } },
         Command { player: PlayerId(0), step: 200, kind: CommandKind::Stop { units: vec![p0[2]] } },
     ]
@@ -133,7 +143,7 @@ fn scripted_orders(world: &World) -> Vec<Command> {
 /// How a scripted run ended.
 struct RunEnd {
     hash: u64,
-    positions: Vec<(UnitId, Vec3)>,
+    positions: Vec<(SimId, Vec3)>,
     applied: Vec<Command>,
 }
 
@@ -161,7 +171,7 @@ fn determinism(dir: &Path) -> bool {
         tracing::error!(first = a.hash, second = b.hash, "two runs of the same orders diverged");
         ok = false;
     }
-    if a.applied.len() != 3 {
+    if a.applied.len() != 4 {
         tracing::error!(applied = a.applied.len(), "not every scripted order was applied");
         ok = false;
     }
@@ -181,7 +191,7 @@ fn own_views(world: &World) -> Vec<(Entity, Vec3)> {
     let sims = world.query::<&sim::SimUnit>();
     let transforms = world.query::<&Transform>();
     world
-        .query::<(Entity, &UnitView)>()
+        .query::<(Entity, &SimView)>()
         .iter()
         .filter(|(_, v)| sims.get(v.sim).is_some_and(|u| u.owner == viewer))
         .filter_map(|(e, _)| transforms.get(e).map(|t| (e, t.position)))
@@ -337,5 +347,87 @@ fn balance_reload(dir: &Path) -> bool {
         ok = false;
     }
     tracing::info!(villagers = after.len(), refused = refused.is_some(), "balance reload");
+    ok
+}
+
+/// The node of `kind` nearest `from`, ties by id.
+fn nearest_node(world: &World, kind: &str, from: Vec3) -> Option<SimId> {
+    let index = world.get_resource::<SimIndex>()?;
+    let nodes = world.query::<(&sim::SimResource, &Transform)>();
+    index
+        .iter()
+        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.kind == kind).map(|(_, t)| (id, t.position.distance(from))))
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+        .map(|(id, _)| id)
+}
+
+fn count_nodes(world: &World, kind: &str) -> usize {
+    world.query::<&sim::SimResource>().iter().filter(|n| n.kind == kind).count()
+}
+
+fn economy(dir: &Path) -> bool {
+    let copy = match copy_data(dir) {
+        Ok(copy) => copy,
+        Err(e) => {
+            tracing::error!("cannot copy the data for the test: {e}");
+            return false;
+        }
+    };
+    let result = (|| {
+        let resources = copy.join("resources.ron");
+        let text = std::fs::read_to_string(&resources).ok()?;
+        // Small bushes, so they run out within the test and the gatherers have to move on.
+        std::fs::write(&resources, text.replacen("amount: 125,", "amount: 8,", 1)).ok()?;
+
+        let mut run = headless_match(&copy)?;
+        run.frame(FRAME_DT, app::frame);
+        let villagers: Vec<SimId> = {
+            let index = run.world.get_resource::<SimIndex>()?;
+            let units = run.world.query::<&sim::SimUnit>();
+            index.iter().filter(|(_, e)| units.get(*e).is_some_and(|u| u.owner == PlayerId(0) && u.kind == "villager")).map(|(id, _)| id).collect()
+        };
+        let home = positions(&run.world).first()?.1;
+        let bush = nearest_node(&run.world, "berry_bush", home)?;
+        let tree = nearest_node(&run.world, "tree", home)?;
+        let start_stock = run.world.get_resource::<sim::Stocks>()?.0.get(&PlayerId(0)).copied()?;
+        let bushes_before = count_nodes(&run.world, "berry_bush");
+        {
+            let mut queue = run.world.get_resource_mut::<CommandQueue>()?;
+            queue.push(Command { player: PlayerId(0), step: 2, kind: CommandKind::Gather { units: villagers[..2].to_vec(), node: bush } });
+            queue.push(Command { player: PlayerId(0), step: 2, kind: CommandKind::Gather { units: villagers[2..4].to_vec(), node: tree } });
+        }
+        for _ in 0..(90.0 / FRAME_DT) as u32 {
+            run.frame(FRAME_DT, app::frame);
+        }
+        let stock = run.world.get_resource::<sim::Stocks>()?.0.get(&PlayerId(0)).copied()?;
+        let bushes_after = count_nodes(&run.world, "berry_bush");
+        let idle = sim::gather::idle_count(&run.world, PlayerId(0));
+        Some((start_stock, stock, bushes_before, bushes_after, idle))
+    })();
+    let _ = std::fs::remove_dir_all(&copy);
+
+    let Some((before, after, bushes_before, bushes_after, idle)) = result else {
+        tracing::error!("the economy check could not run");
+        return false;
+    };
+    use crate::data::Resource;
+    let (food, wood) = (
+        after.whole(Resource::Food) as i64 - before.whole(Resource::Food) as i64,
+        after.whole(Resource::Wood) as i64 - before.whole(Resource::Wood) as i64,
+    );
+    let mut ok = true;
+    if food < 20 || wood < 20 {
+        tracing::error!(food, wood, "gathering did not fill the stock");
+        ok = false;
+    }
+    if bushes_after + 2 > bushes_before {
+        tracing::error!(bushes_before, bushes_after, "the berry gatherers did not empty bushes and move on");
+        ok = false;
+    }
+    if idle != 0 {
+        tracing::error!(idle, "gatherers went idle with nodes of their kind still standing");
+        ok = false;
+    }
+    tracing::info!(food, wood, bushes_emptied = bushes_before - bushes_after, idle, "economy");
     ok
 }

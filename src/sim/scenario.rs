@@ -1,37 +1,40 @@
-//! A match's starting state: the map, the players and what each of them starts with.
+//! A match's starting state: the map and where each player's base stands. What every base starts
+//! with — buildings, units, the resource nodes around it — is the match rules' (`data/match.ron`),
+//! laid out here the same way for every player, turned toward the map's centre, so starts mirror
+//! each other.
+
+use std::collections::BTreeSet;
 
 use gizmo::prelude::*;
+use gizmo::rts::{CellRect, PlacementGrid};
 
 use super::map::MapSpec;
 use super::PlayerId;
-use crate::data::GameData;
+use crate::data::{GameData, StartNodes};
 
 /// One player's start.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlayerStart {
     pub player: PlayerId,
-    /// Where the base stands, world `(x, z)`.
+    /// Where the base's centre stands, world `(x, z)`.
     pub base: Vec2,
-    /// Unit ids from `data/units.ron`, in the order they are placed.
-    pub units: Vec<String>,
 }
 
 /// Why a scenario does not fit the data.
 #[derive(Debug, PartialEq)]
 pub enum SetupError {
-    UnknownUnit { player: PlayerId, unit: String },
     DuplicatePlayer(PlayerId),
     BaseOffMap(PlayerId),
+    /// A start building has no footprint, so it cannot stand.
+    NoFootprint(String),
 }
 
 impl std::fmt::Display for SetupError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SetupError::UnknownUnit { player, unit } => {
-                write!(f, "player {} starts with \"{unit}\", which is not in units.ron", player.0)
-            }
             SetupError::DuplicatePlayer(p) => write!(f, "player {} is listed twice", p.0),
             SetupError::BaseOffMap(p) => write!(f, "player {}'s base is off the map", p.0),
+            SetupError::NoFootprint(b) => write!(f, "start building \"{b}\" has no footprint in buildings.ron"),
         }
     }
 }
@@ -47,26 +50,24 @@ pub struct Scenario {
 
 /// Spacing of the starting line-up, metres — a cell apart, wider than units push each other.
 pub const START_SPACING: f32 = 2.0;
+/// How far in front of the base's centre, toward the map's centre, the units line up, metres.
+const LINE_UP_DISTANCE: f32 = 8.0;
 
 impl Scenario {
-    /// Phase 0's test match: the flat 1v1 map, two players in opposite corners, each with one of
-    /// every unit in the data so far. Not the real start (a town center, four villagers and a scout):
-    /// that comes with buildings in phase 1.
+    /// The 1v1 test map: flat, 160 m, two bases in opposite corners.
     pub fn test_duel() -> Self {
-        let units: Vec<String> = ["villager", "villager", "villager", "villager", "militia", "archer", "light_cavalry"]
-            .map(String::from)
-            .into();
         let corner = MapSpec::DUEL.half_extent() * 0.6;
         Scenario {
             map: MapSpec::DUEL,
             players: vec![
-                PlayerStart { player: PlayerId(0), base: Vec2::new(-corner, corner), units: units.clone() },
-                PlayerStart { player: PlayerId(1), base: Vec2::new(corner, -corner), units },
+                PlayerStart { player: PlayerId(0), base: Vec2::new(-corner, corner) },
+                PlayerStart { player: PlayerId(1), base: Vec2::new(corner, -corner) },
             ],
         }
     }
 
-    /// Checks the scenario against the data: every unit exists, every player once, every base on the map.
+    /// Checks the scenario against the data: every player once, every base on the map, every start
+    /// building able to stand. (What the rules name exists: `GameData::load` checked that.)
     pub fn validate(&self, data: &GameData) -> Result<(), SetupError> {
         let half = self.map.half_extent();
         let mut seen = std::collections::BTreeSet::new();
@@ -77,16 +78,100 @@ impl Scenario {
             if start.base.abs().max_element() > half {
                 return Err(SetupError::BaseOffMap(start.player));
             }
-            if let Some(unit) = start.units.iter().find(|u| data.unit(u).is_none()) {
-                return Err(SetupError::UnknownUnit { player: start.player, unit: unit.clone() });
-            }
+        }
+        if let Some(b) = data.rules.start_buildings.iter().find(|b| data.buildings.get(*b).is_some_and(|d| d.footprint.is_none())) {
+            return Err(SetupError::NoFootprint(b.clone()));
         }
         Ok(())
     }
 
-    /// Where the `i`-th starting unit of a player stands: rows of four in front of the base.
+    /// The unit vector from a base toward the map's centre (a base on the centre faces north).
+    pub fn facing(base: Vec2) -> Vec2 {
+        (-base).normalize_or(Vec2::new(0.0, -1.0))
+    }
+
+    /// Where the `i`-th starting unit stands: rows of four in front of the base, toward the centre.
     pub fn start_position(base: Vec2, i: usize) -> Vec3 {
+        let ahead = Self::facing(base);
+        let side = Vec2::new(-ahead.y, ahead.x);
         let (col, row) = ((i % 4) as f32 - 1.5, (i / 4) as f32);
-        Vec3::new(base.x + col * START_SPACING, 0.0, base.y + row * START_SPACING)
+        let at = base + ahead * (LINE_UP_DISTANCE + row * START_SPACING) + side * col * START_SPACING;
+        Vec3::new(at.x, 0.0, at.y)
+    }
+
+    /// Where a base's nodes of one kind go: spread evenly over the patch's arc, at distances drawn
+    /// from a fixed low-discrepancy sequence (no randomness: every machine lays out the same start),
+    /// each on a free cell's centre that `reserved` does not hold. `reserved` is added to.
+    pub fn node_positions(base: Vec2, nodes: &StartNodes, grid: &PlacementGrid, reserved: &mut BTreeSet<(i32, i32)>) -> Vec<Vec3> {
+        let ahead = Self::facing(base);
+        let (bearing, width) = (nodes.bearing.0.to_radians(), nodes.bearing.1.to_radians());
+        let (near, far) = nodes.distance;
+        let mut out = Vec::with_capacity(nodes.count as usize);
+        for i in 0..nodes.count {
+            let spot = (0..8u32).find_map(|attempt| {
+                let k = f64::from(i * 8 + attempt);
+                let angle = bearing - width / 2.0 + width * ((i as f32 + 0.5) / nodes.count as f32) + attempt as f32 * 0.07;
+                let frac = ((k * 0.618_033_988_75) % 1.0) as f32;
+                let dist = near + (far - near) * frac;
+                // Clockwise on screen (x right, z down) from the direction toward the centre.
+                let dir = Vec2::new(ahead.x * angle.cos() - ahead.y * angle.sin(), ahead.x * angle.sin() + ahead.y * angle.cos());
+                let p = base + dir * dist;
+                let (x, z) = grid.cell_at(Vec3::new(p.x, 0.0, p.y));
+                let cell = CellRect { x, z, width: 1, depth: 1 };
+                (grid.is_free(cell) && !reserved.contains(&(x, z))).then(|| ((x, z), grid.centre_of(cell)))
+            });
+            match spot {
+                Some((cell, at)) => {
+                    reserved.insert(cell);
+                    out.push(at);
+                }
+                None => tracing::warn!(kind = %nodes.kind, i, "no free cell for a start node; skipped"),
+            }
+        }
+        out
+    }
+
+    /// The cells around a base kept clear of resource nodes: every taken cell within `radius` of it
+    /// and its neighbours, so villagers can walk around the buildings to drop off.
+    pub fn clearing(base: Vec2, grid: &PlacementGrid, radius: f32) -> BTreeSet<(i32, i32)> {
+        let (cx, cz) = grid.cell_at(Vec3::new(base.x, 0.0, base.y));
+        let r = (radius / grid.cell).ceil() as i32;
+        let mut out = BTreeSet::new();
+        for x in cx - r..=cx + r {
+            for z in cz - r..=cz + r {
+                if !grid.is_free(CellRect { x, z, width: 1, depth: 1 }) {
+                    out.extend((-1..=1).flat_map(|dx| (-1..=1).map(move |dz| (x + dx, z + dz))));
+                }
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opposite_bases_get_mirrored_starts() {
+        let nodes = StartNodes { kind: "tree".into(), count: 6, distance: (12.0, 18.0), bearing: (100.0, 50.0) };
+        let (a, b) = (Vec2::new(-48.0, 48.0), Vec2::new(48.0, -48.0));
+        let grid = PlacementGrid::centred(2.0, 80, 80);
+        let pa = Scenario::node_positions(a, &nodes, &grid, &mut BTreeSet::new());
+        let pb = Scenario::node_positions(b, &nodes, &grid, &mut BTreeSet::new());
+        assert_eq!(pa.len(), 6);
+        for (p, q) in pa.iter().zip(&pb) {
+            // Point symmetry through the map's centre, up to the cell snap.
+            assert!((*p + *q).length() <= 2.0 * 1.5, "{p:?} vs {q:?}");
+        }
+        let far: Vec<f32> = pa.iter().map(|p| Vec2::new(p.x, p.z).distance(a)).collect();
+        assert!(far.iter().all(|d| (10.5..=19.5).contains(d)), "{far:?}");
+    }
+
+    #[test]
+    fn units_line_up_toward_the_centre() {
+        let base = Vec2::new(-48.0, 48.0);
+        let first = Scenario::start_position(base, 0);
+        assert!(Vec2::new(first.x, first.z).length() < base.length(), "closer to the centre than the base");
     }
 }

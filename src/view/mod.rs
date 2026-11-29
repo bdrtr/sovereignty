@@ -18,19 +18,19 @@ use gizmo::prelude::*;
 use gizmo::rts::{RingColour, Selectable};
 
 use crate::data::{Colour, GameData};
-use crate::sim::{PlayerId, PrevPosition, SimClock, SimUnit, UnitId};
+use crate::sim::{PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimResource, SimUnit};
 
 pub use scene::spawn_scene;
 
-/// The view of one simulated unit, on its root entity.
+/// The view of one simulation object (unit, building or resource node), on its root entity.
 #[derive(Clone, Copy, Debug)]
-pub struct UnitView {
-    /// The unit it shows.
-    pub unit: UnitId,
-    /// The unit's simulation entity, read but never written.
+pub struct SimView {
+    /// The object it shows.
+    pub id: SimId,
+    /// The object's simulation entity, read but never written.
     pub sim: Entity,
 }
-gizmo::core::impl_component!(UnitView);
+gizmo::core::impl_component!(SimView);
 
 /// Whose eyes the screen is (a resource): the player whose units a box selects and whose orders
 /// the input gives. A presentation fact — the simulation, and later the server, has no viewer.
@@ -40,38 +40,56 @@ pub struct Viewer {
     pub player: PlayerId,
 }
 
-/// Which view draws which unit (a resource).
+/// Which view draws which object (a resource).
 #[derive(Default)]
 pub struct ViewIndex {
-    views: BTreeMap<UnitId, Entity>,
+    views: BTreeMap<SimId, Entity>,
 }
 
 impl ViewIndex {
+    /// How many objects have a view.
     pub fn len(&self) -> usize {
         self.views.len()
     }
 
+    /// Whether none has.
     pub fn is_empty(&self) -> bool {
         self.views.is_empty()
     }
 }
 
-/// Brings the views up to date with the simulation: a view for every new unit, none for a unit
-/// that is gone, and every view at its unit's blended position.
+/// What a view shows, read from the simulation this frame.
+enum Shown {
+    Unit(SimUnit),
+    Building(SimBuilding),
+    Resource(SimResource),
+}
+
+/// Selection kinds: a unit's is its place in units.ron, a building's and a node's are offset so a
+/// double click never mixes them.
+const BUILDING_KINDS: u32 = 1000;
+const RESOURCE_KINDS: u32 = 2000;
+
+/// Brings the views up to date with the simulation: a view for every new object, none for one that
+/// is gone, and every unit's view at its blended position (buildings and nodes do not move).
 pub fn sync(world: &mut World) {
     if world.get_resource::<ViewIndex>().is_none() {
         world.insert_resource(ViewIndex::default());
     }
     let alpha = world.get_resource::<SimClock>().map_or(1.0, |clock| clock.alpha());
-    let units: Vec<(Entity, SimUnit, Vec3)> = world
-        .query::<(Entity, &SimUnit, &Transform, &PrevPosition)>()
-        .iter()
-        .map(|(e, u, t, prev)| (e, u.clone(), prev.0.lerp(t.position, alpha)))
-        .collect();
+    let mut shown: Vec<(Entity, SimId, Shown, Vec3)> = Vec::new();
+    shown.extend(
+        world
+            .query::<(Entity, &SimUnit, &Transform, &PrevPosition)>()
+            .iter()
+            .map(|(e, u, t, prev)| (e, u.id, Shown::Unit(u.clone()), prev.0.lerp(t.position, alpha))),
+    );
+    shown.extend(world.query::<(Entity, &SimBuilding, &Transform)>().iter().map(|(e, b, t)| (e, b.id, Shown::Building(b.clone()), t.position)));
+    shown.extend(world.query::<(Entity, &SimResource, &Transform)>().iter().map(|(e, r, t)| (e, r.id, Shown::Resource(r.clone()), t.position)));
 
-    let stale: Vec<(UnitId, Entity)> = {
+    let stale: Vec<(SimId, Entity)> = {
         let index = world.get_resource::<ViewIndex>().expect("inserted above");
-        let alive: std::collections::BTreeSet<UnitId> = units.iter().map(|(_, u, _)| u.id).collect();
+        let alive: std::collections::BTreeSet<SimId> = shown.iter().map(|(_, id, _, _)| *id).collect();
         index.views.iter().filter(|(id, _)| !alive.contains(id)).map(|(&id, &e)| (id, e)).collect()
     };
     for (id, view) in stale {
@@ -79,58 +97,82 @@ pub fn sync(world: &mut World) {
         if let Some(e) = world.live(view) {
             world.despawn_recursive(e);
         }
+        tracing::trace!(id = id.0, "view removed");
     }
 
-    for (sim, unit, at) in units {
-        let existing = world.get_resource::<ViewIndex>().expect("inserted above").views.get(&unit.id).copied();
+    for (sim, id, what, at) in shown {
+        let existing = world.get_resource::<ViewIndex>().expect("inserted above").views.get(&id).copied();
         match existing {
             Some(view) => {
-                if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
-                    t.position = at;
+                if matches!(what, Shown::Unit(_)) {
+                    if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
+                        t.position = at;
+                    }
                 }
             }
             None => {
-                let view = spawn_unit_view(world, sim, &unit, at);
-                world.get_resource_mut::<ViewIndex>().expect("inserted above").views.insert(unit.id, view);
+                let view = spawn_view(world, sim, id, &what, at);
+                world.get_resource_mut::<ViewIndex>().expect("inserted above").views.insert(id, view);
             }
         }
     }
 }
 
-/// A unit's view: a root on the ground the player can select, ringed in its owner's colour, and a
-/// placeholder body (a box sized by what the unit is) as its child.
-fn spawn_unit_view(world: &mut World, sim: Entity, unit: &SimUnit, at: Vec3) -> Entity {
+/// A view: a root on the ground the player can select, with its placeholder body as children.
+fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3) -> Entity {
     let viewer = world.get_resource::<Viewer>().map(|v| v.player);
-    let (half, colour, kind) = {
+    let (selectable, ring, parts) = {
         let data = world.get_resource::<GameData>().expect("sim::setup inserts the game data");
-        let half = data.unit(&unit.kind).map_or(placeholder::INFANTRY_HALF_EXTENTS, |def| placeholder::half_extents(&def.tags));
-        let players = &data.palette.players;
-        // The unit type's place in units.ron: what a double click selects together.
-        let kind = data.units.keys().position(|k| *k == unit.kind).unwrap_or(usize::MAX) as u32;
-        (half, players[usize::from(unit.owner.0) % players.len()].colour, kind)
+        let owner_colour = |owner: PlayerId| {
+            let players = &data.palette.players;
+            albedo(players[usize::from(owner.0) % players.len()].colour)
+        };
+        let swatch = |name: &str| data.palette.materials.iter().find(|s| s.name == name).map_or(Vec4::splat(0.5), |s| albedo(s.colour));
+        match what {
+            Shown::Unit(unit) => {
+                let half = data.unit(&unit.kind).map_or(placeholder::INFANTRY_HALF_EXTENTS, |def| placeholder::half_extents(&def.tags));
+                let kind = place(data.units.keys(), &unit.kind);
+                let radius = half.x.max(half.z) + 0.15;
+                let selectable = if viewer == Some(unit.owner) { Selectable::unit(kind, radius, half.y) } else { Selectable::click_only(kind, radius, half.y) };
+                (selectable, Some(owner_colour(unit.owner)), placeholder::unit_body(half, owner_colour(unit.owner)))
+            }
+            Shown::Building(b) => {
+                let kind = BUILDING_KINDS + place(data.buildings.keys(), &b.kind);
+                let height = placeholder::building_height(b.footprint);
+                let radius = b.footprint.max_element() * 0.5;
+                (
+                    Selectable::click_only(kind, radius, height * 0.5),
+                    Some(owner_colour(b.owner)),
+                    placeholder::building_body(b.footprint, swatch("raw_wood"), owner_colour(b.owner)),
+                )
+            }
+            Shown::Resource(r) => {
+                let kind = RESOURCE_KINDS + place(data.resources.keys(), &r.kind);
+                let colours = placeholder::NodeColours { wood: swatch("dark_timber"), leaf: swatch("leaf"), leaf_dark: swatch("leaf_dark"), berry: swatch("berry"), coat: swatch("deer_coat") };
+                (Selectable::click_only(kind, r.radius, 1.0), None, placeholder::node_body(&r.kind, &colours))
+            }
+        }
     };
-    let radius = half.x.max(half.z) + 0.15;
-    let selectable = if viewer == Some(unit.owner) {
-        Selectable::unit(kind, radius, half.y)
-    } else {
-        Selectable::click_only(kind, radius, half.y)
-    };
-    let root = world.spawn_bundle((
-        Transform::new(at),
-        GlobalTransform::default(),
-        UnitView { unit: unit.id, sim },
-        selectable,
-        RingColour(albedo(colour)),
-    ));
-    let body = world.spawn_bundle((
-        Transform::new(Vec3::Y * half.y).with_scale(half),
-        GlobalTransform::default(),
-        MeshSource("standard_cube".into()),
-        MaterialDesc::new().with_pbr(albedo(colour), 0.6, 0.0),
-        MeshRenderer::new(),
-    ));
-    world.add_child(root, body);
+    let root = world.spawn_bundle((Transform::new(at), GlobalTransform::default(), SimView { id, sim }, selectable));
+    if let Some(colour) = ring {
+        world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
+    }
+    for part in parts {
+        let body = world.spawn_bundle((
+            part.transform,
+            GlobalTransform::default(),
+            MeshSource(part.mesh.into()),
+            MaterialDesc::new().with_pbr(part.colour, 0.7, 0.0),
+            MeshRenderer::new(),
+        ));
+        world.add_child(root, body);
+    }
     root
+}
+
+/// The place of `key` among a data file's ids: a stable number for a kind.
+fn place<'a>(mut keys: impl Iterator<Item = &'a String>, key: &str) -> u32 {
+    keys.position(|k| k == key).unwrap_or(usize::MAX) as u32
 }
 
 /// A palette colour as the renderer's albedo (linear, opaque).

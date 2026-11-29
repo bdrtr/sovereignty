@@ -29,16 +29,16 @@
 
 ## Hafta 3–4: Ekonomi çekirdeği
 
-- [ ] `[OYUN]` `ResourceNode`: tür, kalan miktar; tükenince kaybolur
-- [ ] `[OYUN]` `Gatherer`: köylü 10 birim taşır, en yakın bırakma binasına götürür
-- [ ] `[OYUN]` Odun ve Yiyecek (av + çalı) toplama; dokümandaki hızlarla
-- [ ] `[OYUN]` Otomatik köylü: işi biten 8 m içindeki aynı türe geçer
+- [x] `[OYUN]` `ResourceNode`: tür, kalan miktar; tükenince kaybolur — `sim::SimResource`, türleri `data/resources.ron`; çalı ve ağaç yol ve yerleşim ızgarasında yer kaplar, tükenince açılır
+- [x] `[OYUN]` `Gatherer`: köylü 10 birim taşır, en yakın bırakma binasına götürür — `sim::gather`; taşıma `units.ron` `carry`, bırakma `buildings.ron` `accepts`
+- [x] `[OYUN]` Odun ve Yiyecek (av + çalı) toplama; dokümandaki hızlarla — hızlar mikro-birimde tam sayı (0,45/sn = adım başına 22 500); av şimdilik avlanmadan, düğüm gibi toplanıyor (avlama savaşla gelir)
+- [x] `[OYUN]` Otomatik köylü: işi biten 8 m içindeki aynı türe geçer — yoksa bırakma binasına en yakın aynı türe; `--test`'in beşinci sınaması (ekonomi)
 - [ ] `[OYUN]` Boşta köylü sayacı ve `.` tuşu
 - [ ] `[OYUN]` İnşaat: `Construction`, birden fazla köylü hızlandırır (×1,7 / ×2,8), yarım bina %10 canla başlar
 - [ ] `[OYUN]` Binalar: Merkez, Ev, Kışla, Kereste Kampı
 - [ ] `[OYUN]` Üretim kuyruğu (en fazla 5), toplanma noktası, "tekrar" modu (kaynak oldukça üretmeye devam)
 - [ ] `[OYUN]` Nüfus: Merkez +10, Ev +5, sınır 150
-- [ ] `[OYUN]` Başlangıç: 200 Y, 200 O, 100 A, 1 Merkez, 4 köylü, 1 izci
+- [x] `[OYUN]` Başlangıç: 200 Y, 200 O, 100 A, 1 Merkez, 4 köylü, 1 izci — `data/match.ron`; çalı, orman ve geyik her üssün çevresine aynı düzende, merkeze dönük
 
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Arayüz tel kafes çizimi: üst şerit, mini harita yeri, seçim paneli, 3×4 komut ızgarası

@@ -70,7 +70,4 @@ The owner's own sessions (2026-11-29 and 30), before the three outside ones:
 | "Can't attack the enemy" | a left click on an enemy selects it; the following right click was an order for that enemy, refused. Orders now go to one's own units only, and the cursor shows swords where a right click attacks |
 | Units go where clicked, but nothing shows where | a ring marks the last order's target for 0.6 s (`gizmo::rts` overlays) |
 | The houses and trees look poor | grey boxes until the art of phase 2 (`03-ekonomi-caglar-lojistik.md`: the Ottoman kit, the age I–II buildings, the resource nodes' final look) |
-
-Open: in three sessions a few units at a time found no route ("some agents could not be routed")
-after an order; normal play (`--test`) never does. Likely a right click on a tree inside the forest,
-which no open cell reaches. To look at with the next session's log.
+| Now and then a few units found no route after an order ("some agents could not be routed", in three sessions' logs) | a right click on a building, a tree or the ground they cover gave the engine a target in a blocked cell, which has no route: the units steered straight at it, into the wall. The engine now routes such a target to the open cell beside it, on the units' side (Gizmo `TARGET_SNAP_CELLS`); trees whose open cells no path reaches were looked for on the starting map, and there are none |

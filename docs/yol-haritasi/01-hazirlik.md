@@ -9,7 +9,7 @@
 ## Hafta 1
 
 ### Depo ve lisans
-- [ ] `[OYUN]` GitHub'da herkese açık `sovereignty` deposunu oluştur
+- [x] `[OYUN]` GitHub'da herkese açık `sovereignty` deposunu oluştur — https://github.com/bdrtr/sovereignty
 - [x] `[OYUN]` `LICENSE-MIT` ve `LICENSE-APACHE` ekle (kod için)
 - [x] `[OYUN]` `ASSETS-LICENSE` ekle: modeller, dokular, sesler ekibe ait, tüm hakları saklı
 - [x] `[OYUN]` `README.md`: oyunun kısa tanımı, Gizmo'ya bağlantı, lisans ayrımı, derleme komutu

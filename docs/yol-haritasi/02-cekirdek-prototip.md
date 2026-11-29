@@ -58,8 +58,8 @@
 - [x] `[OYUN]` HUD v0: kaynak şeridi, nüfus, seçim paneli, komut ızgarası — `src/hud/`; ızgara tuşlarla ve tıklamayla aynı tanımdan (`control::grid`); mini harita faz 4'te
 - [x] `[OYUN]` Basit rakip: 3., 6. ve 9. dakikada betikli saldırı dalgaları (yapay zekâ değil) — `match.ron` `waves`; içerikleri oynanarak ayarlanacak
 - [x] `[OYUN]` Kazanma/kaybetme: Merkez yıkılırsa kaybedersin — `sim::victory`
-- [ ] `[OYUN]` `--test`: 10 dakikalık otomatik maç koşar, sonucu yazar
-- [ ] `[TEST]` 150 birimde kare hızını ölç ve not al
+- [x] `[OYUN]` `--test`: 10 dakikalık otomatik maç koşar, sonucu yazar — dokuzuncu sınama: betikli birinci oyuncu (`selftest/autopilot.rs`) üç dalgaya karşı ayakta kalır; sonuç satırı yazılır
+- [x] `[TEST]` 150 birimde kare hızını ölç ve not al — `--bench`: 151 birimde ortalama 128 fps, kare 7,8 ms (95. yüzdelik 15 ms); `docs/perf.md`
 
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Birlik animasyonları v0: bekleme, yürüme, saldırı, ölüm

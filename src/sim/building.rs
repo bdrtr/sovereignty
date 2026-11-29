@@ -93,7 +93,30 @@ pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: V
         world.add_component(entity, ProductionQueue::default());
     }
     occupy(world, cells, true);
+    step_off(world, entity);
     Ok((world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity), entity))
+}
+
+/// Units standing where a building has just gone down step out of it, through its nearest side:
+/// left inside, they would stand in cells no route leaves.
+fn step_off(world: &mut World, building: Entity) {
+    let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else { return };
+    let inside: Vec<(Entity, Vec3)> = world
+        .query::<(Entity, &super::unit::SimUnit, &Transform)>()
+        .iter()
+        .filter(|(_, _, t)| b.distance_to(centre, t.position) == 0.0)
+        .map(|(e, _, t)| (e, t.position))
+        .collect();
+    for (unit, at) in inside {
+        let out = b.stand_spot(centre, at);
+        if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(unit) {
+            t.position = out;
+        }
+        if let Some(mut prev) = world.query_mut::<&mut super::unit::PrevPosition>().get_mut(unit) {
+            prev.0 = out;
+        }
+        tracing::debug!(x = out.x, z = out.z, "a unit stepped off a new building");
+    }
 }
 
 /// Marks `cells` taken (or free) on the placement grid and blocks (or frees) them for pathfinding —

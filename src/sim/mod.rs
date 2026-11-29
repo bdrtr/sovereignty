@@ -337,6 +337,21 @@ mod tests {
         assert_eq!(food(&world), 10);
     }
 
+    /// Regression (2026-11-29): repeat mode turned on before the first unit could be paid for had
+    /// nothing to repeat, and the building never trained.
+    #[test]
+    fn repeat_mode_trains_the_buildings_unit_even_if_none_was_queued() {
+        let mut world = duel();
+        let (tc, entity) = town_center(&world, PlayerId(0));
+        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().food = 0;
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Repeat { building: tc, on: true } });
+        step(&mut world);
+        assert!(world.query::<&ProductionQueue>().get(entity).unwrap().items.is_empty());
+        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().add(crate::data::Resource::Food, 50 * economy::MICRO);
+        step(&mut world);
+        assert_eq!(world.query::<&ProductionQueue>().get(entity).unwrap().items.front().map(String::as_str), Some("villager"));
+    }
+
     #[test]
     fn a_buildings_cells_are_taken_and_blocked_together() {
         let world = duel();

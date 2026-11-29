@@ -40,10 +40,13 @@ pub struct ProductionQueue {
     /// Keep training the last unit queued: whenever the queue runs empty, it is queued again as
     /// soon as the stock pays for it.
     pub repeat: bool,
-    /// The last unit queued here, the one repeat mode trains.
+    /// The last unit queued here, the one repeat mode trains (the building's first unit if none
+    /// has been queued yet).
     pub last: Option<String>,
     /// The first item is trained and waits for room under the population cap.
     pub housed: bool,
+    /// How many units have come out: each steps out a little beside the one before.
+    pub trained: u32,
 }
 gizmo::core::impl_component!(ProductionQueue);
 
@@ -135,8 +138,14 @@ fn advance(world: &mut World, id: SimId, entity: Entity) {
     let Some(queue) = world.query::<&ProductionQueue>().get(entity).cloned() else { return };
     let Some(owner) = world.query::<&SimBuilding>().get(entity).map(|b| b.owner) else { return };
     let Some(front) = queue.items.front().cloned() else {
-        // Repeat mode with nothing queued: queue the last unit again once the stock pays for it.
-        if let (true, Some(last)) = (queue.repeat, queue.last) {
+        // Repeat mode with nothing queued: queue the last unit again once the stock pays for it —
+        // or, if none was ever queued (repeat turned on before the first could be paid for), the
+        // building's first unit.
+        let first = || {
+            let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone())?;
+            world.get_resource::<GameData>()?.buildings.get(&kind)?.trains.first().cloned()
+        };
+        if let (true, Some(last)) = (queue.repeat, queue.last.clone().or_else(first)) {
             let cost = world.get_resource::<GameData>().and_then(|d| d.unit(&last).map(|u| Stock::from_cost(u.cost)));
             if cost.is_some_and(|cost| pay(world, owner, &cost)) {
                 if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
@@ -168,12 +177,13 @@ fn advance(world: &mut World, id: SimId, entity: Entity) {
         }
         return;
     }
-    let door = door(world, entity, queue.rally);
+    let door = door(world, entity, queue.rally, queue.trained);
     let unit_id = unit::spawn(world, &def, owner, door);
     if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
         q.items.pop_front();
         q.progress = 0;
         q.housed = false;
+        q.trained += 1;
     }
     tracing::debug!(building = id.0, owner = owner.0, unit = %front, id = unit_id.0, "unit trained");
     if let Some(rally) = queue.rally {
@@ -181,9 +191,14 @@ fn advance(world: &mut World, id: SimId, entity: Entity) {
     }
 }
 
+/// How far apart units come out of one door, metres.
+const DOOR_SPACING: f32 = 0.6;
+
 /// Where a new unit comes out: the building's side toward its rally point (or toward the map's
-/// centre when it has none).
-fn door(world: &World, building: Entity, rally: Option<Rally>) -> Vec3 {
+/// centre when it has none) — the `trained`-th one a step along that side from the one before, in
+/// fives, so a squad does not stand on one point (agents on one point have no direction to part
+/// along).
+fn door(world: &World, building: Entity, rally: Option<Rally>, trained: u32) -> Vec3 {
     let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else {
         return Vec3::ZERO;
     };
@@ -192,7 +207,11 @@ fn door(world: &World, building: Entity, rally: Option<Rally>) -> Vec3 {
         Some(Rally::Node(n)) => node_at(world, n).unwrap_or(Vec3::ZERO),
         None => Vec3::ZERO,
     };
-    b.stand_spot(centre, toward)
+    let door = b.stand_spot(centre, toward);
+    // Along the side the door is on.
+    let out = Vec2::new((door.x - centre.x) / b.footprint.x.max(0.1), (door.z - centre.z) / b.footprint.y.max(0.1));
+    let along = if out.x.abs() > out.y.abs() { Vec3::Z } else { Vec3::X };
+    door + along * ((trained % 5) as f32 - 2.0) * DOOR_SPACING
 }
 
 fn send_to_rally(world: &mut World, unit: SimId, rally: Rally) {

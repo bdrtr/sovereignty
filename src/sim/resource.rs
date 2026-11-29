@@ -27,6 +27,16 @@ pub struct SimResource {
 }
 gizmo::core::impl_component!(SimResource);
 
+/// Every node takes its cell from building — a barracks laid over a deer would leave the deer
+/// inside it, out of every gatherer's reach — and one that `blocks` takes it from walking too.
+fn take_ground(world: &mut World, cell: CellRect, blocks: bool, taken: bool) {
+    if blocks {
+        occupy(world, cell, taken);
+    } else if let Some(mut grid) = world.get_resource_mut::<PlacementGrid>() {
+        grid.set(cell, taken);
+    }
+}
+
 /// The grid cell a node at `at` stands on.
 fn cell(world: &World, at: Vec3) -> Option<CellRect> {
     let (x, z) = world.get_resource::<PlacementGrid>()?.cell_at(at);
@@ -51,8 +61,8 @@ pub(super) fn spawn(world: &mut World, def: &ResourceDef, at: Vec3) -> SimId {
             blocks: def.blocks,
         },
     ));
-    if let (true, Some(cell)) = (def.blocks, cell(world, at)) {
-        occupy(world, cell, true);
+    if let Some(cell) = cell(world, at) {
+        take_ground(world, cell, def.blocks, true);
     }
     world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
 }
@@ -69,8 +79,8 @@ pub(super) fn take(world: &mut World, entity: Entity, want: u64) -> u64 {
     };
     if let Some((id, blocks)) = emptied {
         let at = world.query::<&Transform>().get(entity).map(|t| t.position);
-        if let (true, Some(cell)) = (blocks, at.and_then(|at| cell(world, at))) {
-            occupy(world, cell, false);
+        if let Some(cell) = at.and_then(|at| cell(world, at)) {
+            take_ground(world, cell, blocks, false);
         }
         world.get_resource_mut::<SimIndex>().expect("sim::setup").remove(id);
         if let Some(e) = world.live(entity) {

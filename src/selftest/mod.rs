@@ -24,6 +24,11 @@
 //! 8. **Combat.** In a copy of `data/` where the first player starts with six militia and a wave of
 //!    four light cavalry and two archers comes at second 1: the spearmen's bonus against cavalry
 //!    wins it — the wave dies, some militia live, arrows fly — and two runs end in the same state.
+//! 9. **A 10-minute match.** A scripted first player ([`autopilot`]) plays the real data against the
+//!    three attack waves (minutes 3, 6, 9): it must still stand at the end, with ten villagers or
+//!    more, a house and a barracks, and the first two waves beaten. The result is printed.
+
+mod autopilot;
 
 use std::path::{Path, PathBuf};
 
@@ -56,9 +61,10 @@ pub fn run() -> bool {
     let construction = construction(&dir);
     let production = production(&dir);
     let combat = combat(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat;
+    let ten_minutes = ten_minutes(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -67,6 +73,7 @@ pub fn run() -> bool {
         verdict(construction),
         verdict(production),
         verdict(combat),
+        verdict(ten_minutes),
         verdict(passed)
     );
     passed
@@ -785,5 +792,48 @@ fn combat(dir: &Path) -> bool {
         ok = false;
     }
     tracing::info!(wave_left, militia_left, arrows, hash, "combat");
+    ok
+}
+
+/// How long the scripted match lasts, seconds.
+const MATCH_S: f32 = 600.0;
+
+fn ten_minutes(dir: &Path) -> bool {
+    let Some(mut run) = headless_match(dir) else { return false };
+    let started = std::time::Instant::now();
+    for _ in 0..(MATCH_S / FRAME_DT) as u32 {
+        autopilot::think(&mut run.world);
+        run.frame(FRAME_DT, app::frame);
+    }
+    let world = &run.world;
+    let units = |player: u8, kinds: &[&str]| world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == PlayerId(player) && kinds.contains(&u.kind.as_str())).count();
+    let finished = |kind: &str| {
+        world.query::<(&sim::SimBuilding, Option<&sim::Construction>)>().iter().filter(|(b, c)| b.owner == PlayerId(0) && b.kind == kind && c.is_none()).count()
+    };
+    let outcome = world.get_resource::<sim::Outcome>().map(|o| o.clone()).unwrap_or_default();
+    let defeated = outcome.defeated.contains(&PlayerId(0));
+    let (villagers, militia) = (units(0, &["villager"]), units(0, &["militia"]));
+    let (houses, barracks) = (finished("house"), finished("barracks"));
+    let attackers = units(1, &["militia", "archer", "light_cavalry"]);
+    let stock = world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&PlayerId(0)).copied()).unwrap_or_default();
+    let (food, wood) = (stock.whole(crate::data::Resource::Food), stock.whole(crate::data::Resource::Wood));
+    println!(
+        "10-minute match: {} — {villagers} villagers, {militia} militia, {houses} houses, {barracks} barracks; {attackers} attackers left; food {food}, wood {wood}",
+        if defeated { "defeated" } else { "standing" }
+    );
+    let mut ok = true;
+    if defeated {
+        tracing::error!("the scripted player lost its town center");
+        ok = false;
+    }
+    if villagers < 10 || houses < 1 || barracks < 1 {
+        tracing::error!(villagers, houses, barracks, "the scripted player's base did not grow");
+        ok = false;
+    }
+    if attackers > 9 {
+        tracing::error!(attackers, "the first two waves were not beaten");
+        ok = false;
+    }
+    tracing::info!(villagers, militia, houses, barracks, attackers, defeated, seconds = started.elapsed().as_secs_f32(), "10-minute match");
     ok
 }

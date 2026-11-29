@@ -125,15 +125,79 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     sync_transforms(world);
     gizmo::rts::rts_overlays(world);
     hud::update(world);
+    measure(world, dt);
+}
+
+/// Takes the frame's time into the [`FrameStats`], if any, and closes the app when they are done.
+fn measure(world: &mut World, dt: f32) {
+    if world.get_resource::<FrameStats>().is_none() {
+        return;
+    }
+    let units = world.query::<&sim::SimUnit>().iter().count();
+    let Some(report) = world.get_resource_mut::<FrameStats>().and_then(|mut s| s.record(dt, units)) else { return };
+    println!("sovereignty --bench: {report}");
+    tracing::info!("{report}");
+    world.insert_resource(gizmo::core::window::AppExit);
+}
+
+/// Frame times over a window of a run (a resource): after `warmup` seconds, `length` seconds of
+/// them are kept; then they are reported and the app is asked to close. What `--bench` measures.
+pub struct FrameStats {
+    warmup: f32,
+    length: f32,
+    elapsed: f32,
+    frames: Vec<f32>,
+    /// The units alive at each kept frame.
+    units: Vec<usize>,
+}
+
+impl FrameStats {
+    pub fn new(warmup: f32, length: f32) -> Self {
+        Self { warmup, length, elapsed: 0.0, frames: Vec::new(), units: Vec::new() }
+    }
+
+    /// Takes one frame's `dt` and how many units there were; `Some(report)` once the window is over.
+    fn record(&mut self, dt: f32, units: usize) -> Option<String> {
+        self.elapsed += dt;
+        if self.elapsed > self.warmup {
+            self.frames.push(dt);
+            self.units.push(units);
+        }
+        if self.elapsed < self.warmup + self.length || self.frames.is_empty() {
+            return None;
+        }
+        let mut sorted = self.frames.clone();
+        sorted.sort_by(f32::total_cmp);
+        let mean = sorted.iter().sum::<f32>() / sorted.len() as f32;
+        let p95 = sorted[(sorted.len() as f32 * 0.95) as usize - 1];
+        let worst = *sorted.last().expect("not empty");
+        let (most, least) = (self.units.iter().max().copied().unwrap_or(0), self.units.iter().min().copied().unwrap_or(0));
+        let average = self.units.iter().sum::<usize>() as f32 / self.units.len().max(1) as f32;
+        Some(format!(
+            "units {most} at most, {average:.0} on average, {least} at least; {} frames in {:.0} s: {:.0} fps on average, frame {:.1} ms mean, {:.1} ms at the 95th percentile, {:.1} ms at worst",
+            sorted.len(),
+            self.length,
+            1.0 / mean,
+            mean * 1000.0,
+            p95 * 1000.0,
+            worst * 1000.0
+        ))
+    }
 }
 
 /// Opens the window and plays the test match until it is closed. The data and the scenario are
 /// checked before the window opens, so a bad file ends the program with its message, not a blank window.
 pub fn run_windowed() -> Result<(), Box<dyn std::error::Error>> {
-    let files = load_data()?;
+    run_window(load_data()?, None)
+}
+
+/// The window, on `files`; with `stats`, the frame times are measured and the app closes when they
+/// are.
+pub fn run_window(files: DataFiles, stats: Option<FrameStats>) -> Result<(), Box<dyn std::error::Error>> {
     let scenario = Scenario::test_duel();
     scenario.validate(files.get())?;
     let mut files = Some(files);
+    let mut stats = stats;
     App::<SimpleSceneState>::new("Sovereignty", 1600, 900)
         .add_plugin(UiPlugin)
         .with_simple_scene(move |scene, _state| {
@@ -145,6 +209,9 @@ pub fn run_windowed() -> Result<(), Box<dyn std::error::Error>> {
             let icons = hud::Icons::load(scene.renderer, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/ui/icons"));
             scene.world.insert_resource(icons);
             hud::spawn(scene.world, font);
+            if let Some(stats) = stats.take() {
+                scene.world.insert_resource(stats);
+            }
         })
         .replace_update(frame)
         .run()?;

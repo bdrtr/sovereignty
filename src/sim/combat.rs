@@ -28,9 +28,16 @@ use crate::grid::CELL_SIZE;
 /// How far a defensive unit chases from where it stood before it turns back, metres (design
 /// document, section 5).
 pub const DEFENSIVE_CHASE: f32 = 12.0;
-/// Centre to centre, how close a melee attacker strikes a unit from, metres: two bodies (0.4 m
-/// each) and the reach of an arm and a weapon.
-const MELEE_REACH: f32 = 1.4;
+/// How far beyond the two bodies a melee blow reaches, metres: an arm and a weapon. Centre to
+/// centre a blow lands from the attacker's radius, the target's and this (units.ron `radius`): a
+/// spearman strikes a spearman from 1.5 m, a rider a villager from 2 m. It was 1.4 m centre to
+/// centre for every unit, and a rider stood inside its target (playtest, 2026-11-30: "they go
+/// too far into each other").
+const WEAPON_REACH: f32 = 0.6;
+/// How close to an attack-move's goal counts as there, metres.
+const GOAL_SLACK: f32 = 1.4;
+/// A body's radius when its unit is not in the data, metres: a person.
+const DEFAULT_BODY: f32 = 0.4;
 /// How far outside a building's footprint a melee attacker strikes it from, metres.
 const BUILDING_REACH: f32 = 1.2;
 /// Where an arrow leaves the archer and aims at its target: chest height, metres.
@@ -174,7 +181,7 @@ fn think(world: &mut World, unit: Entity) {
         c.target = match c.stance {
             Stance::Aggressive => nearest_enemy(world, owner, at, def.sight, true),
             Stance::Defensive if standing => nearest_enemy(world, owner, at, def.sight, false),
-            Stance::StandGround => nearest_enemy(world, owner, at, reach + MELEE_REACH, false),
+            Stance::StandGround => nearest_enemy(world, owner, at, reach + def.radius + WEAPON_REACH + DEFAULT_BODY, false),
             _ => None,
         };
     }
@@ -188,7 +195,7 @@ fn think(world: &mut World, unit: Entity) {
         let Some((target_entity, target_at, building)) = target_of(world, target, owner) else { return };
         let in_reach = match &building {
             Some(b) => b.distance_to(target_at, at) <= reach + BUILDING_REACH,
-            None => at.distance(target_at) <= reach + MELEE_REACH,
+            None => at.distance(target_at) <= reach + def.radius + body(world, target_entity) + WEAPON_REACH,
         };
         if in_reach {
             stop(world, unit);
@@ -204,7 +211,7 @@ fn think(world: &mut World, unit: Entity) {
             }
         }
     } else if let (Some(goal), true) = (c.goal, standing) {
-        if at.distance(goal) > MELEE_REACH {
+        if at.distance(goal) > GOAL_SLACK {
             walk(world, unit, goal);
         }
     } else if c.stance == Stance::Defensive && standing && at.distance(c.post) > 1.0 {
@@ -332,6 +339,12 @@ fn remove(world: &mut World, id: SimId, entity: Entity) {
 
 /// `target` if it is alive and `owner`'s enemy: its entity, where it stands, and its building if it
 /// is one.
+/// A unit's body radius, from its data.
+fn body(world: &World, unit: Entity) -> f32 {
+    let kind = world.query::<&SimUnit>().get(unit).map(|u| u.kind.clone());
+    kind.and_then(|k| world.get_resource::<GameData>().and_then(|d| d.unit(&k).map(|u| u.radius))).unwrap_or(DEFAULT_BODY)
+}
+
 fn target_of(world: &World, target: SimId, owner: PlayerId) -> Option<(Entity, Vec3, Option<SimBuilding>)> {
     let e = world.get_resource::<SimIndex>()?.entity(target)?;
     let at = world.query::<&Transform>().get(e)?.position;
@@ -403,6 +416,7 @@ mod tests {
             hp: 50.0,
             attack,
             speed: 2.0,
+            radius: 0.4,
             armor,
             sight: 10.0,
             tags: tags.iter().map(|t| t.to_string()).collect(),

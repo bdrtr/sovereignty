@@ -33,6 +33,10 @@ pub(super) const ARRIVAL_SLACK: f32 = ARRIVAL_RADIUS * 2.5;
 /// How hard an agent turns toward its route; high, so units do not drift past corners.
 const STEERING: f32 = 12.0;
 /// Neighbours closer than this push each other apart, metres; under the 2 m spacing units start at.
+/// The same for every unit. Spaced by their bodies (a rider 2.3 m) riders crowd less, but the
+/// engine's separation pushes from every neighbour, enemies too: tried 2026-11-30, spearmen were
+/// kept off the riders they fought and lost the combat check. Spacing among one's own units only
+/// needs the engine to tell them apart.
 const SEPARATION_RADIUS: f32 = 1.0;
 const SEPARATION_WEIGHT: f32 = 1.5;
 
@@ -46,7 +50,9 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
         Velocity::default(),
         // Replans spread by the unit's own id, not its entity's: entity ids depend on what else the
         // process spawned (views, effects), and the simulation must not.
-        NavAgent::new(def.speed, STEERING, ARRIVAL_RADIUS).with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT).with_phase_key(id.0),
+        NavAgent::new(def.speed, STEERING, ARRIVAL_RADIUS)
+            .with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT)
+            .with_phase_key(id.0),
         SimUnit { id, owner, kind: def.id.clone() },
         PrevPosition(at),
     ));

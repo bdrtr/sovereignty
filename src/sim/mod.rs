@@ -500,6 +500,35 @@ mod tests {
         assert!(d < 2.3, "picking {d} m from the bush's centre");
     }
 
+    /// Regression (2026-11-30, playtest: "they go too far into each other"): a rider struck from a
+    /// metre off its target's centre, its horse through the villager. Melee reach counts both
+    /// bodies: it strikes from beside it — and still kills it.
+    #[test]
+    fn a_rider_strikes_from_beside_its_target() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let centre = {
+            let (_, e) = town_center(&world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        let away = Scenario::facing(Vec2::new(centre.x, centre.z)) * 25.0;
+        let at = centre + Vec3::new(away.x, 0.0, away.y);
+        let victim = unit::spawn(&mut world, &data.units["villager"], PlayerId(1), at);
+        let rider = unit::spawn(&mut world, &data.units["light_cavalry"], PlayerId(0), at + Vec3::new(10.0, 0.0, 0.0));
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Attack { units: vec![rider], target: victim } });
+        let mut closest = f32::MAX;
+        for _ in 0..(20 * HZ) {
+            step(&mut world);
+            let index = world.get_resource::<SimIndex>().unwrap();
+            let (Some(v), Some(r)) = (index.entity(victim), index.entity(rider)) else { break };
+            let d = world.query::<&Transform>().get(v).unwrap().position.distance(world.query::<&Transform>().get(r).unwrap().position);
+            closest = closest.min(d);
+        }
+        assert!(world.get_resource::<SimIndex>().unwrap().entity(victim).is_none(), "the villager fell");
+        // Their bodies (1 m and 0.4 m) do not meet; before, it stood a metre off the villager's centre.
+        assert!(closest > 1.4, "the rider came within {closest} m of the villager's centre");
+    }
+
     /// A refused order tells its player why (playtest, 2026-11-29: "I can't train soldiers and
     /// nothing says why"): a villager with 30 food in stock is short 20 of its 50.
     #[test]

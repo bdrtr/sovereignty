@@ -91,6 +91,9 @@ pub struct UnitDef {
     pub attack: Option<Attack>,
     /// Metres per second.
     pub speed: f32,
+    /// Body radius, metres: how much of it there is to reach — a melee blow lands from the two
+    /// bodies' radii and an arm's reach, so a rider strikes from beside its target, not inside it.
+    pub radius: f32,
     #[serde(default)]
     pub armor: Armor,
     /// Sight radius, metres.

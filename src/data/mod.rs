@@ -83,8 +83,8 @@ impl GameData {
 
     fn check_units(&self, file: &Path) -> Result<(), DataError> {
         for u in self.units.values() {
-            if u.hp <= 0.0 || u.speed <= 0.0 || u.sight <= 0.0 {
-                return Err(invalid(file, format!("\"{}\": hp, speed and sight must be above zero", u.id)));
+            if u.hp <= 0.0 || u.speed <= 0.0 || u.sight <= 0.0 || u.radius <= 0.0 {
+                return Err(invalid(file, format!("\"{}\": hp, speed, sight and radius must be above zero", u.id)));
             }
             if let Some(attack) = &u.attack {
                 if attack.kind == AttackKind::Pierce && attack.range <= 0.0 {

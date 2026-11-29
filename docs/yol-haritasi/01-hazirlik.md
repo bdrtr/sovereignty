@@ -13,7 +13,7 @@
 - [x] `[OYUN]` `LICENSE-MIT` ve `LICENSE-APACHE` ekle (kod için)
 - [x] `[OYUN]` `ASSETS-LICENSE` ekle: modeller, dokular, sesler ekibe ait, tüm hakları saklı
 - [x] `[OYUN]` `README.md`: oyunun kısa tanımı, Gizmo'ya bağlantı, lisans ayrımı, derleme komutu
-- [ ] `[OYUN]` Git LFS'i kur (makinede yok: `git lfs` komutu bulunamadı) ve `assets/` için ayarla (`.glb`, `.png`, `.ogg`)
+- [x] `[OYUN]` Git LFS'i kur ve `assets/` için ayarla (`.glb`, `.png`, `.ogg`, `.blend`)
 
 ### Proje iskeleti
 - [x] `[OYUN]` Cargo projesi; `gizmo-engine` bağımlılığı (geliştirme sırasında yerel yol, sürümde git etiketi)

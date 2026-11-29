@@ -464,6 +464,42 @@ mod tests {
         assert!(at.distance(centre) < reach, "the scout stopped {} m from the town center's centre", at.distance(centre));
     }
 
+    /// Regression (2026-11-30, playtest): villagers picked berries standing two metres off the bush:
+    /// they stopped as soon as they came within the slack of the open cell's centre beside it. They
+    /// walk on, picking, to a spot just past the bush's edge.
+    #[test]
+    fn a_villager_picks_berries_standing_by_the_bush() {
+        let mut world = duel();
+        let (id, entity) = unit_of(&world, PlayerId(0), "villager");
+        let (bush, bush_at) = {
+            let from = world.query::<&Transform>().get(entity).unwrap().position;
+            let index = world.get_resource::<SimIndex>().unwrap();
+            let nodes = world.query::<(&SimResource, &Transform)>();
+            index
+                .iter()
+                .filter_map(|(n, e)| nodes.get(e).filter(|(r, _)| r.kind == "berry_bush").map(|(_, t)| (n, t.position)))
+                .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)))
+                .unwrap()
+        };
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Gather { units: vec![id], node: bush } });
+        for _ in 0..(20 * HZ) {
+            step(&mut world);
+            if matches!(world.query::<&Worker>().get(entity).unwrap().task, Task::Gathering(_)) {
+                break;
+            }
+        }
+        assert!(matches!(world.query::<&Worker>().get(entity).unwrap().task, Task::Gathering(_)), "it started picking");
+        // It starts as it comes near and walks the last steps picking.
+        for _ in 0..(3 * HZ) {
+            step(&mut world);
+        }
+        let at = world.query::<&Transform>().get(entity).unwrap().position;
+        let d = Vec2::new(at.x - bush_at.x, at.z - bush_at.z).length();
+        // Its spot is just past the bush's 0.9 m edge; it stops within the agent's 0.6 m arrival
+        // radius of it. Before: 3.5–4.5 m.
+        assert!(d < 2.3, "picking {d} m from the bush's centre");
+    }
+
     /// A refused order tells its player why (playtest, 2026-11-29: "I can't train soldiers and
     /// nothing says why"): a villager with 30 food in stock is short 20 of its 50.
     #[test]

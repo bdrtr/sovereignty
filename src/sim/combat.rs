@@ -397,6 +397,7 @@ mod tests {
         UnitDef {
             id: "x".into(),
             name: "X".into(),
+            description: None,
             age: crate::data::Age::Tribal,
             cost: Cost::default(),
             hp: 50.0,

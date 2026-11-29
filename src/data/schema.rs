@@ -80,6 +80,9 @@ pub struct Attack {
 pub struct UnitDef {
     pub id: String,
     pub name: String,
+    /// One line for the player: what it is for (the command grid's tooltip).
+    #[serde(default)]
+    pub description: Option<String>,
     pub age: Age,
     pub cost: Cost,
     pub hp: f32,
@@ -117,6 +120,9 @@ fn one() -> u32 {
 pub struct BuildingDef {
     pub id: String,
     pub name: String,
+    /// One line for the player: what it is for (the command grid's tooltip).
+    #[serde(default)]
+    pub description: Option<String>,
     pub age: Age,
     pub cost: Cost,
     pub hp: f32,

@@ -5,6 +5,7 @@
     (
         id: "town_center",
         name: "Town Center",
+        description: "The heart of your town: villagers are trained here, and every resource can be brought back to it. Lose it and you lose.",
         age: Tribal,
         cost: (wood: 275, gold: 100),
         hp: 2400,
@@ -18,6 +19,7 @@
     (
         id: "house",
         name: "House",
+        description: "A home for more of your people: build one before the population limit stops your training.",
         age: Tribal,
         cost: (wood: 30),
         hp: 600,
@@ -29,6 +31,7 @@
     (
         id: "barracks",
         name: "Barracks",
+        description: "Trains foot soldiers.",
         age: Tribal,
         cost: (wood: 150),
         hp: 1500,
@@ -41,6 +44,7 @@
     (
         id: "lumber_camp",
         name: "Lumber Camp",
+        description: "Villagers drop wood here: build it by a forest to shorten their walk.",
         age: Tribal,
         cost: (wood: 100),
         hp: 800,

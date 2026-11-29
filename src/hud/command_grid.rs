@@ -1,6 +1,7 @@
 //! The command grid at the bottom right: the selection's commands as 64 px buttons, each with its
 //! icon and its key. A click does what the key does (`control::grid`). What the stock cannot pay
-//! for is drawn dim; the button under the pointer says its name and cost above the panel.
+//! for is drawn dim; the button under the pointer says above the panel what it is — name, cost,
+//! what it is for and what it does ([`super::describe`]).
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
@@ -9,8 +10,9 @@ use gizmo::renderer::text::FontId;
 use gizmo::ui::{BackgroundColor, BorderColor, ButtonBundle, Clicked, Interaction, PositionType, Style, UiRect, Val};
 
 use super::{label, node, place, set_fill, set_icon, set_text, BRASS, INK, WOOD};
-use crate::control::grid::{self, Grid, Slot};
-use crate::data::Cost;
+use super::describe;
+use crate::control::grid::{self, Action, Grid, Slot};
+use crate::data::GameData;
 
 const BUTTON: f32 = 64.0;
 const GAP: f32 = 6.0;
@@ -23,7 +25,11 @@ const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 /// An icon the stock cannot pay for is drawn at this brightness.
 const DIM: Vec4 = Vec4::new(0.25, 0.25, 0.25, 0.6);
-const TIP_HEIGHT: f32 = 30.0;
+/// A tooltip line's height and the tooltip's width, pixels.
+const TIP_LINE: f32 = 21.0;
+const TIP_WIDTH: f32 = 460.0;
+/// How many characters of the 16 px font fit across the tooltip, about.
+const TIP_CHARS: usize = 50;
 
 pub(super) struct Panel {
     panel: Entity,
@@ -47,7 +53,7 @@ impl Panel {
             })
             .collect();
         let tip_panel = node(world, WOOD, 1.0);
-        let tip = label(world, font, 16.0, TextAnchor::CenterLeft);
+        let tip = label(world, font, 16.0, TextAnchor::TopLeft);
         Self { panel, buttons, tip_panel, tip }
     }
 
@@ -79,15 +85,18 @@ impl Panel {
             };
             set_fill(world, *button, fill);
             if hovered {
-                tip = slot.as_ref().map(|s| s.cost.map_or(s.label.clone(), |c| format!("{} — {}", s.label, price(c))));
+                tip = slot.as_ref().map(|s| tooltip(world, s));
             }
             if world.query::<&Clicked>().get(*button).is_some_and(|c| c.0) {
                 clicked = slot;
             }
         }
-        let tip_at = at - Vec2::new(0.0, TIP_HEIGHT + 4.0);
-        place(world, self.tip_panel, tip_at, Vec2::new(WIDTH, TIP_HEIGHT), tip.is_some());
-        place(world, self.tip, tip_at + Vec2::new(10.0, 0.0), Vec2::new(WIDTH - 20.0, TIP_HEIGHT), tip.is_some());
+        // Above the panel, right-aligned with it; as tall as its lines.
+        let lines = tip.as_ref().map_or(1, |t| t.lines().count().max(1));
+        let size = Vec2::new(TIP_WIDTH.min(window.x), lines as f32 * TIP_LINE + 12.0);
+        let tip_at = Vec2::new(window.x - size.x, at.y - size.y - 4.0);
+        place(world, self.tip_panel, tip_at, size, tip.is_some());
+        place(world, self.tip, tip_at + Vec2::new(10.0, 6.0), size - Vec2::new(20.0, 12.0), tip.is_some());
         set_text(world, self.tip, &tip.unwrap_or_default());
         if let Some(slot) = clicked {
             let shift = world.get_resource::<Input>().is_some_and(|i| {
@@ -99,9 +108,40 @@ impl Panel {
     }
 }
 
-/// "175 wood", "50 food, 20 gold".
-fn price(cost: Cost) -> String {
-    let parts: Vec<String> =
-        [(cost.food, "food"), (cost.wood, "wood"), (cost.gold, "gold")].into_iter().filter(|(n, _)| *n > 0).map(|(n, what)| format!("{n} {what}")).collect();
-    if parts.is_empty() { "free".into() } else { parts.join(", ") }
+/// What a slot is: a building or a unit described from the data, anything else by its name.
+fn tooltip(world: &World, slot: &Slot) -> String {
+    let lines = world.get_resource::<GameData>().map(|data| match &slot.action {
+        Action::Place(building) => describe::building(&data, building),
+        Action::Train(unit) => describe::unit(&data, unit),
+        _ => Vec::new(),
+    });
+    match lines.filter(|l| !l.is_empty()) {
+        Some(lines) => lines.iter().flat_map(|l| wrap(l, TIP_CHARS)).collect::<Vec<_>>().join("\n"),
+        None => slot.cost.map_or(slot.label.clone(), |c| format!("{} — {}", slot.label, describe::price(c))),
+    }
+}
+
+/// `text` cut into lines of at most `width` characters, between words (a longer word stands alone).
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for word in text.split_whitespace() {
+        let line = lines.last_mut().expect("never empty");
+        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+            lines.push(word.to_string());
+        } else {
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_long_line_wraps_between_words() {
+        assert_eq!(super::wrap("a home for more of your people", 12), ["a home for", "more of your", "people"]);
+    }
 }

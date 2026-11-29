@@ -14,7 +14,7 @@ use super::economy::Stocks;
 use super::ids::{SimId, SimIndex};
 use super::resource::{self, SimResource};
 use super::unit::SimUnit;
-use super::worker::{position, set_task, standing, stop, walk, Task, Worker, AT_SPOT};
+use super::worker::{position, set_task, standing, walk, Task, Worker, AT_SPOT};
 use super::PlayerId;
 use crate::data::Resource;
 
@@ -44,9 +44,10 @@ fn go_to_node(world: &mut World, unit: Entity, node: SimId) {
 
 pub(super) fn to_node(world: &mut World, unit: Entity, node: SimId) {
     let Some(spot) = node_approach(world, unit, node) else { return next_node(world, unit) };
+    // At work once near its spot, but still walking on to it: stopped there, it worked up to two
+    // metres off (playtest, 2026-11-30); held short by a crowd, it works where it is held.
     if position(world, unit).distance(spot) <= AT_SPOT {
         set_task(world, unit, Task::Gathering(node));
-        stop(world, unit);
     } else if standing(world, unit) {
         // Pushed off its way, or its spot changed (a neighbouring node ran out): walk on.
         walk(world, unit, spot);
@@ -165,9 +166,17 @@ fn node_spot(world: &World, node: SimId) -> Option<(Vec3, f32)> {
     world.query::<(&SimResource, &Transform)>().get(entity).map(|(n, t)| (t.position, n.radius))
 }
 
+/// How far beyond a node's edge a worker stands to work it, metres.
+const WORK_GAP: f32 = 0.5;
+/// How far inside its open cell the work spot stays, metres: past the cell's near edge or corner.
+const INSIDE: f32 = 0.15;
+
 /// Where to stand to work a node. A node that blocks paths sits on an obstacle cell, often with
-/// more nodes around it (a forest): the worker walks to the walkable cell next to it that is
-/// nearest the worker. A node that does not block (a deer) is walked up to, on the worker's side.
+/// more nodes around it (a forest): the worker walks to the open cell beside it nearest the worker
+/// — side or corner: preferring side cells crowded a bush's few of them — and stands at that cell's
+/// edge toward the node, not its centre (playtest, 2026-11-30: villagers picked berries four metres
+/// off the bush). A node that does not block (a deer) is walked up to, on the
+/// worker's side.
 fn node_approach(world: &World, unit: Entity, node: SimId) -> Option<Vec3> {
     let (at, radius) = node_spot(world, node)?;
     let blocks = world.get_resource::<SimIndex>()?.entity(node).and_then(|e| world.query::<&SimResource>().get(e).map(|n| n.blocks))?;
@@ -178,15 +187,19 @@ fn node_approach(world: &World, unit: Entity, node: SimId) -> Option<Vec3> {
     }
     let grid = world.get_resource::<gizmo::ai::NavGrid>()?;
     let cell = grid.world_to_grid(at);
-    let neighbours = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
-    neighbours
+    let (offset, open) = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
         .iter()
-        .map(|(dx, dz)| gizmo::ai::pathfinding::GridPos::new(cell.x + dx, cell.y, cell.z + dz))
-        .filter(|c| grid.is_walkable(*c))
-        .map(|c| grid.grid_to_world(c))
+        .map(|&(dx, dz)| ((dx, dz), gizmo::ai::pathfinding::GridPos::new(cell.x + dx, cell.y, cell.z + dz)))
+        .filter(|(_, c)| grid.is_walkable(*c))
+        .map(|(d, c)| (d, grid.grid_to_world(c)))
         // Nearest the worker; ties broken by position, which is the same everywhere.
-        .min_by(|a, b| a.distance(from).total_cmp(&b.distance(from)).then(a.x.total_cmp(&b.x)).then(a.z.total_cmp(&b.z)))
-        .map(|c| Vec3::new(c.x, 0.0, c.z))
+        .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)).then(a.1.x.total_cmp(&b.1.x)).then(a.1.z.total_cmp(&b.1.z)))?;
+    // From the node's centre toward the open cell: just past the node's edge, but inside the cell —
+    // its near edge is half a cell off for a side cell, its corner √2 times that for a corner one.
+    let away = Vec3::new(open.x - at.x, 0.0, open.z - at.z).normalize_or_zero();
+    let near_side = crate::grid::CELL_SIZE * 0.5 * if offset.0 != 0 && offset.1 != 0 { std::f32::consts::SQRT_2 } else { 1.0 };
+    let reach = (radius + WORK_GAP).max(near_side + INSIDE);
+    Some(Vec3::new(at.x, 0.0, at.z) + away * reach)
 }
 
 fn load_of(world: &World, unit: Entity) -> Option<(PlayerId, Resource, u64)> {

@@ -5,8 +5,8 @@
 //! A view gets a model child — a `GltfModel` the engine builds on its next drawn frame — when
 //! [`Models`] has a file for its kind. A unit's or a building's takes its owner's colour on the part
 //! named `player_colour` (the material the art pipeline leaves white for that). A unit's, each
-//! frame, also turns toward where the unit is going and plays the clip the simulation's state calls
-//! for: working → `chop`, `gather` or `build`; fighting → `attack`; moving → `walk`; else `idle`. A
+//! frame, also turns toward where the unit is going — or, standing, toward what it works or fights —
+//! and plays the clip the simulation's state calls for: working → `chop`, `gather` or `build`; fighting → `attack`; moving → `walk`; else `idle`. A
 //! dead unit plays `death` once and lies as it ends. A building going up rises with its view's
 //! root, as the box did.
 //!
@@ -113,8 +113,13 @@ pub(super) fn update(world: &mut World, dt: f32) {
         }
         let velocity = sim.and_then(|s| world.query::<&Velocity>().get(s).map(|v| v.linear)).unwrap_or(Vec3::ZERO);
         let moving = Vec2::new(velocity.x, velocity.z).length() > WALKING;
-        if moving {
-            let want = velocity.x.atan2(velocity.z);
+        let at = world.query::<&Transform>().get(root).map(|t| t.position);
+        let facing = if moving {
+            Some(velocity.x.atan2(velocity.z))
+        } else {
+            sim.and_then(|s| work_of(world, s)).zip(at).map(|(goal, at)| (goal.x - at.x).atan2(goal.z - at.z))
+        };
+        if let Some(want) = facing {
             let turn = wrap(want - model.heading);
             model.heading = wrap(model.heading + turn.clamp(-TURN_RATE * dt, TURN_RATE * dt));
             if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(model.body) {
@@ -132,6 +137,17 @@ pub(super) fn update(world: &mut World, dt: f32) {
             *m = model;
         }
     }
+}
+
+/// Where a standing unit's work is: the node it gathers, the site it builds, what it fights.
+fn work_of(world: &World, sim: Entity) -> Option<Vec3> {
+    let target = match world.query::<&Worker>().get(sim).map(|w| w.task.clone()) {
+        Some(Task::Gathering(node)) | Some(Task::ToNode(node)) => Some(node),
+        Some(Task::Build(site)) => Some(site),
+        _ => world.query::<&Combat>().get(sim).and_then(|c| c.target),
+    }?;
+    let entity = world.get_resource::<SimIndex>()?.entity(target)?;
+    world.query::<&Transform>().get(entity).map(|t| t.position)
 }
 
 /// The clip a living unit's state calls for.

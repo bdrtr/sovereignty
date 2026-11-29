@@ -7,6 +7,7 @@
     (
         id: "villager",
         name: "Villager",
+        description: "Gathers food and wood, and builds. Weak in a fight.",
         age: Tribal,
         cost: (food: 50),
         hp: 25,
@@ -20,6 +21,7 @@
     (
         id: "scout",
         name: "Scout",
+        description: "A fast rider for finding your way around the map.",
         age: Tribal,
         cost: (food: 80),
         hp: 45,
@@ -32,6 +34,7 @@
     (
         id: "militia",
         name: "Militia",
+        description: "A spearman: holds against cavalry.",
         age: Tribal,
         cost: (food: 35, wood: 25),
         hp: 45,
@@ -44,6 +47,7 @@
     (
         id: "archer",
         name: "Archer",
+        description: "Shoots from a distance; strong against foot soldiers.",
         age: Kingdom,
         cost: (wood: 25, gold: 45),
         hp: 30,
@@ -55,6 +59,7 @@
     (
         id: "light_cavalry",
         name: "Light Cavalry",
+        description: "A fast rider: runs down archers.",
         age: Kingdom,
         cost: (food: 80),
         hp: 90,

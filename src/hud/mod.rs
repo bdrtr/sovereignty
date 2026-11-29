@@ -13,6 +13,7 @@
 mod banner;
 mod command_grid;
 mod cursor;
+mod describe;
 mod help;
 mod notice;
 mod selection;

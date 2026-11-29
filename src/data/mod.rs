@@ -180,11 +180,19 @@ pub fn files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// The repository's `data/` directory: `SOVEREIGNTY_DATA` when set, else the one beside the manifest.
+/// The game's `data/` directory: `SOVEREIGNTY_DATA` when set, else the one under [`root`].
 pub fn default_dir() -> PathBuf {
-    std::env::var_os("SOVEREIGNTY_DATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("data"))
+    std::env::var_os("SOVEREIGNTY_DATA").map(PathBuf::from).unwrap_or_else(|| root().join("data"))
+}
+
+/// Where the game's files are — `data/` and `assets/`: beside the executable when they were
+/// shipped there (`tools/package.sh`), else the repository it was built from.
+pub fn root() -> PathBuf {
+    let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf));
+    match beside {
+        Some(dir) if dir.join("data").is_dir() => dir,
+        _ => PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+    }
 }
 
 /// Parses RON text. `file` is only used to name the source in an error.

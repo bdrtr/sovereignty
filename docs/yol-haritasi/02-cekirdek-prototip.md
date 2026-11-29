@@ -69,10 +69,10 @@
 
 ## Kapı — Prototip kapısı (03'e geçmeden önce)
 
-- [ ] 10 dakikalık maç baştan sona oynanıyor: topla → inşa et → üret → savaş
-- [ ] 3 dış oyuncuya oynatıldı; her birinden not alındı
+- [x] 10 dakikalık maç baştan sona oynanıyor: topla → inşa et → üret → savaş — betikli oyuncu her `--test`'te oynuyor; maç sonu ekranda (Zafer/Yenilgi), akın geri sayımı üstte, F1'de tuşlar; elle oynanış dış oyuncu testinde görülecek
+- [ ] 3 dış oyuncuya oynatıldı; her birinden not alındı — nasıl yapılacağı ve not şablonu `docs/playtest.md`; oyuncuya verilecek kopya `tools/package.sh`
 - [ ] Notlar okundu ve karar verildi: **eğlenceli mi?**
   - Evet → 03'e geç
   - Hayır → en büyük 3 sorunu bu dosyanın sonuna yaz, çöz, tekrar oynat
-- [ ] `[MOTOR #1]` ve `[MOTOR #2]` motorda yayında, testleri geçiyor
+- [x] `[MOTOR #1]` ve `[MOTOR #2]` motorda yayında, testleri geçiyor — Gizmo `main`'de, CI yeşil
 - [x] Dengede bir değer RON'dan, oyun kapatılmadan değiştirildi ve çalıştı — `--test`'in dördüncü sınaması (köylü hızı 2,2 → 4,4)

@@ -203,12 +203,12 @@ pub fn run_window(files: DataFiles, stats: Option<FrameStats>) -> Result<(), Box
         .with_simple_scene(move |scene, _state| {
             let files = files.take().expect("the scene is built once");
             // Before the match starts, so its first views are drawn as models.
-            scene.world.insert_resource(view::UnitModels::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/models/blockout")));
+            scene.world.insert_resource(view::UnitModels::load(&crate::data::root().join("assets/models/blockout")));
             start_match(scene.world, files, &scenario).expect("the scenario was validated against this data");
             let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
                 scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
             });
-            let icons = hud::Icons::load(scene.renderer, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/ui/icons"));
+            let icons = hud::Icons::load(scene.renderer, &crate::data::root().join("assets/ui/icons"));
             scene.world.insert_resource(icons);
             hud::spawn(scene.world, font);
             if let Some(stats) = stats.take() {

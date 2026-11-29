@@ -1,13 +1,13 @@
 //! The resource strip along the top: food, wood, gold, population (used / cap), idle villagers;
-//! the age at the right.
+//! when the next raid comes; the age at the right.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 use gizmo::renderer::text::FontId;
 
 use super::{label, node, place, set_icon, set_text, WOOD};
-use crate::data::Resource;
-use crate::sim::{population, worker, Stocks};
+use crate::data::{GameData, Resource};
+use crate::sim::{population, worker, SimClock, Stocks, HZ};
 use crate::view::Viewer;
 
 /// The strip's height, pixels (`tools/ui/wireframe.py`).
@@ -21,6 +21,7 @@ const ITEMS: [&str; 5] = ["food", "wood", "gold", "population", "idle_villager"]
 pub(super) struct Strip {
     panel: Entity,
     items: Vec<(Entity, Entity)>,
+    raid: Entity,
     age: Entity,
 }
 
@@ -35,8 +36,9 @@ impl Strip {
                 (icon, label(world, font, 18.0, TextAnchor::CenterLeft))
             })
             .collect();
+        let raid = label(world, font, 18.0, TextAnchor::CenterLeft);
         let age = label(world, font, 18.0, TextAnchor::CenterRight);
-        Self { panel, items, age }
+        Self { panel, items, raid, age }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
@@ -58,7 +60,25 @@ impl Strip {
             place(world, *text, Vec2::new(x + ICON + 8.0, 0.0), Vec2::new(ITEM - ICON - 16.0, HEIGHT), true);
             set_text(world, *text, &value);
         }
-        place(world, self.age, Vec2::new(window.x - 216.0, 0.0), Vec2::new(200.0, HEIGHT), true);
+        // Between the items and the age; in a window too narrow for both, in the age's place — when
+        // the next raid comes matters more than the age's name.
+        let next = next_raid(world);
+        let between = 16.0 + ITEMS.len() as f32 * ITEM;
+        let roomy = between + 200.0 < window.x - 216.0;
+        let raid_at = if roomy { between } else { window.x - 216.0 };
+        let coming = next.is_some();
+        place(world, self.raid, Vec2::new(raid_at, 0.0), Vec2::new(200.0, HEIGHT), coming);
+        set_text(world, self.raid, &next.unwrap_or_default());
+        place(world, self.age, Vec2::new(window.x - 216.0, 0.0), Vec2::new(200.0, HEIGHT), roomy || !coming);
         set_text(world, self.age, "Tribal Age");
     }
+}
+
+/// "Raid in m:ss" until the next scripted wave (`match.ron`'s `waves`); `None` after the last.
+fn next_raid(world: &World) -> Option<String> {
+    let now = world.get_resource::<SimClock>().map_or(0, |c| c.step) as f32 / HZ as f32;
+    let data = world.get_resource::<GameData>()?;
+    let at = data.rules.waves.iter().map(|w| w.at).filter(|&at| at > now).min_by(f32::total_cmp)?;
+    let left = (at - now).ceil() as u32;
+    Some(format!("Raid in {}:{:02}", left / 60, left % 60))
 }

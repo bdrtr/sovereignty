@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Builds a copy of the game to hand to a player: the release binary with the data and the assets
+# it reads beside it (the game looks for them next to itself first: data::root).
+#
+#     tools/package.sh            → dist/sovereignty-<os>-<arch>/ and a .tar.gz of it
+#
+# Only what the game loads goes in: data/, the unit models, the interface icons — not the Blender
+# sources, the references or the docs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cargo build --release
+name="sovereignty-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)"
+out="dist/$name"
+rm -rf "$out"
+mkdir -p "$out/assets/models" "$out/assets/ui"
+cp target/release/sovereignty "$out/"
+cp -r data "$out/data"
+cp -r assets/models/blockout "$out/assets/models/blockout"
+mkdir -p "$out/assets/ui/icons"
+cp assets/ui/icons/*.png "$out/assets/ui/icons/"
+cp ASSETS-LICENSE "$out/" 2>/dev/null || true
+cat > "$out/README.txt" <<'TXT'
+Sovereignty — playtest build
+
+Run ./sovereignty (from this folder). F1 shows the controls.
+Raids come at the times along the top of the screen; lose your town center and you lose.
+TXT
+tar -C dist -czf "dist/$name.tar.gz" "$name"
+echo "packaged $out ($(du -sh "$out" | cut -f1)), dist/$name.tar.gz"

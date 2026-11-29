@@ -27,3 +27,10 @@ That 90 was not the models' cost: the next row, with every object drawn as its m
 and 140 fps. Runs on this desktop swing with what else is on the screen — read a single run as a
 rough figure, and compare runs made back to back. The worst frames come as units are trained or a
 wave arrives, a model being built on the first frame it is drawn.
+
+**Where the worst frames come from** (2026-11-30, every frame over 20 ms of a bench logged with the
+models built in it): the match's first drawn frame, building 154 models (49 ms), and the bench's
+75-unit wave arriving (36.5 ms) — about 0.45 ms a model, its entities and its skeleton made in one
+frame. Three other frames passed 20 ms in 50 s. The game's own waves are 3 to 9 units (1.5–4 ms) and
+a trained unit is one; nothing to do yet. If waves grow, the engine's model building could be spread
+over a few frames.

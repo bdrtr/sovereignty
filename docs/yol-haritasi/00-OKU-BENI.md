@@ -48,7 +48,7 @@ Toplam: 63 hafta.
 
 ## İlerleme
 
-- [ ] 01 — Hazırlık
+- [x] 01 — Hazırlık (2026-11-29)
 - [ ] 02 — Çekirdek prototip
 - [ ] 03 — Ekonomi, çağlar, lojistik
 - [ ] 04 — Uluslar, teknoloji, deniz

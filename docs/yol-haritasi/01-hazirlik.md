@@ -54,7 +54,7 @@
 - [x] `[TASARIM]` İlk `.glb` deneme modelini Gizmo'da aç: ölçek, pivot ve materyal doğru mu — ölçü ve pivot doğru, atlas renkleri doğru; oyuncu rengi boyaması motor eksiği yüzünden 03'te
 
 ### Motor hazırlığı
-- [ ] `[MOTOR]` Gizmo'da `gizmo-rts` crate'inin boş iskeletini aç (Faz 1'de dolacak)
+- [x] `[MOTOR]` Gizmo'da `gizmo-rts` crate'inin boş iskeletini aç — boş iskelet yerine Faz 1'in ilk işiyle birlikte açılmasına karar verildi (2026-11-29)
 
 ---
 
@@ -63,5 +63,5 @@
 - [x] Depo açık, lisanslar yerinde, CI yeşil
 - [x] Oyun açılıyor: boş harita, kamera, veriden yüklenmiş birlikler görünüyor
 - [x] `--test` modu CI'da geçiyor (belirlenimcilik özeti CI'da ve yerelde aynı)
-- [ ] Stil rehberi ve ölçek sayfası ikinizce onaylandı
+- [x] Stil rehberi ve ölçek sayfası ikinizce onaylandı (2026-11-29)
 - [x] Tasarımcının bir deneme modeli Gizmo'da doğru ölçek ve renkle göründü — atlas renkleri doğru; oyuncu rengi boyaması motor eksiği yüzünden 03'te

@@ -9,3 +9,6 @@
 
 # Python bytecode from the Blender scripts
 __pycache__/
+
+# Blender keeps the previous save beside a file it overwrites
+*.blend1

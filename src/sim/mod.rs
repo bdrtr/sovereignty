@@ -337,6 +337,106 @@ mod tests {
         assert_eq!(food(&world), 10);
     }
 
+/// Both players' villagers to the food nearest each, and both town centers training villagers
+    /// without end: a minute of this spawns units, walks a crowd and gathers.
+    fn busy_economy(world: &mut World) {
+        let orders: Vec<Command> = {
+            let index = world.get_resource::<SimIndex>().unwrap();
+            let units = world.query::<(&SimUnit, &Transform)>();
+            let nodes = world.query::<(&SimResource, &Transform)>();
+            let mut orders = Vec::new();
+            for player in [PlayerId(0), PlayerId(1)] {
+                for (id, e) in index.iter() {
+                    let Some((u, t)) = units.get(e).filter(|(u, _)| u.owner == player && u.kind == "villager") else { continue };
+                    let _ = u;
+                    let node = index
+                        .iter()
+                        .filter_map(|(n, ne)| nodes.get(ne).filter(|(r, _)| r.resource == crate::data::Resource::Food).map(|(_, nt)| (n, nt.position.distance(t.position))))
+                        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+                        .map(|(n, _)| n)
+                        .unwrap();
+                    orders.push(Command { player, step: 0, kind: CommandKind::Gather { units: vec![id], node } });
+                }
+            }
+            orders
+        };
+        let centers = [town_center(world, PlayerId(0)).0, town_center(world, PlayerId(1)).0];
+        let mut queue = world.get_resource_mut::<CommandQueue>().unwrap();
+        for c in orders {
+            queue.push(c);
+        }
+        for (player, tc) in [PlayerId(0), PlayerId(1)].into_iter().zip(centers) {
+            queue.push(Command { player, step: 0, kind: CommandKind::Train { building: tc, unit: "villager".into() } });
+            queue.push(Command { player, step: 0, kind: CommandKind::Repeat { building: tc, on: true } });
+        }
+    }
+
+    /// Two squads — six militia and four archers each — on either side of the first player's
+    /// town center, ordered at each other: they go round it (routes that bend, so when one is
+    /// planned changes it), arrows fly, units die. Their orders are taken at the next step.
+    fn battle(world: &mut World) {
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let centre = {
+            let (_, tc) = town_center(world, PlayerId(0));
+            world.query::<&Transform>().get(tc).unwrap().position
+        };
+        let mut squads = [Vec::new(), Vec::new()];
+        for (side, player) in [PlayerId(0), PlayerId(1)].into_iter().enumerate() {
+            let x = if side == 0 { -14.0 } else { 14.0 };
+            for (i, kind) in ["militia", "militia", "militia", "militia", "militia", "militia", "archer", "archer", "archer", "archer"].iter().enumerate() {
+                let at = centre + Vec3::new(x * if *kind == "archer" { 1.4 } else { 1.0 }, 0.0, -7.5 + 1.5 * i as f32);
+                squads[side].push(unit::spawn(world, &data.units[*kind], player, at));
+            }
+        }
+        let mut queue = world.get_resource_mut::<CommandQueue>().unwrap();
+        for (side, player) in [PlayerId(0), PlayerId(1)].into_iter().enumerate() {
+            let foe = &squads[1 - side];
+            for (i, &unit) in squads[side].iter().enumerate() {
+                queue.push(Command { player, step: 0, kind: CommandKind::Attack { units: vec![unit], target: foe[i % foe.len()] } });
+            }
+        }
+    }
+
+    /// Regression (2026-11-29): the simulation must not depend on entities that are not its own.
+    /// With hit sparks — view entities spawned and despawned as a battle goes — the 10-minute
+    /// match ended differently: what the server computes would differ from what a client with
+    /// effects computes. Same commands, one world with short-lived strangers spawned every step:
+    /// the same state, step by step.
+    #[test]
+    fn entities_outside_the_simulation_do_not_change_it() {
+        let (mut plain, mut busy) = (duel(), duel());
+        for world in [&mut plain, &mut busy] {
+            busy_economy(world);
+        }
+        let mut strangers: std::collections::VecDeque<Entity> = std::collections::VecDeque::new();
+        for n in 0..(60 * HZ) {
+            // The squads come when strangers have been about a while: their entities are
+            // numbered differently in the two worlds.
+            if n == 5 * HZ {
+                battle(&mut plain);
+                battle(&mut busy);
+            }
+            step(&mut plain);
+            for k in 0..3 {
+                strangers.push_back(busy.spawn_bundle((Transform::new(Vec3::new(k as f32, 0.0, n as f32)), GlobalTransform::default())));
+            }
+            // Most go again soon (their ids are reused); one in three stays, so the ids the
+            // simulation's own entities get drift ever further from the plain world's.
+            while strangers.len() > 12 {
+                let gone = strangers.pop_front().unwrap();
+                if n % 3 != 0 {
+                    if let Some(e) = busy.live(gone) {
+                        busy.despawn(e);
+                    }
+                }
+            }
+            step(&mut busy);
+            assert_eq!(state_hash(&plain), state_hash(&busy), "the two worlds part at step {n}");
+        }
+        let soldiers = plain.query::<&SimUnit>().iter().filter(|u| u.kind != "villager" && u.kind != "scout").count();
+        assert!(soldiers < 20, "the battle was fought: {soldiers} of 20 soldiers stand");
+    }
+
     /// Regression (2026-11-29): repeat mode turned on before the first unit could be paid for had
     /// nothing to repeat, and the building never trained.
     #[test]

@@ -44,7 +44,9 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
         Transform::new(at),
         GlobalTransform::default(),
         Velocity::default(),
-        NavAgent::new(def.speed, STEERING, ARRIVAL_RADIUS).with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT),
+        // Replans spread by the unit's own id, not its entity's: entity ids depend on what else the
+        // process spawned (views, effects), and the simulation must not.
+        NavAgent::new(def.speed, STEERING, ARRIVAL_RADIUS).with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT).with_phase_key(id.0),
         SimUnit { id, owner, kind: def.id.clone() },
         PrevPosition(at),
     ));

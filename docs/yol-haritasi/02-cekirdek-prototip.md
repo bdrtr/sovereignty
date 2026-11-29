@@ -62,8 +62,8 @@
 - [x] `[TEST]` 150 birimde kare hızını ölç ve not al — `--bench`: 151 birimde ortalama 128 fps, kare 7,8 ms (95. yüzdelik 15 ms); `docs/perf.md`
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Birlik animasyonları v0: bekleme, yürüme, saldırı, ölüm
-- [ ] `[TASARIM]` Basit efektler: ok izi, vuruş kıvılcımı
+- [x] `[TASARIM]` Birlik animasyonları v0: bekleme, yürüme, saldırı, ölüm — milis, okçu, hafif süvari (at ve binici tek iskelette, `rig_mounted`); köylüye ölüm; `docs/art/*-animations.png`, motorda `preview --clip` ile bakıldı
+- [x] `[TASARIM]` Basit efektler: ok izi, vuruş kıvılcımı — `view/effects.rs`: can düşünce birimde turuncu kıvılcım, binada toz; okun ardında kısa iz; ölü yan yatar
 
 ---
 

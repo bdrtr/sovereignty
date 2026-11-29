@@ -1,7 +1,7 @@
 """Checks a model against the acceptance checklist (design document, section 10) and exports it.
 
     blender --background <file.blend> --python tools/blender/export_glb.py -- \
-        --kind unit --out assets/models/<name>.glb [--rig human|horse|none]
+        --kind unit --out assets/models/<name>.glb [--rig human|horse|mounted|none]
 
 Exports the `model` collection (as in template.blend). LOD 0 is every mesh not ending in `_lod1`;
 LOD 1 is those that do, written beside it as `<name>_lod1.glb`. Nothing is written unless every
@@ -155,8 +155,9 @@ def run_checks(kind: str, rig: str) -> Report:
         r.check(True, "6. footprint in 2 m cells", f"{size.x:.1f} x {size.y:.1f} m → {cells[0]} x {cells[1]} cells")
 
     if rig != "none":
-        expected = {b[0] for b in (rigs.HUMAN if rig == "human" else rigs.HORSE)}
-        arm = next((o for o in bpy.data.objects if o.type == "ARMATURE" and o.name == (sov.HUMAN_RIG if rig == "human" else sov.HORSE_RIG)), None)
+        rig_name, bones = rigs.RIGS[rig]
+        expected = {b[0] for b in bones}
+        arm = next((o for o in bpy.data.objects if o.type == "ARMATURE" and o.name == rig_name), None)
         found = {b.name for b in arm.data.bones} if arm else set()
         r.check(found == expected, f"7. the shared {rig} skeleton", f"missing {sorted(expected - found)}" if expected - found else f"{len(found)} bones")
         if arm is not None:
@@ -198,7 +199,7 @@ def main():
     parser = argparse.ArgumentParser(prog="export_glb.py")
     parser.add_argument("--kind", choices=sorted(sov.BUDGET), required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--rig", choices=("human", "horse", "none"), default="none")
+    parser.add_argument("--rig", choices=(*rigs.RIGS, "none"), default="none")
     a = parser.parse_args(sov.args())
     out = a.out if a.out.is_absolute() else sov.REPO / a.out
 
@@ -208,7 +209,7 @@ def main():
         print(f"{report.failures} check(s) failed; nothing exported")
         sys.exit(1)
     lod0, lod1 = model_meshes()
-    rig = bpy.data.objects.get({"human": sov.HUMAN_RIG, "horse": sov.HORSE_RIG}.get(a.rig, ""))
+    rig = bpy.data.objects.get(rigs.RIGS[a.rig][0]) if a.rig in rigs.RIGS else None
     export(lod0, out, rig)
     export(lod1, out.with_name(out.stem + "_lod1.glb"), rig)
 

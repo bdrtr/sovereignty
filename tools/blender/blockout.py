@@ -8,7 +8,8 @@ atlas cell) or the player-colour slot.
 
 A part built inside `with b.bone("thigh.L"):` follows that bone of the shared skeleton when the
 model is skinned (a vertex group of that name, weight 1): blockouts are rigid parts, so each part
-follows one bone whole. Parts built outside any `bone` belong to no bone.
+follows one bone whole. Parts built outside any `bone` belong to no bone. Inside
+`with b.prefixed("rider."):` bone names get the prefix: a rider's body on the mounted skeleton.
 
     from blockout import build_unit, UNITS
     obj = build_unit("militia")
@@ -42,11 +43,21 @@ class Builder:
         #: Vertex group names, by index, in the order first used.
         self.groups: list[str] = []
         self._bone: str | None = None
+        self._prefix = ""
+
+    @contextlib.contextmanager
+    def prefixed(self, prefix: str):
+        """Bones named inside get `prefix` (a rider's, `rider.`)."""
+        outer, self._prefix = self._prefix, prefix
+        try:
+            yield
+        finally:
+            self._prefix = outer
 
     @contextlib.contextmanager
     def bone(self, name: str):
         """The parts built inside follow bone `name`."""
-        outer, self._bone = self._bone, name
+        outer, self._bone = self._bone, self._prefix + name
         try:
             yield
         finally:
@@ -144,24 +155,35 @@ def human(b: Builder, tunic=PLAYER, legs="dark_timber", head="skin", z=0.0, seat
 
 
 def horse(b: Builder, coat="horse_bay"):
-    """A horse at 1.3x scale: withers about 1.95 m."""
-    b.box((0.62, 1.1, 0.5), (0, 0.1, 1.7), PLAYER)  # blanket over the back and flanks
-    b.box((0.55, 1.9, 0.75), (0, 0.05, 1.55), coat)
-    for x in (-0.18, 0.18):
-        for y in (-0.68, 0.72):
-            b.box((0.14, 0.14, 1.2), (x, y, 0.6), coat)
-    b.box((0.3, 0.35, 0.9), (0, -0.98, 2.0), coat, rot=(35, 0, 0))
-    b.box((0.25, 0.6, 0.28), (0, -1.38, 2.32), coat)
-    b.box((0.1, 0.12, 0.7), (0, 1.05, 1.45), "dark_timber", rot=(25, 0, 0))
+    """A horse at 1.3x scale: withers about 1.95 m. Each leg is one part, turning at the hip or
+    shoulder (rigs.HORSE `*_upper`)."""
+    with b.bone("spine"):
+        b.box((0.62, 1.1, 0.5), (0, 0.1, 1.7), PLAYER)  # blanket over the back and flanks
+        b.box((0.55, 1.9, 0.75), (0, 0.05, 1.55), coat)
+    for x, side in ((-0.18, "R"), (0.18, "L")):
+        for y, leg in ((-0.68, "front"), (0.72, "hind")):
+            with b.bone(f"{leg}_upper.{side}"):
+                b.box((0.14, 0.14, 1.2), (x, y, 0.6), coat)
+    with b.bone("neck"):
+        b.box((0.3, 0.35, 0.9), (0, -0.98, 2.0), coat, rot=(35, 0, 0))
+    with b.bone("head"):
+        b.box((0.25, 0.6, 0.28), (0, -1.38, 2.32), coat)
+    with b.bone("tail"):
+        b.box((0.1, 0.12, 0.7), (0, 1.05, 1.45), "dark_timber", rot=(25, 0, 0))
 
 
 def rider(b: Builder, tunic=PLAYER, helmet=None):
-    human(b, tunic=tunic, z=0.95, seated=True)
-    for x in (-0.3, 0.3):
-        b.box((0.15, 0.4, 0.15), (x, -0.15, 2.0), "dark_timber")
-        b.box((0.15, 0.15, 0.6), (x, -0.3, 1.75), "dark_timber")
-    if helmet:
-        b.cylinder(0.22, 0.3, (0, 0, 3.15), helmet, top=0.05)
+    """A seated figure on a horse's back; on the mounted skeleton its bones are `rider.*`."""
+    with b.prefixed("rider."):
+        human(b, tunic=tunic, z=sov.RIDER_LIFT, seated=True)
+        with b.bone("hips"):  # the legs astride, thigh and shin each one box
+            for x in (-0.3, 0.3):
+                b.box((0.15, 0.4, 0.15), (x, -0.15, 2.0), "dark_timber")
+                b.box((0.15, 0.15, 0.6), (x, -0.3, 1.75), "dark_timber")
+        if helmet:
+            with b.bone("head"):
+                b.cylinder(0.22, 0.3, (0, 0, 3.15), helmet, top=0.05)
+
 
 
 def wheel(b: Builder, radius, loc, swatch="raw_wood"):
@@ -190,8 +212,9 @@ def scout(b):
 
 def militia(b):
     human(b)
-    b.cylinder(0.03, 3.2, (-0.38, -0.05, 1.7), "raw_wood")
-    b.cylinder(0.07, 0.3, (-0.38, -0.05, 3.45), "steel", top=0.0)
+    with b.bone("upper_arm.R"):  # the spear, rigid with the right arm
+        b.cylinder(0.03, 3.2, (-0.38, -0.05, 1.7), "raw_wood")
+        b.cylinder(0.07, 0.3, (-0.38, -0.05, 3.45), "steel", top=0.0)
 
 
 def standard_bearer(b):
@@ -209,18 +232,27 @@ def swordsman(b):
 
 def archer(b):
     human(b, tunic=PLAYER)
-    b.cylinder(0.23, 0.28, (0, 0, 2.2), "felt", top=0.05)  # hood
-    for i in range(5):  # bow: five staves on an arc bulging forward of the left hand
-        a = math.radians(-60 + i * 30)
-        b.box((0.07, 0.07, 0.5), (0.45, -0.25 - 0.35 * math.cos(a), 1.45 + 0.95 * math.sin(a)), "raw_wood", rot=(-math.degrees(a), 0, 0))
-    b.cylinder(0.1, 0.7, (0.12, 0.2, 1.55), "dark_timber", rot=(-15, 0, 0))  # quiver
+    with b.bone("head"):
+        b.cylinder(0.23, 0.28, (0, 0, 2.2), "felt", top=0.05)  # hood
+    # The bow follows the left hand, not the arm: the hand turns against the arm as it rises, so the
+    # bow stays upright when it is drawn.
+    with b.bone("hand.L"):
+        # Five staves on an arc gripped at its middle by the left hand (about 1.05 m up at rest),
+        # its back to the front and its tips curving back toward the archer.
+        for i in range(5):
+            a = math.radians(-60 + i * 30)
+            b.box((0.07, 0.07, 0.5), (0.4, -0.12 - 0.35 * (math.cos(a) - 1), 1.1 + 0.95 * math.sin(a)), "raw_wood", rot=(-math.degrees(a), 0, 0))
+    with b.bone("spine"):
+        b.cylinder(0.1, 0.7, (0.12, 0.2, 1.55), "dark_timber", rot=(-15, 0, 0))  # quiver
 
 
 def light_cavalry(b):
     horse(b)
     rider(b, helmet="steel")
-    b.box((0.7, 0.9, 0.08), (0, 0.05, 1.95), PLAYER)  # saddle cloth
-    b.cylinder(0.03, 2.4, (-0.38, -0.6, 2.6), "raw_wood", rot=(30, 0, 0))
+    with b.bone("spine"):
+        b.box((0.7, 0.9, 0.08), (0, 0.05, 1.95), PLAYER)  # saddle cloth
+    with b.bone("rider.upper_arm.R"):  # the spear, rigid with the rider's right arm
+        b.cylinder(0.03, 2.4, (-0.38, -0.6, 2.6), "raw_wood", rot=(30, 0, 0))
 
 
 def caravan(b):

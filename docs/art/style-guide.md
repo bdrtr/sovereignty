@@ -100,7 +100,7 @@ edge-on discs; cavalry is read side-on, so judge it turned.
 
 ## Skeletons
 
-All common units bind to one of two shared skeletons in `assets/source/rigs.blend`, so one set of
+All common units bind to one of the shared skeletons in `assets/source/rigs.blend`, so one set of
 animations serves them all. The figure faces −Y; its left is +X (`.L`). Bone names are a contract
 with the game's animation code.
 
@@ -110,23 +110,41 @@ with the game's animation code.
 - `rig_horse` (1.95 m at the withers): `root`, `pelvis`, `spine`, `chest`, `neck`, `head`, `tail`,
   `saddle` (a rider's `root` goes here), and per side `front_upper`, `front_lower`, `front_hoof`,
   `hind_upper`, `hind_lower`, `hind_hoof`.
+- `rig_mounted`: the horse's bones and a seated rider's — the human skeleton without legs, each bone
+  named `rider.<bone>`, `rider.root` under `saddle`. One skeleton, so horse and rider are one glTF
+  skin and their clips move both.
 
 Weapons are held in the right hand (−X), shields and bows in the left (+X).
 
 ## Animations
 
-Clips are written once, on the shared skeleton, by `tools/blender/animations.py`: a clip is data —
-for each bone, keyed rotations in its own space (and the hips' height) — so every unit on the
-skeleton can play it. A blockout says which bone each of its parts follows
-(`with b.bone("thigh.L"):` in `blockout.py`); `build_models.py` skins the units in its `ANIMATED`
-list and writes every clip into their GLB, and `export_glb.py` refuses one with a vertex no bone
-moves. 24 frames a second, every clip a loop.
+Clips are written once, on the shared skeletons, by `tools/blender/animations.py`: a clip is data —
+for each bone, keyed rotations in its own space, and offsets of the whole body (the `root`) — so
+every unit on a skeleton can play it. A blockout says which bone each of its parts follows
+(`with b.bone("thigh.L"):` in `blockout.py`; a weapon follows the arm or the hand that holds it);
+`build_models.py` skins the units `animations.UNITS` lists and writes their clips into their GLB,
+and `export_glb.py` refuses one with a vertex no bone moves. 24 frames a second; every clip loops
+but `death`, which plays once and holds its last pose. `preview <file.glb> --clip <name>` plays one
+in the engine.
 
-v0, the villager's: `idle`, `walk` (one stride a second at 24 frames), `chop`, `gather`, `build`.
-The grey box is rigid parts, so it swings and bends at the hip and the shoulder only; the real model
-keeps the clips and gains its elbows and knees.
+v0 (the grey boxes are rigid parts, so they swing and bend at the hip and the shoulder only; the
+real models keep the clips and gain their elbows and knees):
+
+| unit | clips |
+|---|---|
+| villager | `idle`, `walk` (one stride a second), `death`, `chop`, `gather`, `build` |
+| militia | `idle`, `walk` (the spear arm held steady), `death`, `attack` — a spear thrust |
+| archer | `idle`, `walk`, `death`, `attack` — the bow raised (upright: the bow follows the hand, which turns against the arm), drawn, loosed |
+| light cavalry | `idle`, `walk` — a trot, legs in diagonal pairs — `attack` — the rider's spear driven down and forward — `death` — the horse goes over on its side |
+
+A spear is rigid with the arm and reaches above the shoulder, so the arm swings *back* for the point
+to come forward: on the grey box the striking arm points behind the body. The real models hold the
+weapon in the hand (`prop.R`) and bend the elbow instead.
 
 ![The villager's clips, six poses each, seen from the left (it faces left)](villager-animations.png)
+![The militia's clips](militia-animations.png)
+![The archer's clips](archer-animations.png)
+![The light cavalry's clips](light-cavalry-animations.png)
 
 ## Interface
 

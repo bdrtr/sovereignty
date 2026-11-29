@@ -61,6 +61,9 @@ ALLOWED_MATERIALS = {ATLAS_MATERIAL, PLAYER_MATERIAL}
 #: The shared skeletons' armature object names.
 HUMAN_RIG = "rig_human"
 HORSE_RIG = "rig_horse"
+MOUNTED_RIG = "rig_mounted"
+#: How far a seated rider is raised from standing: its hips on the saddle (blockout.rider, rigs.MOUNTED).
+RIDER_LIFT = 0.95
 
 
 def args() -> list[str]:

@@ -61,7 +61,8 @@ pub struct NodeColours {
 
 /// An arrow: a thin shaft along +Z.
 pub fn arrow_body(wood: Vec4) -> Vec<Part> {
-    vec![part(Vec3::ZERO, Vec3::new(0.03, 0.03, 0.45), "standard_cube", wood)]
+    // Thicker than a real shaft, so it can be seen from the game camera's 30 m.
+    vec![part(Vec3::ZERO, Vec3::new(0.06, 0.06, 0.55), "standard_cube", wood)]
 }
 
 /// A resource node by its kind; an unknown kind is a plain grey block.

@@ -1,4 +1,4 @@
-"""The shared skeletons: assets/source/rigs.blend with `rig_human` and `rig_horse`.
+"""The shared skeletons: assets/source/rigs.blend with `rig_human`, `rig_horse` and `rig_mounted`.
 
     blender --background --factory-startup --python tools/blender/rigs.py
 
@@ -9,6 +9,10 @@ each rig is saved next to its blockout so the fit can be checked by eye.
 
 Attachment bones carry props and are never deformed: `prop.R` (weapon hand), `prop.L` (shield or
 bow hand), `saddle` (where a rider's `root` goes).
+
+A mounted unit is one skeleton, `rig_mounted`: the horse's bones, and the rider's — the human
+skeleton without legs (a seated rider has none), named `rider.<bone>` — with `rider.root` under
+`saddle`. One skeleton, so one glTF skin and one set of clips moves horse and rider together.
 """
 
 import sys
@@ -60,6 +64,29 @@ for side, x in (("L", 1), ("R", -1)):
             (f"{leg}_hoof.{side}", f"{leg}_lower.{side}", (0.18 * x, y, 0.15), (0.18 * x, y - 0.1, 0.0)),
         ]
 
+#: Leg bones a seated rider does not have.
+_LEGS = ("thigh.", "shin.", "foot.")
+
+
+def _raised(p):
+    return (p[0], p[1], p[2] + sov.RIDER_LIFT)
+
+
+MOUNTED = HORSE + [
+    (f"rider.{name}", "saddle" if parent is None else f"rider.{parent}", _raised(head), _raised(tail))
+    for name, parent, head, tail in HUMAN
+    if not name.startswith(_LEGS)
+]
+
+#: rig kind (export_glb.py's --rig) -> (armature name, bones).
+RIGS = {"human": (sov.HUMAN_RIG, HUMAN), "horse": (sov.HORSE_RIG, HORSE), "mounted": (sov.MOUNTED_RIG, MOUNTED)}
+
+
+def deforms(bone: str) -> bool:
+    """Whether a bone moves vertices: attachment bones and the roots do not."""
+    base = bone.removeprefix("rider.")
+    return not (base.startswith("prop.") or base in ("root", "saddle"))
+
 
 def armature(name, bones, x_offset):
     data = bpy.data.armatures.new(name)
@@ -76,7 +103,7 @@ def armature(name, bones, x_offset):
         if parent:
             b.parent = edit[parent]
             b.use_connect = tuple(edit[parent].tail) == tuple(b.head)
-        b.use_deform = not (bone.startswith("prop.") or bone in ("root", "saddle"))
+        b.use_deform = deforms(bone)
         edit[bone] = b
     bpy.ops.object.mode_set(mode="OBJECT")
     return obj
@@ -86,6 +113,7 @@ def main():
     sov.reset_scene()
     human = armature(sov.HUMAN_RIG, HUMAN, 0.0)
     horse = armature(sov.HORSE_RIG, HORSE, 4.0)
+    mounted = armature(sov.MOUNTED_RIG, MOUNTED, 8.0)
     # Blockouts beside them, for fitting by eye.
     villager = blockout.build_unit("villager")
     villager.location = human.location
@@ -93,8 +121,11 @@ def main():
     steed = blockout.build_unit("scout")
     steed.location = horse.location
     steed.display_type = "WIRE"
+    cavalry = blockout.build_unit("light_cavalry")
+    cavalry.location = mounted.location
+    cavalry.display_type = "WIRE"
     sov.save(OUT)
-    for rig in (human, horse):
+    for rig in (human, horse, mounted):
         print(f"{rig.name}: {len(rig.data.bones)} bones — {', '.join(b.name for b in rig.data.bones)}")
 
 

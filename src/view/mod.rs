@@ -7,9 +7,10 @@
 //! the simulation runs at 20 Hz. A building going up rises out of the ground as its work is done,
 //! and carries a health bar; so does a wounded unit. A unit that dies leaves its view lying on the
 //! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it). Arrows fly as thin
-//! shafts.
+//! shafts with a short trail, and a blow or an arrow that lands throws sparks ([`effects`]).
 
 pub mod camera;
+mod effects;
 mod placeholder;
 mod scene;
 
@@ -132,6 +133,7 @@ pub fn sync(world: &mut World) {
         }
         tracing::trace!(id = id.0, "view removed");
     }
+    effects::update(world);
     let buried: Vec<Entity> = world.query::<(Entity, &Corpse)>().iter().filter(|(_, c)| c.until <= now).map(|(e, _)| e).collect();
     for e in buried {
         if let Some(e) = world.live(e) {
@@ -181,8 +183,11 @@ fn show_health(world: &mut World, sim: Entity, view: Entity) {
 /// A unit's view lies down and stops being something the player can select or command.
 fn fall(world: &mut World, view: Entity, until: u64) {
     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
-        t.rotation = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2) * t.rotation;
-        t.position.y = 0.3;
+        // On its side across the screen (a body tipped toward the camera reads as one standing), and
+        // flattened, so the dead are told from the living at a glance.
+        t.rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2) * t.rotation;
+        t.scale = Vec3::new(1.0, 1.0, 0.6);
+        t.position.y = 0.25;
     }
     world.remove_component::<Selectable>(view);
     world.remove_component::<HealthBar>(view);
@@ -234,6 +239,9 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
     }
     if matches!(what, Shown::Unit(_)) {
         world.add_component(world.live(root).expect("just spawned"), UnitView);
+    }
+    if matches!(what, Shown::Projectile(_)) {
+        world.add_component(world.live(root).expect("just spawned"), effects::arrow_trail());
     }
     if let Some(colour) = ring {
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));

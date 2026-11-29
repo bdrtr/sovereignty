@@ -1,16 +1,24 @@
-"""Villager animations v0, on the shared human skeleton (rigs.py): idle, walk, chop, gather, build.
+"""Unit animations v0, on the shared skeletons (rigs.py).
 
-    blender --background --factory-startup --python tools/blender/animations.py -- [out.png]
+    blender --background --factory-startup --python tools/blender/animations.py -- [unit ...]
 
-Run as a script it renders a filmstrip — a row per clip, six poses across it — to
-docs/art/villager-animations.png, for looking at. `build_models.py` uses `skin` and `animate` to
-put the clips into villager.glb.
+Run as a script it renders a filmstrip per unit — a row per clip, six poses across it — to
+docs/art/<unit>-animations.png, for looking at. `build_models.py` uses `skin` and `animate` to put
+each unit's clips into its .glb.
+
+| unit | skeleton | clips |
+|---|---|---|
+| villager | human | idle, walk, death, chop, gather, build |
+| militia | human | idle, walk, death, attack (a spear thrust) |
+| archer | human | idle, walk, death, attack (draw and loose) |
+| light_cavalry | mounted | idle, walk (a trot), death (the horse goes over), attack (the rider's spear) |
 
 A clip is data: for each bone, keys of (frame, (x, y, z)) rotations in degrees in the bone's own
-space, and for the hips a height offset in metres. Bones point along their own Y, so a turn about X
-swings a limb forward or back. Clips loop: the last key repeats the first. The blockout is rigid
-parts (a leg turns whole at the hip), so these are the motions the grey box can show: swinging,
-bending, bobbing. 24 frames a second.
+space, and keys of (frame, (x, y, z)) offsets of the whole body (the `root` bone, whose axes are
+the world's). Limbs point down their own Y, so a turn about X swings one forward or back. Clips
+loop, the last key repeating the first, except [`ONE_SHOT`] ones (death), which end where they
+stop. The blockouts are rigid parts (a leg turns whole at the hip), so these are the motions a grey
+box can show: swinging, bending, bobbing, falling. 24 frames a second.
 """
 
 import math
@@ -41,8 +49,23 @@ def bend(*keys):
     return [(f, (-FORWARD * a, 0.0, 0.0)) for f, a in keys]
 
 
-#: name -> (frames, {bone: keys}, hips height keys [(frame, metres)])
-CLIPS = {
+def turn(axis, *keys):
+    """Keys of a turn about one axis (0 = X, 1 = Y, 2 = Z) of the bone: (frame, degrees)."""
+    return [(f, tuple(a if i == axis else 0.0 for i in range(3))) for f, a in keys]
+
+
+def lift(*keys):
+    """Body offsets straight up: (frame, metres)."""
+    return [(f, (0.0, 0.0, dz)) for f, dz in keys]
+
+
+#: Clips that play once and hold their last pose; the rest loop.
+ONE_SHOT = ("death",)
+
+# --- people ---------------------------------------------------------------------------------------
+
+#: name -> (frames, {bone: rotation keys}, body offset keys)
+HUMAN = {
     # Standing, breathing: a slight rise of the chest.
     "idle": (48, {"spine": bend((0, 0), (24, -2), (48, 0)), "upper_arm.L": swing((0, 0), (24, 2), (48, 0)),
                   "upper_arm.R": swing((0, 0), (24, 2), (48, 0))}, []),
@@ -52,7 +75,20 @@ CLIPS = {
         "thigh.R": swing((0, -25), (12, 25), (24, -25)),
         "upper_arm.L": swing((0, -20), (12, 20), (24, -20)),
         "upper_arm.R": swing((0, 20), (12, -20), (24, 20)),
-    }, [(0, 0.0), (6, -0.05), (12, 0.0), (18, -0.05), (24, 0.0)]),
+    }, lift((0, 0.0), (6, -0.05), (12, 0.0), (18, -0.05), (24, 0.0))),
+    # Struck: a stagger forward, then over backwards, arms thrown up; a small bounce on the ground.
+    # Raised as it lands, so the body lies on the ground rather than half in it.
+    "death": (24, {
+        "root": bend((0, 0), (5, 8), (16, -88), (19, -83), (24, -86)),
+        "spine": bend((0, 0), (5, 15), (16, -5), (24, 0)),
+        "upper_arm.L": swing((0, 0), (8, 70), (16, 110), (24, 95)),
+        "upper_arm.R": swing((0, 0), (8, 60), (16, 120), (24, 100)),
+        "thigh.L": swing((0, 0), (16, 20), (24, 15)),
+    }, lift((0, 0.0), (16, 0.14), (24, 0.14))),
+}
+
+#: A villager's work.
+VILLAGER = {
     # The axe goes up over the head and comes down into the trunk; the body leans into the blow.
     "chop": (24, {
         "upper_arm.R": swing((0, 30), (9, 165), (12, 170), (16, 40), (20, 30), (24, 30)),
@@ -64,13 +100,96 @@ CLIPS = {
         "spine": bend((0, 35), (16, 40), (32, 35)),
         "upper_arm.L": swing((0, 60), (8, 85), (16, 60), (32, 60)),
         "upper_arm.R": swing((0, 60), (16, 60), (24, 85), (32, 60)),
-    }, [(0, -0.06), (16, -0.08), (32, -0.06)]),
+    }, lift((0, -0.06), (16, -0.08), (32, -0.06))),
     # Crouched over the work, hammering with the right arm while the left holds the piece.
     "build": (16, {
         "spine": bend((0, 18), (16, 18)),
         "upper_arm.R": swing((0, 110), (6, 35), (8, 30), (16, 110)),
         "upper_arm.L": swing((0, 55), (16, 55)),
-    }, [(0, -0.08), (16, -0.08)]),
+    }, lift((0, -0.08), (16, -0.08))),
+}
+
+
+def steady_right_arm(clips):
+    """`clips` with the right arm's swing in idle and walk cut to a quarter: a spear held upright
+    in it would wave its tip a metre about."""
+    out = dict(clips)
+    for name in ("idle", "walk"):
+        frames, bones, body = out[name]
+        bones = dict(bones)
+        bones["upper_arm.R"] = [(f, (x / 4, y, z)) for f, (x, y, z) in bones["upper_arm.R"]]
+        out[name] = (frames, bones, body)
+    return out
+
+
+#: The spear is rigid with the right arm, so the arm swung back brings the point over and forward:
+#: lowered at the ready, it drives forward with a lunge of the body and comes back.
+THRUST = (24, {
+    "upper_arm.R": swing((0, -75), (7, -70), (11, -100), (15, -100), (24, -75)),
+    "upper_arm.L": swing((0, 30), (11, 45), (24, 30)),
+    "spine": bend((0, 5), (7, -3), (11, 18), (15, 18), (24, 5)),
+    "thigh.L": swing((0, 20), (11, 35), (24, 20)),
+    "thigh.R": swing((0, -10), (11, -20), (24, -10)),
+}, [(0, (0, 0, 0)), (7, (0, 0.12, 0)), (11, (0, -0.3, 0)), (15, (0, -0.3, 0)), (24, (0, 0, 0))])
+
+#: The bow arm up and forward (the hand turned back against it, so the bow stays upright), the
+#: right hand drawn back to the chest, a hold, the loose — the right arm springs forward — and the
+#: draw again.
+SHOOT = (32, {
+    "upper_arm.L": swing((0, 85), (32, 85)),
+    "hand.L": swing((0, -85), (32, -85)),
+    "upper_arm.R": swing((0, 85), (6, 85), (16, 55), (22, 55), (24, 95), (28, 90), (32, 85)),
+    "spine": bend((0, 0), (16, -4), (22, -4), (24, 2), (32, 0)),
+}, [])
+
+# --- the mounted ----------------------------------------------------------------------------------
+
+#: Horse and rider on one skeleton (rigs.MOUNTED). The horse's legs and the rider's arms point down,
+#: so they swing like a person's.
+MOUNTED = {
+    # The horse lowers and raises its head and flicks its tail; the rider sits easy.
+    "idle": (48, {
+        "neck": bend((0, 0), (24, 6), (48, 0)),
+        "tail": turn(2, (0, 0), (12, 12), (24, 0), (36, -12), (48, 0)),
+        "rider.spine": bend((0, 0), (24, -2), (48, 0)),
+    }, []),
+    # A trot: the legs in diagonal pairs, the body rising over each; the rider rises with it.
+    "walk": (24, {
+        "front_upper.L": swing((0, 22), (12, -22), (24, 22)),
+        "hind_upper.R": swing((0, 22), (12, -22), (24, 22)),
+        "front_upper.R": swing((0, -22), (12, 22), (24, -22)),
+        "hind_upper.L": swing((0, -22), (12, 22), (24, -22)),
+        "neck": bend((0, 0), (6, 4), (12, 0), (18, 4), (24, 0)),
+        "rider.spine": bend((0, 8), (6, 4), (12, 8), (18, 4), (24, 8)),
+    }, lift((0, 0.0), (6, 0.07), (12, 0.0), (18, 0.07), (24, 0.0))),
+    # The rider raises the spear and drives its point down and forward. It is rigid with the arm
+    # and reaches above the shoulder, so the arm swings back for the point to come forward.
+    # The horse tosses its head.
+    "attack": (24, {
+        "rider.upper_arm.R": swing((0, 0), (7, 15), (12, -65), (16, -65), (24, 0)),
+        "rider.spine": bend((0, 0), (7, -6), (12, 16), (16, 16), (24, 0)),
+        "neck": bend((0, 0), (10, -8), (16, 4), (24, 0)),
+    }, []),
+    # The horse goes over on its left side, legs folding; the rider goes with it. Raised as it
+    # lands, so the body lies on the ground rather than in it.
+    "death": (32, {
+        "root": turn(1, (0, 0), (8, -6), (24, 88), (28, 84), (32, 86)),
+        "front_upper.L": swing((0, 0), (24, 45), (32, 40)),
+        "front_upper.R": swing((0, 0), (24, 30), (32, 25)),
+        "hind_upper.L": swing((0, 0), (24, -30), (32, -25)),
+        "hind_upper.R": swing((0, 0), (24, -40), (32, -35)),
+        "neck": bend((0, 0), (24, -20), (32, -15)),
+        "rider.upper_arm.L": swing((0, 0), (24, 100), (32, 90)),
+        "rider.upper_arm.R": swing((0, 0), (24, 110), (32, 95)),
+    }, lift((0, 0.0), (24, 0.3), (32, 0.3))),
+}
+
+#: unit -> (skeleton, clips).
+UNITS = {
+    "villager": ("human", {**HUMAN, **VILLAGER}),
+    "militia": ("human", {**steady_right_arm(HUMAN), "attack": THRUST}),
+    "archer": ("human", {**HUMAN, "attack": SHOOT}),
+    "light_cavalry": ("mounted", MOUNTED),
 }
 
 
@@ -89,47 +208,50 @@ def unbound_vertices(mesh) -> int:
     return sum(1 for v in mesh.data.vertices if not any(names.get(g.group) in deform and g.weight > 0 for g in v.groups))
 
 
-def animate(rig) -> list:
-    """Writes every clip as an action of `rig`, each stashed on its own NLA track (so the glTF
+def rest(rig):
+    for pb in rig.pose.bones:
+        pb.rotation_mode = "XYZ"
+        pb.rotation_euler = (0, 0, 0)
+        pb.location = (0, 0, 0)
+
+
+def animate(rig, clips) -> list:
+    """Writes each of `clips` as an action of `rig`, each stashed on its own NLA track (so the glTF
     exporter writes them all). Returns the actions."""
     rig.animation_data_create()
     actions = []
-    for name, (frames, bones, hips) in CLIPS.items():
+    for name, (frames, bones, body) in clips.items():
         action = bpy.data.actions.new(name)
         action.use_fake_user = True
         rig.animation_data.action = action
-        for pb in rig.pose.bones:
-            pb.rotation_mode = "XYZ"
-            pb.rotation_euler = (0, 0, 0)
-            pb.location = (0, 0, 0)
+        rest(rig)
         for bone, keys in bones.items():
             pb = rig.pose.bones[bone]
             for frame, rot in keys:
                 pb.rotation_euler = [math.radians(a) for a in rot]
                 pb.keyframe_insert("rotation_euler", frame=frame)
-        for frame, dz in hips:
-            pb = rig.pose.bones["hips"]
-            pb.location = (0, dz, 0)  # the hips bone points up: its Y is the world's Z
+        for frame, offset in body:
+            pb = rig.pose.bones["root"]
+            pb.location = offset  # the root lies along +Y, unrolled: its axes are the world's
             pb.keyframe_insert("location", frame=frame)
         action.frame_range = (0, frames)
         track = rig.animation_data.nla_tracks.new()
         track.name = name
-        strip = track.strips.new(name, 0, action)
+        track.strips.new(name, 0, action)
         track.mute = True
-        actions.append((action, strip))
+        actions.append(action)
         rig.animation_data.action = None
     # Back to the rest pose: keying left the last clip's values on the bones, and the model is
     # measured (and saved) at rest.
-    for pb in rig.pose.bones:
-        pb.rotation_euler = (0, 0, 0)
-        pb.location = (0, 0, 0)
-    return [a for a, _ in actions]
+    rest(rig)
+    return actions
 
 
-def villager_on_rig(location=(0, 0, 0)):
-    """A skinned villager blockout on its own copy of the human skeleton, at `location`."""
-    mesh = blockout.build("villager")
-    rig = rigs.armature(f"{sov.HUMAN_RIG}", rigs.HUMAN, 0.0)
+def unit_on_rig(unit, location=(0, 0, 0)):
+    """A skinned blockout of `unit` on its own copy of its skeleton, at `location`."""
+    mesh = blockout.build(unit)
+    name, bones = rigs.RIGS[UNITS[unit][0]]
+    rig = rigs.armature(name, bones, 0.0)
     skin(mesh, rig)
     rig.location = location
     return mesh, rig
@@ -137,7 +259,9 @@ def villager_on_rig(location=(0, 0, 0)):
 
 def pose_at(rig, source, action, frame):
     """Gives `rig` the pose `source` has at `frame` of `action`, as a still pose: Blender plays the
-    action on `source` (its own interpolation) and the bone values are copied over."""
+    action on `source` (its own interpolation) and the bone values are copied over. Bones the
+    action does not key are at rest, not where the last action left them."""
+    rest(source)
     source.animation_data.action = action
     source.animation_data.action_slot = action.slots[0]
     scene = bpy.context.scene
@@ -150,10 +274,9 @@ def pose_at(rig, source, action, frame):
     source.animation_data.action = None
 
 
-def filmstrip(out: Path, columns=6):
+def filmstrip(unit, out: Path, columns=6):
     scene = sov.reset_scene()
     scene.render.engine = "BLENDER_WORKBENCH"
-    scene.render.resolution_x, scene.render.resolution_y = 1800, 1500
     scene.view_settings.view_transform = "Standard"
     scene.display.shading.light = "STUDIO"
     scene.display.shading.color_type = "TEXTURE"
@@ -161,41 +284,49 @@ def filmstrip(out: Path, columns=6):
     world.color = sov.srgb_hex_to_linear(sov.palette()["grass"])
     scene.world = world
 
+    _, clips = UNITS[unit]
     # One skeleton carries the actions; every copy in the sheet holds a pose of one of them.
-    _, source = villager_on_rig((0, 0, -100))
-    actions = {a.name: a for a in animate(source)}
+    _, source = unit_on_rig(unit, (0, 0, -100))
+    actions = {a.name: a for a in animate(source, clips)}
     # Seen from the side, poses run along +Y (to the right of the picture) and clips down the page.
-    gap_y, gap_z = 2.6, 3.2
-    for r, (name, (frames, _, _)) in enumerate(CLIPS.items()):
-        z = (len(CLIPS) - 1 - r) * gap_z
+    mounted = UNITS[unit][0] == "mounted"
+    gap_y, gap_z = (4.4, 4.2) if mounted else (2.8, 3.9)
+    for r, (name, (frames, _, _)) in enumerate(clips.items()):
+        z = (len(clips) - 1 - r) * gap_z
         label = bpy.data.curves.new(f"label_{name}", "FONT")
         label.body = name
-        label.size = 0.45
         ink = bpy.data.materials.get("label_ink") or bpy.data.materials.new("label_ink")
         ink.diffuse_color = (0.02, 0.02, 0.02, 1.0)
         label.materials.append(ink)
         label.size = 0.6
         text = bpy.data.objects.new(f"label_{name}", label)
-        text.location = (0, -2.6, z + 1.0)
+        text.location = (0, -gap_y, z + 1.0)
         text.rotation_euler = (math.radians(90), 0, math.radians(90))  # facing +X, the camera
         scene.collection.objects.link(text)
+        # A loop is sampled over one cycle; a one-shot clip from its start to its last frame.
+        last = columns - 1 if name in ONE_SHOT else columns
         for c in range(columns):
-            mesh, rig = villager_on_rig((0, c * gap_y, z))
+            mesh, rig = unit_on_rig(unit, (0, c * gap_y, z))
             mesh.name, rig.name = f"{name}_{c}", f"{name}_{c}_rig"
-            pose_at(rig, source, actions[name], frames * c / columns)
+            pose_at(rig, source, actions[name], frames * c / last)
     bpy.data.materials[sov.PLAYER_MATERIAL].diffuse_color = (*sov.srgb_hex_to_linear(sov.palette()["Blue"]), 1)
 
+    # From the labels (left of the first pose) to a body lying at the last one (a death).
+    width = (columns + 1.3) * gap_y
+    height = len(clips) * gap_z + 1.0
+    scene.render.resolution_x = 1800
+    scene.render.resolution_y = int(1800 * height / width)
     cam_data = bpy.data.cameras.new("side")
     cam_data.type = "ORTHO"
-    cam_data.ortho_scale = 21.0
+    cam_data.ortho_scale = max(width, height) * 1.02  # Blender fits it to the longer side
     cam = bpy.data.objects.new("side", cam_data)
     scene.collection.objects.link(cam)
     scene.camera = cam
     # From the figure's left, a little in front and above: the figure faces the left of the picture,
     # so a forward swing or bend reads as one.
-    centre = Vector((0, (columns - 1) * gap_y / 2 - 1.0, (len(CLIPS) - 1) * gap_z / 2 + 1.1))
+    centre = Vector((0, (columns - 1.4) * gap_y / 2, (len(clips) - 1) * gap_z / 2 + 1.3))
     direction = Vector((1.0, -0.3, 0.12)).normalized()
-    cam.location = centre + direction * 30
+    cam.location = centre + direction * 40
     cam.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
     scene.render.filepath = str(out)
     bpy.ops.render.render(write_still=True)
@@ -203,9 +334,8 @@ def filmstrip(out: Path, columns=6):
 
 
 def main():
-    args = sov.args()
-    out = Path(args[0]) if args else sov.REPO / "docs/art/villager-animations.png"
-    filmstrip(out if out.is_absolute() else sov.REPO / out)
+    for unit in sov.args() or list(UNITS):
+        filmstrip(unit, sov.REPO / f"docs/art/{unit.replace('_', '-')}-animations.png")
 
 
 if __name__ == "__main__":

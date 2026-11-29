@@ -29,10 +29,9 @@ PHASE1 = [
     "town_center", "house", "barracks", "lumber_camp",
     "tree", "berry_bush", "deer",
 ]
-#: The units skinned to the human skeleton and given the clips of animations.py. The others are
-#: grey boxes without a skeleton until their animations come (units v0, phase 1 weeks 5–6): their
-#: weapons are not bound to bones yet.
-ANIMATED = ("villager",)
+#: The units skinned to a shared skeleton and given their clips: animations.UNITS (the others are
+#: grey boxes without a skeleton until their animations come).
+ANIMATED = animations.UNITS
 #: Share of LOD 0's triangles LOD 1 keeps.
 LOD1_RATIO = 0.45
 #: How far a building may reach past its footprint, metres (roof eaves and flags overhang a little).
@@ -89,22 +88,23 @@ def build_one(name: str, prints: dict) -> bool:
     bpy.context.view_layer.objects.active = lod
     bpy.ops.object.modifier_apply(modifier=decimate.name)
 
-    # An animated unit is skinned to the shared human skeleton (its parts name their bones,
-    # blockout.Builder.bone) and given the clips.
-    rigged = name in ANIMATED
-    if rigged:
-        rig = rigs.armature(sov.HUMAN_RIG, rigs.HUMAN, 0.0)
+    # An animated unit is skinned to its shared skeleton (its parts name their bones,
+    # blockout.Builder.bone) and given its clips.
+    skeleton = ANIMATED[name][0] if name in ANIMATED else "none"
+    if skeleton != "none":
+        rig_name, bones = rigs.RIGS[skeleton]
+        rig = rigs.armature(rig_name, bones, 0.0)
         bpy.context.scene.collection.objects.unlink(rig)
         model.objects.link(rig)
         animations.skin(obj, rig)
         animations.skin(lod, rig)
-        clips = animations.animate(rig)
+        clips = animations.animate(rig, ANIMATED[name][1])
         print(f"  [ok] {name}: skinned to {rig.name}, clips {', '.join(c.name for c in clips)}")
 
     sov.save(source)
     result = subprocess.run(
         [bpy.app.binary_path, "--background", str(source), "--python", str(Path(__file__).parent / "export_glb.py"), "--",
-         "--kind", kind, "--out", str(glb)] + (["--rig", "human"] if rigged else []),
+         "--kind", kind, "--out", str(glb), "--rig", skeleton],
         capture_output=True, text=True,
     )
     for line in result.stdout.splitlines():

@@ -4,6 +4,9 @@
 //!
 //! The last step of the asset pipeline (tools/blender/export_glb.py checks the file; this checks
 //! that the engine draws it at the right size, on its pivot, in the atlas's colours).
+//!
+//! `preview <model.glb> --clip <name>` plays one of a rigged model's clips, looping: that the
+//! engine moves the skin by its skeleton as Blender did.
 
 use gizmo::core::input::Input;
 use gizmo::prelude::*;
@@ -19,10 +22,12 @@ const PHONE_HEIGHT: f32 = 26.0;
 
 fn main() {
     gizmo::core::logger::install_console_subscriber();
-    let Some(model) = std::env::args().nth(1) else {
-        eprintln!("usage: preview <model.glb>");
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(model) = args.first().cloned() else {
+        eprintln!("usage: preview <model.glb> [--clip <name>]");
         std::process::exit(2);
     };
+    let clip = args.iter().position(|a| a == "--clip").and_then(|i| args.get(i + 1)).cloned();
     let data = match sovereignty::app::load_data() {
         Ok(data) => data,
         Err(e) => {
@@ -61,6 +66,9 @@ fn main() {
                 },
                 Err(e) => tracing::error!(model = %model, "cannot load: {e:?}"),
             }
+            if let Some(clip) = &clip {
+                play(scene.world, clip);
+            }
         })
         .replace_update(frame)
         .run();
@@ -78,6 +86,19 @@ fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Inpu
         world.insert_resource(camera);
     }
     sync_transforms(world);
+}
+
+/// Plays `clip`, looping, on every animation player in the scene; an error when none has it.
+fn play(world: &mut World, clip: &str) {
+    let mut found = false;
+    for mut player in world.query_mut::<&mut gizmo::renderer::components::AnimationPlayer>().iter_mut() {
+        found |= player.play_animation_by_name(clip, 0.0, true);
+    }
+    if found {
+        tracing::info!(clip, "playing");
+    } else {
+        tracing::error!(clip, "no animation player has this clip");
+    }
 }
 
 /// The world-space box around every mesh under `root`.

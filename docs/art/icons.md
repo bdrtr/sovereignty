@@ -1,7 +1,8 @@
 # Icons v0
 
-32 icons for phase 1: the resources, the four buildings and five units of the core prototype, and
-the commands of the 3 × 4 grid. The design document wants 64 × 64 px icons on dark wood and brass
+36 icons for phase 1: the resources, the four buildings and five units of the core prototype, the
+commands of the 3 × 4 grid, and the work a right click would start, shown beside the pointer
+(`hud/cursor.rs`). The design document wants 64 × 64 px icons on dark wood and brass
 panels (section 10); each icon is kept at 128 px (`assets/ui/icons/<name>.png`) and 64 px
 (`<name>@64.png`).
 
@@ -11,6 +12,7 @@ panels (section 10); each icon is kept at 128 px (`assets/ui/icons/<name>.png`) 
 |---|---|
 | 1 — units and buildings | `food` `wood` `gold` `population` · `town_center` `house` `barracks` `lumber_camp` · `villager` `militia` `archer` `light_cavalry` · `scout` `idle_villager` `gather` `build` |
 | 2 — commands | `move` `stop` `attack` `repair` · `rally_point` `repeat` `garrison` `ungarrison` · `delete` `stance_aggressive` `stance_defensive` `stance_ground` · `stance_passive` `patrol` `research` `cancel` |
+| 3 — work (the pointer's) | `chop` `hunt` · `mine` `carry` |
 
 ## How they are made
 
@@ -26,6 +28,7 @@ centres every icon on a square canvas. It refuses a sheet with an empty cell.
 ```
 python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet1-units-buildings.png food wood gold population town_center house barracks lumber_camp villager militia archer light_cavalry scout idle_villager gather build
 python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet2-commands.png move stop attack repair rally_point repeat garrison ungarrison delete stance_aggressive stance_defensive stance_ground stance_passive patrol research cancel
+python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet3-work.png chop hunt mine carry --grid 2
 ```
 
 **Sheet 1 prompt.** A set of 16 game interface icons for a medieval real-time strategy game, laid
@@ -42,6 +45,10 @@ blue banner; a thatched cottage; a palisaded hall with crossed spears; a timber 
 an axe; a peasant with an axe; a spearman with a round blue shield; a hooded archer drawing; a
 horseman with a lance and a blue pennant; a light rider galloping; a villager asleep against an
 axe; a sickle over a basket; a hammer over a beam.
+
+**Sheet 3** (2 × 2, image-to-image with sheet 1 as the style reference, 160 credits,
+2026-11-30): a woodcutter's axe biting into a log, chips flying; a hunting spear crossed with a short
+bow; an iron pickaxe on a grey rock veined with gold; a small handcart with a sack and logs.
 
 **Sheet 2 prompt.** The attached image is a style reference only; a new sheet of 16 icons in
 exactly its style, size and grid, same constraints. A boot striding with a motion trail; a raised

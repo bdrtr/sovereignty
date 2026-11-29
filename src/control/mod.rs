@@ -139,15 +139,23 @@ fn rally_command(world: &World, order: &OrderRequest, buildings: Vec<SimId>) -> 
 
 /// The simulation ids behind selected views, split into training buildings and everything else
 /// (the simulation checks ownership).
+/// The viewer's own among the selected `views`: the buildings that train, and the units. Someone
+/// else's — an enemy clicked to look at it — is left out: an order is the viewer's to give only to
+/// their own (playtest, 2026-11-29: an enemy selected and right-clicked sent the simulation an order
+/// for a unit the player does not own).
 fn split(world: &World, views: &[Entity]) -> (Vec<SimId>, Vec<SimId>) {
+    let viewer = world.get_resource::<Viewer>().map(|v| v.player);
     let sim_views = world.query::<&SimView>();
     let trainers = world.query::<&ProductionQueue>();
     let buildings = world.query::<&SimBuilding>();
+    let units = world.query::<&SimUnit>();
     let (mut b, mut u) = (Vec::new(), Vec::new());
     for v in views.iter().filter_map(|&v| sim_views.get(v)) {
-        if trainers.get(v.sim).is_some() {
-            b.push(v.id);
-        } else if buildings.get(v.sim).is_none() {
+        if buildings.get(v.sim).is_some_and(|x| Some(x.owner) == viewer) {
+            if trainers.get(v.sim).is_some() {
+                b.push(v.id);
+            }
+        } else if units.get(v.sim).is_some_and(|x| Some(x.owner) == viewer) {
             u.push(v.id);
         }
     }

@@ -28,5 +28,6 @@
         amount: 100,
         rate: 0.45,
         radius: 0.7,
+        hunted: true,
     ),
 ]

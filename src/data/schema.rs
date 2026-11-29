@@ -155,6 +155,9 @@ pub struct ResourceDef {
     pub radius: f32,
     #[serde(default)]
     pub blocks: bool,
+    /// An animal, hunted rather than picked (the interface says so).
+    #[serde(default)]
+    pub hunted: bool,
 }
 
 /// How many of a resource node start around a base, and how far from its centre.

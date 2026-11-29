@@ -19,6 +19,7 @@ Camera: W A S D or the arrow keys, the screen's edge, middle-button drag; wheel 
 Select: click, or drag a box; double-click selects that kind on screen; Shift adds
 Order: right-click the ground to move, a tree or bush to gather, a foundation to build,
            an enemy to attack; Shift queues the order
+           (the icon beside the pointer says what a right click there will do)
 Groups: Ctrl + 1–9 stores the selection, 1–9 brings it back
 Idle villager: . (full stop) selects the next one
 

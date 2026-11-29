@@ -1,7 +1,7 @@
 //! HUD v0 (design document, section 10; the layout in `docs/art/ui.md`): the resource strip along
 //! the top, the selection panel at the bottom centre, the command grid at the bottom right; the
-//! match's end across the middle ([`banner`]), the controls on F1 ([`help`]), and why an order did
-//! not happen ([`notice`]).
+//! match's end across the middle ([`banner`]), the controls on F1 ([`help`]), why an order did
+//! not happen ([`notice`]), and what a right click would do, beside the pointer ([`cursor`]).
 //!
 //! This layer sits over `view` and `control`: it reads the simulation and the selection to draw,
 //! and its grid buttons do what the grid's keys do ([`crate::control::grid`]), so the two never
@@ -12,6 +12,7 @@
 
 mod banner;
 mod command_grid;
+mod cursor;
 mod help;
 mod notice;
 mod selection;
@@ -75,6 +76,7 @@ pub struct Hud {
     banner: banner::Banner,
     help: help::Help,
     notice: notice::NoticeLine,
+    cursor: cursor::Cursor,
     data_error: Entity,
 }
 
@@ -86,8 +88,9 @@ pub fn spawn(world: &mut World, font: FontId) {
     let banner = banner::Banner::spawn(world, font);
     let help = help::Help::spawn(world, font);
     let notice = notice::NoticeLine::spawn(world, font);
+    let cursor = cursor::Cursor::spawn(world);
     let data_error = world.spawn_bundle((Text::pinned("", font, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
-    world.insert_resource(Hud { strip, selection, grid, banner, help, notice, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, help, notice, cursor, data_error });
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -100,6 +103,7 @@ pub fn update(world: &mut World) {
     hud.banner.update(world, window);
     hud.notice.update(world, window);
     hud.help.update(world, window);
+    hud.cursor.update(world);
     world.insert_resource(hud);
 }
 

@@ -60,6 +60,15 @@ Rules that keep it that way:
 - **Time is exact.** The clock accumulates integer nanoseconds; never sum frame times in `f32`.
 - One job per module; when a file starts doing two things, split it.
 
+## Art pipeline
+
+You are also the team's artist. Models, rigs, renders and the atlas are made by the scripts in
+`tools/blender/` (Blender 5.2, run headless) and generated images come from Artlist. Rules and
+commands are in `docs/art/style-guide.md`. A model goes in only through
+`tools/blender/export_glb.py` (it refuses anything that breaks the acceptance checklist) and is
+looked at with `cargo run --release --bin preview -- <file.glb>`. Look at every render you make before
+calling it done, and say what is wrong with it.
+
 ## Logging
 
 Through `tracing`, printed by the engine's console subscriber (`GIZMO_LOG` = `error` | `warn`

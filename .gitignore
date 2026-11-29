@@ -6,3 +6,6 @@
 # these are copies taken from it, and they go stale.
 /docs/yol-haritasi/*.pdf
 /docs/yol-haritasi/*.zip
+
+# Python bytecode from the Blender scripts
+__pycache__/

@@ -1,0 +1,102 @@
+"""The shared skeletons: assets/source/rigs.blend with `rig_human` and `rig_horse`.
+
+    blender --background --factory-startup --python tools/blender/rigs.py
+
+Every common unit binds to one of these, so one set of animations drives them all (design document,
+section 10). Bone names are a contract with the game's animation code: rename one and every clip
+breaks. Joints sit on the blockouts' proportions (human 2.3 m, horse 1.95 m at the withers), and
+each rig is saved next to its blockout so the fit can be checked by eye.
+
+Attachment bones carry props and are never deformed: `prop.R` (weapon hand), `prop.L` (shield or
+bow hand), `saddle` (where a rider's `root` goes).
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import bpy  # noqa: E402
+
+import blockout  # noqa: E402
+import sov  # noqa: E402
+
+OUT = sov.REPO / "assets/source/rigs.blend"
+
+# (name, parent, head, tail). The figure faces -Y, so its left is +X: Blender's .L convention.
+HUMAN = [
+    ("root", None, (0, 0, 0), (0, 0.3, 0)),
+    ("hips", "root", (0, 0, 1.0), (0, 0, 1.2)),
+    ("spine", "hips", (0, 0, 1.2), (0, 0, 1.45)),
+    ("chest", "spine", (0, 0, 1.45), (0, 0, 1.76)),
+    ("neck", "chest", (0, 0, 1.76), (0, 0, 1.88)),
+    ("head", "neck", (0, 0, 1.88), (0, 0, 2.28)),
+]
+for side, x in (("L", 1), ("R", -1)):
+    HUMAN += [
+        (f"upper_arm.{side}", "chest", (0.25 * x, 0, 1.72), (0.31 * x, 0, 1.4)),
+        (f"forearm.{side}", f"upper_arm.{side}", (0.31 * x, 0, 1.4), (0.31 * x, -0.02, 1.08)),
+        (f"hand.{side}", f"forearm.{side}", (0.31 * x, -0.02, 1.08), (0.31 * x, -0.04, 0.96)),
+        (f"prop.{side}", f"hand.{side}", (0.31 * x, -0.04, 1.01), (0.31 * x, -0.25, 1.01)),
+        (f"thigh.{side}", "hips", (0.11 * x, 0, 1.0), (0.11 * x, -0.02, 0.52)),
+        (f"shin.{side}", f"thigh.{side}", (0.11 * x, -0.02, 0.52), (0.11 * x, 0, 0.08)),
+        (f"foot.{side}", f"shin.{side}", (0.11 * x, 0, 0.08), (0.11 * x, -0.18, 0.02)),
+    ]
+
+HORSE = [
+    ("root", None, (0, 0, 0), (0, 0.4, 0)),
+    ("pelvis", "root", (0, 0.75, 1.6), (0, 0.4, 1.65)),
+    ("spine", "pelvis", (0, 0.4, 1.65), (0, -0.2, 1.7)),
+    ("chest", "spine", (0, -0.2, 1.7), (0, -0.75, 1.75)),
+    ("saddle", "spine", (0, 0.05, 1.95), (0, 0.05, 2.2)),
+    ("neck", "chest", (0, -0.8, 1.8), (0, -1.2, 2.35)),
+    ("head", "neck", (0, -1.2, 2.35), (0, -1.65, 2.3)),
+    ("tail", "pelvis", (0, 0.95, 1.7), (0, 1.25, 1.15)),
+]
+for side, x in (("L", 1), ("R", -1)):
+    for leg, y in (("front", -0.68), ("hind", 0.72)):
+        HORSE += [
+            (f"{leg}_upper.{side}", "chest" if leg == "front" else "pelvis", (0.18 * x, y, 1.3), (0.18 * x, y, 0.75)),
+            (f"{leg}_lower.{side}", f"{leg}_upper.{side}", (0.18 * x, y, 0.75), (0.18 * x, y, 0.15)),
+            (f"{leg}_hoof.{side}", f"{leg}_lower.{side}", (0.18 * x, y, 0.15), (0.18 * x, y - 0.1, 0.0)),
+        ]
+
+
+def armature(name, bones, x_offset):
+    data = bpy.data.armatures.new(name)
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.location = (x_offset, 0, 0)
+    obj.show_in_front = True
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit = {}
+    for bone, parent, head, tail in bones:
+        b = data.edit_bones.new(bone)
+        b.head, b.tail = head, tail
+        if parent:
+            b.parent = edit[parent]
+            b.use_connect = tuple(edit[parent].tail) == tuple(b.head)
+        b.use_deform = not (bone.startswith("prop.") or bone in ("root", "saddle"))
+        edit[bone] = b
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return obj
+
+
+def main():
+    sov.reset_scene()
+    human = armature(sov.HUMAN_RIG, HUMAN, 0.0)
+    horse = armature(sov.HORSE_RIG, HORSE, 4.0)
+    # Blockouts beside them, for fitting by eye.
+    villager = blockout.build_unit("villager")
+    villager.location = human.location
+    villager.display_type = "WIRE"
+    steed = blockout.build_unit("scout")
+    steed.location = horse.location
+    steed.display_type = "WIRE"
+    sov.save(OUT)
+    for rig in (human, horse):
+        print(f"{rig.name}: {len(rig.data.bones)} bones — {', '.join(b.name for b in rig.data.bones)}")
+
+
+if __name__ == "__main__":
+    main()

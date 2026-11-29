@@ -6,14 +6,14 @@
 //! rate while the simulation runs at 20 Hz.
 
 pub mod camera;
-mod palette;
+mod placeholder;
 mod scene;
 
 use std::collections::BTreeMap;
 
 use gizmo::prelude::*;
 
-use crate::data::GameData;
+use crate::data::{Colour, GameData};
 use crate::sim::{PrevPosition, SimClock, SimUnit, UnitId};
 
 pub use scene::spawn_scene;
@@ -85,16 +85,24 @@ pub fn sync(world: &mut World) {
 
 /// A unit's placeholder: a box in its owner's colour, sized by what it is.
 fn spawn_unit_view(world: &mut World, sim: Entity, unit: &SimUnit, at: Vec3) -> Entity {
-    let half = world
-        .get_resource::<GameData>()
-        .and_then(|data| data.unit(&unit.kind).map(|def| palette::half_extents(&def.tags)))
-        .unwrap_or(palette::INFANTRY_HALF_EXTENTS);
+    let (half, colour) = {
+        let data = world.get_resource::<GameData>().expect("sim::setup inserts the game data");
+        let half = data.unit(&unit.kind).map_or(placeholder::INFANTRY_HALF_EXTENTS, |def| placeholder::half_extents(&def.tags));
+        let players = &data.palette.players;
+        (half, players[usize::from(unit.owner.0) % players.len()].colour)
+    };
     world.spawn_bundle((
         Transform::new(at + Vec3::Y * half.y).with_scale(half),
         GlobalTransform::default(),
         MeshSource("standard_cube".into()),
-        MaterialDesc::new().with_pbr(palette::player_colour(unit.owner), 0.6, 0.0),
+        MaterialDesc::new().with_pbr(albedo(colour), 0.6, 0.0),
         MeshRenderer::new(),
         UnitView { unit: unit.id, sim },
     ))
+}
+
+/// A palette colour as the renderer's albedo (linear, opaque).
+pub fn albedo(colour: Colour) -> Vec4 {
+    let [r, g, b] = colour.linear();
+    Vec4::new(r, g, b, 1.0)
 }

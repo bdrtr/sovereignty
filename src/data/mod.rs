@@ -6,6 +6,7 @@
 //! not exist. A bad file fails with its path, line and column.
 
 mod error;
+pub mod palette;
 pub mod schema;
 
 use std::collections::BTreeMap;
@@ -14,28 +15,35 @@ use std::path::{Path, PathBuf};
 use serde::de::DeserializeOwned;
 
 pub use error::DataError;
+pub use palette::{Colour, Palette};
 pub use schema::*;
 
 /// The whole of `data/`, checked. Maps are ordered so that iterating them is the same everywhere.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GameData {
     pub units: BTreeMap<String, UnitDef>,
     pub buildings: BTreeMap<String, BuildingDef>,
     pub techs: BTreeMap<String, TechDef>,
     pub nations: BTreeMap<String, NationDef>,
+    pub palette: Palette,
 }
 
 impl GameData {
-    /// Reads `units.ron` and `buildings.ron` (required), `techs.ron` and `nations/*.ron` (when
-    /// present) from `dir`.
+    /// Reads `units.ron`, `buildings.ron` and `palette.ron` (required), `techs.ron` and
+    /// `nations/*.ron` (when present) from `dir`.
     pub fn load(dir: &Path) -> Result<Self, DataError> {
         let units_file = dir.join("units.ron");
         let buildings_file = dir.join("buildings.ron");
         let techs_file = dir.join("techs.ron");
+        let palette_file = dir.join("palette.ron");
 
         let units: Vec<UnitDef> = read_ron(&units_file)?;
         let buildings: Vec<BuildingDef> = read_ron(&buildings_file)?;
         let techs: Vec<TechDef> = if techs_file.exists() { read_ron(&techs_file)? } else { Vec::new() };
+        let palette: Palette = read_ron(&palette_file)?;
+        if let Some(problem) = palette.problem() {
+            return Err(invalid(&palette_file, problem));
+        }
 
         let mut nations = BTreeMap::new();
         for file in ron_files_in(&dir.join("nations"))? {
@@ -51,6 +59,7 @@ impl GameData {
             buildings: by_id(&buildings_file, buildings, |b| &b.id)?,
             techs: by_id(&techs_file, techs, |t| &t.id)?,
             nations,
+            palette,
         };
         data.check_units(&units_file)?;
         data.check_buildings(&buildings_file)?;
@@ -208,6 +217,7 @@ mod tests {
     fn a_building_training_a_missing_unit_is_rejected() {
         let dir = std::env::temp_dir().join(format!("sovereignty-data-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(default_dir().join("palette.ron"), dir.join("palette.ron")).unwrap();
         std::fs::write(dir.join("units.ron"), "[]").unwrap();
         std::fs::write(
             dir.join("buildings.ron"),

@@ -1,19 +1,27 @@
 use gizmo::prelude::*;
 
 use super::camera::RtsCamera;
+use crate::data::Palette;
 use crate::sim::map::MapSpec;
 
-/// Ground colour: low saturation, so units and buildings read over it (design document, section 10).
-const GROUND: Vec4 = Vec4::new(0.42, 0.45, 0.33, 1.0);
+/// The terrain swatch the flat test map is painted with.
+const GROUND_SWATCH: &str = "grass";
 
 /// The static scene around a match: ground, sun and camera.
-pub fn spawn_scene(world: &mut World, map: &MapSpec, camera: &RtsCamera) {
+pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: &RtsCamera) {
     let half = map.half_extent();
+    let ground = match palette.terrain.iter().find(|s| s.name == GROUND_SWATCH) {
+        Some(swatch) => super::albedo(swatch.colour),
+        None => {
+            tracing::warn!(swatch = GROUND_SWATCH, "terrain swatch missing from palette.ron; ground drawn grey");
+            Vec4::new(0.2, 0.2, 0.2, 1.0)
+        }
+    };
     world.spawn_bundle((
         Transform::new(Vec3::new(0.0, -0.1, 0.0)).with_scale(Vec3::new(half, 0.1, half)),
         GlobalTransform::default(),
         MeshSource("standard_cube".into()),
-        MaterialDesc::new().with_pbr(GROUND, 0.95, 0.0),
+        MaterialDesc::new().with_pbr(ground, 0.95, 0.0),
         MeshRenderer::new(),
     ));
     // A warm afternoon sun.

@@ -56,10 +56,11 @@ pub fn load_data() -> Result<GameData, DataError> {
 
 /// Builds a match and its scene in `world`. Needs no window or GPU.
 pub fn start_match(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(), StartError> {
+    let palette = data.palette.clone();
     sim::setup(world, data, scenario)?;
     let home = scenario.players.first().map_or(Vec2::ZERO, |p| p.base);
     let camera = RtsCamera::new(home, scenario.map.half_extent());
-    view::spawn_scene(world, &scenario.map, &camera);
+    view::spawn_scene(world, &scenario.map, &palette, &camera);
     world.insert_resource(camera);
     view::sync(world);
     tracing::info!(

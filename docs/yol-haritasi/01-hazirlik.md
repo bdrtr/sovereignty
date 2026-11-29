@@ -23,10 +23,10 @@
 - [ ] `[OYUN]` CI: derleme + `clippy` + `cargo test` (GitHub Actions)
 
 ### Görsel kurallar
-- [ ] `[TASARIM]` Stil rehberi v1: arazi paleti (düşük doygunluk), birlik/bina paleti (doygun), ışık referansı (sıcak öğleden sonra)
-- [ ] `[TASARIM]` 8 oyuncu rengi; renk körlüğü simülasyonunda birbirinden ayrılıyor mu kontrol et
-- [ ] `[TASARIM]` Blender şablon sahnesi: 1 birim = 1 m, 2 m ızgara, oyun kamerası (55° eğim, 35° görüş açısı, 26 m yükseklik)
-- [ ] `[TASARIM]` Ölçek sayfası: köylü 2,3 m, Ev 4×4 m, Merkez 10×10 m, Kale 14×14 m
+- [x] `[TASARIM]` Stil rehberi v1: arazi paleti (düşük doygunluk), birlik/bina paleti (doygun), ışık referansı (sıcak öğleden sonra)
+- [x] `[TASARIM]` 8 oyuncu rengi; renk körlüğü simülasyonunda birbirinden ayrılıyor mu kontrol et
+- [x] `[TASARIM]` Blender şablon sahnesi: 1 birim = 1 m, 2 m ızgara, oyun kamerası (55° eğim, 35° görüş açısı, 26 m yükseklik)
+- [x] `[TASARIM]` Ölçek sayfası: köylü 2,3 m, Ev 4×4 m, Merkez 10×10 m, Kale 14×14 m
 
 ---
 
@@ -47,11 +47,11 @@
 - [x] `[OYUN]` Veriden birlik yükle ve haritaya koy (renkli kutu olarak yeterli)
 
 ### Tasarım hazırlığı
-- [ ] `[TASARIM]` 13 ortak birliğin siluet eskizleri (siyah siluet testi)
+- [x] `[TASARIM]` 13 ortak birliğin siluet eskizleri (siyah siluet testi)
 - [ ] `[TASARIM]` 4 ulus için mimari moodboard (Osmanlı, Moğol, Bizans, İngiltere)
-- [ ] `[TASARIM]` Ortak insan iskeleti ve at iskeleti taslağı
-- [ ] `[TASARIM]` Model kabul kontrol listesini Blender'da `.glb` dışa aktarma ön ayarı olarak kur
-- [ ] `[TASARIM]` İlk `.glb` deneme modelini Gizmo'da aç: ölçek, pivot ve materyal doğru mu
+- [x] `[TASARIM]` Ortak insan iskeleti ve at iskeleti taslağı
+- [x] `[TASARIM]` Model kabul kontrol listesini Blender'da `.glb` dışa aktarma ön ayarı olarak kur
+- [x] `[TASARIM]` İlk `.glb` deneme modelini Gizmo'da aç: ölçek, pivot ve materyal doğru mu — ölçü ve pivot doğru, atlas renkleri doğru; oyuncu rengi boyaması motor eksiği yüzünden 03'te
 
 ### Motor hazırlığı
 - [ ] `[MOTOR]` Gizmo'da `gizmo-rts` crate'inin boş iskeletini aç (Faz 1'de dolacak)

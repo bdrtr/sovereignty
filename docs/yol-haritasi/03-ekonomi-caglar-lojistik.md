@@ -15,6 +15,8 @@
 - [ ] `[MOTOR #3]` Grup ve dizi hareketi: önde yakın dövüşçü, arkada okçu, en yavaşın hızıyla
 - [ ] `[MOTOR #3]` Demo: 300 birim tek emirle karşıya yürür; `--test` geçiyor
 - [ ] `[MOTOR #18]` Genel graf yardımcıları: bağlılık, en kısa hat (`gizmo-rts` içinde)
+- [ ] `[MOTOR]` glTF malzeme adlarını koru: yükleyici şu an atıyor, oyun modelin `player_colour` yuvasını bulup oyuncu rengine boyayamıyor (2026-11-29, `preview` ile görüldü)
+- [ ] `[OYUN]` Birlik ve bina modellerinde `player_colour` yuvasını sahibinin rengine boya
 - [ ] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
 - [ ] `[OYUN]` Hareketi flow field'a, hedef aramayı uzamsal sorguya geçir
 

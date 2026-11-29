@@ -1,0 +1,49 @@
+// Colours — the style guide (docs/art/style-guide.md). Schema: src/data/palette.rs.
+// Checked on every load: player colours stay at least 25 ΔE apart in normal vision and under
+// protanopia, deuteranopia and tritanopia; terrain stays at or below 0.35 HSV saturation.
+(
+    // In player order. Chosen by search for the widest colour-blind separation with each colour
+    // keeping its name and a brightness that reads in shadow (closest pair: 26.1 ΔE).
+    players: [
+        (name: "Blue", colour: "#0443FF"),
+        (name: "Red", colour: "#B20303"),
+        (name: "Green", colour: "#05995A"),
+        (name: "Yellow", colour: "#F1D85F"),
+        (name: "Cyan", colour: "#51D9FF"),
+        (name: "Purple", colour: "#B33A98"),
+        (name: "Orange", colour: "#E16902"),
+        (name: "White", colour: "#FFFFFF"),
+    ],
+    // Ground: muted, so units and buildings are what the eye finds.
+    terrain: [
+        (name: "grass", colour: "#7E8A5A"),
+        (name: "dry_grass", colour: "#9E9A72"),
+        (name: "dirt", colour: "#8A7560"),
+        (name: "rock", colour: "#8C8A84"),
+        (name: "sand", colour: "#C2B48E"),
+        (name: "shallow_water", colour: "#64888F"),
+    ],
+    // Buildings and units: richer than the ground. Nation swatches extend this in phase 2–3.
+    materials: [
+        (name: "thatch", colour: "#C9A04A"),
+        (name: "raw_wood", colour: "#8B5A2B"),
+        (name: "dark_timber", colour: "#5C3A1E"),
+        (name: "plaster", colour: "#E8DCC0"),
+        (name: "whitewash", colour: "#EDE6D6"),
+        (name: "cut_stone", colour: "#B3AA98"),
+        (name: "grey_ashlar", colour: "#8F8C86"),
+        (name: "roof_tile", colour: "#B5482B"),
+        (name: "brick", colour: "#A3442E"),
+        (name: "lead_dome", colour: "#7D8590"),
+        (name: "felt", colour: "#D9C9A3"),
+        (name: "iron", colour: "#4A4D52"),
+        (name: "gold_trim", colour: "#D4A017"),
+        (name: "ottoman_tile_blue", colour: "#2F6FB0"),
+        (name: "byzantine_purple", colour: "#5B2A6E"),
+        (name: "mongol_sky_blue", colour: "#3A8FD0"),
+        (name: "skin", colour: "#C69C7D"),
+        (name: "steel", colour: "#A8ADB3"),
+        (name: "horse_bay", colour: "#6E4426"),
+        (name: "horse_grey", colour: "#9C968C"),
+    ],
+)

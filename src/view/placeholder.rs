@@ -1,16 +1,6 @@
-//! Placeholder look until the style guide's palette and the models arrive.
+//! Stand-in shapes until the models arrive: every unit is a box sized by what it is.
 
 use gizmo::prelude::*;
-
-use crate::sim::PlayerId;
-
-/// Two stand-in player colours; the final eight come from the style guide.
-pub fn player_colour(player: PlayerId) -> Vec4 {
-    match player.0 % 2 {
-        0 => Vec4::new(0.18, 0.38, 0.86, 1.0),
-        _ => Vec4::new(0.84, 0.20, 0.17, 1.0),
-    }
-}
 
 /// Half extents of a foot soldier's box: about 2.3 m tall (design document, section 10: units at
 /// 1.3× real scale).

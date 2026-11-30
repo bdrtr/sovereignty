@@ -56,7 +56,10 @@ AGE_SUFFIXES = ("_kingdom", "_empire", "_sovereignty", "_industrial")
 
 
 def base_kind(name: str) -> str:
-    """The data id a model is of: `house` for `house_kingdom`."""
+    """The data id a model is of: `house` for `house_kingdom` and `house_kingdom_damaged2`."""
+    for level in (1, 2):
+        if name.endswith(f"_damaged{level}"):
+            name = name[: -len(f"_damaged{level}")]
     for suffix in AGE_SUFFIXES:
         if name.endswith(suffix):
             return name[: -len(suffix)]

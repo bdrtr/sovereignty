@@ -71,6 +71,16 @@ alike; the kingdom town center's fountain canopy covers the gateway; stone-bande
 steps from behind. A wall made of bays is stretched or narrowed to its length (`Builder.at`'s
 `scale`), and a building is centred on its footprint by its bounds.
 
+![Damaged states: whole, below 66%, below 33%](ottoman-damage.png)
+
+**Damaged states** (design document, section 10): below 66% of its hit points a building is drawn as
+`<model>_damaged1`, below 33% as `_damaged2`, when it has them (the town center and the house so
+far), and whole while it is going up. They are made from the whole model by `ruin()` in
+`ottoman_buildings.py`: a share of the faces above the ground storey removed (the same ones every
+build), soot laid on the larger upper faces, heaps of rubble and charred timber inside its bounds.
+A roof of a few large faces loses little at the first state, so the soot is what reads from afar;
+the large tribal town center's first state still looks nearly whole.
+
 **Architecture kits.** A nation's buildings are assembled from its kit, pieces on the 2 m module
 built at their own origin and placed with `Builder.at` (`tools/blender/kit_ottoman.py`: 42 pieces —
 walls, the projecting timber upper floor, hipped roofs, drums and domes, the minaret in four parts,

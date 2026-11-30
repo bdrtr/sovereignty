@@ -344,9 +344,66 @@ BUILDINGS = {
 }
 
 
+#: The damaged states (design document, section 10): below 66% of its hit points a building shows
+#: `<model>_damaged1`, below 33% `_damaged2`: (share of its upper faces gone, rubble heaps, scorch
+#: marks — a roof of a few large faces loses little or a whole plane, so the soot is what shows
+#: the first state from afar).
+DAMAGE = {1: (0.35, 3, 6), 2: (0.6, 7, 4)}
+#: The models that have damaged states so far: the town center and the house first.
+DAMAGED = ("town_center", "town_center_kingdom", "house", "house_kingdom")
+
+
+def damaged(name: str) -> tuple[str, int]:
+    """`house_damaged2` -> (`house`, 2); an undamaged name -> (name, 0)."""
+    for level in DAMAGE:
+        if name.endswith(f"_damaged{level}"):
+            return name[: -len(f"_damaged{level}")], level
+    return name, 0
+
+
+def ruin(b: Builder, level: int):
+    """Knocks a building about: a share of the faces above the ground storey's top gone (holes in
+    roofs, a storey half fallen) — the same ones every build — and heaps of rubble and charred
+    timber about its foot."""
+    import bmesh
+    import random
+
+    import math
+
+    share, heaps, scorches = DAMAGE[level]
+    rng = random.Random(level * 7919)
+    bm = b.bm
+    bm.faces.ensure_lookup_table()
+    upper = [f for f in bm.faces if f.calc_center_median().z > TOP * 0.8 and f.calc_area() > 0.5]
+    # Soot on the larger upper faces, lying on them: where fire has been.
+    marks = []
+    for f in rng.sample(upper, min(scorches, len(upper))):
+        c, n = f.calc_center_median(), f.normal
+        tilt = n.to_track_quat("Z", "Y").to_euler()
+        marks.append(((c.x + n.x * 0.04, c.y + n.y * 0.04, c.z + n.z * 0.04), tuple(math.degrees(a) for a in tilt)))
+    gone = [f for f in bm.faces if f.calc_center_median().z > TOP * 0.8 and rng.random() < share]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    for at, rot in marks:
+        b.box((1.0, 0.8, 0.05), at, kit.IRON, rot=rot)
+    xs = [v.co.x for v in bm.verts]
+    ys = [v.co.y for v in bm.verts]
+    # Inside the building's own bounds, a heap's whole length in from each side.
+    w, d = (max(xs) - min(xs)) / 2 - 1.1, (max(ys) - min(ys)) / 2 - 1.1
+    for k in range(heaps):
+        x, y = rng.uniform(-w, w), rng.uniform(-d, d)
+        s = rng.uniform(0.35, 0.7)
+        b.box((s * 1.3, s, s * 0.5), (x, y, s * 0.25), kit.OCHRE if k % 2 else kit.STONE, rot=(0, 0, rng.uniform(0, 90)))
+        b.box((s * 1.6, 0.14, 0.14), (x + 0.2, y - 0.3, s * 0.55), kit.DARK, rot=(rng.uniform(-20, 20), 0, rng.uniform(0, 180)))
+
+
 def make(name: str):
     b = Builder(kit.NATION)
-    BUILDINGS[name](b)
+    base, level = damaged(name)
+    BUILDINGS[base](b)
+    if level:
+        ruin(b, level)
     obj = b.to_object(name)
     # Centred on its footprint by its bounds: a flag or a millstone off to one side is not to pull
     # the building off its cells.
@@ -362,7 +419,7 @@ def make(name: str):
 def main():
     import sov
 
-    names = sov.args() or list(BUILDINGS)
+    names = sov.args() or [*BUILDINGS, *(f"{n}_damaged{level}" for n in DAMAGED for level in DAMAGE)]
     prints = build_models.footprints()
     failed = [n for n in names if not build_models.build_one(n, prints, make=make, folder="ottoman", kind="building")]
     print(f"built {len(names) - len(failed)} of {len(names)}" + (f"; failed: {', '.join(failed)}" if failed else ""))

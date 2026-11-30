@@ -80,9 +80,15 @@ impl Models {
         (base, style)
     }
 
-    /// The file of the model kept as `name` in `style`, if there is one.
-    fn path(&self, name: &str, style: Option<Age>) -> Option<String> {
-        let name = styled(name, style);
+    /// How damaged a model of `name` in `style` can be shown: `damage` (0 whole, 1 below 66% of
+    /// its hit points, 2 below 33%) or the most below it that has a model.
+    fn damage(&self, name: &str, style: Option<Age>, damage: u8) -> u8 {
+        (1..=damage).rev().find(|d| self.kinds.contains(&damaged(&styled(name, style), *d))).unwrap_or(0)
+    }
+
+    /// The file of the model kept as `name` in `style` and `damage` state, if there is one.
+    fn path(&self, name: &str, style: Option<Age>, damage: u8) -> Option<String> {
+        let name = damaged(&styled(name, style), damage);
         // A nation's are in its folder (`ottoman/house`); the shared ones in `blockout/`.
         let file = if name.contains('/') { format!("{name}.glb") } else { format!("{SHARED}/{name}.glb") };
         self.kinds.contains(&name).then(|| self.dir.join(file).to_string_lossy().into_owned())
@@ -92,6 +98,27 @@ impl Models {
 /// The nation `player` plays, if the simulation says.
 pub(super) fn nation_of(world: &World, player: crate::sim::PlayerId) -> Option<String> {
     world.get_resource::<crate::sim::Nations>().and_then(|n| n.0.get(&player).cloned())
+}
+
+/// `house_damaged2`; the name itself when whole (`damage` 0).
+fn damaged(name: &str, damage: u8) -> String {
+    if damage == 0 { name.to_string() } else { format!("{name}_damaged{damage}") }
+}
+
+/// A building's damage state (design document, section 10): 0 above 66% of its hit points, 1
+/// down to 33%, 2 below; 0 while it is going up (its hit points still rising).
+pub(super) fn damage_of(world: &World, building: Entity) -> u8 {
+    if world.query::<&crate::sim::Construction>().get(building).is_some() {
+        return 0;
+    }
+    let share = world.query::<&crate::sim::Health>().get(building).map_or(1.0, |h| h.hp / h.max.max(1.0));
+    if share > 0.66 {
+        0
+    } else if share > 0.33 {
+        1
+    } else {
+        2
+    }
 }
 
 /// The folder of the models every nation shares (the grey boxes until each nation has its own).
@@ -122,6 +149,8 @@ pub(super) struct ModelBody {
     clip: Option<&'static str>,
     /// The age whose model it is (`None`: the base model).
     style: Option<Age>,
+    /// Its damage state (0 whole).
+    damage: u8,
 }
 
 /// The kind a view's model is of: a building upgraded into another kind changes model.
@@ -130,12 +159,36 @@ pub(super) struct ModelKind(String);
 gizmo::core::impl_component!(ModelKind);
 gizmo::core::impl_component!(ModelBody);
 
-/// Gives `root` the model of `kind` as of `age` (its `nation`'s own if it has one) if there is
-/// one — `animated` for a unit — false when there is not, and the placeholder is drawn instead.
-pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<Vec4>, animated: bool, age: Age, nation: Option<&str>) -> bool {
-    let Some((path, style)) = world.get_resource::<Models>().and_then(|m| {
-        let (name, style) = m.style(kind, age, nation);
-        Some((m.path(&name, style)?, style))
+/// What a model is chosen by: the kind, and for a building its owner's age and nation and its
+/// damage state.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Look {
+    pub kind: String,
+    pub age: Age,
+    pub nation: Option<String>,
+    pub damage: u8,
+}
+
+impl Look {
+    /// A unit's or a resource node's: its kind alone.
+    pub fn plain(kind: &str) -> Self {
+        Self { kind: kind.to_string(), age: Age::Tribal, nation: None, damage: 0 }
+    }
+
+    /// Building `entity`'s (a simulation entity), as it stands now.
+    pub fn building(world: &World, entity: Entity, b: &SimBuilding) -> Self {
+        Self { kind: b.kind.clone(), age: crate::sim::age::of(world, b.owner), nation: nation_of(world, b.owner), damage: damage_of(world, entity) }
+    }
+}
+
+/// Gives `root` the model `look` asks for if there is one — `animated` for a unit — false when
+/// there is not, and the placeholder is drawn instead.
+pub(super) fn attach(world: &mut World, root: Entity, look: &Look, owner: Option<Vec4>, animated: bool) -> bool {
+    let kind = look.kind.as_str();
+    let Some((path, style, damage)) = world.get_resource::<Models>().and_then(|m| {
+        let (name, style) = m.style(kind, look.age, look.nation.as_deref());
+        let damage = m.damage(&name, style, look.damage);
+        Some((m.path(&name, style, damage)?, style, damage))
     }) else {
         return false;
     };
@@ -144,7 +197,7 @@ pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<
         world.add_component(body, AnimationPlayer::default());
     }
     world.add_child(root, body);
-    world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), animated, heading: 0.0, clip: None, style });
+    world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), animated, heading: 0.0, clip: None, style, damage });
     world.add_component(root, ModelKind(kind.to_string()));
     true
 }
@@ -153,8 +206,8 @@ pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<
 /// building upgraded into another kind changes into that kind's.
 pub(super) fn restyle(world: &mut World) {
     let Some(models) = world.remove_resource::<Models>() else { return };
-    // (root, its model, the kind it is now, its owner's age for a building).
-    let changes: Vec<(Entity, ModelBody, String, Option<Age>)> = {
+    // (root, its model, how it should look now).
+    let changes: Vec<(Entity, ModelBody, Look)> = {
         let sims = world.query::<&super::SimView>();
         let buildings = world.query::<&SimBuilding>();
         let units = world.query::<&crate::sim::SimUnit>();
@@ -168,26 +221,25 @@ pub(super) fn restyle(world: &mut World) {
                 if m.animated {
                     // A unit upgraded along its line (a militia now a spearman).
                     let u = units.get(sim)?;
-                    return (!same(&u.kind)).then(|| (root, *m, u.kind.clone(), None));
+                    return (!same(&u.kind)).then(|| (root, *m, Look::plain(&u.kind)));
                 }
                 let b = buildings.get(sim)?;
-                let age = crate::sim::age::of(world, b.owner);
-                let nation = nation_of(world, b.owner);
-                (models.style(&b.kind, age, nation.as_deref()).1 != m.style || !same(&b.kind)).then(|| (root, *m, b.kind.clone(), Some(age)))
+                let look = Look::building(world, sim, b);
+                let (name, style) = models.style(&b.kind, look.age, look.nation.as_deref());
+                let damage = models.damage(&name, style, look.damage);
+                (style != m.style || damage != m.damage || !same(&b.kind)).then_some((root, *m, look))
             })
             .collect()
     };
     world.insert_resource(models);
-    for (root, model, kind, age) in changes {
+    for (root, model, look) in changes {
         if let Some(e) = world.live(model.body) {
             world.despawn(e);
         }
         world.remove_component::<ModelBody>(root);
         world.remove_component::<ModelKind>(root);
-        let owner = world.query::<&super::SimView>().get(root).and_then(|v| world.query::<&SimBuilding>().get(v.sim).map(|b| b.owner));
-        let nation = owner.and_then(|o| nation_of(world, o));
-        attach(world, root, &kind, model.owner, model.animated, age.unwrap_or(Age::Tribal), nation.as_deref());
-        tracing::debug!(kind = %kind, ?age, "a view changed into its new model");
+        attach(world, root, &look, model.owner, model.animated);
+        tracing::debug!(kind = %look.kind, age = ?look.age, damage = look.damage, "a view changed into its new model");
     }
 }
 
@@ -331,7 +383,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sovereignty-models-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::create_dir_all(dir.join("blockout")).unwrap();
-        for name in ["town_center.glb", "town_center_kingdom.glb", "town_center_lod1.glb", "house.glb"] {
+        for name in ["town_center.glb", "town_center_kingdom.glb", "town_center_lod1.glb", "house.glb", "town_center_kingdom_damaged1.glb"] {
             std::fs::write(dir.join("blockout").join(name), b"").unwrap();
         }
         std::fs::create_dir_all(dir.join("ottoman")).unwrap();
@@ -358,6 +410,26 @@ mod tests {
         world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), Age::Kingdom);
         crate::view::sync(&mut world, 0.05);
         assert_eq!(tc_style(&world), Some(Some(Age::Kingdom)), "the kingdom model once advanced");
+        // Damaged: below 66% its first damaged state; below 33% still that one, there being no
+        // second.
+        let damage = |w: &World| {
+            let views = w.query::<(&super::super::SimView, &ModelBody)>();
+            let buildings = w.query::<&SimBuilding>();
+            let found = views.iter().find(|(v, _)| buildings.get(v.sim).is_some_and(|b| b.owner == PlayerId(0))).map(|(_, m)| m.damage);
+            found
+        };
+        let tc = {
+            let buildings = world.query::<(gizmo::prelude::Entity, &SimBuilding)>();
+            let found = buildings.iter().find(|(_, b)| b.owner == PlayerId(0)).map(|(e, _)| e).unwrap();
+            found
+        };
+        let max = world.query::<&crate::sim::Health>().get(tc).unwrap().max;
+        world.query_mut::<&mut crate::sim::Health>().get_mut(tc).unwrap().hp = max * 0.5;
+        crate::view::sync(&mut world, 0.05);
+        assert_eq!(damage(&world), Some(1));
+        world.query_mut::<&mut crate::sim::Health>().get_mut(tc).unwrap().hp = max * 0.2;
+        crate::view::sync(&mut world, 0.05);
+        assert_eq!(damage(&world), Some(1), "no second damaged state: the first stays");
         std::fs::remove_dir_all(&dir).ok();
     }
 }

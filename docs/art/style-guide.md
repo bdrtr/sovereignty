@@ -60,6 +60,17 @@ samples.
 
 ![The Ottoman architecture kit](ottoman-kit.png)
 
+![The Ottoman buildings, tribal and kingdom](ottoman-buildings.png)
+
+**A nation's buildings** are assembled from its kit (`tools/blender/ottoman_buildings.py`): its six
+tribal-age kinds in both ages (`<kind>`, `<kind>_kingdom`), its kingdom-age kinds once, through the
+same pipeline and checks as every model, into `assets/models/<nation>/`. The game draws a
+building as its owner's nation's model when there is one, the shared grey box otherwise. Known
+faults of the first Ottoman set: the tribal town center and barracks are both walled yards and too
+alike; the kingdom town center's fountain canopy covers the gateway; stone-banded walls read as
+steps from behind. A wall made of bays is stretched or narrowed to its length (`Builder.at`'s
+`scale`), and a building is centred on its footprint by its bounds.
+
 **Architecture kits.** A nation's buildings are assembled from its kit, pieces on the 2 m module
 built at their own origin and placed with `Builder.at` (`tools/blender/kit_ottoman.py`: 42 pieces —
 walls, the projecting timber upper floor, hipped roofs, drums and domes, the minaret in four parts,

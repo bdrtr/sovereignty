@@ -50,11 +50,12 @@ class Builder:
         self._frame = Matrix.Identity(4)
 
     @contextlib.contextmanager
-    def at(self, loc=(0.0, 0.0, 0.0), turn=0.0):
-        """The parts built inside are moved to `loc` and turned `turn` degrees about Z (nesting
-        composes): how a building places kit pieces."""
+    def at(self, loc=(0.0, 0.0, 0.0), turn=0.0, scale=(1.0, 1.0, 1.0)):
+        """The parts built inside are moved to `loc`, turned `turn` degrees about Z and scaled by
+        `scale` in their own axes (nesting composes): how a building places kit pieces — a wall bay
+        stretched or narrowed to the wall it is part of."""
         outer = self._frame
-        self._frame = outer @ Matrix.LocRotScale(Vector(loc), Euler((0, 0, math.radians(turn))).to_quaternion(), None)
+        self._frame = outer @ Matrix.LocRotScale(Vector(loc), Euler((0, 0, math.radians(turn))).to_quaternion(), Vector(scale))
         try:
             yield
         finally:
@@ -179,9 +180,13 @@ class Builder:
 
 
 def atlas_material(nation: str | None = None):
-    """The one `atlas` material, sampling the shared atlas or `nation`'s (one file holds one)."""
+    """The one `atlas` material, sampling the shared atlas or `nation`'s (one file holds one): an
+    existing one — the template's — is pointed at the atlas asked for."""
     mat = bpy.data.materials.get(sov.ATLAS_MATERIAL)
     if mat:
+        for node in mat.node_tree.nodes if mat.node_tree else []:
+            if node.type == "TEX_IMAGE":
+                node.image = bpy.data.images.load(str(atlas.out(nation)), check_existing=True)
         return mat
     mat = bpy.data.materials.new(sov.ATLAS_MATERIAL)
     mat.use_nodes = True

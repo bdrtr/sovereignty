@@ -15,7 +15,8 @@ rm -rf "$out"
 mkdir -p "$out/assets/models" "$out/assets/ui"
 cp target/release/sovereignty "$out/"
 cp -r data "$out/data"
-cp -r assets/models/blockout "$out/assets/models/blockout"
+# The shared models and every nation's own (assets/models/<nation>/).
+for d in assets/models/*/; do cp -r "$d" "$out/assets/models/"; done
 mkdir -p "$out/assets/ui/icons"
 cp assets/ui/icons/*.png "$out/assets/ui/icons/"
 cp ASSETS-LICENSE "$out/" 2>/dev/null || true

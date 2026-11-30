@@ -203,7 +203,7 @@ pub fn run_window(files: DataFiles, stats: Option<FrameStats>) -> Result<(), Box
         .with_simple_scene(move |scene, _state| {
             let files = files.take().expect("the scene is built once");
             // Before the match starts, so its first views are drawn as models.
-            scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models/blockout")));
+            scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models")));
             start_match(scene.world, files, &scenario).expect("the scenario was validated against this data");
             let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
                 scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")

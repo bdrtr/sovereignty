@@ -255,9 +255,12 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
     }
     let modelled = match what {
-        Shown::Unit(unit) => models::attach(world, root, &unit.kind, ring, true, Age::Tribal),
-        Shown::Building(b) => models::attach(world, root, &b.kind, ring, false, crate::sim::age::of(world, b.owner)),
-        Shown::Resource(r) => models::attach(world, root, &r.kind, None, false, Age::Tribal),
+        Shown::Unit(unit) => models::attach(world, root, &unit.kind, ring, true, Age::Tribal, None),
+        Shown::Building(b) => {
+            let nation = models::nation_of(world, b.owner);
+            models::attach(world, root, &b.kind, ring, false, crate::sim::age::of(world, b.owner), nation.as_deref())
+        }
+        Shown::Resource(r) => models::attach(world, root, &r.kind, None, false, Age::Tribal, None),
         Shown::Projectile(_) => false,
     };
     if modelled {

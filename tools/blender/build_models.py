@@ -73,13 +73,15 @@ def fits_footprint(obj, size) -> str | None:
     return None
 
 
-def build_one(name: str, prints: dict) -> bool:
-    kind = blockout.kind_of(name)
-    source = sov.REPO / f"assets/source/blockout/{name}.blend"
-    glb = sov.REPO / f"assets/models/blockout/{name}.glb"
+def build_one(name: str, prints: dict, make=None, folder: str = "blockout", kind: str | None = None) -> bool:
+    """Builds, checks and exports model `name`: a blockout by default, or what `make(name)` builds
+    (a nation's building from its kit), into `assets/{source,models}/<folder>/`."""
+    kind = kind or blockout.kind_of(name)
+    source = sov.REPO / f"assets/source/{folder}/{name}.blend"
+    glb = sov.REPO / f"assets/models/{folder}/{name}.glb"
     bpy.ops.wm.open_mainfile(filepath=str(template.OUT))
     model = bpy.data.collections["model"]
-    obj = blockout.build(name)
+    obj = (make or blockout.build)(name)
     bpy.context.scene.collection.objects.unlink(obj)
     model.objects.link(obj)
 

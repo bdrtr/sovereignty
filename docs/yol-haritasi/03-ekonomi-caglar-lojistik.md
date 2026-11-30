@@ -43,7 +43,7 @@
 - [x] `[OYUN]` Pazar: 100'lük takas, %3 fiyat kayması, 60 sn'de dengeye dönüş; Kervan ticareti; Ticaret Yolları teknolojisi (III: Kervan +%20 hız, +%10 altın) — `sim::market` (oyuncu başına fiyat, tamsayı mili-altın, Pazar ızgarasında al/sat) ve `sim::trade` (kendi pazarına sağ tık: kervan gidip gelir, eve her dönüşte mesafe × 0,4 altın). Belgede olmayan denge fiyatı (100) ve metre başına altın (0,4) `match.ron`'da not edildi; dost pazar +%30 ittifaklar gelince
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Osmanlı Çağ I ve II binaları: Merkez, Ev, Kışla, Kereste, Değirmen, Maden Kampı, Okçu Meydanı, Ahır, Demirci, Pazar
+- [x] `[TASARIM]` Osmanlı Çağ I ve II binaları: Merkez, Ev, Kışla, Kereste, Değirmen, Maden Kampı, Okçu Meydanı, Ahır, Demirci, Pazar — `tools/blender/ottoman_buildings.py` kitten kurar, kabul denetiminden geçer: 6 bina × 2 çağ + 4 Krallık binası (`assets/models/ottoman/`, `docs/art/ottoman-buildings.png`); oyuncunun ulusu var (`PlayerStart::nation`, faz 3'e dek Osmanlı) ve görünüm önce ulusun modelini arar
 - [ ] `[TASARIM]` Hasar durumu modelleri (%66, %33) — önce Merkez ve Ev
 - [ ] `[TASARIM]` Kaynak düğümleri son hali: ağaç türleri, altın madeni, çalı, av hayvanları
 

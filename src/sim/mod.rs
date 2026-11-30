@@ -70,6 +70,10 @@ use crate::data::GameData;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PlayerId(pub u8);
 
+/// The nation each player plays (a resource, set at setup).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Nations(pub std::collections::BTreeMap<PlayerId, String>);
+
 /// How far around a base its buildings are looked for when keeping resource nodes clear, metres.
 const BASE_CLEARING: f32 = 12.0;
 
@@ -93,6 +97,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's
     // speed).
     world.insert_resource(data.clone());
+    world.insert_resource(Nations(scenario.players.iter().map(|s| (s.player, s.nation.clone())).collect()));
     let mut stocks = Stocks::default();
     let rules = data.rules.clone();
     for start in &scenario.players {

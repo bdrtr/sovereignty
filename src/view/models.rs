@@ -45,33 +45,57 @@ pub struct Models {
 }
 
 impl Models {
-    /// The models in `dir`: one `<kind>.glb` per kind that has one.
+    /// The models under `dir` (`assets/models`): the shared ones in `dir/blockout/`, one
+    /// `<kind>.glb` per kind that has one, and each nation's own in `dir/<nation>/`
+    /// (`ottoman/house.glb`, kept as `ottoman/house`).
     pub fn load(dir: &Path) -> Self {
-        let kinds: BTreeSet<String> = std::fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter_map(|entry| {
-                let name = entry.file_name().into_string().ok()?;
-                let kind = name.strip_suffix(".glb")?;
-                (!kind.ends_with("_lod1")).then(|| kind.to_string())
-            })
-            .collect();
+        let in_dir = |d: &Path, prefix: &str| -> Vec<String> {
+            std::fs::read_dir(d)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter_map(|entry| {
+                    let name = entry.file_name().into_string().ok()?;
+                    let kind = name.strip_suffix(".glb")?;
+                    (!kind.ends_with("_lod1")).then(|| format!("{prefix}{kind}"))
+                })
+                .collect()
+        };
+        let mut kinds: BTreeSet<String> = in_dir(&dir.join(SHARED), "").into_iter().collect();
+        for nation in std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.path().is_dir()) {
+            if let Some(name) = nation.file_name().into_string().ok().filter(|n| n != SHARED) {
+                kinds.extend(in_dir(&nation.path(), &format!("{name}/")));
+            }
+        }
         tracing::info!(dir = %dir.display(), models = kinds.len(), "models found");
         Self { dir: dir.to_path_buf(), kinds }
     }
 
-    /// The latest age up to `age` that `kind` has its own model for (`None`: its base model).
-    fn style(&self, kind: &str, age: Age) -> Option<Age> {
-        AGES.iter().rev().filter(|a| **a <= age).find(|a| self.kinds.contains(&styled(kind, Some(**a)))).copied()
+    /// The model `kind` is drawn as for an owner of `nation` in `age`: the name it is kept under —
+    /// the nation's own if it has one, else the shared — and the latest age up to `age` it has its
+    /// own model for (`None`: its base model).
+    fn style(&self, kind: &str, age: Age, nation: Option<&str>) -> (String, Option<Age>) {
+        let base = nation.map(|n| format!("{n}/{kind}")).filter(|k| self.kinds.contains(k)).unwrap_or_else(|| kind.to_string());
+        let style = AGES.iter().rev().filter(|a| **a <= age).find(|a| self.kinds.contains(&styled(&base, Some(**a)))).copied();
+        (base, style)
     }
 
-    /// The file of `kind`'s model in `style`, if there is one.
-    fn path(&self, kind: &str, style: Option<Age>) -> Option<String> {
-        let name = styled(kind, style);
-        self.kinds.contains(&name).then(|| self.dir.join(format!("{name}.glb")).to_string_lossy().into_owned())
+    /// The file of the model kept as `name` in `style`, if there is one.
+    fn path(&self, name: &str, style: Option<Age>) -> Option<String> {
+        let name = styled(name, style);
+        // A nation's are in its folder (`ottoman/house`); the shared ones in `blockout/`.
+        let file = if name.contains('/') { format!("{name}.glb") } else { format!("{SHARED}/{name}.glb") };
+        self.kinds.contains(&name).then(|| self.dir.join(file).to_string_lossy().into_owned())
     }
 }
+
+/// The nation `player` plays, if the simulation says.
+pub(super) fn nation_of(world: &World, player: crate::sim::PlayerId) -> Option<String> {
+    world.get_resource::<crate::sim::Nations>().and_then(|n| n.0.get(&player).cloned())
+}
+
+/// The folder of the models every nation shares (the grey boxes until each nation has its own).
+const SHARED: &str = "blockout";
 
 /// The ages a building may have its own model for, in order (the first is its base model).
 const AGES: [Age; 4] = [Age::Kingdom, Age::Empire, Age::Sovereignty, Age::Industrial];
@@ -106,12 +130,12 @@ pub(super) struct ModelKind(String);
 gizmo::core::impl_component!(ModelKind);
 gizmo::core::impl_component!(ModelBody);
 
-/// Gives `root` the model of `kind` as of `age` if there is one — `animated` for a unit — false
-/// when there is not, and the placeholder is drawn instead.
-pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<Vec4>, animated: bool, age: Age) -> bool {
+/// Gives `root` the model of `kind` as of `age` (its `nation`'s own if it has one) if there is
+/// one — `animated` for a unit — false when there is not, and the placeholder is drawn instead.
+pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<Vec4>, animated: bool, age: Age, nation: Option<&str>) -> bool {
     let Some((path, style)) = world.get_resource::<Models>().and_then(|m| {
-        let style = m.style(kind, age);
-        Some((m.path(kind, style)?, style))
+        let (name, style) = m.style(kind, age, nation);
+        Some((m.path(&name, style)?, style))
     }) else {
         return false;
     };
@@ -148,7 +172,8 @@ pub(super) fn restyle(world: &mut World) {
                 }
                 let b = buildings.get(sim)?;
                 let age = crate::sim::age::of(world, b.owner);
-                (models.style(&b.kind, age) != m.style || !same(&b.kind)).then(|| (root, *m, b.kind.clone(), Some(age)))
+                let nation = nation_of(world, b.owner);
+                (models.style(&b.kind, age, nation.as_deref()).1 != m.style || !same(&b.kind)).then(|| (root, *m, b.kind.clone(), Some(age)))
             })
             .collect()
     };
@@ -159,7 +184,9 @@ pub(super) fn restyle(world: &mut World) {
         }
         world.remove_component::<ModelBody>(root);
         world.remove_component::<ModelKind>(root);
-        attach(world, root, &kind, model.owner, model.animated, age.unwrap_or(Age::Tribal));
+        let owner = world.query::<&super::SimView>().get(root).and_then(|v| world.query::<&SimBuilding>().get(v.sim).map(|b| b.owner));
+        let nation = owner.and_then(|o| nation_of(world, o));
+        attach(world, root, &kind, model.owner, model.animated, age.unwrap_or(Age::Tribal), nation.as_deref());
         tracing::debug!(kind = %kind, ?age, "a view changed into its new model");
     }
 }
@@ -303,13 +330,18 @@ mod tests {
     fn a_building_changes_into_its_owners_new_age() {
         let dir = std::env::temp_dir().join(format!("sovereignty-models-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        for name in ["town_center.glb", "town_center_kingdom.glb", "town_center_lod1.glb"] {
-            std::fs::write(dir.join(name), b"").unwrap();
+        std::fs::create_dir_all(dir.join("blockout")).unwrap();
+        for name in ["town_center.glb", "town_center_kingdom.glb", "town_center_lod1.glb", "house.glb"] {
+            std::fs::write(dir.join("blockout").join(name), b"").unwrap();
         }
+        std::fs::create_dir_all(dir.join("ottoman")).unwrap();
+        std::fs::write(dir.join("ottoman/house.glb"), b"").unwrap();
         let models = Models::load(&dir);
-        assert_eq!(models.style("town_center", Age::Tribal), None);
-        assert_eq!(models.style("town_center", Age::Empire), Some(Age::Kingdom), "the latest it has, up to the age");
-        assert_eq!(models.style("house", Age::Kingdom), None);
+        assert_eq!(models.style("house", Age::Tribal, Some("ottoman")).0, "ottoman/house", "the nation's own first");
+        assert_eq!(models.style("house", Age::Tribal, Some("mongol")).0, "house", "else the shared one");
+        assert_eq!(models.style("town_center", Age::Tribal, None).1, None);
+        assert_eq!(models.style("town_center", Age::Empire, None).1, Some(Age::Kingdom), "the latest it has, up to the age");
+        assert_eq!(models.style("house", Age::Kingdom, None).1, None);
 
         let data = crate::data::GameData::load(&crate::data::default_dir()).unwrap();
         let mut world = World::new();

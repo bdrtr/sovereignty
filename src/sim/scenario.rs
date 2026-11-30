@@ -18,6 +18,8 @@ pub struct PlayerStart {
     pub player: PlayerId,
     /// Where the base's centre stands, world `(x, z)`.
     pub base: Vec2,
+    /// The nation played (id in `data/nations/`): its buildings' look now, its bonuses in phase 3.
+    pub nation: String,
 }
 
 /// Why a scenario does not fit the data.
@@ -27,6 +29,7 @@ pub enum SetupError {
     BaseOffMap(PlayerId),
     /// A start building has no footprint, so it cannot stand.
     NoFootprint(String),
+    UnknownNation(PlayerId, String),
 }
 
 impl std::fmt::Display for SetupError {
@@ -35,6 +38,7 @@ impl std::fmt::Display for SetupError {
             SetupError::DuplicatePlayer(p) => write!(f, "player {} is listed twice", p.0),
             SetupError::BaseOffMap(p) => write!(f, "player {}'s base is off the map", p.0),
             SetupError::NoFootprint(b) => write!(f, "start building \"{b}\" has no footprint in buildings.ron"),
+            SetupError::UnknownNation(p, n) => write!(f, "player {} plays \"{n}\", which is not in data/nations", p.0),
         }
     }
 }
@@ -55,13 +59,16 @@ const LINE_UP_DISTANCE: f32 = 8.0;
 
 impl Scenario {
     /// The 1v1 test map: flat, 160 m, two bases in opposite corners.
+    /// The nation every player has until choosing one arrives (phase 3): the one with data.
+    pub const NATION: &'static str = "ottoman";
+
     pub fn test_duel() -> Self {
         let corner = MapSpec::DUEL.half_extent() * 0.6;
         Scenario {
             map: MapSpec::DUEL,
             players: vec![
-                PlayerStart { player: PlayerId(0), base: Vec2::new(-corner, corner) },
-                PlayerStart { player: PlayerId(1), base: Vec2::new(corner, -corner) },
+                PlayerStart { player: PlayerId(0), base: Vec2::new(-corner, corner), nation: Self::NATION.into() },
+                PlayerStart { player: PlayerId(1), base: Vec2::new(corner, -corner), nation: Self::NATION.into() },
             ],
         }
     }
@@ -77,6 +84,9 @@ impl Scenario {
             }
             if start.base.abs().max_element() > half {
                 return Err(SetupError::BaseOffMap(start.player));
+            }
+            if !data.nations.contains_key(&start.nation) {
+                return Err(SetupError::UnknownNation(start.player, start.nation.clone()));
             }
         }
         if let Some(b) = data.rules.start_buildings.iter().find(|b| data.buildings.get(*b).is_some_and(|d| d.footprint.is_none())) {

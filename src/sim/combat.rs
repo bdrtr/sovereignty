@@ -150,6 +150,8 @@ pub(super) fn step(world: &mut World) -> usize {
     for unit in fighters {
         think(world, unit);
     }
+    // The towers, with the same view of where every unit stands.
+    super::tower::step(world);
     fly(world);
     bury(world)
 }
@@ -227,34 +229,37 @@ fn think(world: &mut World, unit: Entity) {
 #[allow(clippy::too_many_arguments)]
 fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, target: SimId, target_entity: Entity, at: Vec3, target_at: Vec3) {
     let Some(attack) = &def.attack else { return };
-    let amount = damage(world, def, target_entity);
+    let amount = damage(world, attack, target_entity);
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     let Some(me) = world.query::<&SimUnit>().get(unit).map(|u| u.id) else { return };
-    let id = Some(me.0);
     match attack.kind {
         AttackKind::Melee => {
             hurt(world, target_entity, amount, me);
-            tracing::trace!(step, unit = ?id, target = target.0, amount, "blow");
+            tracing::trace!(step, unit = me.0, target = target.0, amount, "blow");
         }
-        AttackKind::Pierce => {
-            let speed = attack.projectile_speed.unwrap_or(1.0);
-            let from = Vec3::new(at.x, SHOT_HEIGHT, at.z);
-            let pid = world.get_resource::<SimIndex>().expect("sim::setup").peek();
-            let arrow = world.spawn_bundle((
-                Transform::new(from).with_rotation(facing(from, Vec3::new(target_at.x, SHOT_HEIGHT, target_at.z))),
-                GlobalTransform::default(),
-                PrevPosition(from),
-                SimProjectile { id: pid, owner, target, damage: amount, from: me, step_length: speed / HZ as f32 },
-            ));
-            world.get_resource_mut::<SimIndex>().expect("checked").insert(arrow);
-            tracing::trace!(step, unit = ?id, target = target.0, amount, "arrow loosed");
-        }
+        AttackKind::Pierce => loose(world, owner, me, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0)),
     }
 }
 
-/// `max(1, attack + bonuses − armour)` of `def`'s attack on `target`.
-fn damage(world: &World, def: &UnitDef, target: Entity) -> f32 {
-    let Some(attack) = &def.attack else { return 0.0 };
+/// An arrow loosed by `from` (`owner`'s) standing at `at`, at `target` standing at `target_at`,
+/// doing `amount` when it lands, flying `speed` metres a second.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn loose(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, target: SimId, target_at: Vec3, amount: f32, speed: f32) {
+    let start = Vec3::new(at.x, SHOT_HEIGHT, at.z);
+    let pid = world.get_resource::<SimIndex>().expect("sim::setup").peek();
+    let arrow = world.spawn_bundle((
+        Transform::new(start).with_rotation(facing(start, Vec3::new(target_at.x, SHOT_HEIGHT, target_at.z))),
+        GlobalTransform::default(),
+        PrevPosition(start),
+        SimProjectile { id: pid, owner, target, damage: amount, from, step_length: speed / HZ as f32 },
+    ));
+    world.get_resource_mut::<SimIndex>().expect("checked").insert(arrow);
+    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    tracing::trace!(step, from = from.0, target = target.0, amount, "arrow loosed");
+}
+
+/// `max(1, attack + bonuses − armour)` of `attack` on `target`.
+pub(super) fn damage(world: &World, attack: &crate::data::Attack, target: Entity) -> f32 {
     let target_def = world
         .query::<&SimUnit>()
         .get(target)
@@ -339,15 +344,15 @@ fn remove(world: &mut World, id: SimId, entity: Entity) {
     }
 }
 
-/// `target` if it is alive and `owner`'s enemy: its entity, where it stands, and its building if it
-/// is one.
 /// A unit's body radius, from its data.
 fn body(world: &World, unit: Entity) -> f32 {
     let kind = world.query::<&SimUnit>().get(unit).map(|u| u.kind.clone());
     kind.and_then(|k| world.get_resource::<GameData>().and_then(|d| d.unit(&k).map(|u| u.radius))).unwrap_or(DEFAULT_BODY)
 }
 
-fn target_of(world: &World, target: SimId, owner: PlayerId) -> Option<(Entity, Vec3, Option<SimBuilding>)> {
+/// `target` if it is alive and `owner`'s enemy: its entity, where it stands, and its building if it
+/// is one.
+pub(super) fn target_of(world: &World, target: SimId, owner: PlayerId) -> Option<(Entity, Vec3, Option<SimBuilding>)> {
     let e = world.get_resource::<SimIndex>()?.entity(target)?;
     let at = world.query::<&Transform>().get(e)?.position;
     if let Some(u) = world.query::<&SimUnit>().get(e) {
@@ -357,8 +362,6 @@ fn target_of(world: &World, target: SimId, owner: PlayerId) -> Option<(Entity, V
     (b.owner != owner).then_some((e, at, Some(b)))
 }
 
-/// The nearest enemy unit within `radius` (and, with `buildings`, the nearest enemy building when
-/// no unit is), ties by id.
 /// Where every unit stands this step, by id and owner (a resource): what the search for the
 /// nearest enemy asks instead of walking every unit (roadmap, phase 2: target search on a spatial
 /// query). Rebuilt at the start of each combat step; nobody moves until the step's end.
@@ -376,7 +379,9 @@ fn index_units(world: &mut World) {
     world.insert_resource(grid);
 }
 
-fn nearest_enemy(world: &World, owner: PlayerId, at: Vec3, radius: f32, buildings: bool) -> Option<SimId> {
+/// The nearest enemy unit within `radius` (and, with `buildings`, the nearest enemy building when
+/// no unit is), ties by id.
+pub(super) fn nearest_enemy(world: &World, owner: PlayerId, at: Vec3, radius: f32, buildings: bool) -> Option<SimId> {
     let index = world.get_resource::<SimIndex>()?;
     // The nearest of another player's units, ties by id (the grid's key order: id first).
     let best = world.get_resource::<UnitGrid>()?.0.nearest(at, radius, |(_, o)| o != owner).map(|((id, _), d)| (id, d));
@@ -452,7 +457,8 @@ mod tests {
         world.insert_resource(data);
         let horse = world.spawn_bundle((SimUnit { id: SimId(1), owner: PlayerId(1), kind: "horse".into() },));
         let wall = world.spawn_bundle((SimUnit { id: SimId(2), owner: PlayerId(1), kind: "wall".into() },));
-        assert_eq!(damage(&world, &militia, horse), 4.0 + 12.0 - 1.0);
-        assert_eq!(damage(&world, &militia, wall), 1.0);
+        let attack = militia.attack.clone().unwrap();
+        assert_eq!(damage(&world, &attack, horse), 4.0 + 12.0 - 1.0);
+        assert_eq!(damage(&world, &attack, wall), 1.0);
     }
 }

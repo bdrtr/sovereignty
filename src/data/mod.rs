@@ -184,6 +184,18 @@ impl GameData {
             if b.line && b.footprint.is_some_and(|(x, z)| x != crate::grid::CELL_SIZE || z != crate::grid::CELL_SIZE) {
                 return Err(invalid(file, format!("\"{}\" is laid as a line, so its footprint is one cell", b.id)));
             }
+            if let Some(to) = &b.upgrades_to {
+                match self.buildings.get(to) {
+                    None => return Err(invalid(file, format!("\"{}\" upgrades to \"{to}\", which is not in buildings.ron", b.id))),
+                    Some(t) if t.footprint != b.footprint => {
+                        return Err(invalid(file, format!("\"{}\" upgrades to \"{to}\", whose footprint differs", b.id)));
+                    }
+                    _ => {}
+                }
+            }
+            if b.attack.as_ref().is_some_and(|a| a.kind == AttackKind::Pierce && a.projectile_speed.is_none()) {
+                return Err(invalid(file, format!("\"{}\" shoots without a projectile_speed", b.id)));
+            }
             if let Some(field) = &b.field {
                 if !self.resources.get(field).is_some_and(|r| r.field) {
                     return Err(invalid(file, format!("\"{}\" grows \"{field}\", which is not a field in resources.ron", b.id)));

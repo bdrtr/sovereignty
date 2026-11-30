@@ -43,6 +43,8 @@ pub enum Action {
     Research(String),
     /// Start advancing into the next age at the selected town center.
     Advance,
+    /// Upgrade the selected building into what its data upgrades it to.
+    Upgrade,
     /// Turn repeat mode on (or off, when it is on everywhere).
     Repeat,
     /// Queue a farm reseed at the selected mill (Shift: five).
@@ -188,6 +190,17 @@ pub fn grid(world: &World) -> Grid {
         if let Some(def) = viewer.filter(|p| crate::sim::age::may_advance_here(world, *p, kind)).and_then(|p| crate::sim::age::next(&data, crate::sim::age::of(world, p))) {
             g[0][3] = priced(0, 3, Action::Advance, "research", format!("Advance to the {}", def.name), def.cost, &stock);
         }
+        // Upgrading where it stands (a watch tower into an arrow tower), top right, once the
+        // viewer's age allows what it becomes and no upgrade is under way.
+        let upgrading = sel.trainers.first().and_then(|(b, _, _)| {
+            let e = world.get_resource::<crate::sim::SimIndex>()?.entity(*b)?;
+            Some(world.query::<&ProductionQueue>().get(e)?.items.iter().any(|j| matches!(j, crate::sim::Job::Upgrade(_))))
+        });
+        if let Some(to) = data.buildings.get(kind).and_then(|b| b.upgrades_to.as_ref()).and_then(|t| data.buildings.get(t)) {
+            if to.age <= age && upgrading == Some(false) {
+                g[0][3] = priced(0, 3, Action::Upgrade, "research", format!("Upgrade to {}", to.name), to.cost, &stock);
+            }
+        }
         let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
         for ((id, def), (row, col)) in open.into_iter().zip(free) {
             if g[row][col].is_none() {
@@ -241,6 +254,7 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
             let at = data.techs.get(tech).map(|t| t.building.clone());
             sel.trainers.iter().find(|(_, kind, _)| Some(kind) == at.as_ref()).map(|(b, _, _)| CommandKind::Research { building: *b, tech: tech.clone() }).into_iter().collect()
         }
+        Action::Upgrade => sel.trainers.iter().map(|(b, _, _)| CommandKind::Upgrade { building: *b }).collect(),
         Action::Advance => sel.trainers.iter().find(|(_, kind, _)| kind == "town_center").map(|(b, _, _)| CommandKind::Advance { building: *b }).into_iter().collect(),
         Action::Reseed => match sel.mills.first() {
             Some(&mill) => vec![CommandKind::Reseed { mill, count: if shift { SHIFT_BATCH as u32 } else { 1 } }],

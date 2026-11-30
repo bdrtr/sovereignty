@@ -1,7 +1,9 @@
 // Buildings — design document, section 4. Every number is a first balance value.
 // Schema: src/data/schema.rs → BuildingDef. `footprint` is a multiple of the 2 m grid. The
 // barracks' and the lumber camp's were set in phase 1 (2026-11-29), the design document having none;
-// the mining camp and the mill take the lumber camp's; the farm's was set in phase 2 (2026-11-30). `menu` places a building in a villager build page (slot 2
+// the mining camp, the mill and the blacksmith take the lumber camp's, the archery range, the
+// stable and the market the barracks'; the farm's and the towers' (one cell) were set in phase 2
+// (2026-11-30). The arrow tower's sight is set to its range plus a little, the document giving none. `menu` places a building in a villager build page (slot 2
 // of Economy is kept for the mill).
 [
     (
@@ -114,5 +116,95 @@
         footprint: (2, 2),
         line: true,
         menu: (page: Military, slot: 1),
+    ),
+    (
+        id: "watch_tower",
+        name: "Watch Tower",
+        description: "Sees 14 m around it and does not shoot; upgraded into an arrow tower in the Kingdom Age.",
+        age: Tribal,
+        cost: (wood: 50, gold: 25),
+        hp: 600,
+        build_time: 30,
+        footprint: (2, 2),
+        sight: 14,
+        upgrades_to: "arrow_tower",
+        menu: (page: Military, slot: 2),
+    ),
+    (
+        id: "archery_range",
+        name: "Archery Range",
+        description: "Trains archers.",
+        age: Kingdom,
+        cost: (wood: 150),
+        hp: 1500,
+        build_time: 50,
+        // The barracks' ground.
+        footprint: (8, 8),
+        trains: ["archer"],
+        menu: (page: Military, slot: 3),
+    ),
+    (
+        id: "stable",
+        name: "Stable",
+        description: "Trains cavalry.",
+        age: Kingdom,
+        cost: (wood: 150, gold: 50),
+        hp: 1500,
+        build_time: 50,
+        // The barracks' ground.
+        footprint: (8, 8),
+        trains: ["light_cavalry"],
+        menu: (page: Military, slot: 4),
+    ),
+    (
+        id: "blacksmith",
+        name: "Blacksmith",
+        description: "Researches attack and armour for your soldiers.",
+        age: Kingdom,
+        cost: (wood: 150),
+        hp: 1800,
+        build_time: 50,
+        // The lumber camp's ground.
+        footprint: (6, 6),
+        menu: (page: Military, slot: 5),
+    ),
+    (
+        id: "market",
+        name: "Market",
+        description: "Trades resources and sends caravans.",
+        age: Kingdom,
+        cost: (wood: 175),
+        hp: 2000,
+        build_time: 60,
+        // The barracks' ground.
+        footprint: (8, 8),
+        menu: (page: Economy, slot: 6),
+    ),
+    (
+        id: "arrow_tower",
+        name: "Arrow Tower",
+        description: "Shoots the nearest enemy within 8 m.",
+        age: Kingdom,
+        cost: (wood: 125, gold: 50),
+        hp: 1500,
+        build_time: 60,
+        footprint: (2, 2),
+        // Section 4: 6 damage, 8 m. Every shot two seconds apart and an arrow at 25 m/s, as a
+        // unit's (section 5).
+        attack: (damage: 6, kind: Pierce, range: 8, interval: 2, projectile_speed: 25),
+        sight: 10,
+        menu: (page: Military, slot: 6),
+    ),
+    (
+        id: "wooden_wall",
+        name: "Wooden Wall",
+        description: "A palisade laid as a line: drag from where it starts to where it ends.",
+        age: Kingdom,
+        cost: (wood: 5),
+        hp: 900,
+        build_time: 8,
+        footprint: (2, 2),
+        line: true,
+        menu: (page: Military, slot: 7),
     ),
 ]

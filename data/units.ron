@@ -59,6 +59,8 @@
         radius: 0.4,
         sight: 11,
         tags: ["archer"],
+        // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
+        train_time: 30,
     ),
     (
         id: "light_cavalry",
@@ -73,5 +75,7 @@
         armor: (pierce: 2),
         sight: 10,
         tags: ["cavalry"],
+        // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
+        train_time: 30,
     ),
 ]

@@ -39,6 +39,8 @@ pub enum Job {
     Tech(String),
     /// Advancing into an age.
     Advance(Age),
+    /// Turning the building into another kind where it stands (id in `data/buildings.ron`).
+    Upgrade(String),
 }
 
 impl Job {
@@ -47,6 +49,7 @@ impl Job {
         match self {
             Job::Unit(id) | Job::Tech(id) => id,
             Job::Advance(_) => "",
+            Job::Upgrade(id) => id,
         }
     }
 }
@@ -119,12 +122,53 @@ pub fn job_steps(world: &World, owner: PlayerId, job: &Job) -> u64 {
         }
         Job::Tech(tech) => data.techs.get(tech).map_or(1, |t| ((t.time * HZ as f32).round() as u64).max(1)),
         Job::Advance(age) => data.ages.get(age).map_or(1, |a| ((a.time * HZ as f32).round() as u64).max(1)),
+        Job::Upgrade(to) => data.buildings.get(to).map_or(1, |b| ((b.build_time * HZ as f32).round() as u64).max(1)),
     }
 }
 
 /// Whether a building of `kind` needs a queue: it trains units or researches technologies.
 pub fn has_queue(data: &GameData, kind: &str) -> bool {
-    data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty()) || data.techs.values().any(|t| t.building == kind)
+    data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty() || b.upgrades_to.is_some()) || data.techs.values().any(|t| t.building == kind)
+}
+
+/// Queues turning `building` into what its data upgrades it to, for `player`, paying that
+/// building's cost.
+pub(super) fn upgrade(world: &mut World, player: PlayerId, building: SimId) -> Result<String, Refused> {
+    let entity = trainer(world, player, building).ok_or_else(|| if going_up(world, player, building) { Refused::NotBuilt } else { Refused::NotABuilding })?;
+    let (to, cost) = {
+        let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
+        let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
+        let to = data.buildings.get(&kind).and_then(|b| b.upgrades_to.clone()).ok_or(Refused::DoesNotTrain)?;
+        let def = data.buildings.get(&to).ok_or(Refused::DoesNotTrain)?;
+        if def.age > super::age::of(world, player) {
+            return Err(Refused::TooEarly);
+        }
+        (to, Stock::from_cost(def.cost))
+    };
+    let queue = world.query::<&ProductionQueue>().get(entity).cloned().unwrap_or_default();
+    if queue.items.iter().any(|j| matches!(j, Job::Upgrade(_))) {
+        return Err(Refused::Full);
+    }
+    super::economy::charge(world, player, &cost).map_err(Refused::CannotAfford)?;
+    if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+        q.items.push_back(Job::Upgrade(to.clone()));
+    }
+    Ok(to)
+}
+
+/// `entity` becomes a building of kind `to` where it stands: its hit points keep their share of
+/// the most it can have.
+fn become_kind(world: &mut World, entity: Entity, to: &str) {
+    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.buildings.get(to).cloned()) else { return };
+    if let Some(mut b) = world.query_mut::<&mut SimBuilding>().get_mut(entity) {
+        b.kind = def.id.clone();
+        b.accepts = def.accepts.clone();
+    }
+    if let Some(mut h) = world.query_mut::<&mut super::health::Health>().get_mut(entity) {
+        let share = h.hp / h.max.max(1.0);
+        h.max = def.hp;
+        h.hp = def.hp * share;
+    }
 }
 
 /// Queues advancing into the next age at `building` (a town center) for `player`, paying for it.
@@ -266,6 +310,14 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
                 q.progress = 0;
             }
             return super::age::reach(world, owner, age);
+        }
+        Job::Upgrade(to) => {
+            if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+                q.items.pop_front();
+                q.progress = 0;
+            }
+            tracing::debug!(building = id.0, owner = owner.0, to = %to, "building upgraded");
+            return become_kind(world, entity, &to);
         }
     };
     let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&front).cloned()) else { return };

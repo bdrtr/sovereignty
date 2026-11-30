@@ -53,6 +53,8 @@ pub enum CommandKind {
     Research { building: SimId, tech: String },
     /// Start advancing into the next age at `building` (a town center), paying for it.
     Advance { building: SimId },
+    /// Upgrade `building` into what its data upgrades it to (a watch tower into an arrow tower).
+    Upgrade { building: SimId },
 }
 
 /// Who, at which step, what.
@@ -166,6 +168,23 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
                         production::Refused::Advance(age::Refused::Requires(age::Unmet::KindsOf { age, count })) => Some(NoticeKind::NeedsKindsOf { age, count }),
                         production::Refused::Advance(age::Refused::Requires(age::Unmet::Other)) => Some(NoticeKind::NotReady),
+                        _ => None,
+                    };
+                    if let Some(kind) = kind {
+                        notice::tell(world, command.player, kind);
+                    }
+                }
+            }
+            return;
+        }
+        CommandKind::Upgrade { building } => {
+            match production::upgrade(world, command.player, *building) {
+                Ok(to) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, to = %to, "upgrade queued"),
+                Err(refused) => {
+                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?refused, "upgrade not queued");
+                    let kind = match refused {
+                        production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
                         _ => None,
                     };
                     if let Some(kind) = kind {
@@ -331,7 +350,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 combat::set_stance(world, e, *stance);
             }
         }
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } => {}
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } => {}
     }
 }
 

@@ -528,6 +528,96 @@ def wooden_fence(b):
     b.box((0.4, 0.04, 0.3), (0.0, -0.93, 1.0), PLAYER)  # a painted tag on the stake facing the camera
 
 
+def watch_tower(b):
+    # A timber lookout on four legs, a railed platform at 4 m, one cell.
+    for x in (-0.7, 0.7):
+        for y in (-0.7, 0.7):
+            b.box((0.22, 0.22, 4.2), (x, y, 2.1), "dark_timber")
+    b.box((1.9, 1.9, 0.2), (0, 0, 4.2), "raw_wood")
+    for side in (-1, 1):
+        b.box((1.9, 0.1, 0.6), (0, side * 0.9, 4.6), "raw_wood")
+        b.box((0.1, 1.9, 0.6), (side * 0.9, 0, 4.6), "raw_wood")
+    b.cylinder(1.3, 1.0, (0, 0, 5.4), "thatch", top=0.0, segments=4, rot=(0, 0, 45))
+    b.box((0.6, 0.04, 0.4), (0, -0.96, 4.6), PLAYER)
+
+
+def arrow_tower(b):
+    # A taller timber tower with a closed fighting gallery and arrow slits, one cell.
+    b.box((1.8, 1.8, 0.5), (0, 0, 0.25), "cut_stone")
+    b.box((1.5, 1.5, 4.6), (0, 0, 2.8), "raw_wood")
+    for z in (1.4, 3.0):
+        b.box((1.56, 1.56, 0.14), (0, 0, z), "dark_timber")
+    b.box((2.0, 2.0, 1.1), (0, 0, 5.6), "dark_timber")  # the gallery, overhanging
+    for x in (-0.5, 0.0, 0.5):
+        b.box((0.12, 0.04, 0.5), (x, -1.02, 5.6), "iron")  # arrow slits
+    b.cylinder(1.6, 1.4, (0, 0, 6.85), "roof_tile", top=0.0, segments=4, rot=(0, 0, 45))
+    b.box((0.8, 0.04, 0.5), (0, -1.03, 4.4), PLAYER)
+
+
+def wooden_wall(b):
+    # One 2 m piece of palisade: a ring of tall sharpened logs filling the cell, the same from
+    # every side (buildings are not turned), a walkway inside.
+    for i, (x, y) in enumerate(((-0.7, -0.7), (0.0, -0.75), (0.7, -0.7), (-0.75, 0.0), (0.75, 0.0), (-0.7, 0.7), (0.0, 0.75), (0.7, 0.7))):
+        h = 2.8 + 0.2 * (i % 2)
+        b.cylinder(0.34, h, (x, y, h / 2), "raw_wood", segments=6)
+        b.cylinder(0.34, 0.4, (x, y, h + 0.2), "raw_wood", segments=6, top=0.0)
+    b.box((1.2, 1.2, 0.2), (0, 0, 2.2), "dark_timber")  # walkway
+    b.box((0.5, 0.04, 0.5), (0.0, -1.1, 2.0), PLAYER)
+
+
+def archery_range(b):
+    # An open timber shed with targets in front, 8 x 8 m; shifted so its bounds centre.
+    with b.at((-0.19, -0.37, 0)):
+        b.box((6.4, 3.0, 2.4), (0, 1.6, 1.2), "raw_wood")
+        gable_roof(b, 7.0, 3.6, 2.5, 3.8, "thatch", y=1.6)
+        for x in (-2.4, 0.0, 2.4):
+            b.cylinder(0.5, 0.12, (x, -2.6, 1.2), "felt", rot=(90, 0, 0), segments=10)  # targets
+            b.cylinder(0.25, 0.14, (x, -2.6, 1.2), "berry", rot=(90, 0, 0), segments=8)
+            b.box((0.12, 0.12, 1.6), (x, -2.5, 0.8), "dark_timber")
+        b.box((1.6, 0.6, 1.2), (-2.6, 0.0, 0.6), "dark_timber")  # bow rack
+        banner(b, (3.2, -0.6), 4.5)
+
+
+def stable(b):
+    # A long stable with stalls open to the front and a hay rick, 8 x 8 m.
+    with b.at((0, 0.2, 0)):
+        b.box((6.8, 3.4, 2.6), (0, 1.2, 1.3), "raw_wood")
+        gable_roof(b, 7.4, 4.0, 2.7, 4.2, "thatch", y=1.2)
+        for x in (-2.2, 0.0, 2.2):
+            b.box((1.6, 0.1, 1.8), (x, -0.52, 0.9), "dark_timber")  # stall openings
+        b.cylinder(1.0, 1.6, (2.6, -2.6, 0.8), "thatch", top=0.7, segments=8)  # hay
+        for x in (-3.2, -1.2):
+            b.box((0.1, 2.4, 1.0), (x, -2.4, 0.5), "dark_timber")  # paddock rails
+        banner(b, (-3.4, -0.2), 4.5)
+
+
+def blacksmith(b):
+    # A stone forge with a smoking chimney, an anvil under a lean-to, 6 x 6 m.
+    b.box((4.0, 3.4, 2.4), (0, 0.6, 1.2), "cut_stone")
+    gable_roof(b, 4.6, 4.0, 2.5, 3.8, "roof_tile", y=0.6)
+    b.box((0.8, 0.8, 2.4), (1.4, 1.4, 3.8), "grey_ashlar")  # chimney
+    b.box((2.4, 1.6, 0.1), (-0.6, -1.9, 2.0), "thatch", rot=(-15, 0, 0))  # lean-to roof
+    for x in (-1.7, 0.5):
+        b.box((0.14, 0.14, 2.0), (x, -2.6, 1.0), "dark_timber")
+    b.box((0.7, 0.35, 0.3), (-0.6, -2.0, 0.75), "iron")  # anvil
+    b.box((0.4, 0.4, 0.6), (-0.6, -2.0, 0.3), "dark_timber")
+    b.box((0.7, 0.04, 0.5), (1.2, -1.15, 1.7), PLAYER)
+
+
+def market(b):
+    # Stalls under awnings in the owner's colour around a well, 8 x 8 m; shifted so its bounds centre.
+    with b.at((0, -0.35, 0)):
+        for (x, y) in ((-2.4, -2.0), (0.0, -2.4), (2.4, -2.0), (-2.6, 1.8), (2.6, 1.8)):
+            b.box((1.8, 0.9, 0.9), (x, y, 0.45), "raw_wood")
+            for dx in (-0.8, 0.8):
+                b.cylinder(0.05, 2.0, (x + dx, y + 0.35, 1.0), "dark_timber", segments=4)
+            b.box((2.0, 1.2, 0.08), (x, y, 2.0), PLAYER, rot=(-8, 0, 0))
+            b.box((1.4, 0.5, 0.25), (x, y - 0.1, 1.0), "gold_trim")
+        b.box((3.0, 2.4, 2.4), (0, 2.2, 1.2), "plaster")  # the counting house
+        gable_roof(b, 3.6, 3.0, 2.5, 3.5, "roof_tile", y=2.2)
+        b.cylinder(0.6, 0.6, (0, -0.2, 0.3), "cut_stone", segments=8)
+
+
 # --- the kingdom age (design document, section 3): a stone footing under every building, painted
 # timbers, shingle or tile roofs, banners -----------------------------------------------------------
 
@@ -568,6 +658,13 @@ BUILDINGS = {
     "mill": mill,
     "farm": farm,
     "wooden_fence": wooden_fence,
+    "watch_tower": watch_tower,
+    "arrow_tower": arrow_tower,
+    "wooden_wall": wooden_wall,
+    "archery_range": archery_range,
+    "stable": stable,
+    "blacksmith": blacksmith,
+    "market": market,
     "house_kingdom": house_kingdom,
     "town_center_kingdom": town_center_kingdom,
 }

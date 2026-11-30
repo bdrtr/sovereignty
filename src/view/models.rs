@@ -99,6 +99,11 @@ pub(super) struct ModelBody {
     /// The age whose model it is (`None`: the base model).
     style: Option<Age>,
 }
+
+/// The kind a view's model is of: a building upgraded into another kind changes model.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ModelKind(String);
+gizmo::core::impl_component!(ModelKind);
 gizmo::core::impl_component!(ModelBody);
 
 /// Gives `root` the model of `kind` as of `age` if there is one — `animated` for a unit — false
@@ -116,15 +121,18 @@ pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<
     }
     world.add_child(root, body);
     world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), animated, heading: 0.0, clip: None, style });
+    world.add_component(root, ModelKind(kind.to_string()));
     true
 }
 
-/// Buildings whose owner has advanced into an age they have a model for change into it.
+/// Buildings whose owner has advanced into an age they have a model for change into it; a
+/// building upgraded into another kind changes into that kind's.
 pub(super) fn restyle(world: &mut World) {
     let Some(models) = world.remove_resource::<Models>() else { return };
     let changes: Vec<(Entity, ModelBody, String)> = {
         let sims = world.query::<&super::SimView>();
         let buildings = world.query::<&SimBuilding>();
+        let kinds = world.query::<&ModelKind>();
         world
             .query::<(Entity, &ModelBody)>()
             .iter()
@@ -132,7 +140,8 @@ pub(super) fn restyle(world: &mut World) {
             .filter_map(|(root, m)| {
                 let b = buildings.get(sims.get(root)?.sim)?;
                 let want = models.style(&b.kind, crate::sim::age::of(world, b.owner));
-                (want != m.style).then(|| (root, *m, b.kind.clone()))
+                let same_kind = kinds.get(root).is_some_and(|k| k.0 == b.kind);
+                (want != m.style || !same_kind).then(|| (root, *m, b.kind.clone()))
             })
             .collect()
     };
@@ -144,6 +153,7 @@ pub(super) fn restyle(world: &mut World) {
             world.despawn(e);
         }
         world.remove_component::<ModelBody>(root);
+        world.remove_component::<ModelKind>(root);
         let age = crate::sim::age::of(world, owner);
         attach(world, root, &kind, model.owner, false, age);
         tracing::debug!(building = %kind, owner = owner.0, ?age, "building changed into its new age's model");

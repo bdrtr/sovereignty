@@ -28,6 +28,7 @@ pub mod map;
 mod march;
 pub mod production;
 pub mod tech;
+mod tower;
 mod resource;
 mod scenario;
 mod unit;
@@ -228,6 +229,7 @@ pub fn state_hash(world: &World) -> u64 {
     let buildings = world.query::<&SimBuilding>();
     let fighters = world.query::<&Combat>();
     let arrows = world.query::<(&SimProjectile, &Transform)>();
+    let volleys = world.query::<&tower::Volley>();
     for (id, entity) in index.iter() {
         id.hash(&mut h);
         if let Some((unit, t)) = units.get(entity) {
@@ -259,6 +261,7 @@ pub fn state_hash(world: &World) -> u64 {
             b.kind.hash(&mut h);
             health.get(entity).map(|hp| hp.hp.to_bits()).hash(&mut h);
             sites.get(entity).copied().hash(&mut h);
+            volleys.get(entity).copied().hash(&mut h);
             if let Some(q) = queues.get(entity) {
                 format!("{:?}", q).hash(&mut h);
             }
@@ -500,6 +503,58 @@ mod tests {
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
         let dir = Vec2::new(ahead.x * side.cos() - ahead.y * side.sin(), ahead.x * side.sin() + ahead.y * side.cos());
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
+    }
+
+    /// An arrow tower shoots an enemy within 8 m of it — the shot lands, for its damage less the
+    /// target's pierce armour — and not one farther.
+    #[test]
+    fn an_arrow_tower_shoots_what_comes_within_its_range() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let tower = own_building(&mut world, "arrow_tower", 0.0);
+        let at = world.query::<&Transform>().get(world.get_resource::<SimIndex>().unwrap().entity(tower).unwrap()).unwrap().position;
+        let near = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(6.0, 0.0, 0.0));
+        let far = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(-14.0, 0.0, 0.0));
+        let hp = |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).and_then(|e| w.query::<&Health>().get(e).map(|h| h.hp));
+        // Hold them still: stand ground and nothing to walk to.
+        for id in [near, far] {
+            let e = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+            combat::set_stance(&mut world, e, Stance::Passive);
+        }
+        for _ in 0..HZ {
+            step(&mut world);
+        }
+        let shot = data.units["militia"].hp - hp(&world, near).unwrap();
+        let damage = data.buildings["arrow_tower"].attack.as_ref().unwrap().damage - data.units["militia"].armor.pierce;
+        assert_eq!(shot, damage.max(1.0), "one arrow landed on the near one");
+        assert_eq!(hp(&world, far), Some(data.units["militia"].hp), "the far one is out of range");
+    }
+
+    /// A watch tower upgraded in the Kingdom Age becomes an arrow tower where it stands, paid at
+    /// the arrow tower's price, its hit points keeping their share.
+    #[test]
+    fn a_watch_tower_upgrades_into_an_arrow_tower() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let tower = own_building(&mut world, "watch_tower", 0.0);
+        let entity = world.get_resource::<SimIndex>().unwrap().entity(tower).unwrap();
+        world.query_mut::<&mut Health>().get_mut(entity).unwrap().hp = data.buildings["watch_tower"].hp / 2.0;
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 500, wood: 500, gold: 500 }));
+        let upgrade = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Upgrade { building: tower } });
+        upgrade(&mut world);
+        step(&mut world);
+        assert!(world.query::<&ProductionQueue>().get(entity).unwrap().items.is_empty(), "not in the tribal age");
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Kingdom);
+        upgrade(&mut world);
+        for _ in 0..((data.buildings["arrow_tower"].build_time as u64 + 1) * u64::from(HZ)) {
+            step(&mut world);
+        }
+        let b = world.query::<&SimBuilding>().get(entity).unwrap().kind.clone();
+        assert_eq!(b, "arrow_tower");
+        let h = *world.query::<&Health>().get(entity).unwrap();
+        assert_eq!((h.max, h.hp), (data.buildings["arrow_tower"].hp, data.buildings["arrow_tower"].hp / 2.0), "half its hit points, as before");
+        let gold = world.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
+        assert_eq!(gold, 500 - u64::from(data.buildings["arrow_tower"].cost.gold));
     }
 
     /// A fence laid as a line: a foundation on every cell, each paid for, and the villagers build

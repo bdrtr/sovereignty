@@ -26,7 +26,7 @@ use gizmo::renderer::components::{AnimationPlayer, Material};
 use gizmo::renderer::gltf_model::GltfModel;
 
 use crate::data::{Age, Resource};
-use crate::sim::{Combat, SimBuilding, SimIndex, SimResource, Task, Worker};
+use crate::sim::{Combat, SimBuilding, SimId, SimIndex, SimResource, Task, Worker};
 
 /// The material a model leaves for its owner's colour (sov.PLAYER_MATERIAL in tools/blender).
 const PLAYER_MATERIAL: &str = "player_colour";
@@ -78,6 +78,13 @@ impl Models {
         let base = nation.map(|n| format!("{n}/{kind}")).filter(|k| self.kinds.contains(k)).unwrap_or_else(|| kind.to_string());
         let style = AGES.iter().rev().filter(|a| **a <= age).find(|a| self.kinds.contains(&styled(&base, Some(**a)))).copied();
         (base, style)
+    }
+
+    /// The model of `kind` to draw for `seed` (a node's id): one of `kind_1` … `kind_n` when the
+    /// kind has several, the same for a seed every time; else `kind`.
+    fn variant(&self, kind: &str, seed: u32) -> String {
+        let n = (1..).take_while(|i| self.kinds.contains(&format!("{kind}_{i}"))).count() as u32;
+        if n == 0 { kind.to_string() } else { format!("{kind}_{}", seed % n + 1) }
     }
 
     /// How damaged a model of `name` in `style` can be shown: `damage` (0 whole, 1 below 66% of
@@ -167,17 +174,19 @@ pub(super) struct Look {
     pub age: Age,
     pub nation: Option<String>,
     pub damage: u8,
+    /// Which of a kind's several models (`tree_1` … `tree_3`): chosen by this, the node's id.
+    pub variant: u32,
 }
 
 impl Look {
-    /// A unit's or a resource node's: its kind alone.
-    pub fn plain(kind: &str) -> Self {
-        Self { kind: kind.to_string(), age: Age::Tribal, nation: None, damage: 0 }
+    /// A unit's or a resource node's: its kind, and the id that picks one of the kind's models.
+    pub fn plain(kind: &str, id: SimId) -> Self {
+        Self { kind: kind.to_string(), age: Age::Tribal, nation: None, damage: 0, variant: id.0 }
     }
 
     /// Building `entity`'s (a simulation entity), as it stands now.
     pub fn building(world: &World, entity: Entity, b: &SimBuilding) -> Self {
-        Self { kind: b.kind.clone(), age: crate::sim::age::of(world, b.owner), nation: nation_of(world, b.owner), damage: damage_of(world, entity) }
+        Self { kind: b.kind.clone(), age: crate::sim::age::of(world, b.owner), nation: nation_of(world, b.owner), damage: damage_of(world, entity), variant: 0 }
     }
 }
 
@@ -186,7 +195,8 @@ impl Look {
 pub(super) fn attach(world: &mut World, root: Entity, look: &Look, owner: Option<Vec4>, animated: bool) -> bool {
     let kind = look.kind.as_str();
     let Some((path, style, damage)) = world.get_resource::<Models>().and_then(|m| {
-        let (name, style) = m.style(kind, look.age, look.nation.as_deref());
+        let kind = m.variant(kind, look.variant);
+        let (name, style) = m.style(&kind, look.age, look.nation.as_deref());
         let damage = m.damage(&name, style, look.damage);
         Some((m.path(&name, style, damage)?, style, damage))
     }) else {
@@ -221,7 +231,7 @@ pub(super) fn restyle(world: &mut World) {
                 if m.animated {
                     // A unit upgraded along its line (a militia now a spearman).
                     let u = units.get(sim)?;
-                    return (!same(&u.kind)).then(|| (root, *m, Look::plain(&u.kind)));
+                    return (!same(&u.kind)).then(|| (root, *m, Look::plain(&u.kind, u.id)));
                 }
                 let b = buildings.get(sim)?;
                 let look = Look::building(world, sim, b);
@@ -383,7 +393,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sovereignty-models-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::create_dir_all(dir.join("blockout")).unwrap();
-        for name in ["town_center.glb", "town_center_kingdom.glb", "town_center_lod1.glb", "house.glb", "town_center_kingdom_damaged1.glb"] {
+        for name in ["town_center.glb", "town_center_kingdom.glb", "town_center_lod1.glb", "house.glb", "town_center_kingdom_damaged1.glb", "tree_1.glb", "tree_2.glb", "tree_3.glb"] {
             std::fs::write(dir.join("blockout").join(name), b"").unwrap();
         }
         std::fs::create_dir_all(dir.join("ottoman")).unwrap();
@@ -391,6 +401,8 @@ mod tests {
         let models = Models::load(&dir);
         assert_eq!(models.style("house", Age::Tribal, Some("ottoman")).0, "ottoman/house", "the nation's own first");
         assert_eq!(models.style("house", Age::Tribal, Some("mongol")).0, "house", "else the shared one");
+        assert_eq!((models.variant("tree", 4), models.variant("tree", 4), models.variant("tree", 5)), ("tree_2".into(), "tree_2".into(), "tree_3".into()), "one of a kind's models by id, the same each time");
+        assert_eq!(models.variant("house", 4), "house", "a kind with one model");
         assert_eq!(models.style("town_center", Age::Tribal, None).1, None);
         assert_eq!(models.style("town_center", Age::Empire, None).1, Some(Age::Kingdom), "the latest it has, up to the age");
         assert_eq!(models.style("house", Age::Kingdom, None).1, None);

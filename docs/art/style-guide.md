@@ -81,6 +81,13 @@ build), soot laid on the larger upper faces, heaps of rubble and charred timber 
 A roof of a few large faces loses little at the first state, so the soot is what reads from afar;
 the large tribal town center's first state still looks nearly whole.
 
+![The resource nodes: oak, pine, plane tree, gold mine, berry bush, deer](resource-nodes.png)
+
+**Resource nodes** (`tools/blender/nodes.py`) are every nation's: the shared atlas, the shared
+folder. A kind with several models (`tree_1` … `tree_3`: oak, pine, plane tree) is drawn as one of
+them chosen by the node's id, so a forest is mixed and each tree keeps its look. A prop's pivot is
+the middle of what touches the ground, as the acceptance checks measure it.
+
 **Architecture kits.** A nation's buildings are assembled from its kit, pieces on the 2 m module
 built at their own origin and placed with `Builder.at` (`tools/blender/kit_ottoman.py`: 42 pieces —
 walls, the projecting timber upper floor, hipped roofs, drums and domes, the minaret in four parts,

@@ -45,7 +45,7 @@
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Osmanlı Çağ I ve II binaları: Merkez, Ev, Kışla, Kereste, Değirmen, Maden Kampı, Okçu Meydanı, Ahır, Demirci, Pazar — `tools/blender/ottoman_buildings.py` kitten kurar, kabul denetiminden geçer: 6 bina × 2 çağ + 4 Krallık binası (`assets/models/ottoman/`, `docs/art/ottoman-buildings.png`); oyuncunun ulusu var (`PlayerStart::nation`, faz 3'e dek Osmanlı) ve görünüm önce ulusun modelini arar
 - [x] `[TASARIM]` Hasar durumu modelleri (%66, %33) — önce Merkez ve Ev — her iki çağda, `ottoman_buildings.py` ana modelden üretir (üst yüzlerin bir payı gider, kurum lekeleri, moloz); görünüm binayı can payına göre `_damaged1/_damaged2` ile çizer, yapım sürerken sağlam (`docs/art/ottoman-damage.png`). Kusur: büyük Kabile Merkezi'nin 1. durumu fazla sağlam görünüyor
-- [ ] `[TASARIM]` Kaynak düğümleri son hali: ağaç türleri, altın madeni, çalı, av hayvanları
+- [x] `[TASARIM]` Kaynak düğümleri son hali: ağaç türleri, altın madeni, çalı, av hayvanları — `tools/blender/nodes.py`: meşe, çam, çınar (her ağaç kimliğine göre birini, hep aynısını gösterir), ahşap destekli maden ağzıyla altın madeni, meyve çalısı, geyik (`docs/art/resource-nodes.png`)
 
 ---
 

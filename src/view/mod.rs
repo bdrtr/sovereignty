@@ -255,12 +255,12 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
     }
     let modelled = match what {
-        Shown::Unit(unit) => models::attach(world, root, &models::Look::plain(&unit.kind), ring, true),
+        Shown::Unit(unit) => models::attach(world, root, &models::Look::plain(&unit.kind, unit.id), ring, true),
         Shown::Building(b) => {
             let look = models::Look::building(world, sim, b);
             models::attach(world, root, &look, ring, false)
         }
-        Shown::Resource(r) => models::attach(world, root, &models::Look::plain(&r.kind), None, false),
+        Shown::Resource(r) => models::attach(world, root, &models::Look::plain(&r.kind, r.id), None, false),
         Shown::Projectile(_) => false,
     };
     if modelled {

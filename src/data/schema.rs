@@ -147,6 +147,32 @@ pub struct BuildingDef {
     /// Sight radius, metres; left out where the design document's sight table has none.
     #[serde(default)]
     pub sight: Option<f32>,
+    /// Where villagers find it in their build menus; left out for what they do not build.
+    #[serde(default)]
+    pub menu: Option<MenuPlace>,
+}
+
+/// A villager build menu (the command grid's pages).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum BuildMenu {
+    /// Houses, drop-off camps, farms, the town center.
+    Economy,
+    /// Barracks and the other training buildings, towers, walls.
+    Military,
+}
+
+/// A building's place in a build menu: its page and its slot, 0 to [`MenuPlace::SLOTS`] − 1 in
+/// reading order (R T Y U, F G H J, V B N).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MenuPlace {
+    pub page: BuildMenu,
+    pub slot: u8,
+}
+
+impl MenuPlace {
+    /// Slots on a page: the grid's twelve less the last, which goes back.
+    pub const SLOTS: u8 = 11;
 }
 
 /// A kind of resource node on the map: a tree, a berry bush, a deer, a gold mine.

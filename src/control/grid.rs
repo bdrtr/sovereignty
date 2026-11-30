@@ -2,8 +2,8 @@
 //! R T Y U / F G H J / V B N M — the block right of W A S D, which move the camera. One definition
 //! serves the keys and the HUD's buttons, so the two never disagree.
 //!
-//! - **Villagers:** R house, T barracks, Y lumber camp, U town center (placing it with the mouse);
-//!   F stop.
+//! - **Villagers:** R the economic buildings, T the military ones (a page each: its buildings in the
+//!   slots `data/buildings.ron` gives them, J/M back — placing one with the mouse); F stop.
 //! - **Soldiers:** F stop; V aggressive, B defensive, N stand ground, M passive.
 //! - **A building that trains:** R its unit (Shift: five), G repeat mode.
 
@@ -11,7 +11,7 @@ use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::rts::{Placing, Selection};
 
-use crate::data::{Cost, GameData};
+use crate::data::{BuildMenu, Cost, GameData, MenuPlace};
 use crate::grid::CELL_SIZE;
 use crate::sim::{Combat, Command, CommandKind, CommandQueue, ProductionQueue, SimBuilding, SimClock, SimId, SimUnit, Stance, Stock, Stocks, Worker};
 use crate::view::{SimView, Viewer};
@@ -20,8 +20,10 @@ use crate::view::{SimView, Viewer};
 pub const KEYS: [[&str; 4]; 3] = [["r", "t", "y", "u"], ["f", "g", "h", "j"], ["v", "b", "n", "m"]];
 /// How many units Shift and the train key queue.
 const SHIFT_BATCH: usize = 5;
-/// The buildings villagers place, in the grid's first row.
-const VILLAGER_BUILDS: [&str; 4] = ["house", "barracks", "lumber_camp", "town_center"];
+/// The build page the villager grid shows: `None`, the pages themselves. Interface state, not the
+/// simulation's.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BuildPage(pub Option<BuildMenu>);
 /// The stances, in the grid's third row.
 const STANCES: [Stance; 4] = [Stance::Aggressive, Stance::Defensive, Stance::StandGround, Stance::Passive];
 
@@ -30,6 +32,8 @@ const STANCES: [Stance; 4] = [Stance::Aggressive, Stance::Defensive, Stance::Sta
 pub enum Action {
     /// Start placing a building (its id).
     Place(String),
+    /// Open a build page, or go back to the pages (`None`).
+    Page(Option<BuildMenu>),
     /// Queue a unit (its id) at the selected buildings.
     Train(String),
     /// Turn repeat mode on (or off, when it is on everywhere).
@@ -115,12 +119,21 @@ pub fn grid(world: &World) -> Grid {
         .and_then(|v| world.get_resource::<Stocks>().and_then(|s| s.0.get(&v.player).copied()))
         .unwrap_or_default();
     if !sel.workers.is_empty() {
-        for (col, b) in VILLAGER_BUILDS.iter().enumerate() {
-            if let Some(def) = data.buildings.get(*b).filter(|d| d.footprint.is_some()) {
-                g[0][col] = priced(0, col, Action::Place(b.to_string()), b, def.name.clone(), def.cost, &stock);
+        match world.get_resource::<BuildPage>().and_then(|p| p.0) {
+            None => {
+                g[0][0] = slot(0, 0, Action::Page(Some(BuildMenu::Economy)), "build", "Economic buildings".into(), false);
+                g[0][1] = slot(0, 1, Action::Page(Some(BuildMenu::Military)), "barracks", "Military buildings".into(), false);
+                g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
+            }
+            Some(page) => {
+                for (id, def) in &data.buildings {
+                    let Some(MenuPlace { slot: at, .. }) = def.menu.filter(|m| m.page == page) else { continue };
+                    let (row, col) = (at as usize / 4, at as usize % 4);
+                    g[row][col] = priced(row, col, Action::Place(id.clone()), id, def.name.clone(), def.cost, &stock);
+                }
+                g[2][3] = slot(2, 3, Action::Page(None), "cancel", "Back".into(), false);
             }
         }
-        g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
     } else if !sel.soldiers.is_empty() {
         g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
         for (col, stance) in STANCES.iter().enumerate() {
@@ -155,6 +168,11 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
             if !sel.workers.is_empty() {
                 start_placing(world, building);
             }
+            world.insert_resource(BuildPage(None));
+            Vec::new()
+        }
+        Action::Page(page) => {
+            world.insert_resource(BuildPage(*page));
             Vec::new()
         }
         Action::Train(unit) => {
@@ -190,6 +208,10 @@ pub fn keys(world: &mut World) {
         let pressed: Vec<&'static str> = KEYS.iter().flatten().copied().filter(|k| just(k)).collect();
         (pressed, held("lshift") || held("rshift"))
     };
+    // A page belongs to the villagers it was opened for: with none selected, back to the pages.
+    if world.get_resource::<BuildPage>().is_some_and(|p| p.0.is_some()) && selected(world).workers.is_empty() {
+        world.insert_resource(BuildPage(None));
+    }
     if pressed.is_empty() {
         return;
     }

@@ -465,6 +465,33 @@ mod tests {
         assert!(at.distance(centre) < reach, "the scout stopped {} m from the town center's centre", at.distance(centre));
     }
 
+    /// A villager sent to the start region's gold mine brings gold home: the mine is there, 2,500
+    /// strong, and the player's gold grows by what it carries.
+    #[test]
+    fn a_villager_mines_gold_and_brings_it_home() {
+        let mut world = duel();
+        let (id, entity) = unit_of(&world, PlayerId(0), "villager");
+        let (mine, amount) = {
+            let from = world.query::<&Transform>().get(entity).unwrap().position;
+            let index = world.get_resource::<SimIndex>().unwrap();
+            let nodes = world.query::<(&SimResource, &Transform)>();
+            index
+                .iter()
+                .filter_map(|(n, e)| nodes.get(e).filter(|(r, _)| r.kind == "gold_mine").map(|(r, t)| (n, r.remaining / crate::sim::economy::MICRO, t.position)))
+                .min_by(|a, b| a.2.distance(from).total_cmp(&b.2.distance(from)))
+                .map(|(n, left, _)| (n, left))
+                .expect("a gold mine in the start region")
+        };
+        assert_eq!(amount, 2500);
+        let gold = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
+        let before = gold(&world);
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Gather { units: vec![id], node: mine } });
+        for _ in 0..(90 * HZ) {
+            step(&mut world);
+        }
+        assert!(gold(&world) >= before + 10, "gold {} → {}", before, gold(&world));
+    }
+
     /// Several units sent to one point march as one body: at the slowest one's pace, and formed up
     /// there with the militia in front of the archers, not piled on the point.
     #[test]

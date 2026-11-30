@@ -503,10 +503,14 @@ fn construction(dir: &Path) -> bool {
         tracing::error!("the building spot is not in view");
         return false;
     };
+    // R opens the economic buildings, R again takes the house.
     let h = code_from_name("r").expect("r is a key");
-    run.input.on_key_pressed(h);
-    run.frame(FRAME_DT, app::frame);
-    run.input.on_key_released(h);
+    for _ in 0..2 {
+        run.input.on_key_pressed(h);
+        run.frame(FRAME_DT, app::frame);
+        run.input.on_key_released(h);
+        run.frame(FRAME_DT, app::frame);
+    }
     run.input.set_mouse_position(aim.x, aim.y);
     run.frame(FRAME_DT, app::frame);
     run.input.on_mouse_button_pressed(mouse::LEFT);
@@ -521,7 +525,7 @@ fn construction(dir: &Path) -> bool {
     let builds = run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Build { .. })).count());
     let laid = house_of(&run.world);
     if builds != 1 || laid.is_none() {
-        tracing::error!(builds, laid = laid.is_some(), "R and a click did not lay exactly one house");
+        tracing::error!(builds, laid = laid.is_some(), "R, R and a click did not lay exactly one house");
         return false;
     }
     let paid = wood_before.saturating_sub(wood(&run.world));

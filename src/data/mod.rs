@@ -150,6 +150,17 @@ impl GameData {
                     return Err(invalid(file, format!("\"{}\": footprint {x} × {z} is not a multiple of the 2 m grid", b.id)));
                 }
             }
+            if let Some(place) = b.menu {
+                if place.slot >= MenuPlace::SLOTS {
+                    return Err(invalid(file, format!("\"{}\": menu slot {} past the page's {}", b.id, place.slot, MenuPlace::SLOTS)));
+                }
+                if b.footprint.is_none() {
+                    return Err(invalid(file, format!("\"{}\" is in a build menu but has no footprint to place", b.id)));
+                }
+                if let Some(other) = self.buildings.values().find(|o| o.id != b.id && o.menu == Some(place)) {
+                    return Err(invalid(file, format!("\"{}\" and \"{}\" share a menu slot", b.id, other.id)));
+                }
+            }
             if let Some(unit) = b.trains.iter().find(|u| !self.units.contains_key(*u)) {
                 return Err(invalid(file, format!("\"{}\" trains \"{unit}\", which is not in units.ron", b.id)));
             }

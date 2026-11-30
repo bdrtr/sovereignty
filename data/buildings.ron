@@ -1,6 +1,8 @@
 // Buildings — design document, section 4. Every number is a first balance value.
 // Schema: src/data/schema.rs → BuildingDef. `footprint` is a multiple of the 2 m grid. The
-// barracks' and the lumber camp's were set in phase 1 (2026-11-29), the design document having none.
+// barracks' and the lumber camp's were set in phase 1 (2026-11-29), the design document having none;
+// the mining camp takes the lumber camp's. `menu` places a building in a villager build page (slot 2
+// of Economy is kept for the mill).
 [
     (
         id: "town_center",
@@ -15,6 +17,7 @@
         trains: ["villager"],
         accepts: [Food, Wood, Gold],
         sight: 12,
+        menu: (page: Economy, slot: 4),
     ),
     (
         id: "house",
@@ -27,6 +30,7 @@
         footprint: (4, 4),
         pop: 5,
         sight: 6,
+        menu: (page: Economy, slot: 0),
     ),
     (
         id: "barracks",
@@ -40,6 +44,7 @@
         footprint: (8, 8),
         // Swordsman and standard bearer join once they are in units.ron.
         trains: ["militia"],
+        menu: (page: Military, slot: 0),
     ),
     (
         id: "lumber_camp",
@@ -53,5 +58,20 @@
         footprint: (6, 6),
         accepts: [Wood],
         sight: 6,
+        menu: (page: Economy, slot: 1),
+    ),
+    (
+        id: "mining_camp",
+        name: "Mining Camp",
+        description: "Villagers drop gold here: build it by a gold mine to shorten their walk.",
+        age: Tribal,
+        cost: (wood: 100),
+        hp: 800,
+        build_time: 35,
+        // The lumber camp's ground: room to drop gold on every side.
+        footprint: (6, 6),
+        accepts: [Gold],
+        sight: 6,
+        menu: (page: Economy, slot: 3),
     ),
 ]

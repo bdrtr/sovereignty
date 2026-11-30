@@ -29,7 +29,7 @@
 
 ## Hafta 3–4: Tam ekonomi ve çağlar
 
-- [ ] `[OYUN]` Altın: maden (2.500), Maden Kampı, toplama
+- [x] `[OYUN]` Altın: maden (2.500), Maden Kampı, toplama — başlangıç bölgesinde Merkez'in arkasında 1 maden (0,30/sn), Maden Kampı altın alır; köylü ızgarası artık iki inşa sayfası (R ekonomi, T askerî; binaların yeri `buildings.ron` `menu`)
 - [ ] `[OYUN]` Değirmen, Çiftlik (300 Y), yeniden ekim sırası
 - [ ] `[OYUN]` Teknoloji sistemi (veri tabanlı): ön şart, maliyet, süre, etki tipleri (çarpan, açma, dönüştürme)
 - [ ] `[OYUN]` Ekonomi teknolojileri: El Arabası, Tekerlekli Araba, Nüfus Sayımı, Çift Balta, Bıçkı Testeresi, Hızar, Saban, Sulama, Üç Tarla, Altın Madenciliği, Derin Galeri

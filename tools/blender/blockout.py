@@ -474,11 +474,31 @@ def lumber_camp(b):
     b.box((2.0, 0.08, 0.8), (0, 1.35, 2.0), PLAYER)  # a cloth on the back wall
 
 
+def mining_camp(b):
+    # A timber shed over ore carts and a sluice, 6 x 6 m.
+    # Shifted so its bounds centre on the footprint (the tailings stick out in front).
+    with b.at((0, 0.32, 0)):
+        for x in (-2.0, 2.0):
+            for y in (-1.2, 1.4):
+                b.box((0.25, 0.25, 2.6), (x, y, 1.3), "dark_timber")
+        gable_roof(b, 4.8, 3.4, 2.5, 3.6, "thatch", y=0.1)
+        b.box((4.2, 0.2, 1.6), (0, 1.5, 0.8), "raw_wood")  # back wall
+        for x in (-1.0, 0.6):  # ore carts, heaped with gold
+            b.box((1.0, 1.4, 0.6), (x, 0.0, 0.55), "raw_wood")
+            b.box((0.8, 1.1, 0.25), (x, 0.0, 0.95), "gold_trim")
+            for y in (-0.5, 0.5):
+                wheel(b, 0.25, (x - 0.55, y, 0.25), "iron")
+        b.box((1.2, 0.5, 0.5), (-1.6, -2.2, 0.25), "cut_stone")  # a heap of tailings
+        b.box((2.0, 0.08, 0.8), (0, 1.62, 2.0), PLAYER)  # a cloth on the back wall
+        banner(b, (-2.4, -1.9), 4.0)  # in front of the roof, where the camera sees it
+
+
 BUILDINGS = {
     "town_center": town_center,
     "house": house,
     "barracks": barracks,
     "lumber_camp": lumber_camp,
+    "mining_camp": mining_camp,
 }
 
 
@@ -509,10 +529,21 @@ def deer(b):
         b.box((0.04, 0.04, 0.5), (x, -0.85, 2.3), "dark_timber", rot=(-15, x * 200, 0))  # antlers
 
 
+def gold_mine(b):
+    # A grey rock outcrop, about 3 m across, studded with gold on the side the camera sees. Each
+    # boulder rests on the ground; their contact points centre on the origin.
+    for (x, y, r) in ((0.0, 0.55, 1.3), (-0.9, -0.05, 0.9), (0.9, 0.05, 0.8), (0.0, -0.55, 0.7)):
+        b.ball(r, (x, y, r), "grey_ashlar")
+    # Big enough to read as gold, not grey rock, from the game camera.
+    for (x, y, z, r) in ((0.2, -1.15, 0.9, 0.4), (-0.9, -0.8, 1.1, 0.36), (0.95, -0.6, 1.0, 0.34), (-0.2, -0.45, 2.1, 0.38), (0.5, 0.1, 2.35, 0.3), (-1.55, -0.3, 1.0, 0.3), (0.0, 0.8, 2.5, 0.32)):
+        b.ball(r, (x, y, z), "gold_trim")
+
+
 PROPS = {
     "tree": tree,
     "berry_bush": berry_bush,
     "deer": deer,
+    "gold_mine": gold_mine,
 }
 
 

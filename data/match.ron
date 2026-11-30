@@ -14,6 +14,8 @@
         (kind: "tree", count: 24, distance: (12, 18), bearing: (100, 50)),
         // Eight deer farther out, on the other side.
         (kind: "deer", count: 8, distance: (16, 22), bearing: (-110, 70)),
+        // One gold mine of 2,500, behind the town center (section 9).
+        (kind: "gold_mine", count: 1, distance: (14, 16), bearing: (180, 10)),
     ],
     // Section 4: "each more villager shortens the time with less effect (2 villagers ×1.7, 4
     // villagers ×2.8)". n villagers build n^0.75 times as fast as one: 2 → ×1.68, 4 → ×2.83.

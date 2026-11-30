@@ -8,7 +8,7 @@ each unit's clips into its .glb.
 
 | unit | skeleton | clips |
 |---|---|---|
-| villager | human | idle, walk, death, chop, gather, build |
+| villager | human | idle, walk, death; its work: chop, mine, farm, gather, butcher, build, carry |
 | militia | human | idle, walk, death, attack (a spear thrust) |
 | archer | human | idle, walk, death, attack (draw and loose) |
 | light_cavalry | mounted | idle, walk (a trot), death (the horse goes over), attack (the rider's spear) |
@@ -108,6 +108,41 @@ VILLAGER = {
         "upper_arm.R": swing((0, 110), (6, 35), (8, 30), (16, 110)),
         "upper_arm.L": swing((0, 55), (16, 55)),
     }, lift((0, -0.08), (16, -0.08))),
+    # At a mine face: both arms high over the head, the tool driven down to the ground in front
+    # with the whole back, a pause where it bites, and up again. Lower and harder than the chop.
+    "mine": (24, {
+        "upper_arm.R": swing((0, 40), (9, 160), (12, 165), (15, 15), (19, 20), (24, 40)),
+        "upper_arm.L": swing((0, 35), (9, 135), (12, 140), (15, 25), (19, 25), (24, 35)),
+        "spine": bend((0, 15), (9, -10), (15, 42), (19, 40), (24, 15)),
+        "thigh.L": swing((0, 15), (24, 15)),
+        "thigh.R": swing((0, -10), (24, -10)),
+    }, lift((0, 0.0), (9, 0.03), (15, -0.12), (19, -0.12), (24, 0.0))),
+    # Hoeing a field: bent forward, both arms reaching out and pulling back toward the feet, the
+    # body rocking forward with the reach; slow and even.
+    "farm": (32, {
+        "spine": bend((0, 30), (12, 38), (24, 22), (32, 30)),
+        "upper_arm.R": swing((0, 80), (12, 105), (24, 50), (32, 80)),
+        "upper_arm.L": swing((0, 75), (12, 100), (24, 45), (32, 75)),
+        "thigh.L": swing((0, 20), (32, 20)),
+        "thigh.R": swing((0, -15), (32, -15)),
+    }, [(0, (0, 0, 0)), (12, (0, -0.08, -0.03)), (24, (0, 0.05, 0)), (32, (0, 0, 0))]),
+    # Over a carcass on a wide stance, bent low, both hands working together in short cuts.
+    "butcher": (20, {
+        "spine": bend((0, 55), (10, 58), (20, 55)),
+        "upper_arm.R": swing((0, 95), (5, 115), (10, 95), (15, 115), (20, 95)),
+        "upper_arm.L": swing((0, 85), (5, 80), (10, 85), (15, 80), (20, 85)),
+        "thigh.L": swing((0, 30), (20, 30)),
+        "thigh.R": swing((0, -25), (20, -25)),
+    }, lift((0, -0.14), (20, -0.14))),
+    # Walking with a load held in front against the chest: the arms do not swing, the back leans
+    # a little against the weight, shorter strides.
+    "carry": (24, {
+        "thigh.L": swing((0, 20), (12, -20), (24, 20)),
+        "thigh.R": swing((0, -20), (12, 20), (24, -20)),
+        "upper_arm.L": swing((0, 55), (6, 52), (12, 55), (18, 52), (24, 55)),
+        "upper_arm.R": swing((0, 55), (6, 52), (12, 55), (18, 52), (24, 55)),
+        "spine": bend((0, -5), (24, -5)),
+    }, lift((0, 0.0), (6, -0.04), (12, 0.0), (18, -0.04), (24, 0.0))),
 }
 
 

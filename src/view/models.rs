@@ -365,13 +365,19 @@ fn work_of(world: &World, sim: Entity) -> Option<Vec3> {
 
 /// The clip a living unit's state calls for.
 fn clip_for(world: &World, sim: Entity, moving: bool) -> &'static str {
+    let worker = world.query::<&Worker>().get(sim).map(|w| (w.task.clone(), w.carrying.is_some()));
     if moving {
-        return "walk";
+        // A villager with something in its hands carries it.
+        return if worker.is_some_and(|(_, carrying)| carrying) { "carry" } else { "walk" };
     }
-    if let Some(worker) = world.query::<&Worker>().get(sim) {
-        return match worker.task {
-            Task::Gathering(node) => match resource_of(world, node) {
-                Some(Resource::Wood) => "chop",
+    if let Some((task, _)) = worker {
+        return match task {
+            // The work a node calls for (design document, section 10: the villager's clips).
+            Task::Gathering(node) => match node_of(world, node) {
+                Some((Resource::Wood, _)) => "chop",
+                Some((Resource::Gold, _)) => "mine",
+                Some((_, kind)) if kind == FARM => "farm",
+                Some((_, kind)) if kind == GAME => "butcher",
                 _ => "gather",
             },
             Task::Build(_) => "build",
@@ -384,9 +390,13 @@ fn clip_for(world: &World, sim: Entity, moving: bool) -> &'static str {
     "idle"
 }
 
-fn resource_of(world: &World, node: crate::sim::SimId) -> Option<Resource> {
+/// The node kinds with a clip of their own: a field is hoed, a deer cut up.
+const FARM: &str = "farm_field";
+const GAME: &str = "deer";
+
+fn node_of(world: &World, node: crate::sim::SimId) -> Option<(Resource, String)> {
     let entity = world.get_resource::<SimIndex>()?.entity(node)?;
-    world.query::<&SimResource>().get(entity).map(|r| r.resource)
+    world.query::<&SimResource>().get(entity).map(|r| (r.resource, r.kind.clone()))
 }
 
 /// Plays `clip` on the model: looping, but for `death`. False while the model is not built yet

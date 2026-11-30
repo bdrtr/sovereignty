@@ -67,9 +67,9 @@
 
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Patika, taş yol ve köprü görselleri (şerit mesh için doku) — `tools/blender/roads.py`: patika (tekerlek izleri, çimen kenarı) ve taş yol (bordürlü kaldırım) dokuları, paletten; köprü Faz 4'e taşındı
-- [ ] `[TASARIM]` Ambar modeli; Kâğnı + öküz, yürüyüş ve yük boşaltma animasyonu
+- [ ] `[TASARIM]` Ambar modeli; Kâğnı + öküz, yürüyüş ve yük boşaltma animasyonu — Ambar, Kâğnı + öküz ve yürüyüş (at iskeletinde) tamam; boşaltma bekliyor: oyunda yük anında boşalıyor, klibin oynayacağı bir süre yok (boşaltma süresi belgede yok — sahibin kararı)
 - [x] `[TASARIM]` Kâğnı üstünde görünen yükler: kütük, çuval, altın sandığı — `cargo_*` kaba modelleri, görünüm yüke göre takar
-- [ ] `[TASARIM]` Köylü animasyonları son hali (7 animasyon)
+- [x] `[TASARIM]` Köylü animasyonları son hali (7 animasyon) — belgedeki yedi iş: odun kesme, maden kazma (`mine`), çiftlik (`farm`), toplama, av kesme (`butcher`), inşa/onarım, yüklü yürüme (`carry`); oyun düğümün türüne göre seçer; `docs/art/villager-animations.png`. Kaba modelde: elde taşınan yük görünmüyor
 
 ---
 

@@ -34,6 +34,7 @@ pub mod tech;
 mod tower;
 mod trade;
 mod resource;
+pub mod roads;
 mod scenario;
 mod unit;
 pub mod victory;
@@ -185,6 +186,8 @@ pub fn step(world: &mut World) {
         command::apply(world, command);
     }
 
+    // Which drop-offs write to the main stock, this step (roads may have joined more).
+    roads::index(world);
     worker::step(world);
     construction::step(world);
     production::step(world);
@@ -542,6 +545,50 @@ mod tests {
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
         let dir = Vec2::new(ahead.x * turn.cos() - ahead.y * turn.sin(), ahead.x * turn.sin() + ahead.y * turn.cos());
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * distance).expect("open ground")
+    }
+
+    /// A road laid from the town center to a far lumber camp: each finished piece is fast ground,
+    /// the camp it joins writes to the main stock, and a road cannot be attacked.
+    #[test]
+    fn a_road_speeds_its_ground_and_joins_a_far_camp_to_the_main_stock() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let (_, tc_entity) = town_center(&world, PlayerId(0));
+        let tc_at = world.query::<&Transform>().get(tc_entity).unwrap().position;
+        // A camp 40 m along +x (far beyond 30 m), on open ground at the town center's latitude.
+        let ahead = Scenario::facing(Vec2::new(tc_at.x, tc_at.z));
+        let along = if ahead.x >= 0.0 { 1.0 } else { -1.0 };
+        let camp_at = tc_at + Vec3::new(along * 40.0, 0.0, 0.0);
+        let (_, camp) = building::spawn(&mut world, &data.buildings["lumber_camp"], PlayerId(0), camp_at).expect("open ground");
+        step(&mut world);
+        assert!(!depot::is_main(&world, camp), "40 m out: a local store");
+        // A track along z = the town center's, from its edge (5 m) to the camp's (3 m short).
+        let grid = world.get_resource::<gizmo::rts::PlacementGrid>().unwrap().clone();
+        let (from, to) = (grid.cell_at(tc_at + Vec3::new(along * 6.0, 0.0, 0.0)), grid.cell_at(camp_at - Vec3::new(along * 4.0, 0.0, 0.0)));
+        let cells = grid.route(from, to, 100).expect("open ground between");
+        let mut pieces = Vec::new();
+        for c in &cells {
+            let at = grid.centre_of(gizmo::rts::CellRect { x: c.0, z: c.1, width: 1, depth: 1 });
+            pieces.push(building::spawn(&mut world, &data.buildings["track"], PlayerId(0), at).expect("free").1);
+        }
+        // Spawned whole, as a finished piece: paved as its builders' last stroke would.
+        for &p in &pieces {
+            roads::pave(&mut world, p);
+        }
+        let nav = world.get_resource::<gizmo::ai::NavGrid>().unwrap();
+        let mid = world.query::<&Transform>().get(pieces[pieces.len() / 2]).unwrap().position;
+        assert_eq!(nav.speed_at_world(mid), data.buildings["track"].ground_speed.unwrap(), "fast ground");
+        drop(nav);
+        step(&mut world);
+        assert!(depot::is_main(&world, camp), "the road joins it to the town center");
+        let piece = world.query::<&SimBuilding>().get(pieces[0]).unwrap().id;
+        let raider = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), mid + Vec3::new(0.0, 0.0, 3.0));
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(1), step: 0, kind: CommandKind::Attack { units: vec![raider], target: piece } });
+        for _ in 0..(5 * HZ) {
+            step(&mut world);
+        }
+        assert!(world.live(pieces[0]).is_some(), "a road cannot be destroyed");
+        assert_eq!(world.query::<&Health>().get(pieces[0]).unwrap().hp, data.buildings["track"].hp, "nor struck");
     }
 
     /// Wood brought to a lumber camp near the town center is in the main stock at once; brought to

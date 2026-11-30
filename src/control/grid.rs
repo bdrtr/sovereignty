@@ -345,7 +345,10 @@ fn start_placing(world: &mut World, building: &str) {
         let Some(def) = data.buildings.get(building) else { return };
         let Some((w, d)) = def.footprint else { return };
         let kind = data.buildings.keys().position(|k| k == building).expect("found above") as u32;
-        if def.line {
+        if def.ground_speed.is_some() {
+            // A road: along the shortest way round what is in it.
+            Placing::route(kind)
+        } else if def.line {
             Placing::line(kind)
         } else {
             Placing::new(kind, ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32))

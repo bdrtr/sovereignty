@@ -14,6 +14,7 @@ pub mod camera;
 mod effects;
 mod models;
 mod placeholder;
+mod roads;
 mod scene;
 
 use std::collections::BTreeMap;
@@ -175,6 +176,7 @@ pub fn sync(world: &mut World, dt: f32) {
     }
     models::restyle(world);
     models::cargo(world);
+    roads::update(world);
     models::update(world, dt);
 }
 
@@ -224,6 +226,8 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
                 let selectable = if viewer == Some(unit.owner) { Selectable::unit(kind, radius, half.y) } else { Selectable::click_only(kind, radius, half.y) };
                 (Some(selectable), Some(owner_colour(unit.owner)), placeholder::unit_body(half, owner_colour(unit.owner)))
             }
+            // A road piece is drawn by `roads` as part of its network, and is not picked.
+            Shown::Building(b) if data.buildings.get(&b.kind).is_some_and(|d| d.ground_speed.is_some()) => (None, None, Vec::new()),
             Shown::Building(b) => {
                 let kind = BUILDING_KINDS + place(data.buildings.keys(), &b.kind);
                 let height = placeholder::building_height(b.footprint);

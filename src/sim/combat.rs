@@ -422,7 +422,12 @@ pub(super) fn target_of(world: &World, target: SimId, owner: PlayerId) -> Option
         return (u.owner != owner).then_some((e, at, None));
     }
     let b = world.query::<&SimBuilding>().get(e)?.clone();
-    (b.owner != owner).then_some((e, at, Some(b)))
+    (b.owner != owner && !indestructible(world, &b)).then_some((e, at, Some(b)))
+}
+
+/// Whether `b` cannot be attacked (a road: section 2).
+fn indestructible(world: &World, b: &SimBuilding) -> bool {
+    world.get_resource::<GameData>().is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.indestructible))
 }
 
 /// Where every unit stands this step, by id and owner (a resource): what the search for the
@@ -454,7 +459,7 @@ pub(super) fn nearest_enemy(world: &World, owner: PlayerId, at: Vec3, radius: f3
     let sites = world.query::<(&SimBuilding, &Transform)>();
     index
         .iter()
-        .filter_map(|(id, e)| sites.get(e).filter(|(b, _)| b.owner != owner).map(|(b, t)| (id, b.distance_to(t.position, at))))
+        .filter_map(|(id, e)| sites.get(e).filter(|(b, _)| b.owner != owner && !indestructible(world, b)).map(|(b, t)| (id, b.distance_to(t.position, at))))
         .filter(|(_, d)| *d <= radius)
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
         .map(|(id, _)| id)
@@ -508,6 +513,7 @@ mod tests {
             train_time: None,
             aura: None,
             haul: None,
+            road_affinity: None,
         }
     }
 

@@ -124,6 +124,11 @@ pub struct UnitDef {
     /// What a carrier hauls between depots at most, whole units (the ox cart's 60).
     #[serde(default)]
     pub haul: Option<u32>,
+    /// How much more it gains from a road than a walker: on a road of speed `s` it moves
+    /// `1 + (s − 1) × road_affinity` times as fast (section 2: a stone road's +50% is +75% to an
+    /// ox cart or a caravan: 1.5). Left out: 1.
+    #[serde(default)]
+    pub road_affinity: Option<f32>,
     /// Seconds to train one; left out where the design document gives none yet (such a unit cannot
     /// be trained).
     #[serde(default)]
@@ -188,6 +193,13 @@ pub struct BuildingDef {
     /// A gate: its owner's units walk through it, everyone else's are stopped.
     #[serde(default)]
     pub gate: bool,
+    /// A road: units on its cells move this many times as fast (section 2: a track 1.25, a stone
+    /// road 1.5); laid as a line along the shortest way round what is in it.
+    #[serde(default)]
+    pub ground_speed: Option<f32>,
+    /// Cannot be attacked (section 2: "tracks and stone roads cannot be destroyed").
+    #[serde(default)]
+    pub indestructible: bool,
     /// A market: it barters, and its caravans trade between markets.
     #[serde(default)]
     pub trades: bool,

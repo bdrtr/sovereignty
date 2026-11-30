@@ -1,0 +1,128 @@
+//! Roads (design document, section 2): tracks and stone roads, laid a cell at a time. A finished
+//! piece makes its cell fast ground for every unit on it (`NavGrid::set_speed_world`, each unit by
+//! its road affinity), and joins its owner's road network.
+//!
+//! The network decides what counts as the main stock: a drop-off within `main_radius` of a town
+//! center writes to it, and so does one a road joins to a town center (section 2: "the target may
+//! be the town center or any depot connected to the main stock"). Each step [`index`] builds the
+//! network — road cells and drop-offs, joined where they touch — as a `gizmo_rts::Graph` and keeps
+//! [`MainDepots`], what `depot::is_main` reads.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use gizmo::ai::NavGrid;
+use gizmo::prelude::*;
+use gizmo::rts::{CellRect, Graph, PlacementGrid};
+
+use super::building::SimBuilding;
+use super::construction::Construction;
+use super::ids::{SimId, SimIndex};
+use super::PlayerId;
+use crate::data::GameData;
+use crate::grid::CELL_SIZE;
+
+/// The town center's kind: the network's roots.
+const TOWN_CENTER: &str = "town_center";
+
+/// The drop-offs that write to their owner's main stock this step (a resource).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MainDepots(pub BTreeSet<SimId>);
+
+/// A finished building of a road kind paves its cells: fast ground from now on.
+pub(super) fn pave(world: &mut World, building: Entity) {
+    let Some((b, at)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else { return };
+    let Some(speed) = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).and_then(|d| d.ground_speed)) else { return };
+    let centres: Vec<Vec3> = {
+        let Some(grid) = world.get_resource::<PlacementGrid>() else { return };
+        cells_of(&grid, &b, at).cells().map(|(x, z)| grid.centre_of(CellRect { x, z, width: 1, depth: 1 })).collect()
+    };
+    if let Some(mut nav) = world.get_resource_mut::<NavGrid>() {
+        for c in centres {
+            nav.set_speed_world(c, speed);
+        }
+    }
+}
+
+fn cells_of(grid: &PlacementGrid, b: &SimBuilding, at: Vec3) -> CellRect {
+    grid.footprint_at(at, ((b.footprint.x / CELL_SIZE).round() as u32, (b.footprint.y / CELL_SIZE).round() as u32))
+}
+
+/// A node of the road network.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Node {
+    /// A finished road piece's cell.
+    Road(i32, i32),
+    /// A drop-off.
+    Depot(SimId),
+}
+
+/// Rebuilds [`MainDepots`]: per player, the drop-offs that are town centers, lie within
+/// `main_radius` of one, or are joined to one by the player's finished roads.
+pub(super) fn index(world: &mut World) {
+    let mut main = BTreeSet::new();
+    {
+        let (Some(index), Some(data), Some(grid)) = (world.get_resource::<SimIndex>(), world.get_resource::<GameData>(), world.get_resource::<PlacementGrid>()) else { return };
+        let radius = data.rules.main_radius;
+        let buildings = world.query::<(&SimBuilding, &Transform)>();
+        let sites = world.query::<&Construction>();
+        // Per player: road cells, and drop-offs with their cells and whether each is a root.
+        let mut roads: BTreeMap<PlayerId, BTreeSet<(i32, i32)>> = BTreeMap::new();
+        let mut depots: Vec<(PlayerId, SimId, CellRect, Vec3, bool)> = Vec::new();
+        for (id, e) in index.iter() {
+            let Some((b, t)) = buildings.get(e) else { continue };
+            if sites.get(e).is_some() {
+                continue;
+            }
+            let def = data.buildings.get(&b.kind);
+            if def.is_some_and(|d| d.ground_speed.is_some()) {
+                roads.entry(b.owner).or_default().extend(cells_of(&grid, b, t.position).cells());
+            } else if !b.accepts.is_empty() {
+                depots.push((b.owner, id, cells_of(&grid, b, t.position), t.position, b.kind == TOWN_CENTER));
+            }
+        }
+        let players: BTreeSet<PlayerId> = depots.iter().map(|d| d.0).collect();
+        let none = BTreeSet::new();
+        for player in players {
+            let cells = roads.get(&player).unwrap_or(&none);
+            let mine: Vec<&(PlayerId, SimId, CellRect, Vec3, bool)> = depots.iter().filter(|d| d.0 == player).collect();
+            let centres: Vec<Vec3> = mine.iter().filter(|d| d.4).map(|d| d.3).collect();
+            // Roots and those near a root.
+            for d in &mine {
+                if d.4 || centres.iter().any(|c| c.distance(d.3) <= radius) {
+                    main.insert(d.1);
+                }
+            }
+            if cells.is_empty() {
+                continue;
+            }
+            // The network: road cells joined side to side; a drop-off joined to every road cell
+            // touching a side of its footprint.
+            let mut graph: Graph<Node> = Graph::new();
+            for &(x, z) in cells {
+                graph.add_node(Node::Road(x, z));
+                for n in [(x + 1, z), (x, z + 1)] {
+                    if cells.contains(&n) {
+                        graph.add_edge(Node::Road(x, z), Node::Road(n.0, n.1), 1.0);
+                    }
+                }
+            }
+            for d in &mine {
+                let r = d.2;
+                let rim = (r.x..r.x + r.width as i32)
+                    .flat_map(|x| [(x, r.z - 1), (x, r.z + r.depth as i32)])
+                    .chain((r.z..r.z + r.depth as i32).flat_map(|z| [(r.x - 1, z), (r.x + r.width as i32, z)]));
+                for c in rim.filter(|c| cells.contains(c)) {
+                    graph.add_edge(Node::Depot(d.1), Node::Road(c.0, c.1), 1.0);
+                }
+            }
+            for root in mine.iter().filter(|d| d.4) {
+                for node in graph.reachable(Node::Depot(root.1)) {
+                    if let Node::Depot(id) = node {
+                        main.insert(id);
+                    }
+                }
+            }
+        }
+    }
+    world.insert_resource(MainDepots(main));
+}

@@ -53,6 +53,7 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
         .with_phase_key(id.0)
         .yielding();
     agent.pass_key = Some(super::building::gate_key(owner));
+    agent.road_affinity = def.road_affinity.unwrap_or(1.0);
     let entity = world.spawn_bundle((
         Transform::new(at),
         GlobalTransform::default(),

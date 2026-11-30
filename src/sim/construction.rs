@@ -162,6 +162,7 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
     let (kind, owner) = world.query::<&SimBuilding>().get(entity).map_or((String::new(), 0), |b| (b.kind.clone(), b.owner.0));
     tracing::debug!(step, building = %kind, owner, id = id.0, "building finished");
     super::farm::grow(world, entity);
+    super::roads::pave(world, entity);
     let builders: Vec<Entity> =
         world.query::<(Entity, &Worker)>().iter().filter(|(_, w)| w.task == Task::Build(id)).map(|(e, _)| e).collect();
     // On to the next of the owner's foundations close by (the rest of a fence), else to gather.

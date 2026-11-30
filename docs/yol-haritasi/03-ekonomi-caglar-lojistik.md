@@ -56,11 +56,11 @@
 - [x] `[OYUN]` Ana stok kuralı: Merkez'in 30 m çevresindeki bırakma anında hesaba geçer — `sim::depot` (`match.ron` `main_radius`)
 - [x] `[OYUN]` Yerel depo: uzak kamp ve Ambar'da stok birikir (Ambar 600), üstünde sayaç — dolunca köylü bekler; sayaç binanın üstünde (`hud::stores`) ve seçim panelinde; kampların kapasitesi belgede yok, sınırsız
 - [x] `[OYUN]` Ambar binası — her kaynağı alır, 600; Çağ II'den Kâğnı üretir (canı ve inşa süresi belgede yok: 1000, 40 sn)
-- [ ] `[OYUN]` Yol döşeme aracı: tıkla, sürükle, en kısa geçerli rota önerisi, canlı maliyet; köylüler hattı inşa eder
-- [ ] `[OYUN]` Patika (I, +%25) ve Taş Yol (II, +%50, taşıyıcılara +%75); `NavGrid` maliyetine bağla
+- [x] `[OYUN]` Yol döşeme aracı: tıkla, sürükle, en kısa geçerli rota önerisi, canlı maliyet; köylüler hattı inşa eder — motorda `Placing::route` (boş hücrelerden en kısa yol, Gizmo C16ay); imlecin yanında parça sayısı ve maliyet; seçili köylüler bir uçtan öbürüne inşa eder
+- [x] `[OYUN]` Patika (I, +%25) ve Taş Yol (II, +%50, taşıyıcılara +%75); `NavGrid` maliyetine bağla — biten parça hücresini hızlı zemin yapar (`sim::roads::pave`), Kâğnı ve Kervan yola 1,5 yatkın (`NavAgent::road_affinity`); yollar yıkılmaz; görünümde komşularıyla birleşen şerit
 - [ ] `[OYUN]` Köprü (II, 12 m'ye kadar)
 - [x] `[OYUN]` Kâğnı (60 kapasite) ve hat atama: kaynak deposu → hedef depo, otomatik mekik — `sim::haul`: kendi deposuna sağ tık, en çok tuttuğu kaynaktan yükler, en yakın ana depoya boşaltır, başka emre dek gider gelir; yükü modelinde görünür
-- [ ] `[OYUN]` Bağlı depo hesabı: Merkez'e yolla bağlı depolar (graf yardımcısıyla)
+- [x] `[OYUN]` Bağlı depo hesabı: Merkez'e yolla bağlı depolar (graf yardımcısıyla) — her adım yol hücreleri ve depolardan bir `gizmo_rts::Graph` kurulur; Merkez'e bağlı depo ana stoka yazar
 - [x] `[OYUN]` Lojistiğe saldırı: taşıyıcılar öldürülebilir, depo yıkılınca kaynağın yarısı yağmalanır — binaya son vuranın sahibi yarısını alır (`StruckBy`)
 - [ ] `[OYUN]` Lojistik görünümü (L tuşu): hatlar, depo doluluğu, akış okları
 - [x] `[OYUN]` Lojistik teknolojileri: Dingil Yağı, Büyük Ambar — Ambar'da; Kâğnı +%15 hız, yerel depo ×2 (`Stat::Capacity`); süreler belgede yok: 40, 60 sn

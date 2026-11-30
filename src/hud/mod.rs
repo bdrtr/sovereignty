@@ -16,6 +16,7 @@ mod cursor;
 mod describe;
 mod help;
 mod notice;
+mod placing;
 mod selection;
 mod stores;
 mod strip;
@@ -80,6 +81,7 @@ pub struct Hud {
     notice: notice::NoticeLine,
     cursor: cursor::Cursor,
     stores: stores::StoreCounters,
+    line_cost: placing::LineCost,
     data_error: Entity,
 }
 
@@ -94,7 +96,8 @@ pub fn spawn(world: &mut World, font: FontId) {
     let cursor = cursor::Cursor::spawn(world);
     let data_error = world.spawn_bundle((Text::pinned("", font, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
     let stores = stores::StoreCounters::spawn(font);
-    world.insert_resource(Hud { strip, selection, grid, banner, help, notice, cursor, stores, data_error });
+    let line_cost = placing::LineCost::spawn(world, font);
+    world.insert_resource(Hud { strip, selection, grid, banner, help, notice, cursor, stores, line_cost, data_error });
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -109,6 +112,7 @@ pub fn update(world: &mut World) {
     hud.help.update(world, window);
     hud.cursor.update(world);
     hud.stores.update(world, window);
+    hud.line_cost.update(world);
     world.insert_resource(hud);
 }
 

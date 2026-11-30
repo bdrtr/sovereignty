@@ -184,6 +184,9 @@ impl GameData {
                     return Err(invalid(file, format!("\"{}\" and \"{}\" share a menu slot", b.id, other.id)));
                 }
             }
+            if b.ground_speed.is_some_and(|s| !(0.1..=10.0).contains(&s)) || (b.ground_speed.is_some() && !(b.line && b.walkable)) {
+                return Err(invalid(file, format!("\"{}\": a road is laid as a line, walked over, at a speed of 0.1 to 10", b.id)));
+            }
             if b.line && b.footprint.is_some_and(|(x, z)| x != crate::grid::CELL_SIZE || z != crate::grid::CELL_SIZE) {
                 return Err(invalid(file, format!("\"{}\" is laid as a line, so its footprint is one cell", b.id)));
             }

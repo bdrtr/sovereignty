@@ -8,6 +8,7 @@
 //! - **A building that trains:** its units along the top row, R T Y U (Shift: five), G repeat mode.
 //! - **A building that researches:** its technologies open to the player now, V B N M then F H J.
 //! - **The town center:** U advances to the next age (the grid offers it while there is one).
+//! - **A market:** V B buy a lot of food or wood, N M sell one, at the viewer's prices.
 //! - **A mill:** R queues a farm reseed (Shift: five), paid now at a farm's price.
 
 use gizmo::core::input::{code_from_name, Input};
@@ -45,6 +46,8 @@ pub enum Action {
     Advance,
     /// Upgrade the selected building into what its data upgrades it to.
     Upgrade,
+    /// Buy (`true`) or sell a lot of a resource at the selected market.
+    Barter(crate::data::Resource, bool),
     /// Turn repeat mode on (or off, when it is on everywhere).
     Repeat,
     /// Queue a farm reseed at the selected mill (Shift: five).
@@ -200,6 +203,22 @@ pub fn grid(world: &World) -> Grid {
         if let Some(def) = viewer.filter(|p| crate::sim::age::may_advance_here(world, *p, kind)).and_then(|p| crate::sim::age::next(&data, crate::sim::age::of(world, p))) {
             g[0][3] = priced(0, 3, Action::Advance, "research", format!("Advance to the {}", def.name), def.cost, &stock);
         }
+        // A market's barter, along the bottom row: buy food, buy wood, sell food, sell wood, at
+        // the viewer's prices now.
+        if data.buildings.get(kind).is_some_and(|b| b.trades) {
+            use crate::data::Resource::{Food, Wood};
+            let prices = world.get_resource::<crate::sim::Prices>();
+            let rules = &data.rules.market;
+            for (col, (resource, buy, icon)) in [(Food, true, "food"), (Wood, true, "wood"), (Food, false, "food"), (Wood, false, "wood")].into_iter().enumerate() {
+                let gold = match (&prices, viewer_player) {
+                    (Some(p), Some(v)) => p.gold(rules, v, resource),
+                    _ => u64::from(rules.price),
+                };
+                let what = if resource == Food { "food" } else { "wood" };
+                let label = if buy { format!("Buy {} {what} for {gold} gold", rules.lot) } else { format!("Sell {} {what} for {gold} gold", rules.lot) };
+                g[2][col] = slot(2, col, Action::Barter(resource, buy), icon, label, false);
+            }
+        }
         // Upgrading where it stands (a watch tower into an arrow tower), top right, once the
         // viewer's age allows what it becomes and no upgrade is under way.
         let upgrading = sel.trainers.first().and_then(|(b, _, _)| {
@@ -264,6 +283,13 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
             let at = data.techs.get(tech).map(|t| t.building.clone());
             sel.trainers.iter().find(|(_, kind, _)| Some(kind) == at.as_ref()).map(|(b, _, _)| CommandKind::Research { building: *b, tech: tech.clone() }).into_iter().collect()
         }
+        Action::Barter(resource, buy) => sel
+            .trainers
+            .iter()
+            .find(|(_, kind, _)| world.get_resource::<GameData>().is_some_and(|d| d.buildings.get(kind).is_some_and(|b| b.trades)))
+            .map(|(b, _, _)| CommandKind::Barter { market: *b, resource: *resource, buy: *buy })
+            .into_iter()
+            .collect(),
         Action::Upgrade => sel.trainers.iter().map(|(b, _, _)| CommandKind::Upgrade { building: *b }).collect(),
         Action::Advance => sel.trainers.iter().find(|(_, kind, _)| kind == "town_center").map(|(b, _, _)| CommandKind::Advance { building: *b }).into_iter().collect(),
         Action::Reseed => match sel.mills.first() {

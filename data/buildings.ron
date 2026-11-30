@@ -178,6 +178,7 @@
         // The barracks' ground.
         footprint: (8, 8),
         trains: ["caravan"],
+        trades: true,
         menu: (page: Economy, slot: 6),
     ),
     (

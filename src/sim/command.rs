@@ -10,12 +10,15 @@ use super::production::{self, Rally};
 use super::age;
 use super::farm;
 use super::gather;
+use super::market;
+use super::trade;
 use super::march;
 use super::notice::{self, NoticeKind};
 use super::worker::{self, Worker};
 use super::ids::{SimId, SimIndex};
 use super::resource::SimResource;
 use super::unit::SimUnit;
+use crate::data::{GameData, Resource};
 use super::PlayerId;
 
 /// What a command does.
@@ -55,6 +58,11 @@ pub enum CommandKind {
     Advance { building: SimId },
     /// Upgrade `building` into what its data upgrades it to (a watch tower into an arrow tower).
     Upgrade { building: SimId },
+    /// Buy (or sell) a lot of `resource` at `market` for gold.
+    Barter { market: SimId, resource: Resource, buy: bool },
+    /// The caravans among `units` trade between their nearest market and `market`; the others
+    /// walk to it.
+    Trade { units: Vec<SimId>, market: SimId },
 }
 
 /// Who, at which step, what.
@@ -194,6 +202,14 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
             return;
         }
+        CommandKind::Barter { market, resource, buy } => {
+            match market::barter(world, command.player, *market, *resource, *buy) {
+                Ok(gold) => tracing::debug!(step = command.step, player = command.player.0, ?resource, buy, gold, "barter"),
+                Err(market::Refused::CannotAfford(short)) => notice::tell(world, command.player, NoticeKind::CannotAfford(short)),
+                Err(refused) => tracing::debug!(step = command.step, player = command.player.0, ?refused, "barter refused"),
+            }
+            return;
+        }
         CommandKind::Reseed { mill, count } => {
             match farm::queue(world, command.player, *mill, *count) {
                 Ok(()) => tracing::debug!(step = command.step, player = command.player.0, mill = mill.0, count, "reseeds queued"),
@@ -218,6 +234,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     | CommandKind::Gather { units, .. }
     | CommandKind::Build { units, .. }
     | CommandKind::BuildLine { units, .. }
+    | CommandKind::Trade { units, .. }
     | CommandKind::Construct { units, .. }
     | CommandKind::Attack { units, .. }
     | CommandKind::SetStance { units, .. }) = &command.kind
@@ -248,7 +265,26 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     }
     tracing::debug!(step = command.step, player = command.player.0, units = own.len(), kind = ?command.kind, "command");
 
+    // Any order a caravan is given ends its trading run (a Trade order starts a new one).
+    for &e in &own {
+        trade::stop(world, e);
+    }
     match &command.kind {
+        CommandKind::Trade { market, .. } => {
+            let market_at = world.get_resource::<SimIndex>().and_then(|i| i.entity(*market)).and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
+            let caravan = |w: &World, e: Entity| {
+                let kind = w.query::<&SimUnit>().get(e).map(|u| u.kind.clone());
+                kind.is_some_and(|k| w.get_resource::<GameData>().is_some_and(|d| d.unit(&k).is_some_and(|u| u.tags.iter().any(|t| t == "caravan"))))
+            };
+            for &e in &own {
+                combat::disengage(world, e);
+                if caravan(world, e) {
+                    trade::start(world, command.player, e, *market);
+                } else if let (Some(to), Some(mut agent)) = (market_at, world.query_mut::<&mut NavAgent>().get_mut(e)) {
+                    agent.set_target(to);
+                }
+            }
+        }
         CommandKind::Move { to, .. } => {
             for &e in &own {
                 worker::drop_task(world, e);
@@ -350,7 +386,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 combat::set_stance(world, e, *stance);
             }
         }
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } => {}
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } => {}
     }
 }
 

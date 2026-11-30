@@ -112,6 +112,11 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
                 // On one of the player's farms: work its field.
                 return Some(CommandKind::Gather { units, node: field });
             }
+            let trades = world.query::<&SimBuilding>().get(sim).is_some_and(|b| world.get_resource::<GameData>().is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.trades)));
+            if trades {
+                // On one of the player's markets: the caravans trade with it, the rest walk there.
+                return Some(CommandKind::Trade { units, market: id });
+            }
             // On one of the player's own units or buildings: walk to it, until garrisoning exists.
             let at = world.query::<&Transform>().get(sim)?.position;
             Some(CommandKind::Move { units, to: Vec2::new(at.x, at.z) })

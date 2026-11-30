@@ -224,4 +224,15 @@
         time: 60,
         effects: [Convert(from: "light_cavalry", to: "cavalry_company")],
     ),
+    // --- Market ---
+    (
+        id: "trade_routes",
+        name: "Trade Routes",
+        description: "Caravans walk 20% faster and bring 10% more gold.",
+        age: Empire,
+        building: "market",
+        cost: (food: 300, gold: 200),
+        time: 60,
+        effects: [Multiply(tag: "caravan", stat: Speed, by: 1.20), Multiply(tag: "caravan", stat: TradeGold, by: 1.10)],
+    ),
 ]

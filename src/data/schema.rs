@@ -185,6 +185,9 @@ pub struct BuildingDef {
     /// A gate: its owner's units walk through it, everyone else's are stopped.
     #[serde(default)]
     pub gate: bool,
+    /// A market: it barters, and its caravans trade between markets.
+    #[serde(default)]
+    pub trades: bool,
     /// What it can be upgraded into where it stands (id in `buildings.ron`, the same footprint),
     /// paying that building's cost over its building time; its hit points keep their share.
     #[serde(default)]
@@ -277,6 +280,26 @@ pub struct MatchRules {
     /// first player's town center.
     #[serde(default)]
     pub waves: Vec<Wave>,
+    /// The market's barter and the caravans' trade (section 2).
+    pub market: MarketRules,
+}
+
+/// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade
+/// moves the price 3% — what is bought dearer, what is sold cheaper — and the price drifts back
+/// to balance over 60 seconds").
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarketRules {
+    /// What one lot is, units of the resource.
+    pub lot: u32,
+    /// The gold a lot of food or wood costs at balance.
+    pub price: u32,
+    /// How far one trade moves the price, a share (0.03).
+    pub slip: f32,
+    /// Seconds the price takes to drift back to balance after a trade.
+    pub recovery: f32,
+    /// The gold a caravan brings home per metre between its markets.
+    pub gold_per_metre: f32,
 }
 
 /// One attack wave: at `at` seconds into the match, these units (`(id, count)`).
@@ -310,6 +333,8 @@ pub enum Stat {
     /// The melee and the pierce armour of the units carrying the tag.
     MeleeArmor,
     PierceArmor,
+    /// The gold a trader carrying the tag brings home.
+    TradeGold,
 }
 
 /// What a technology does. The set grows in phase 2.

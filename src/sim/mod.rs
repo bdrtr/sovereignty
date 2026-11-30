@@ -21,6 +21,7 @@ pub mod construction;
 pub mod economy;
 pub mod farm;
 pub mod gather;
+pub mod market;
 mod health;
 mod ids;
 pub mod notice;
@@ -29,6 +30,7 @@ mod march;
 pub mod production;
 pub mod tech;
 mod tower;
+mod trade;
 mod resource;
 mod scenario;
 mod unit;
@@ -54,6 +56,8 @@ pub use health::Health;
 pub use production::{Job, ProductionQueue, Rally};
 pub use tech::{Modifiers, Researched};
 pub use age::Ages;
+pub use market::Prices;
+pub use trade::Trader;
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
@@ -83,6 +87,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(Researched::default());
     world.insert_resource(Modifiers::default());
     world.insert_resource(Ages::default());
+    world.insert_resource(Prices::default());
     world.insert_resource(scenario.map.nav_grid());
     world.insert_resource(scenario.map.placement_grid());
     // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's
@@ -174,6 +179,8 @@ pub fn step(world: &mut World) {
     worker::step(world);
     construction::step(world);
     production::step(world);
+    market::step(world);
+    trade::step(world);
     waves::step(world);
     combat::step(world);
     victory::step(world);
@@ -219,6 +226,9 @@ pub fn state_hash(world: &World) -> u64 {
     if let Some(ages) = world.get_resource::<Ages>() {
         ages.hash(&mut h);
     }
+    if let Some(prices) = world.get_resource::<Prices>() {
+        prices.hash(&mut h);
+    }
     let Some(index) = world.get_resource::<SimIndex>() else { return h.finish() };
     let units = world.query::<(&SimUnit, &Transform)>();
     let workers = world.query::<&Worker>();
@@ -230,6 +240,7 @@ pub fn state_hash(world: &World) -> u64 {
     let fighters = world.query::<&Combat>();
     let arrows = world.query::<(&SimProjectile, &Transform)>();
     let volleys = world.query::<&tower::Volley>();
+    let traders = world.query::<&Trader>();
     for (id, entity) in index.iter() {
         id.hash(&mut h);
         if let Some((unit, t)) = units.get(entity) {
@@ -246,6 +257,7 @@ pub fn state_hash(world: &World) -> u64 {
             if let Some(c) = fighters.get(entity) {
                 format!("{:?}", c).hash(&mut h);
             }
+            traders.get(entity).copied().hash(&mut h);
         }
         if let Some((p, t)) = arrows.get(entity) {
             (p.target, p.damage.to_bits()).hash(&mut h);
@@ -503,6 +515,66 @@ mod tests {
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
         let dir = Vec2::new(ahead.x * side.cos() - ahead.y * side.sin(), ahead.x * side.sin() + ahead.y * side.cos());
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
+    }
+
+    /// Buying a lot of food costs its price and raises it 3%; selling wood lowers wood's; both
+    /// drift back to balance within the recovery time.
+    #[test]
+    fn the_market_moves_its_prices_and_they_drift_back() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let rules = data.rules.market;
+        let market = own_building(&mut world, "market", 0.0);
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 0, wood: 500, gold: 500 }));
+        let stock = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)];
+        let order = |w: &mut World, kind| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind });
+        use crate::data::Resource::{Food, Gold, Wood};
+        order(&mut world, CommandKind::Barter { market, resource: Food, buy: true });
+        order(&mut world, CommandKind::Barter { market, resource: Wood, buy: false });
+        step(&mut world);
+        let s = stock(&world);
+        assert_eq!(s.whole(Food), u64::from(rules.lot));
+        assert_eq!(s.whole(Wood), 500 - u64::from(rules.lot));
+        assert_eq!(s.whole(Gold), 500, "paid 100 for food, got 100 for wood, both at balance");
+        let price = |w: &World, r| w.get_resource::<Prices>().unwrap().gold(&rules, PlayerId(0), r);
+        assert_eq!(price(&world, Food), 103, "bought: dearer");
+        assert_eq!(price(&world, Wood), 97, "sold: cheaper");
+        for _ in 0..((rules.recovery as u64 + 1) * u64::from(HZ)) {
+            step(&mut world);
+        }
+        assert_eq!((price(&world, Food), price(&world, Wood)), (100, 100), "back to balance");
+    }
+
+    /// A caravan sent between two of its owner's markets walks there and back, and each time it is
+    /// home its owner gets gold for the distance.
+    #[test]
+    fn a_caravan_brings_gold_home_for_the_distance() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let home = own_building(&mut world, "market", 0.0);
+        let away = own_building(&mut world, "market", -1.2);
+        let at = |w: &World, id: SimId| w.query::<&Transform>().get(w.get_resource::<SimIndex>().unwrap().entity(id).unwrap()).unwrap().position;
+        let distance = at(&world, home).distance(at(&world, away));
+        let start = at(&world, home) + Vec3::new(0.0, 0.0, -5.5);
+        let caravan = unit::spawn(&mut world, &data.units["caravan"], PlayerId(0), start);
+        let gold = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
+        let before = gold(&world);
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Trade { units: vec![caravan], market: away } });
+        // Paid once a trip: the first payment is one trip's, and it keeps going for a second.
+        let per_trip = f64::from(distance) * f64::from(data.rules.market.gold_per_metre);
+        let mut payments = Vec::new();
+        let mut last = before;
+        for _ in 0..(60 * HZ) {
+            step(&mut world);
+            let now = gold(&world);
+            if now != last {
+                payments.push(now - last);
+                last = now;
+            }
+        }
+        assert!(payments.len() >= 2, "it keeps trading: {payments:?}");
+        // Gold is kept in millionths; the shown whole gold of one trip is its floor or ceiling.
+        assert!(payments.iter().all(|&p| (p as f64 - per_trip).abs() <= 1.0), "{distance:.1} m a trip: {payments:?}, expected about {per_trip:.1}");
     }
 
     /// Upgrading the spear line turns the militia in the field into spearmen at once — a wounded

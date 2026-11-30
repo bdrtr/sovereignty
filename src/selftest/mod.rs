@@ -27,8 +27,12 @@
 //! 9. **A 10-minute match.** A scripted first player ([`autopilot`]) plays the real data against the
 //!    three attack waves (minutes 3, 6, 9): it must still stand at the end, with eight villagers or
 //!    more, a house and a barracks, and the first two waves beaten. The result is printed.
+//! 10. **A 15-minute economy.** A scripted economy ([`economist`]) plays the real data with no
+//!     raids or rival, straight through the simulation: it must reach the empire age within 15 minutes. When
+//!     it reached each age, and what it had, is printed.
 
 mod autopilot;
+mod economist;
 
 use std::path::{Path, PathBuf};
 
@@ -62,9 +66,10 @@ pub fn run() -> bool {
     let production = production(&dir);
     let combat = combat(&dir);
     let ten_minutes = ten_minutes(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes;
+    let fifteen = economy_match(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -74,6 +79,7 @@ pub fn run() -> bool {
         verdict(production),
         verdict(combat),
         verdict(ten_minutes),
+        verdict(fifteen),
         verdict(passed)
     );
     passed
@@ -843,4 +849,49 @@ fn ten_minutes(dir: &Path) -> bool {
     }
     tracing::info!(villagers, militia, houses, barracks, attackers, defeated, seconds = started.elapsed().as_secs_f32(), "10-minute match");
     ok
+}
+
+/// How long the economy match lasts, seconds.
+const ECONOMY_S: u32 = 900;
+
+/// The tenth check: [`economist`] reaches the empire age within [`ECONOMY_S`].
+fn economy_match(dir: &Path) -> bool {
+    use crate::data::{Age, GameData, Resource};
+    let mut data = match GameData::load(dir) {
+        Ok(d) => d,
+        Err(e) => {
+            tracing::error!("{e}");
+            return false;
+        }
+    };
+    // An economy alone: no raids, and no other player.
+    data.rules.waves.clear();
+    let mut scenario = Scenario::test_duel();
+    scenario.players.retain(|p| p.player == economist::ME);
+    let mut world = World::new();
+    if let Err(e) = sim::setup(&mut world, data, &scenario) {
+        tracing::error!("{e}");
+        return false;
+    }
+    let started = std::time::Instant::now();
+    let mut reached: Vec<(Age, u32)> = Vec::new();
+    for step in 0..(ECONOMY_S * sim::HZ) {
+        economist::think(&mut world);
+        sim::step(&mut world);
+        let now = sim::age::of(&world, economist::ME);
+        if reached.last().map_or(now != Age::Tribal, |(a, _)| *a != now) {
+            reached.push((now, step / sim::HZ));
+        }
+    }
+    let at = |age: Age| reached.iter().find(|(a, _)| *a == age).map(|(_, s)| format!("{}:{:02}", s / 60, s % 60)).unwrap_or_else(|| "—".into());
+    let villagers = world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == economist::ME && u.kind == "villager").count();
+    let stock = world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&economist::ME).copied()).unwrap_or_default();
+    let (food, wood, gold) = (stock.whole(Resource::Food), stock.whole(Resource::Wood), stock.whole(Resource::Gold));
+    println!("15-minute economy: kingdom age at {}, empire age at {}; {villagers} villagers; food {food}, wood {wood}, gold {gold}", at(Age::Kingdom), at(Age::Empire));
+    let empire = reached.iter().any(|(a, _)| *a == Age::Empire);
+    if !empire {
+        tracing::error!(villagers, food, wood, gold, "the scripted economy did not reach the empire age in 15 minutes");
+    }
+    tracing::info!(villagers, empire, seconds = started.elapsed().as_secs_f32(), "15-minute economy");
+    empire
 }

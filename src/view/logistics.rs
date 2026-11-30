@@ -4,8 +4,8 @@
 //!
 //! - each ox cart route as a line from the store it loads at to the one it unloads at, with
 //!   arrows along it the way the goods go;
-//! - every drop-off outlined: green if it writes to the main stock, amber if it keeps a local
-//!   store;
+//! - every drop-off outlined: green if it writes to the main stock; a local store yellow if roads
+//!   join it to a town center (section 2's "connected"), orange if not;
 //! - under each local store with a capacity, a bar of how full it is, green to red.
 //!
 //! Rebuilt only when what it shows changes.
@@ -28,6 +28,7 @@ const ARROW_EVERY: f32 = 6.0;
 const ROUTE: Vec4 = Vec4::new(0.20, 0.55, 0.95, 1.0);
 const MAIN: Vec4 = Vec4::new(0.35, 0.85, 0.40, 1.0);
 const LOCAL: Vec4 = Vec4::new(0.90, 0.40, 0.08, 1.0);
+const CONNECTED: Vec4 = Vec4::new(0.95, 0.85, 0.25, 1.0);
 const EMPTY: Vec4 = Vec4::new(0.12, 0.10, 0.08, 1.0);
 const FULL: Vec4 = Vec4::new(0.90, 0.25, 0.20, 1.0);
 
@@ -48,9 +49,16 @@ pub struct LogisticsView {
 struct Shown {
     /// Each route once: from, to (centres on the ground).
     routes: Vec<(SimId, SimId, Vec2, Vec2)>,
-    /// Each drop-off: centre, footprint, writes to the main stock, how full (twentieths) if it has
-    /// a capacity.
-    depots: Vec<(SimId, Vec2, Vec2, bool, Option<u32>)>,
+    /// Each drop-off: centre, footprint, how it stands, how full (twentieths) if it has a capacity.
+    depots: Vec<(SimId, Vec2, Vec2, Standing, Option<u32>)>,
+}
+
+/// How a drop-off stands toward the main stock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Standing {
+    Main,
+    Connected,
+    Local,
 }
 
 pub(super) fn update(world: &mut World) {
@@ -106,7 +114,14 @@ fn gather(world: &World) -> Option<Shown> {
                 let of = u64::from(cap) * u64::from(depot::capacity_factor(world, e));
                 ((total * 20) / of.max(1)).min(20) as u32
             });
-        shown.depots.push((b.id, Vec2::new(t.position.x, t.position.z), b.footprint, main, fill));
+        let standing = if main {
+            Standing::Main
+        } else if depot::is_connected(world, e) {
+            Standing::Connected
+        } else {
+            Standing::Local
+        };
+        shown.depots.push((b.id, Vec2::new(t.position.x, t.position.z), b.footprint, standing, fill));
     }
     Some(shown)
 }
@@ -133,12 +148,16 @@ fn draw(world: &mut World, shown: &Shown) -> Vec<Entity> {
     }
     parts.push((ROUTE, route));
     // Outlines, and fill bars.
-    let (mut main, mut local, mut empty) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut main, mut connected, mut local, mut empty) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut fills: Vec<(Vec4, Vec<_>)> = Vec::new();
-    for &(_, c, size, is_main, fill) in &shown.depots {
+    for &(_, c, size, standing, fill) in &shown.depots {
         let h = size * 0.5 + Vec2::splat(0.6);
         let corners = [c + Vec2::new(-h.x, -h.y), c + Vec2::new(h.x, -h.y), c + Vec2::new(h.x, h.y), c + Vec2::new(-h.x, h.y), c + Vec2::new(-h.x, -h.y)];
-        let outline = if is_main { &mut main } else { &mut local };
+        let outline = match standing {
+            Standing::Main => &mut main,
+            Standing::Connected => &mut connected,
+            Standing::Local => &mut local,
+        };
         for w in corners.windows(2) {
             outline.extend(ribbon_data(&[w[0], w[1]], &line(0.3), &flat));
         }
@@ -154,7 +173,7 @@ fn draw(world: &mut World, shown: &Shown) -> Vec<Entity> {
             }
         }
     }
-    parts.extend([(MAIN, main), (LOCAL, local), (EMPTY, empty)]);
+    parts.extend([(MAIN, main), (CONNECTED, connected), (LOCAL, local), (EMPTY, empty)]);
     parts.extend(fills);
     parts
         .into_iter()

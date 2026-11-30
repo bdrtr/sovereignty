@@ -35,6 +35,8 @@ mod tower;
 mod trade;
 mod resource;
 pub mod roads;
+#[cfg(test)]
+mod transport_tests;
 mod scenario;
 mod unit;
 pub mod victory;
@@ -186,7 +188,7 @@ pub fn step(world: &mut World) {
         command::apply(world, command);
     }
 
-    // Which drop-offs write to the main stock, this step (roads may have joined more).
+    // Which drop-offs write to the main stock, and which roads join to a town center, this step.
     roads::index(world);
     worker::step(world);
     construction::step(world);
@@ -548,9 +550,10 @@ mod tests {
     }
 
     /// A road laid from the town center to a far lumber camp: each finished piece is fast ground,
-    /// the camp it joins writes to the main stock, and a road cannot be attacked.
+    /// the camp it joins is connected — but still keeps its local store — and a road cannot be
+    /// attacked.
     #[test]
-    fn a_road_speeds_its_ground_and_joins_a_far_camp_to_the_main_stock() {
+    fn a_road_speeds_its_ground_and_connects_a_far_camp() {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let (_, tc_entity) = town_center(&world, PlayerId(0));
@@ -580,7 +583,8 @@ mod tests {
         assert_eq!(nav.speed_at_world(mid), data.buildings["track"].ground_speed.unwrap(), "fast ground");
         drop(nav);
         step(&mut world);
-        assert!(depot::is_main(&world, camp), "the road joins it to the town center");
+        assert!(depot::is_connected(&world, camp), "the road joins it to the town center");
+        assert!(!depot::is_main(&world, camp), "and it still keeps its own store: carts haul it");
         let piece = world.query::<&SimBuilding>().get(pieces[0]).unwrap().id;
         let raider = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), mid + Vec3::new(0.0, 0.0, 3.0));
         world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(1), step: 0, kind: CommandKind::Attack { units: vec![raider], target: piece } });
@@ -628,7 +632,9 @@ mod tests {
         }
         let got = gold(&world) - before;
         assert!(got >= 60 && got % 60 == 0, "whole loads of 60 home: {got}");
-        assert_eq!(world.query::<&Store>().get(entity).unwrap().total() + got, 600, "what left the granary came home");
+        let cart_entity = world.get_resource::<SimIndex>().unwrap().entity(cart).unwrap();
+        let on_board = world.query::<&Hauler>().get(cart_entity).unwrap().load.map_or(0, |(_, n)| n / economy::MICRO);
+        assert_eq!(world.query::<&Store>().get(entity).unwrap().total() + on_board + got, 600, "what left the granary came home, or is on its way");
     }
 
     /// A store destroyed is plundered: half of what it held goes to whoever struck it last.

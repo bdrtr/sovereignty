@@ -1,0 +1,57 @@
+# Measurements
+
+What the game does, measured, against what the design document says it should.
+
+## Gold from a mine 100 m away (phase 2, weeks 7–8)
+
+Section 2's table, "Fark ne kadar büyük?": gold a second into the main stock from a mine 100 m
+from the town center, counting the journey there and back and 3 s of loading. Measured by
+`src/sim/transport_tests.rs` (`cargo test gold_from_a_mine -- --nocapture`): ten minutes of a
+match with no raids, from the first delivery to the last.
+
+| way | measured | document | what the data gives |
+|---|---|---|---|
+| villager, open ground | 0.086 | 0.11 | 10 gold / (91 s walking + 33 s digging) = 0.081 |
+| villager, stone road | 0.110 | 0.16 | 10 / (61 + 33) = 0.106 |
+| ox cart, stone road | 1.13 | 1.0 | 60 / (57 + 3 loading) = 1.0 over 100 m; the walk is ~84 m between the two buildings' sides, 1.17 |
+
+**Reading it.** The simulation does what the data says. The table's villager rows count 3 s of
+loading where a villager digs its 10 gold in 33 s (`gold_mine` rate 0.3), so a villager brings
+about three quarters of the table; the cart row is the table's. A cart line is 13× a villager on
+open ground (the table: 9×), a road 1.3× a villager (the table: 1.5×; the digging does not get
+faster).
+
+**Found on the way, and fixed:**
+
+- A villager's route left the road. The engine's route straightening cut every detour that
+  went out of its way for fast ground, so a villager walked beside a road 2 m off its straight
+  line, as slow as with none. Fixed in Gizmo (`NavGrid::smooth_path_for` keeps a line only when it is no
+  slower than the route it replaces).
+- A road joined a far depot to the main stock outright, so gold left at a granary by the mine
+  reached the stock at once: 5000 gold a second. A road now *connects* a depot (section 2,
+  section 8's regions), and goods still have to be hauled.
+- The ox cart loaded at once; it now stands its 3 s (`units.ron` `load_time`).
+
+## The 15-minute economy (phase 2, weeks 7–8)
+
+`--test`'s tenth check: a scripted economy (`src/selftest/economist.rs`) plays the real data alone
+— no raids, no rival — and must reach the empire age within 15 minutes. It trains villagers to 30
+(stopping at 14 to save once an age's requirements are met), keeps food, wood and gold workers to
+shares by age (a resource held beyond what the next age and its buildings need gets a quarter of its
+share), puts its camps, mill and farms inside the main stock's 30 m, and with a market trades what
+it has too much of for what it lacks.
+
+| date | kingdom age | empire age | villagers at 15:00 |
+|---|---|---|---|
+| 2026-11-30 | 8:24 | 13:53 | 22 |
+
+**Reading it.** Food is the whole game until the empire age: 500 for the kingdom age, 800 for the
+empire, 50 a villager, from six bushes (750), eight deer (800) and then farms. The scripted player
+is a careful beginner, not a strong one; a player who stops training earlier, or farms sooner,
+should be well ahead. A first guess, for the owner's play: the kingdom age at minute 8 with 14
+villagers feels late for a 15-minute economy.
+
+**Found on the way, and fixed in the pilot:** it sent villagers to the nearest node anywhere, and
+when its own ran out they walked to the rival's base and its scout killed them (the match now has
+no rival, and the pilot works within 60 m of its town center); seven villagers on one bush; a mill
+put beyond 30 m would have kept its food instead of paying for the age.

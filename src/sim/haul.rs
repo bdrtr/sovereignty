@@ -2,8 +2,8 @@
 //! store to unload at — shuttles between them on its own until it is given another order. It
 //! loads up to its haul of whatever its source holds most of, and unloads it at the other end
 //! (into the main stock if that end writes to it). With no end named it unloads at its owner's
-//! nearest drop-off that writes to the main stock. At an empty source it waits for the source to
-//! fill; at a full end it waits for room.
+//! nearest drop-off that writes to the main stock. Loading takes its unit's `load_time`; at an
+//! empty source it waits for the source to fill; at a full end it waits for room.
 
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
@@ -29,13 +29,17 @@ pub struct Hauler {
     /// The one it unloads at; `None`: its owner's nearest that writes to the main stock.
     pub to: Option<SimId>,
     pub load: Option<(Resource, u64)>,
+    /// Steps left standing to load.
+    pub loading: u32,
+    /// Steps loading takes.
+    pub load_steps: u32,
 }
 gizmo::core::impl_component!(Hauler);
 
 impl Hauler {
-    /// A carrier that hauls `haul` whole units.
-    pub fn new(haul: u32) -> Self {
-        Self { capacity: u64::from(haul) * MICRO, ..Self::default() }
+    /// A carrier that hauls `haul` whole units and loads in `load_time` seconds.
+    pub fn new(haul: u32, load_time: f32) -> Self {
+        Self { capacity: u64::from(haul) * MICRO, load_steps: (load_time * super::HZ as f32).round() as u32, ..Self::default() }
     }
 }
 
@@ -56,6 +60,7 @@ pub(super) fn stop(world: &mut World, unit: Entity) {
     if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(unit) {
         h.from = None;
         h.to = None;
+        h.loading = 0;
     }
 }
 
@@ -72,6 +77,12 @@ pub(super) fn step(world: &mut World) {
             stop(world, cart);
             continue;
         };
+        if h.loading > 0 {
+            if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(cart) {
+                h.loading -= 1;
+            }
+            continue;
+        }
         let at = world.query::<&Transform>().get(cart).map_or(Vec3::ZERO, |t| t.position);
         match h.load {
             None => {
@@ -80,9 +91,10 @@ pub(super) fn step(world: &mut World) {
                     continue;
                 }
                 if let Some(load) = depot::take(world, from, None, h.capacity) {
+                    // Taken now, then it stands loading before it sets off.
                     set_load(world, cart, Some(load));
-                    if let Some(to) = destination(world, owner, &h, at) {
-                        walk_to(world, cart, to);
+                    if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(cart) {
+                        h.loading = h.load_steps;
                     }
                 }
             }

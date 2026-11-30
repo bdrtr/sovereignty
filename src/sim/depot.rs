@@ -3,9 +3,9 @@
 //! What is brought to a drop-off within the match rules' `main_radius` of its owner's town center
 //! — or to the town center itself — goes into the main stock at once, the stock everything is paid
 //! from. What is brought to one farther out stays there, in that building's [`Store`]: counted, but
-//! not spent until a carrier hauls it home — unless a road joins it to a town center
-//! (`roads::index`), which makes it part of the main stock too. A store holds at most its building's `capacity`; a
-//! worker bringing more than fits waits until there is room.
+//! not spent until a carrier hauls it home (a road to it speeds the carrier, it does not bring the
+//! goods by itself). A store holds at most its building's `capacity`; a worker bringing more than
+//! fits waits until there is room.
 
 use gizmo::prelude::*;
 
@@ -33,13 +33,19 @@ impl Store {
     }
 }
 
+/// Whether its owner's roads join `building` to one of its town centers (as of this step).
+pub fn is_connected(world: &World, building: Entity) -> bool {
+    let Some(id) = world.query::<&SimBuilding>().get(building).map(|b| b.id) else { return false };
+    world.get_resource::<super::roads::Depots>().is_some_and(|d| d.connected.contains(&id))
+}
+
 /// Whether `building` (an entity) writes to its owner's main stock: a town center, or a drop-off
 /// within `main_radius` of a finished one of its owner's.
 pub fn is_main(world: &World, building: Entity) -> bool {
     let Some((b, at)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else { return false };
-    // This step's answer, roads included (`roads::index`); before the first step, by distance.
-    if let Some(main) = world.get_resource::<super::roads::MainDepots>() {
-        return main.0.contains(&b.id);
+    // This step's answer (`roads::index`); before the first step, worked out here.
+    if let Some(depots) = world.get_resource::<super::roads::Depots>() {
+        return depots.main.contains(&b.id);
     }
     if b.kind == TOWN_CENTER {
         return true;

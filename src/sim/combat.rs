@@ -514,6 +514,7 @@ mod tests {
             aura: None,
             haul: None,
             road_affinity: None,
+            load_time: None,
         }
     }
 

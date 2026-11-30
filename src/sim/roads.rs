@@ -2,11 +2,13 @@
 //! piece makes its cell fast ground for every unit on it (`NavGrid::set_speed_world`, each unit by
 //! its road affinity), and joins its owner's road network.
 //!
-//! The network decides what counts as the main stock: a drop-off within `main_radius` of a town
-//! center writes to it, and so does one a road joins to a town center (section 2: "the target may
-//! be the town center or any depot connected to the main stock"). Each step [`index`] builds the
-//! network — road cells and drop-offs, joined where they touch — as a `gizmo_rts::Graph` and keeps
-//! [`MainDepots`], what `depot::is_main` reads.
+//! Each step [`index`] sorts every finished drop-off: whether it writes to the main stock (a town
+//! center, or within `main_radius` of one: [`Depots::main`], what `depot::is_main` reads), and
+//! whether its owner's roads join it to a town center ([`Depots::connected`]: section 2's
+//! "connected" depots and regions — the tax and sovereignty bonuses of section 8 build on it). A
+//! road does not bring goods home by itself: a depot joined by road keeps its local store, and
+//! carts still haul it (section 2's table: an ox cart on a stone road is the point of a road).
+//! The network — road cells and drop-offs, joined where they touch — is a `gizmo_rts::Graph`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,9 +26,14 @@ use crate::grid::CELL_SIZE;
 /// The town center's kind: the network's roots.
 const TOWN_CENTER: &str = "town_center";
 
-/// The drop-offs that write to their owner's main stock this step (a resource).
+/// This step's drop-offs, sorted (a resource).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct MainDepots(pub BTreeSet<SimId>);
+pub struct Depots {
+    /// Those that write to their owner's main stock.
+    pub main: BTreeSet<SimId>,
+    /// Those their owner's roads join to one of its town centers (town centers included).
+    pub connected: BTreeSet<SimId>,
+}
 
 /// A finished building of a road kind paves its cells: fast ground from now on.
 pub(super) fn pave(world: &mut World, building: Entity) {
@@ -56,10 +63,11 @@ enum Node {
     Depot(SimId),
 }
 
-/// Rebuilds [`MainDepots`]: per player, the drop-offs that are town centers, lie within
-/// `main_radius` of one, or are joined to one by the player's finished roads.
+/// Rebuilds [`Depots`]: per player, the drop-offs that are town centers or lie within
+/// `main_radius` of one, and those its finished roads join to one.
 pub(super) fn index(world: &mut World) {
     let mut main = BTreeSet::new();
+    let mut connected = BTreeSet::new();
     {
         let (Some(index), Some(data), Some(grid)) = (world.get_resource::<SimIndex>(), world.get_resource::<GameData>(), world.get_resource::<PlacementGrid>()) else { return };
         let radius = data.rules.main_radius;
@@ -91,6 +99,9 @@ pub(super) fn index(world: &mut World) {
                 if d.4 || centres.iter().any(|c| c.distance(d.3) <= radius) {
                     main.insert(d.1);
                 }
+                if d.4 {
+                    connected.insert(d.1);
+                }
             }
             if cells.is_empty() {
                 continue;
@@ -118,11 +129,11 @@ pub(super) fn index(world: &mut World) {
             for root in mine.iter().filter(|d| d.4) {
                 for node in graph.reachable(Node::Depot(root.1)) {
                     if let Node::Depot(id) = node {
-                        main.insert(id);
+                        connected.insert(id);
                     }
                 }
             }
         }
     }
-    world.insert_resource(MainDepots(main));
+    world.insert_resource(Depots { main, connected });
 }

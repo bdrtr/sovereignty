@@ -124,6 +124,9 @@ pub struct UnitDef {
     /// What a carrier hauls between depots at most, whole units (the ox cart's 60).
     #[serde(default)]
     pub haul: Option<u32>,
+    /// How long a carrier stands loading at its source, seconds (section 2's table: 3 s).
+    #[serde(default)]
+    pub load_time: Option<f32>,
     /// How much more it gains from a road than a walker: on a road of speed `s` it moves
     /// `1 + (s − 1) × road_affinity` times as fast (section 2: a stone road's +50% is +75% to an
     /// ox cart or a caravan: 1.5). Left out: 1.

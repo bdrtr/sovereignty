@@ -217,6 +217,7 @@
         sight: 8,
         tags: ["carrier"],
         haul: 60,
+        load_time: 3,
         road_affinity: 1.5,
         // Section 2 gives no training time: set in phase 2 (2026-11-30).
         train_time: 30,

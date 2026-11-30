@@ -60,7 +60,7 @@
 - [x] `[OYUN]` Patika (I, +%25) ve Taş Yol (II, +%50, taşıyıcılara +%75); `NavGrid` maliyetine bağla — biten parça hücresini hızlı zemin yapar (`sim::roads::pave`), Kâğnı ve Kervan yola 1,5 yatkın (`NavAgent::road_affinity`); yollar yıkılmaz; görünümde komşularıyla birleşen şerit
 - [ ] `[OYUN]` Köprü (II, 12 m'ye kadar) — **Faz 4'e taşındı**: haritada henüz su yok; su katmanıyla (`[MOTOR #16]`) birlikte yapılacak
 - [x] `[OYUN]` Kâğnı (60 kapasite) ve hat atama: kaynak deposu → hedef depo, otomatik mekik — `sim::haul`: kendi deposuna sağ tık, en çok tuttuğu kaynaktan yükler, en yakın ana depoya boşaltır, başka emre dek gider gelir; yükü modelinde görünür
-- [x] `[OYUN]` Bağlı depo hesabı: Merkez'e yolla bağlı depolar (graf yardımcısıyla) — her adım yol hücreleri ve depolardan bir `gizmo_rts::Graph` kurulur; Merkez'e bağlı depo ana stoka yazar
+- [x] `[OYUN]` Bağlı depo hesabı: Merkez'e yolla bağlı depolar (graf yardımcısıyla) — her adım yol hücreleri ve depolardan bir `gizmo_rts::Graph` kurulur; Merkez'e bağlı depo "bağlı" sayılır (L görünümünde sarı; Bölüm 8'in bölge bonusları bunu kullanacak) ama yerel stokunu korur: yükü yine taşıyıcılar getirir
 - [x] `[OYUN]` Lojistiğe saldırı: taşıyıcılar öldürülebilir, depo yıkılınca kaynağın yarısı yağmalanır — binaya son vuranın sahibi yarısını alır (`StruckBy`)
 - [x] `[OYUN]` Lojistik görünümü (L tuşu): hatlar, depo doluluğu, akış okları — `view::logistics`: Kâğnı hatları mavi çizgi ve yön okları, ana stoka yazan depolar yeşil, yerel depolar turuncu çerçeve, kapasiteli depoların altında doluluk çubuğu
 - [x] `[OYUN]` Lojistik teknolojileri: Dingil Yağı, Büyük Ambar — Ambar'da; Kâğnı +%15 hız, yerel depo ×2 (`Stat::Capacity`); süreler belgede yok: 40, 60 sn
@@ -75,10 +75,10 @@
 
 ## Hafta 7–8: Ölçüm ve toparlama
 
-- [ ] `[TEST]` 100 m uzak madende yöntem başına saniyede taşınan altını ölç; dokümandaki tabloyla karşılaştır
+- [x] `[TEST]` 100 m uzak madende yöntem başına saniyede taşınan altını ölç; dokümandaki tabloyla karşılaştır — `docs/measurements.md`: köylü 0,086 / taş yolda 0,110 / Kâğnı 1,13 (belge 0,11 / 0,16 / 1,0; köylü satırları kazma süresini saymıyor). Yolda bulunan üç hata düzeltildi: rota düzeltme yolu terk ediyordu (Gizmo C16az), yol depoyu ana stoka ışınlıyordu, Kâğnı 3 sn yüklemiyordu
 - [ ] `[TEST]` 150 birimle PC'de 60 fps; değilse profil çıkar, düzelt
 - [ ] `[TEST]` Sıcak yeniden yükleme ile 10 denge ayarı dene, sonuçları not et
-- [ ] `[OYUN]` `--test`: 15 dakikalık ekonomi maçı (Çağ III'e ulaşan otomatik oyuncu)
+- [x] `[OYUN]` `--test`: 15 dakikalık ekonomi maçı (Çağ III'e ulaşan otomatik oyuncu) — `selftest/economist.rs`, onuncu denetim: Krallık 8:24, İmparatorluk 13:53, 22 köylü (`docs/measurements.md`)
 - [ ] `[OYUN]` Hata listesi temizliği
 - [ ] `[TASARIM]` Simge seti v1: yeni bina, birlik, teknoloji simgeleri
 

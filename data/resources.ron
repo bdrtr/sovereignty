@@ -41,4 +41,14 @@
         radius: 1.6,
         blocks: true,
     ),
+    (
+        // Section 4: a farm "gives 300 food, then is reseeded"; section 2: 0.33/s.
+        id: "farm_field",
+        name: "Farm",
+        resource: Food,
+        amount: 300,
+        rate: 0.33,
+        radius: 2.4,
+        field: true,
+    ),
 ]

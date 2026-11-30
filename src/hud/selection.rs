@@ -11,8 +11,8 @@ use gizmo::rts::Selection;
 
 use super::{label, node, place, set_fill, set_icon, set_text, INK, WOOD};
 use crate::data::{GameData, Resource};
-use crate::sim::production::train_steps;
-use crate::sim::{Combat, Construction, Health, ProductionQueue, SimBuilding, SimResource, SimUnit, Stance, Task, Worker};
+use crate::sim::production::job_steps;
+use crate::sim::{Combat, Construction, Health, Job, PlayerId, ProductionQueue, SimBuilding, SimResource, SimUnit, Stance, Task, Worker};
 use crate::view::SimView;
 
 const WIDTH: f32 = 560.0;
@@ -146,7 +146,7 @@ fn one_thing(world: &World, data: &GameData, e: Entity) -> Shown {
             let status = format!("Building {:.0}%", c.progress() * 100.0);
             return Shown { portrait: Some(b.kind.clone()), name, health, status, slots: Vec::new() };
         }
-        let (status, slots) = world.query::<&ProductionQueue>().get(e).map_or((String::new(), Vec::new()), |q| queue_status(data, q));
+        let (status, slots) = world.query::<&ProductionQueue>().get(e).map_or((String::new(), Vec::new()), |q| queue_status(world, b.owner, data, q));
         return Shown { portrait: Some(b.kind.clone()), name, health, status, slots };
     }
     if let Some(n) = world.query::<&SimResource>().get(e) {
@@ -173,14 +173,27 @@ fn worker_status(w: &Worker) -> String {
     format!("{doing}{carrying}")
 }
 
-fn queue_status(data: &GameData, q: &ProductionQueue) -> (String, Vec<(String, String)>) {
-    let slots: Vec<(String, String)> = q.items.iter().map(|u| (u.clone(), String::new())).collect();
+fn queue_status(world: &World, owner: PlayerId, data: &GameData, q: &ProductionQueue) -> (String, Vec<(String, String)>) {
+    // A technology's slot shows the research icon; a unit's, the unit.
+    let slots: Vec<(String, String)> = q
+        .items
+        .iter()
+        .map(|j| match j {
+            Job::Unit(u) => (u.clone(), String::new()),
+            Job::Tech(_) => ("research".to_string(), String::new()),
+        })
+        .collect();
     let repeat = if q.repeat { " · repeat on" } else { "" };
+    let name = |j: &Job| match j {
+        Job::Unit(u) => data.unit(u).map_or(u.clone(), |d| d.name.clone()),
+        Job::Tech(t) => data.techs.get(t).map_or(t.clone(), |d| d.name.clone()),
+    };
     let status = match q.items.front() {
-        Some(first) if q.housed => format!("Training {} — needs a house{repeat}", data.unit(first).map_or(first.as_str(), |u| u.name.as_str())),
+        Some(first) if q.housed => format!("Training {} — needs a house{repeat}", name(first)),
         Some(first) => {
-            let share = q.fraction(train_steps(data, first).unwrap_or(1));
-            format!("Training {} {:.0}%{repeat}", data.unit(first).map_or(first.as_str(), |u| u.name.as_str()), share * 100.0)
+            let share = q.fraction(job_steps(world, owner, first));
+            let doing = if matches!(first, Job::Tech(_)) { "Researching" } else { "Training" };
+            format!("{doing} {} {:.0}%{repeat}", name(first), share * 100.0)
         }
         None => format!("Idle{repeat}"),
     };

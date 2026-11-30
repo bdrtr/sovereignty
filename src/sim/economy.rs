@@ -54,13 +54,13 @@ impl Stock {
         self.gold = self.gold.saturating_sub(price.gold);
     }
 
-    /// Whole units of `resource`, rounded down: what the player is shown.
     /// What this stock lacks of `price`, in whole units (rounded up).
     pub fn shortfall(&self, price: &Stock) -> Shortfall {
         let short = |have: u64, need: u64| need.saturating_sub(have).div_ceil(MICRO);
         Shortfall { food: short(self.food, price.food), wood: short(self.wood, price.wood), gold: short(self.gold, price.gold) }
     }
 
+    /// Whole units of `resource`, rounded down: what the player is shown.
     pub fn whole(&self, resource: Resource) -> u64 {
         let micro = match resource {
             Resource::Food => self.food,
@@ -92,6 +92,17 @@ pub struct Shortfall {
 }
 
 /// A player's population: what their units take and what their buildings provide, the latter
+/// Takes `price` from `player`'s stock if it covers it; otherwise what it lacks.
+pub(super) fn charge(world: &mut World, player: PlayerId, price: &Stock) -> Result<(), Shortfall> {
+    let Some(mut stocks) = world.get_resource_mut::<Stocks>() else { return Err(Stock::default().shortfall(price)) };
+    let stock = stocks.0.entry(player).or_default();
+    if !stock.covers(price) {
+        return Err(stock.shortfall(price));
+    }
+    stock.pay(price);
+    Ok(())
+}
+
 /// capped by the match rules. Counted when asked, never stored, so it cannot drift.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Population {

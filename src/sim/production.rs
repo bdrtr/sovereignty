@@ -1,6 +1,7 @@
-//! Production (design document, sections 2 and 13). A finished building that trains units has a
-//! [`ProductionQueue`]: up to the match rules' `queue_limit` units, each paid for when it joins the
-//! queue and trained one after another in its `train_time`. A unit that would pass the population
+//! Production (design document, sections 2, 7 and 13). A finished building that trains units or
+//! researches technologies has a [`ProductionQueue`]: up to the match rules' `queue_limit` jobs,
+//! each paid for when it joins the queue and done one after another — a unit in its `train_time`, a
+//! technology in its `time` (so a building researching trains nothing, section 7). A unit that would pass the population
 //! cap waits at the door, trained, until there is room. A new unit walks to the building's rally
 //! point — onto a resource node, a worker starts gathering it. In repeat mode the building queues
 //! its last unit again whenever its queue runs empty, as soon as the stock pays for it.
@@ -13,7 +14,7 @@ use gizmo::prelude::*;
 use super::building::SimBuilding;
 use super::clock::HZ;
 use super::construction::Construction;
-use super::economy::{population, Shortfall, Stock, Stocks};
+use super::economy::{population, Shortfall, Stock};
 use super::ids::{SimId, SimIndex};
 use super::resource::SimResource;
 use super::worker::Worker;
@@ -29,11 +30,29 @@ pub enum Rally {
     Node(SimId),
 }
 
-/// What a building is training (a component on finished buildings that train units).
+/// One job in a queue.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Job {
+    /// A unit, its id in `data/units.ron`.
+    Unit(String),
+    /// A technology, its id in `data/techs.ron`.
+    Tech(String),
+}
+
+impl Job {
+    /// Its id in the data.
+    pub fn id(&self) -> &str {
+        match self {
+            Job::Unit(id) | Job::Tech(id) => id,
+        }
+    }
+}
+
+/// What a building is training or researching (a component on buildings that do either).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ProductionQueue {
-    /// Unit ids in `data/units.ron`, paid for, the first in training.
-    pub items: VecDeque<String>,
+    /// Jobs paid for, the first in hand.
+    pub items: VecDeque<Job>,
     /// Steps the first item has been in training.
     pub progress: u64,
     pub rally: Option<Rally>,
@@ -70,12 +89,34 @@ pub enum Refused {
     Full,
     /// The player's stock does not cover the unit's cost by this much.
     CannotAfford(Shortfall),
+    /// The technology cannot be researched now, and why.
+    Research(super::tech::Refused),
 }
 
 /// The training time of `unit`, steps; `None` if it has none.
 pub fn train_steps(data: &GameData, unit: &str) -> Option<u64> {
     let seconds = data.unit(unit)?.train_time?;
     Some(((seconds * HZ as f32).round() as u64).max(1))
+}
+
+/// How long `job` takes `owner`, steps: a unit's training time over the owner's training-speed
+/// factor for it, a technology's research time.
+pub fn job_steps(world: &World, owner: PlayerId, job: &Job) -> u64 {
+    let Some(data) = world.get_resource::<GameData>() else { return 1 };
+    match job {
+        Job::Unit(unit) => {
+            let base = train_steps(&data, unit).unwrap_or(1);
+            let tags = data.unit(unit).map(|u| u.tags.clone()).unwrap_or_default();
+            let factor = world.get_resource::<super::tech::Modifiers>().map_or(1.0, |m| m.factor(owner, &tags, crate::data::Stat::TrainSpeed));
+            ((base as f64 / f64::from(factor.max(0.01))).round() as u64).max(1)
+        }
+        Job::Tech(tech) => data.techs.get(tech).map_or(1, |t| ((t.time * HZ as f32).round() as u64).max(1)),
+    }
+}
+
+/// Whether a building of `kind` needs a queue: it trains units or researches technologies.
+pub fn has_queue(data: &GameData, kind: &str) -> bool {
+    data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty()) || data.techs.values().any(|t| t.building == kind)
 }
 
 /// Queues `unit` at `building` for `player`, paying for it.
@@ -93,13 +134,30 @@ pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: 
     if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
         return Err(Refused::Full);
     }
-    if !pay(world, player, &cost) {
-        let have = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
-        return Err(Refused::CannotAfford(have.shortfall(&cost)));
-    }
+    super::economy::charge(world, player, &cost).map_err(Refused::CannotAfford)?;
     if let Some(mut queue) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
-        queue.items.push_back(unit.to_string());
+        queue.items.push_back(Job::Unit(unit.to_string()));
         queue.last = Some(unit.to_string());
+    }
+    Ok(())
+}
+
+/// Queues `tech` at `building` for `player`, paying for it.
+pub(super) fn research(world: &mut World, player: PlayerId, building: SimId, tech: &str) -> Result<(), Refused> {
+    let entity = trainer(world, player, building).ok_or_else(|| if going_up(world, player, building) { Refused::NotBuilt } else { Refused::NotABuilding })?;
+    let (cost, limit) = {
+        let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
+        let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
+        let def = data.techs.get(tech).ok_or(Refused::DoesNotTrain)?;
+        super::tech::may_research(world, player, &kind, def).map_err(Refused::Research)?;
+        (Stock::from_cost(def.cost), data.rules.queue_limit as usize)
+    };
+    if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
+        return Err(Refused::Full);
+    }
+    super::economy::charge(world, player, &cost).map_err(Refused::CannotAfford)?;
+    if let Some(mut queue) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+        queue.items.push_back(Job::Tech(tech.to_string()));
     }
     Ok(())
 }
@@ -150,25 +208,32 @@ fn advance(world: &mut World, id: SimId, entity: Entity) {
         };
         if let (true, Some(last)) = (queue.repeat, queue.last.clone().or_else(first)) {
             let cost = world.get_resource::<GameData>().and_then(|d| d.unit(&last).map(|u| Stock::from_cost(u.cost)));
-            if cost.is_some_and(|cost| pay(world, owner, &cost)) {
+            if cost.is_some_and(|cost| super::economy::charge(world, owner, &cost).is_ok()) {
                 if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
-                    q.items.push_back(last);
+                    q.items.push_back(Job::Unit(last));
                 }
             }
         }
         return;
     };
-    let (total, def) = {
-        let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
-        (train_steps(&data, &front).unwrap_or(1), data.unit(&front).cloned())
-    };
-    let Some(def) = def else { return };
+    let total = job_steps(world, owner, &front);
     if queue.progress < total {
         if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
             q.progress += 1;
         }
         return;
     }
+    let front = match front {
+        Job::Unit(unit) => unit,
+        Job::Tech(tech) => {
+            if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+                q.items.pop_front();
+                q.progress = 0;
+            }
+            return super::tech::complete(world, owner, &tech);
+        }
+    };
+    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&front).cloned()) else { return };
     // Trained: out it comes, if the population cap has room.
     let pop = population(world, owner);
     if pop.used + def.pop > pop.cap {
@@ -256,14 +321,3 @@ fn trainer(world: &World, player: PlayerId, building: SimId) -> Option<Entity> {
     (owned && finished && trains).then_some(e)
 }
 
-/// Takes `cost` from the player's stock if it covers it.
-fn pay(world: &mut World, player: PlayerId, cost: &Stock) -> bool {
-    let Some(mut stocks) = world.get_resource_mut::<Stocks>() else { return false };
-    match stocks.0.get_mut(&player) {
-        Some(stock) if stock.covers(cost) => {
-            stock.pay(cost);
-            true
-        }
-        _ => false,
-    }
-}

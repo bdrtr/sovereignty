@@ -16,7 +16,7 @@
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
 
-use super::building::{occupy, SimBuilding};
+use super::building::SimBuilding;
 use super::clock::HZ;
 use super::health::Health;
 use super::ids::{SimId, SimIndex};
@@ -320,8 +320,9 @@ fn bury(world: &mut World) -> usize {
                 g.footprint_at(at, size)
             });
             if let Some(cells) = cells {
-                occupy(world, cells, false);
+                super::building::take_ground(world, cells, b.blocks, false);
             }
+            super::farm::remove_field(world, id);
             tracing::debug!(step, id = id.0, building = %b.kind, owner = b.owner.0, "building destroyed");
         } else if let Some(u) = world.query::<&SimUnit>().get(entity).cloned() {
             tracing::debug!(step, id = id.0, unit = %u.kind, owner = u.owner.0, "unit killed");

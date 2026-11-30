@@ -156,6 +156,7 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     let (kind, owner) = world.query::<&SimBuilding>().get(entity).map_or((String::new(), 0), |b| (b.kind.clone(), b.owner.0));
     tracing::debug!(step, building = %kind, owner, id = id.0, "building finished");
+    super::farm::grow(world, entity);
     let builders: Vec<Entity> =
         world.query::<(Entity, &Worker)>().iter().filter(|(_, w)| w.task == Task::Build(id)).map(|(e, _)| e).collect();
     let next = next_work(world, entity);
@@ -170,12 +171,12 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
 /// The resource node a finished building's builders go to: the nearest of a kind it takes, or of
 /// any kind if it takes none. Ties by id.
 fn next_work(world: &World, building: Entity) -> Option<SimId> {
-    let (accepts, at) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.accepts.clone(), t.position))?;
+    let (accepts, at, owner) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.accepts.clone(), t.position, b.owner))?;
     let index = world.get_resource::<SimIndex>()?;
     let nodes = world.query::<(&super::resource::SimResource, &Transform)>();
     index
         .iter()
-        .filter_map(|(id, e)| nodes.get(e).map(|(n, t)| (id, n.resource, t.position)))
+        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.open_to(owner)).map(|(n, t)| (id, n.resource, t.position)))
         .filter(|(_, r, _)| accepts.is_empty() || accepts.contains(r))
         .min_by(|a, b| a.2.distance(at).total_cmp(&b.2.distance(at)).then(a.0.cmp(&b.0)))
         .map(|(id, _, _)| id)

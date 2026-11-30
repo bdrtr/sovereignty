@@ -56,17 +56,18 @@ pub(super) fn to_node(world: &mut World, unit: Entity, node: SimId) {
 
 pub(super) fn gathering(world: &mut World, unit: Entity, node: SimId) {
     let Some(entity) = world.get_resource::<SimIndex>().and_then(|i| i.entity(node)) else { return next_node(world, unit) };
+    let Some((owner, tags)) = world.query::<&SimUnit>().get(unit).map(|u| u.owner).zip(unit_tags(world, unit)) else { return };
     let Some((resource, rate, kind, at)) = world
         .query::<(&SimResource, &Transform)>()
         .get(entity)
-        .map(|(n, t)| (n.resource, n.rate, n.kind.clone(), t.position))
+        .map(|(n, t)| (n.resource, super::tech::gather_rate(world, owner, &tags, n), n.kind.clone(), t.position))
     else {
         return next_node(world, unit);
     };
     let (capacity, carried) = {
         let Some(w) = world.query::<&Worker>().get(unit).map(|w| (w.capacity, w.carrying)) else { return };
         // A load of another resource is dropped where the worker stands.
-        (w.0, w.1.filter(|(r, _)| *r == resource).map_or(0, |(_, m)| m))
+        (w.0 + super::tech::extra_carry(world, owner, &tags), w.1.filter(|(r, _)| *r == resource).map_or(0, |(_, m)| m))
     };
     let taken = resource::take(world, entity, rate.min(capacity - carried));
     let full = carried + taken >= capacity;
@@ -119,15 +120,15 @@ fn next_node(world: &mut World, unit: Entity) {
     let Some((kind, was)) = world.query::<&Worker>().get(unit).and_then(|w| w.last_node.clone()) else {
         return set_task(world, unit, Task::Idle);
     };
+    let Some(owner) = world.query::<&SimUnit>().get(unit).map(|u| u.owner) else { return };
     let candidates: Vec<(SimId, Vec3)> = {
         let Some(index) = world.get_resource::<SimIndex>() else { return };
         let nodes = world.query::<(&SimResource, &Transform)>();
-        index.iter().filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.kind == kind).map(|(_, t)| (id, t.position))).collect()
+        index.iter().filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.kind == kind && n.open_to(owner)).map(|(_, t)| (id, t.position))).collect()
     };
     let nearest_to = |p: Vec3| candidates.iter().copied().min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p)).then(a.0.cmp(&b.0)));
     let near = nearest_to(was).filter(|(_, at)| at.distance(was) <= NEXT_NODE_RADIUS);
     let next = near.or_else(|| {
-        let owner = world.query::<&SimUnit>().get(unit)?.owner;
         let resource = world.query::<&Worker>().get(unit)?.carrying.map(|(r, _)| r);
         let home = resource.and_then(|r| nearest_drop_off(world, owner, r, was)).map(|(_, c, _)| c).unwrap_or(was);
         nearest_to(home)
@@ -179,8 +180,13 @@ const INSIDE: f32 = 0.15;
 /// worker's side.
 fn node_approach(world: &World, unit: Entity, node: SimId) -> Option<Vec3> {
     let (at, radius) = node_spot(world, node)?;
-    let blocks = world.get_resource::<SimIndex>()?.entity(node).and_then(|e| world.query::<&SimResource>().get(e).map(|n| n.blocks))?;
+    let (blocks, field) = world.get_resource::<SimIndex>()?.entity(node).and_then(|e| world.query::<&SimResource>().get(e).map(|n| (n.blocks, n.farm.is_some())))?;
     let from = position(world, unit);
+    if field {
+        // A farmer works standing in its field, a little off the middle on its own side.
+        let dir = Vec3::new(from.x - at.x, 0.0, from.z - at.z).normalize_or(Vec3::Z);
+        return Some(Vec3::new(at.x, 0.0, at.z) + dir * (radius * 0.25));
+    }
     if !blocks {
         let dir = Vec3::new(from.x - at.x, 0.0, from.z - at.z).normalize_or(Vec3::Z);
         return Some(at + dir * (radius + 0.4));
@@ -200,6 +206,12 @@ fn node_approach(world: &World, unit: Entity, node: SimId) -> Option<Vec3> {
     let near_side = crate::grid::CELL_SIZE * 0.5 * if offset.0 != 0 && offset.1 != 0 { std::f32::consts::SQRT_2 } else { 1.0 };
     let reach = (radius + WORK_GAP).max(near_side + INSIDE);
     Some(Vec3::new(at.x, 0.0, at.z) + away * reach)
+}
+
+/// The tags of `unit`'s kind, from its data.
+fn unit_tags(world: &World, unit: Entity) -> Option<Vec<String>> {
+    let kind = world.query::<&SimUnit>().get(unit)?.kind.clone();
+    Some(world.get_resource::<crate::data::GameData>()?.unit(&kind)?.tags.clone())
 }
 
 fn load_of(world: &World, unit: Entity) -> Option<(PlayerId, Resource, u64)> {

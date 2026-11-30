@@ -4,7 +4,8 @@
 use gizmo::prelude::*;
 use gizmo::rts::{CellRect, PlacementGrid};
 
-use super::building::occupy;
+use super::building::take_ground;
+use super::PlayerId;
 use super::economy::{per_step, MICRO};
 use super::ids::{SimId, SimIndex};
 use crate::data::{Resource, ResourceDef};
@@ -24,18 +25,22 @@ pub struct SimResource {
     pub radius: f32,
     /// Whether it blocks paths (its cell is an obstacle while it stands).
     pub blocks: bool,
+    /// The farm it grows on, and that farm's owner — the only player who works it. `None` for a
+    /// node of the map, anyone's.
+    pub farm: Option<(SimId, PlayerId)>,
+}
+
+impl SimResource {
+    /// Whether `player` may work it.
+    pub fn open_to(&self, player: PlayerId) -> bool {
+        self.farm.is_none_or(|(_, owner)| owner == player)
+    }
 }
 gizmo::core::impl_component!(SimResource);
 
-/// Every node takes its cell from building — a barracks laid over a deer would leave the deer
-/// inside it, out of every gatherer's reach — and one that `blocks` takes it from walking too.
-fn take_ground(world: &mut World, cell: CellRect, blocks: bool, taken: bool) {
-    if blocks {
-        occupy(world, cell, taken);
-    } else if let Some(mut grid) = world.get_resource_mut::<PlacementGrid>() {
-        grid.set(cell, taken);
-    }
-}
+// Every node takes its cell from building — a barracks laid over a deer would leave the deer
+// inside it, out of every gatherer's reach — and one that `blocks` takes it from walking too
+// (`building::take_ground`). A farm's field takes nothing: the farm holds the ground.
 
 /// The grid cell a node at `at` stands on.
 fn cell(world: &World, at: Vec3) -> Option<CellRect> {
@@ -59,6 +64,7 @@ pub(super) fn spawn(world: &mut World, def: &ResourceDef, at: Vec3) -> SimId {
             rate: per_step(def.rate),
             radius: def.radius,
             blocks: def.blocks,
+            farm: None,
         },
     ));
     if let Some(cell) = cell(world, at) {
@@ -67,26 +73,58 @@ pub(super) fn spawn(world: &mut World, def: &ResourceDef, at: Vec3) -> SimId {
     world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
 }
 
+/// Grows a field of `def` on `farm` (owned by `owner`), at its centre `at`. It takes no ground:
+/// the farm holds it.
+pub(super) fn spawn_field(world: &mut World, def: &ResourceDef, farm: SimId, owner: PlayerId, at: Vec3) -> SimId {
+    let id = world.get_resource::<SimIndex>().expect("sim::setup inserts the SimIndex").peek();
+    let entity = world.spawn_bundle((
+        Transform::new(Vec3::new(at.x, 0.0, at.z)),
+        GlobalTransform::default(),
+        SimResource {
+            id,
+            kind: def.id.clone(),
+            resource: def.resource,
+            remaining: u64::from(def.amount) * MICRO,
+            rate: per_step(def.rate),
+            radius: def.radius,
+            blocks: false,
+            farm: Some((farm, owner)),
+        },
+    ));
+    world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
+}
+
+/// Takes `entity`, a node, off the map: its id retired, its cell (if it holds one) freed.
+pub(super) fn remove(world: &mut World, entity: Entity) {
+    let Some((id, blocks, farm)) = world.query::<&SimResource>().get(entity).map(|n| (n.id, n.blocks, n.farm)) else { return };
+    if farm.is_none() {
+        let at = world.query::<&Transform>().get(entity).map(|t| t.position);
+        if let Some(cell) = at.and_then(|at| cell(world, at)) {
+            take_ground(world, cell, blocks, false);
+        }
+    }
+    world.get_resource_mut::<SimIndex>().expect("sim::setup").remove(id);
+    if let Some(e) = world.live(entity) {
+        world.despawn(e);
+    }
+}
+
 /// Takes up to `want` micro-units from the node. Returns what was taken; an emptied node is
-/// despawned and its cell freed.
+/// removed — and a farm's, the farm reseeded or gone (`farm::run_out`).
 pub(super) fn take(world: &mut World, entity: Entity, want: u64) -> u64 {
     let (taken, emptied) = {
         let mut nodes = world.query_mut::<&mut SimResource>();
         let Some(mut node) = nodes.get_mut(entity) else { return 0 };
         let taken = want.min(node.remaining);
         node.remaining -= taken;
-        (taken, (node.remaining == 0).then(|| (node.id, node.blocks)))
+        (taken, (node.remaining == 0).then(|| (node.id, node.farm)))
     };
-    if let Some((id, blocks)) = emptied {
-        let at = world.query::<&Transform>().get(entity).map(|t| t.position);
-        if let Some(cell) = at.and_then(|at| cell(world, at)) {
-            take_ground(world, cell, blocks, false);
-        }
-        world.get_resource_mut::<SimIndex>().expect("sim::setup").remove(id);
-        if let Some(e) = world.live(entity) {
-            world.despawn(e);
-        }
+    if let Some((id, farm)) = emptied {
+        remove(world, entity);
         tracing::debug!(node = id.0, "resource node emptied");
+        if let Some((farm, owner)) = farm {
+            super::farm::run_out(world, farm, owner);
+        }
     }
     taken
 }

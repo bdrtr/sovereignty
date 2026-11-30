@@ -30,9 +30,9 @@
 ## Hafta 3–4: Tam ekonomi ve çağlar
 
 - [x] `[OYUN]` Altın: maden (2.500), Maden Kampı, toplama — başlangıç bölgesinde Merkez'in arkasında 1 maden (0,30/sn), Maden Kampı altın alır; köylü ızgarası artık iki inşa sayfası (R ekonomi, T askerî; binaların yeri `buildings.ron` `menu`)
-- [ ] `[OYUN]` Değirmen, Çiftlik (300 Y), yeniden ekim sırası
-- [ ] `[OYUN]` Teknoloji sistemi (veri tabanlı): ön şart, maliyet, süre, etki tipleri (çarpan, açma, dönüştürme)
-- [ ] `[OYUN]` Ekonomi teknolojileri: El Arabası, Tekerlekli Araba, Nüfus Sayımı, Çift Balta, Bıçkı Testeresi, Hızar, Saban, Sulama, Üç Tarla, Altın Madenciliği, Derin Galeri
+- [x] `[OYUN]` Değirmen, Çiftlik (300 Y), yeniden ekim sırası — `sim::farm`: çiftlik üstünde yürünür, bitince sahibine ait tarla doğar (0,33/sn); tarla bitince Değirmen'de peşin ödenmiş ekim varsa yeniden ekilir, yoksa çiftlik kalkar; sağ tık kendi çiftliğinde tarlayı işletir
+- [x] `[OYUN]` Teknoloji sistemi (veri tabanlı): ön şart, maliyet, süre, etki tipleri (çarpan, açma, dönüştürme) — `sim::tech`: binanın üretim kuyruğunda araştırılır (araştırırken birlik üretmez), çağ ve ön şart denetlenir, etkiler oyuncu başına değiştiriciler (`Stat` türlü, yazım hatası yükte reddedilir); çarpan ve ekleme çalışıyor, açma ve dönüştürme yükseltme hatlarıyla gelecek
+- [x] `[OYUN]` Ekonomi teknolojileri: El Arabası, Tekerlekli Araba, Nüfus Sayımı, Çift Balta, Bıçkı Testeresi, Hızar, Saban, Sulama, Üç Tarla, Altın Madenciliği, Derin Galeri — hepsi `techs.ron`'da belgenin sayılarıyla; II ve III. çağınkiler çağ atlamayla açılır
 - [ ] `[OYUN]` Çağ atlama I → II → III: maliyet, süre, şart, Merkez meşgul
 - [ ] `[OYUN]` Çağ geçişinde binalar yeni modele geçer, can oranı korunur; bildirim ve müzik tetikleyici
 - [ ] `[OYUN]` Ahşap Çit (Çağ I, parça başına 2 O, 200 can): yol aracıyla aynı sürükle-döşe

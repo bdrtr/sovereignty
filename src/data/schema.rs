@@ -150,6 +150,15 @@ pub struct BuildingDef {
     /// Where villagers find it in their build menus; left out for what they do not build.
     #[serde(default)]
     pub menu: Option<MenuPlace>,
+    /// Units walk over it (a farm): it takes ground from building, not from walking.
+    #[serde(default)]
+    pub walkable: bool,
+    /// The field it grows when finished (id in `data/resources.ron`, a `field` node): a farm.
+    #[serde(default)]
+    pub field: Option<String>,
+    /// Farms are queued for reseeding here (the mill).
+    #[serde(default)]
+    pub reseeds: bool,
 }
 
 /// A villager build menu (the command grid's pages).
@@ -193,6 +202,9 @@ pub struct ResourceDef {
     /// An animal, hunted rather than picked (the interface says so).
     #[serde(default)]
     pub hunted: bool,
+    /// Grows on a farm when it is finished, never on the map; worked only by the farm's owner.
+    #[serde(default)]
+    pub field: bool,
 }
 
 /// How many of a resource node start around a base, and how far from its centre.
@@ -245,13 +257,31 @@ pub struct Wave {
     pub units: Vec<(String, u32)>,
 }
 
+/// A number a technology changes. Each says what its effect's `tag` names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+pub enum Stat {
+    /// Walking speed of the units carrying the tag.
+    Speed,
+    /// What the workers carrying the tag carry in one load.
+    Carry,
+    /// How fast units carrying the tag are trained.
+    TrainSpeed,
+    /// How fast the workers carrying the tag gather from trees, gold mines, farms.
+    WoodGatherRate,
+    GoldGatherRate,
+    FarmGatherRate,
+    /// What a resource node of the tag's kind (an id in `data/resources.ron`) holds: a farm's
+    /// field when it grows; every gold mine on the map when the technology is done.
+    Amount,
+}
+
 /// What a technology does. The set grows in phase 2.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub enum Effect {
-    /// Multiplies a stat of everything carrying a tag: `Multiply(tag: "villager", stat: "speed", by: 1.1)`.
-    Multiply { tag: String, stat: String, by: f32 },
+    /// Multiplies a stat of everything carrying a tag: `Multiply(tag: "villager", stat: Speed, by: 1.1)`.
+    Multiply { tag: String, stat: Stat, by: f32 },
     /// Adds to a stat of everything carrying a tag.
-    Add { tag: String, stat: String, amount: f32 },
+    Add { tag: String, stat: Stat, amount: f32 },
     /// Makes a unit, building or technology available.
     Unlock { id: String },
     /// Turns every unit of one type into another (upgrade lines, the firearms reform).
@@ -264,6 +294,9 @@ pub enum Effect {
 pub struct TechDef {
     pub id: String,
     pub name: String,
+    /// One line for the player: what it does (the command grid's tooltip).
+    #[serde(default)]
+    pub description: Option<String>,
     pub age: Age,
     /// Id of the building that researches it.
     pub building: String,

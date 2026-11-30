@@ -14,7 +14,7 @@ use gizmo::rts::{OrderKind, OrderRequest, OrderTarget, PlacementConfirmed, Place
 
 use crate::data::GameData;
 use crate::sim::{
-    Command, CommandKind, CommandQueue, Construction, ProductionQueue, Rally, SimBuilding, SimClock, SimId, SimResource, SimUnit, Worker,
+    Command, CommandKind, CommandQueue, Construction, ProductionQueue, Rally, SimBuilding, SimClock, SimId, SimIndex, SimResource, SimUnit, Worker,
 };
 use crate::view::{SimView, Viewer};
 
@@ -107,6 +107,10 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
                 // On a foundation: build it (the simulation checks it is the player's own).
                 return Some(CommandKind::Construct { units, site: id });
             }
+            if let Some(field) = field_of(world, id) {
+                // On one of the player's farms: work its field.
+                return Some(CommandKind::Gather { units, node: field });
+            }
             // On one of the player's own units or buildings: walk to it, until garrisoning exists.
             let at = world.query::<&Transform>().get(sim)?.position;
             Some(CommandKind::Move { units, to: Vec2::new(at.x, at.z) })
@@ -116,6 +120,14 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
             None
         }
     }
+}
+
+/// The field growing on `farm`, if it is a farm with one.
+fn field_of(world: &World, farm: SimId) -> Option<SimId> {
+    let index = world.get_resource::<SimIndex>()?;
+    let nodes = world.query::<&SimResource>();
+    let found = index.iter().find(|(_, e)| nodes.get(*e).is_some_and(|n| n.farm.is_some_and(|(f, _)| f == farm))).map(|(id, _)| id);
+    found
 }
 
 /// A right click with training buildings selected: a rally point on the ground, or on a resource

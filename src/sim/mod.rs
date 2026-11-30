@@ -12,12 +12,14 @@
 //! 3. movement: pathfinding writes velocities, the step moves the units;
 //! 4. combat, sight, regions and victory *(phases 1–4)*.
 
+pub mod age;
 mod building;
 mod clock;
 pub mod combat;
 mod command;
 pub mod construction;
 pub mod economy;
+pub mod farm;
 pub mod gather;
 mod health;
 mod ids;
@@ -25,6 +27,7 @@ pub mod notice;
 pub mod map;
 mod march;
 pub mod production;
+pub mod tech;
 mod resource;
 mod scenario;
 mod unit;
@@ -41,12 +44,15 @@ pub use building::SimBuilding;
 pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
 pub use command::{Command, CommandKind, CommandQueue};
 pub use economy::{population, Population, Stock, Stocks};
+pub use farm::Reseeds;
 pub use combat::{Combat, SimProjectile, Stance};
 pub use construction::{Construction, Refused};
 pub use victory::Outcome;
 pub use notice::{Notice, NoticeKind, Notices};
 pub use health::Health;
-pub use production::{ProductionQueue, Rally};
+pub use production::{Job, ProductionQueue, Rally};
+pub use tech::{Modifiers, Researched};
+pub use age::Ages;
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
@@ -72,8 +78,15 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(SimIndex::default());
     world.insert_resource(Outcome::default());
     world.insert_resource(Notices::default());
+    world.insert_resource(Reseeds::default());
+    world.insert_resource(Researched::default());
+    world.insert_resource(Modifiers::default());
+    world.insert_resource(Ages::default());
     world.insert_resource(scenario.map.nav_grid());
     world.insert_resource(scenario.map.placement_grid());
+    // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's
+    // speed).
+    world.insert_resource(data.clone());
     let mut stocks = Stocks::default();
     let rules = data.rules.clone();
     for start in &scenario.players {
@@ -109,7 +122,6 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
         }
     }
     world.insert_resource(stocks);
-    world.insert_resource(data);
     Ok(())
 }
 
@@ -193,6 +205,18 @@ pub fn state_hash(world: &World) -> u64 {
             player.hash(&mut h);
             stock.hash(&mut h);
         }
+    }
+    if let Some(reseeds) = world.get_resource::<Reseeds>() {
+        reseeds.hash(&mut h);
+    }
+    if let Some(researched) = world.get_resource::<Researched>() {
+        researched.hash(&mut h);
+    }
+    if let Some(modifiers) = world.get_resource::<Modifiers>() {
+        modifiers.hash_into(&mut h);
+    }
+    if let Some(ages) = world.get_resource::<Ages>() {
+        ages.hash(&mut h);
     }
     let Some(index) = world.get_resource::<SimIndex>() else { return h.finish() };
     let units = world.query::<(&SimUnit, &Transform)>();
@@ -465,6 +489,166 @@ mod tests {
         assert!(at.distance(centre) < reach, "the scout stopped {} m from the town center's centre", at.distance(centre));
     }
 
+    /// A finished `kind` building of player 0's, 14 m out from its town center (`side` turns it
+    /// round the base, so two do not overlap).
+    fn own_building(world: &mut World, kind: &str, side: f32) -> SimId {
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let centre = {
+            let (_, e) = town_center(world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
+        let dir = Vec2::new(ahead.x * side.cos() - ahead.y * side.sin(), ahead.x * side.sin() + ahead.y * side.cos());
+        building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
+    }
+
+    /// A technology is paid for when queued, takes its time, and then changes what it says: Double
+    /// Axe, villagers chop 15% faster. It is researched once.
+    #[test]
+    fn a_technology_is_paid_researched_and_takes_hold() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let camp = own_building(&mut world, "lumber_camp", 0.0);
+        let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food);
+        let before = food(&world);
+        let research = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Research { building: camp, tech: "double_axe".into() } });
+        research(&mut world);
+        research(&mut world); // a second time: refused, not paid twice
+        step(&mut world);
+        assert_eq!(before - food(&world), u64::from(data.techs["double_axe"].cost.food), "paid once");
+        let steps = (data.techs["double_axe"].time * HZ as f32) as u64;
+        for _ in 0..steps - 5 {
+            step(&mut world);
+        }
+        assert!(!world.get_resource::<Researched>().unwrap().has(PlayerId(0), "double_axe"), "not before its time");
+        for _ in 0..10 {
+            step(&mut world);
+        }
+        assert!(world.get_resource::<Researched>().unwrap().has(PlayerId(0), "double_axe"));
+        let tree = data.resources["tree"].clone();
+        let node = SimResource { id: SimId(0), kind: tree.id.clone(), resource: tree.resource, remaining: 1, rate: economy::per_step(tree.rate), radius: 1.0, blocks: true, farm: None };
+        let tags = data.units["villager"].tags.clone();
+        let rate = tech::gather_rate(&world, PlayerId(0), &tags, &node);
+        assert_eq!(rate, (node.rate as f64 * 1.15).round() as u64, "15% faster");
+        assert_eq!(tech::gather_rate(&world, PlayerId(1), &tags, &node), node.rate, "only for the player who researched it");
+        research(&mut world);
+        step(&mut world);
+        assert!(world.query::<&ProductionQueue>().get(world.get_resource::<SimIndex>().unwrap().entity(camp).unwrap()).unwrap().items.is_empty(), "researched once");
+    }
+
+    /// A technology of a later age is refused; once the player is in it, it can be had — and
+    /// Wheelbarrow speeds up the villagers already walking.
+    #[test]
+    fn a_later_age_technology_waits_for_its_age() {
+        let mut world = duel();
+        let (tc, _) = town_center(&world, PlayerId(0));
+        let queue_it = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Research { building: tc, tech: "wheelbarrow".into() } });
+        queue_it(&mut world);
+        step(&mut world);
+        let queued = |w: &World| w.query::<&ProductionQueue>().get(w.get_resource::<SimIndex>().unwrap().entity(tc).unwrap()).unwrap().items.len();
+        assert_eq!(queued(&world), 0, "too early in the tribal age");
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Kingdom);
+        queue_it(&mut world);
+        step(&mut world);
+        assert_eq!(queued(&world), 1);
+        let (_, villager) = unit_of(&world, PlayerId(0), "villager");
+        let before = world.query::<&gizmo::ai::NavAgent>().get(villager).unwrap().max_speed;
+        tech::complete(&mut world, PlayerId(0), "wheelbarrow");
+        let after = world.query::<&gizmo::ai::NavAgent>().get(villager).unwrap().max_speed;
+        assert!((after / before - 1.10).abs() < 1e-4, "{before} → {after}");
+    }
+
+    /// A finished farm beside the town center, with `food` left in its field: (farm, field).
+    fn farm_with(world: &mut World, food: u64) -> (SimId, SimId) {
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let centre = {
+            let (_, e) = town_center(world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
+        let at = centre + Vec3::new(ahead.x, 0.0, ahead.y) * 12.0;
+        let (farm, entity) = building::spawn(world, &data.buildings["farm"], PlayerId(0), at).expect("open ground");
+        farm::grow(world, entity);
+        let field = {
+            let index = world.get_resource::<SimIndex>().unwrap();
+            let nodes = world.query::<&SimResource>();
+            let found = index.iter().find(|(_, e)| nodes.get(*e).is_some_and(|n| n.farm.is_some_and(|(f, _)| f == farm))).unwrap();
+            found
+        };
+        world.query_mut::<&mut SimResource>().get_mut(field.1).unwrap().remaining = food * economy::MICRO;
+        (farm, field.0)
+    }
+
+    /// A farm grows a field its owner's villager works, standing in it; food comes home; with no
+    /// reseed queued the spent farm is gone and its ground free; walkable all the while.
+    #[test]
+    fn a_farm_feeds_its_farmer_then_runs_out() {
+        let mut world = duel();
+        let (farm, field) = farm_with(&mut world, 12);
+        let farm_at = world.query::<&Transform>().get(world.get_resource::<SimIndex>().unwrap().entity(farm).unwrap()).unwrap().position;
+        {
+            let nav = world.get_resource::<gizmo::ai::NavGrid>().unwrap();
+            assert!(nav.is_walkable(nav.world_to_grid(farm_at)), "a farm is walked over");
+        }
+        let (id, entity) = unit_of(&world, PlayerId(0), "villager");
+        let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food);
+        let before = food(&world);
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Gather { units: vec![id], node: field } });
+        let mut stood_in = false;
+        for _ in 0..(90 * HZ) {
+            step(&mut world);
+            if matches!(world.query::<&Worker>().get(entity).unwrap().task, Task::Gathering(_)) {
+                stood_in |= world.query::<&Transform>().get(entity).unwrap().position.distance(farm_at) < 2.0;
+            }
+        }
+        assert!(stood_in, "the farmer works standing in the field");
+        assert!(food(&world) >= before + 10, "food {before} → {}", food(&world));
+        let index = world.get_resource::<SimIndex>().unwrap();
+        assert!(index.entity(farm).is_none(), "the spent farm is gone");
+        assert!(index.entity(field).is_none());
+        let grid = world.get_resource::<gizmo::rts::PlacementGrid>().unwrap();
+        assert!(grid.is_free(grid.footprint_at(farm_at, (3, 3))), "its ground is free to build on");
+    }
+
+    /// A reseed queued at a mill is paid at once and spent when a field runs out: the farm grows a
+    /// new field and the farmer works on.
+    #[test]
+    fn a_queued_reseed_regrows_the_farm() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let (farm, field) = farm_with(&mut world, 5);
+        let mill_at = world.query::<&Transform>().get(world.get_resource::<SimIndex>().unwrap().entity(farm).unwrap()).unwrap().position + Vec3::new(10.0, 0.0, 0.0);
+        let (mill, _) = building::spawn(&mut world, &data.buildings["mill"], PlayerId(0), mill_at).expect("open ground");
+        let wood = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood);
+        let before = wood(&world);
+        let (id, entity) = unit_of(&world, PlayerId(0), "villager");
+        let queue = |w: &mut World, kind| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind });
+        queue(&mut world, CommandKind::Reseed { mill, count: 2 });
+        queue(&mut world, CommandKind::Gather { units: vec![id], node: field });
+        step(&mut world);
+        assert_eq!(world.get_resource::<Reseeds>().unwrap().of(PlayerId(0)), 2);
+        assert_eq!(before - wood(&world), 2 * u64::from(data.buildings["farm"].cost.wood), "paid in advance");
+        for _ in 0..(60 * HZ) {
+            step(&mut world);
+        }
+        assert!(world.get_resource::<SimIndex>().unwrap().entity(farm).is_some(), "the farm still stands");
+        assert_eq!(world.get_resource::<Reseeds>().unwrap().of(PlayerId(0)), 1, "one reseed spent");
+        assert!(matches!(world.query::<&Worker>().get(entity).unwrap().task, Task::Gathering(_) | Task::ToNode(_) | Task::ToDrop { .. }), "still farming");
+    }
+
+    /// Nobody farms another player's field.
+    #[test]
+    fn another_players_farm_is_not_theirs_to_work() {
+        let mut world = duel();
+        let (_, field) = farm_with(&mut world, 300);
+        let (id, entity) = unit_of(&world, PlayerId(1), "villager");
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(1), step: 0, kind: CommandKind::Gather { units: vec![id], node: field } });
+        for _ in 0..HZ {
+            step(&mut world);
+        }
+        assert_eq!(world.query::<&Worker>().get(entity).unwrap().task, Task::Idle);
+    }
+
     /// A villager sent to the start region's gold mine brings gold home: the mine is there, 2,500
     /// strong, and the player's gold grows by what it carries.
     #[test]
@@ -630,7 +814,7 @@ mod tests {
         assert!(world.query::<&ProductionQueue>().get(entity).unwrap().items.is_empty());
         world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().add(crate::data::Resource::Food, 50 * economy::MICRO);
         step(&mut world);
-        assert_eq!(world.query::<&ProductionQueue>().get(entity).unwrap().items.front().map(String::as_str), Some("villager"));
+        assert_eq!(world.query::<&ProductionQueue>().get(entity).unwrap().items.front().map(Job::id), Some("villager"));
     }
 
     #[test]

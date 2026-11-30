@@ -113,6 +113,7 @@ fn tooltip(world: &World, slot: &Slot) -> String {
     let lines = world.get_resource::<GameData>().map(|data| match &slot.action {
         Action::Place(building) => describe::building(&data, building),
         Action::Train(unit) => describe::unit(&data, unit),
+        Action::Research(tech) => describe::tech(&data, tech),
         _ => Vec::new(),
     });
     match lines.filter(|l| !l.is_empty()) {

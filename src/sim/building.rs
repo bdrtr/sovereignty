@@ -27,6 +27,8 @@ pub struct SimBuilding {
     pub footprint: Vec2,
     /// Resources villagers may drop off here.
     pub accepts: Vec<Resource>,
+    /// Whether it blocks paths; a farm does not (units walk over it).
+    pub blocks: bool,
 }
 gizmo::core::impl_component!(SimBuilding);
 
@@ -86,14 +88,16 @@ pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: V
     let entity = world.spawn_bundle((
         Transform::new(centre),
         GlobalTransform::default(),
-        SimBuilding { id, owner, kind: def.id.clone(), footprint: Vec2::new(w, d), accepts: def.accepts.clone() },
+        SimBuilding { id, owner, kind: def.id.clone(), footprint: Vec2::new(w, d), accepts: def.accepts.clone(), blocks: !def.walkable },
         Health::full(def.hp),
     ));
-    if !def.trains.is_empty() {
+    if world.get_resource::<crate::data::GameData>().is_some_and(|d| super::production::has_queue(&d, &def.id)) {
         world.add_component(entity, ProductionQueue::default());
     }
-    occupy(world, cells, true);
-    step_off(world, entity);
+    take_ground(world, cells, !def.walkable, true);
+    if !def.walkable {
+        step_off(world, entity);
+    }
     Ok((world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity), entity))
 }
 
@@ -116,6 +120,15 @@ fn step_off(world: &mut World, building: Entity) {
             prev.0 = out;
         }
         tracing::debug!(x = out.x, z = out.z, "a unit stepped off a new building");
+    }
+}
+
+/// Takes (or frees) `cells` from building and, when `blocks`, from walking.
+pub(super) fn take_ground(world: &mut World, cells: CellRect, blocks: bool, taken: bool) {
+    if blocks {
+        occupy(world, cells, taken);
+    } else if let Some(mut grid) = world.get_resource_mut::<PlacementGrid>() {
+        grid.set(cells, taken);
     }
 }
 
@@ -143,7 +156,7 @@ mod tests {
     use super::*;
 
     fn house() -> SimBuilding {
-        SimBuilding { id: SimId(0), owner: PlayerId(0), kind: "house".into(), footprint: Vec2::new(4.0, 4.0), accepts: vec![] }
+        SimBuilding { id: SimId(0), owner: PlayerId(0), kind: "house".into(), footprint: Vec2::new(4.0, 4.0), accepts: vec![], blocks: true }
     }
 
     #[test]

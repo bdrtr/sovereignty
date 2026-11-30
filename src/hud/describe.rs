@@ -1,7 +1,8 @@
 //! What a building or a unit is, in a few lines for the command grid's tooltip: its name and cost,
 //! the data's one-line description, and what the data says it does — population, what it trains,
 //! what it takes in, its hit points and building time; a unit's attack, armour, speed, its bonuses
-//! and its training time. Read from the data each time, so a balance change shows at once.
+//! and its training time; a technology's effect and research time. Read from the data each time,
+//! so a balance change shows at once.
 
 use crate::data::{AttackKind, BuildingDef, Cost, GameData, Resource, UnitDef};
 
@@ -11,6 +12,16 @@ pub(super) fn building(data: &GameData, id: &str) -> Vec<String> {
     let mut lines = vec![format!("{} — {}", def.name, price(def.cost))];
     lines.extend(def.description.clone());
     lines.push(building_facts(data, def));
+    lines
+}
+
+/// The lines for technology `id`: name, cost, what it does, where and how long.
+pub(super) fn tech(data: &GameData, id: &str) -> Vec<String> {
+    let Some(def) = data.techs.get(id) else { return Vec::new() };
+    let mut lines = vec![format!("{} — {}", def.name, price(def.cost))];
+    lines.extend(def.description.clone());
+    let at = data.buildings.get(&def.building).map_or(def.building.clone(), |b| b.name.clone());
+    lines.push(format!("researched at the {at} in {} s", def.time));
     lines
 }
 

@@ -1,13 +1,121 @@
-// Technologies — design document, section 7. Filled in phase 2; for now one entry shows the schema.
-// Schema: src/data/schema.rs → TechDef, Effect.
+// Technologies — design document, section 7. Every number is the document's.
+// Schema: src/data/schema.rs → TechDef, Effect, Stat. A building researches one at a time, in the
+// same queue it trains units in (section 7: "while researching, a building trains no units").
+// The document gives no prerequisites inside a line (Double Axe before Bow Saw); none are set.
+// Deep Gallery's "mine +500" adds 500 to every gold mine on the map when it is done.
 [
+    // --- Town Center ---
+    (
+        id: "wheelbarrow",
+        name: "Wheelbarrow",
+        description: "Villagers walk 10% faster and carry 5 more.",
+        age: Kingdom,
+        building: "town_center",
+        cost: (food: 175, wood: 50),
+        time: 50,
+        effects: [Multiply(tag: "villager", stat: Speed, by: 1.10), Add(tag: "villager", stat: Carry, amount: 5)],
+    ),
+    (
+        id: "hand_cart",
+        name: "Hand Cart",
+        description: "Villagers walk 10% faster and carry 5 more.",
+        age: Empire,
+        building: "town_center",
+        cost: (food: 275, gold: 125),
+        time: 70,
+        effects: [Multiply(tag: "villager", stat: Speed, by: 1.10), Add(tag: "villager", stat: Carry, amount: 5)],
+    ),
+    (
+        id: "census",
+        name: "Census",
+        description: "Villagers are trained 15% faster.",
+        age: Empire,
+        building: "town_center",
+        cost: (food: 300, gold: 200),
+        time: 60,
+        effects: [Multiply(tag: "villager", stat: TrainSpeed, by: 1.15)],
+    ),
+    // --- Lumber Camp ---
     (
         id: "double_axe",
         name: "Double Axe",
+        description: "Villagers chop wood 15% faster.",
         age: Tribal,
         building: "lumber_camp",
         cost: (food: 100, wood: 50),
         time: 25,
-        effects: [Multiply(tag: "villager", stat: "wood_gather_rate", by: 1.15)],
+        effects: [Multiply(tag: "villager", stat: WoodGatherRate, by: 1.15)],
+    ),
+    (
+        id: "bow_saw",
+        name: "Bow Saw",
+        description: "Villagers chop wood 15% faster.",
+        age: Kingdom,
+        building: "lumber_camp",
+        cost: (food: 150, gold: 100),
+        time: 50,
+        effects: [Multiply(tag: "villager", stat: WoodGatherRate, by: 1.15)],
+    ),
+    (
+        id: "two_man_saw",
+        name: "Two-Man Saw",
+        description: "Villagers chop wood 10% faster.",
+        age: Empire,
+        building: "lumber_camp",
+        cost: (food: 300, gold: 200),
+        time: 70,
+        effects: [Multiply(tag: "villager", stat: WoodGatherRate, by: 1.10)],
+    ),
+    // --- Mill ---
+    (
+        id: "plow",
+        name: "Plow",
+        description: "Farms hold 100 more food.",
+        age: Tribal,
+        building: "mill",
+        cost: (wood: 75),
+        time: 20,
+        effects: [Add(tag: "farm_field", stat: Amount, amount: 100)],
+    ),
+    (
+        id: "irrigation",
+        name: "Irrigation",
+        description: "Villagers farm 15% faster.",
+        age: Kingdom,
+        building: "mill",
+        cost: (food: 150, wood: 100),
+        time: 40,
+        effects: [Multiply(tag: "villager", stat: FarmGatherRate, by: 1.15)],
+    ),
+    (
+        id: "three_field_system",
+        name: "Three-Field System",
+        description: "Villagers farm 10% faster, and farms hold 150 more food.",
+        age: Empire,
+        building: "mill",
+        cost: (wood: 250, gold: 150),
+        time: 60,
+        effects: [Multiply(tag: "villager", stat: FarmGatherRate, by: 1.10), Add(tag: "farm_field", stat: Amount, amount: 150)],
+    ),
+    // --- Mining Camp ---
+    (
+        id: "gold_mining",
+        name: "Gold Mining",
+        description: "Villagers mine gold 15% faster.",
+        age: Tribal,
+        building: "mining_camp",
+        cost: (food: 100, wood: 75),
+        time: 30,
+        effects: [Multiply(tag: "villager", stat: GoldGatherRate, by: 1.15)],
+    ),
+    (
+        id: "deep_gallery",
+        name: "Deep Gallery",
+        description: "Villagers mine gold 15% faster, and every gold mine holds 500 more.",
+        age: Empire,
+        building: "mining_camp",
+        cost: (food: 200, wood: 150),
+        time: 60,
+        effects: [Multiply(tag: "villager", stat: GoldGatherRate, by: 1.15), Add(tag: "gold_mine", stat: Amount, amount: 500)],
     ),
 ]

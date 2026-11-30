@@ -6,6 +6,8 @@
 //!   slots `data/buildings.ron` gives them, J/M back — placing one with the mouse); F stop.
 //! - **Soldiers:** F stop; V aggressive, B defensive, N stand ground, M passive.
 //! - **A building that trains:** R its unit (Shift: five), G repeat mode.
+//! - **A building that researches:** its technologies open to the player now, V B N M then F H J.
+//! - **A mill:** R queues a farm reseed (Shift: five), paid now at a farm's price.
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
@@ -13,7 +15,7 @@ use gizmo::rts::{Placing, Selection};
 
 use crate::data::{BuildMenu, Cost, GameData, MenuPlace};
 use crate::grid::CELL_SIZE;
-use crate::sim::{Combat, Command, CommandKind, CommandQueue, ProductionQueue, SimBuilding, SimClock, SimId, SimUnit, Stance, Stock, Stocks, Worker};
+use crate::sim::{Combat, Command, CommandKind, CommandQueue, Construction, ProductionQueue, Reseeds, SimBuilding, SimClock, SimId, SimUnit, Stance, Stock, Stocks, Worker};
 use crate::view::{SimView, Viewer};
 
 /// The grid's keys, row by row.
@@ -36,8 +38,12 @@ pub enum Action {
     Page(Option<BuildMenu>),
     /// Queue a unit (its id) at the selected buildings.
     Train(String),
+    /// Queue a technology (its id) at the first selected building that researches it.
+    Research(String),
     /// Turn repeat mode on (or off, when it is on everywhere).
     Repeat,
+    /// Queue a farm reseed at the selected mill (Shift: five).
+    Reseed,
     Stance(Stance),
     Stop,
 }
@@ -73,6 +79,8 @@ struct Selected {
     trainers: Vec<(SimId, String, bool)>,
     /// Every unit, for stop.
     units: Vec<SimId>,
+    /// Finished buildings that keep the reseed queue (mills).
+    mills: Vec<SimId>,
 }
 
 fn selected(world: &World) -> Selected {
@@ -84,6 +92,8 @@ fn selected(world: &World) -> Selected {
     let workers = world.query::<&Worker>();
     let fighters = world.query::<&Combat>();
     let buildings = world.query::<(&SimBuilding, &ProductionQueue)>();
+    let plain = world.query::<&SimBuilding>();
+    let sites = world.query::<&Construction>();
     for v in selection.entities().iter().filter_map(|&e| views.get(e)) {
         if units.get(v.sim).is_some_and(|u| u.owner == viewer) {
             out.units.push(v.id);
@@ -94,6 +104,10 @@ fn selected(world: &World) -> Selected {
             }
         } else if let Some((b, q)) = buildings.get(v.sim).filter(|(b, _)| b.owner == viewer) {
             out.trainers.push((v.id, b.kind.clone(), q.repeat));
+        } else if let Some(b) = plain.get(v.sim).filter(|b| b.owner == viewer && sites.get(v.sim).is_none()) {
+            if world.get_resource::<GameData>().is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.reseeds)) {
+                out.mills.push(v.id);
+            }
         }
     }
     out
@@ -142,11 +156,33 @@ pub fn grid(world: &World) -> Grid {
             g[2][col] = slot(2, col, Action::Stance(*stance), icon, label.into(), on);
         }
     } else if let Some((_, kind, _)) = sel.trainers.first() {
+        let trains = data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty());
         if let Some((unit, def)) = data.buildings.get(kind).and_then(|b| b.trains.first()).and_then(|u| Some((u, data.unit(u)?))) {
             g[0][0] = priced(0, 0, Action::Train(unit.clone()), unit, def.name.clone(), def.cost, &stock);
         }
-        let on = sel.trainers.iter().all(|(_, _, r)| *r);
-        g[1][1] = slot(1, 1, Action::Repeat, "repeat", "Repeat".into(), on);
+        if trains {
+            let on = sel.trainers.iter().all(|(_, _, r)| *r);
+            g[1][1] = slot(1, 1, Action::Repeat, "repeat", "Repeat".into(), on);
+        }
+        // Its technologies the viewer may research now, in the bottom row, then the free slots of
+        // the middle one (F H J).
+        let viewer = world.get_resource::<Viewer>().map(|v| v.player);
+        let open: Vec<(&String, &crate::data::TechDef)> = data
+            .techs
+            .iter()
+            .filter(|(_, t)| viewer.is_some_and(|p| crate::sim::tech::available(world, p, kind, t)))
+            .collect();
+        let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
+        for ((id, def), (row, col)) in open.into_iter().zip(free) {
+            if g[row][col].is_none() {
+                g[row][col] = priced(row, col, Action::Research(id.clone()), "research", def.name.clone(), def.cost, &stock);
+            }
+        }
+    } else if !sel.mills.is_empty() {
+        if let Some((id, farm)) = data.buildings.iter().find(|(_, d)| d.field.is_some()) {
+            let queued = world.get_resource::<Viewer>().and_then(|v| world.get_resource::<Reseeds>().map(|r| r.of(v.player))).unwrap_or(0);
+            g[0][0] = priced(0, 0, Action::Reseed, id, format!("Reseed a farm ({queued} queued)"), farm.cost, &stock);
+        }
     }
     g
 }
@@ -184,6 +220,15 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
                 .flat_map(|(b, _, _)| (0..times).map(move |_| CommandKind::Train { building: *b, unit: unit.clone() }))
                 .collect()
         }
+        Action::Research(tech) => {
+            let Some(data) = world.get_resource::<GameData>() else { return };
+            let at = data.techs.get(tech).map(|t| t.building.clone());
+            sel.trainers.iter().find(|(_, kind, _)| Some(kind) == at.as_ref()).map(|(b, _, _)| CommandKind::Research { building: *b, tech: tech.clone() }).into_iter().collect()
+        }
+        Action::Reseed => match sel.mills.first() {
+            Some(&mill) => vec![CommandKind::Reseed { mill, count: if shift { SHIFT_BATCH as u32 } else { 1 } }],
+            None => Vec::new(),
+        },
         Action::Repeat => {
             let on = !sel.trainers.iter().all(|(_, _, r)| *r);
             sel.trainers.iter().map(|(b, _, _)| CommandKind::Repeat { building: *b, on }).collect()

@@ -7,6 +7,7 @@ use gizmo::prelude::*;
 use super::combat::{self, Combat, Stance};
 use super::construction;
 use super::production::{self, Rally};
+use super::farm;
 use super::gather;
 use super::march;
 use super::notice::{self, NoticeKind};
@@ -41,6 +42,10 @@ pub enum CommandKind {
     Attack { units: Vec<SimId>, target: SimId },
     /// How the units fight on their own.
     SetStance { units: Vec<SimId>, stance: Stance },
+    /// Queue `count` farm reseeds at `mill`, paying a farm's price for each.
+    Reseed { mill: SimId, count: u32 },
+    /// Queue `tech` (id in `data/techs.ron`) at `building`, paying for it.
+    Research { building: SimId, tech: String },
 }
 
 /// Who, at which step, what.
@@ -108,7 +113,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                         production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
-                        production::Refused::NotABuilding | production::Refused::DoesNotTrain => None,
+                        production::Refused::NotABuilding | production::Refused::DoesNotTrain | production::Refused::Research(_) => None,
                     };
                     if let Some(kind) = kind {
                         notice::tell(world, command.player, kind);
@@ -124,6 +129,41 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         CommandKind::Repeat { building, on } => {
             tracing::debug!(step = command.step, player = command.player.0, building = building.0, on, "repeat mode");
             return production::set_repeat(world, command.player, *building, *on);
+        }
+        CommandKind::Research { building, tech } => {
+            match production::research(world, command.player, *building, tech) {
+                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, tech = %tech, "technology queued"),
+                Err(refused) => {
+                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, tech = %tech, ?refused, "technology not queued");
+                    let kind = match refused {
+                        production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        production::Refused::Full => Some(NoticeKind::QueueFull),
+                        production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
+                        _ => None,
+                    };
+                    if let Some(kind) = kind {
+                        notice::tell(world, command.player, kind);
+                    }
+                }
+            }
+            return;
+        }
+        CommandKind::Reseed { mill, count } => {
+            match farm::queue(world, command.player, *mill, *count) {
+                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, mill = mill.0, count, "reseeds queued"),
+                Err(refused) => {
+                    tracing::debug!(step = command.step, player = command.player.0, mill = mill.0, count, ?refused, "reseeds not queued");
+                    let kind = match refused {
+                        farm::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        farm::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
+                        farm::Refused::NotAMill => None,
+                    };
+                    if let Some(kind) = kind {
+                        notice::tell(world, command.player, kind);
+                    }
+                }
+            }
+            return;
         }
         _ => {}
     }
@@ -182,11 +222,15 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             let node_at = world
                 .get_resource::<SimIndex>()
                 .and_then(|i| i.entity(*node))
-                .and_then(|e| world.query::<(&SimResource, &Transform)>().get(e).map(|(_, t)| t.position));
-            let Some(node_at) = node_at else {
+                .and_then(|e| world.query::<(&SimResource, &Transform)>().get(e).map(|(n, t)| (n.open_to(command.player), t.position)));
+            let Some((open, node_at)) = node_at else {
                 tracing::debug!(step = command.step, node = node.0, "gather order for a node that is gone");
                 return;
             };
+            if !open {
+                tracing::warn!(step = command.step, player = command.player.0, node = node.0, "gather order for another player's farm; skipped");
+                return;
+            }
             for e in own {
                 combat::disengage(world, e);
                 if world.query::<&Worker>().get(e).is_some() {
@@ -238,7 +282,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 combat::set_stance(world, e, *stance);
             }
         }
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } => {}
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } => {}
     }
 }
 

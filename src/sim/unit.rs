@@ -50,7 +50,7 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
         Velocity::default(),
         // Replans spread by the unit's own id, not its entity's: entity ids depend on what else the
         // process spawned (views, effects), and the simulation must not.
-        NavAgent::new(def.speed, STEERING, ARRIVAL_RADIUS)
+        NavAgent::new(super::tech::unit_speed(world, owner, &def.id).unwrap_or(def.speed), STEERING, ARRIVAL_RADIUS)
             .with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT)
             .with_phase_key(id.0)
             // Standing, it steps aside for a unit walking through and comes back: a block that

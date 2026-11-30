@@ -118,6 +118,9 @@ impl GameData {
         if let Some(u) = r.start_units.iter().find(|u| !self.units.contains_key(*u)) {
             return Err(invalid(file, format!("starts with unit \"{u}\", which is not in units.ron")));
         }
+        if let Some(n) = r.start_nodes.iter().find(|n| self.resources.get(&n.kind).is_some_and(|d| d.field)) {
+            return Err(invalid(file, format!("starts with \"{}\" on the map, but it is a field that only grows on a farm", n.kind)));
+        }
         if let Some(n) = r.start_nodes.iter().find(|n| !self.resources.contains_key(&n.kind)) {
             return Err(invalid(file, format!("lays out \"{}\", which is not in resources.ron", n.kind)));
         }
@@ -159,6 +162,11 @@ impl GameData {
                 }
                 if let Some(other) = self.buildings.values().find(|o| o.id != b.id && o.menu == Some(place)) {
                     return Err(invalid(file, format!("\"{}\" and \"{}\" share a menu slot", b.id, other.id)));
+                }
+            }
+            if let Some(field) = &b.field {
+                if !self.resources.get(field).is_some_and(|r| r.field) {
+                    return Err(invalid(file, format!("\"{}\" grows \"{field}\", which is not a field in resources.ron", b.id)));
                 }
             }
             if let Some(unit) = b.trains.iter().find(|u| !self.units.contains_key(*u)) {

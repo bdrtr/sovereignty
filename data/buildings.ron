@@ -1,7 +1,7 @@
 // Buildings — design document, section 4. Every number is a first balance value.
 // Schema: src/data/schema.rs → BuildingDef. `footprint` is a multiple of the 2 m grid. The
 // barracks' and the lumber camp's were set in phase 1 (2026-11-29), the design document having none;
-// the mining camp takes the lumber camp's. `menu` places a building in a villager build page (slot 2
+// the mining camp and the mill take the lumber camp's; the farm's was set in phase 2 (2026-11-30). `menu` places a building in a villager build page (slot 2
 // of Economy is kept for the mill).
 [
     (
@@ -17,7 +17,7 @@
         trains: ["villager"],
         accepts: [Food, Wood, Gold],
         sight: 12,
-        menu: (page: Economy, slot: 4),
+        menu: (page: Economy, slot: 5),
     ),
     (
         id: "house",
@@ -73,5 +73,34 @@
         accepts: [Gold],
         sight: 6,
         menu: (page: Economy, slot: 3),
+    ),
+    (
+        id: "mill",
+        name: "Mill",
+        description: "Villagers drop food here: build it by berries or farms. Farms that run out are reseeded from the queue kept here.",
+        age: Tribal,
+        cost: (wood: 100),
+        hp: 800,
+        build_time: 35,
+        // The lumber camp's ground.
+        footprint: (6, 6),
+        accepts: [Food],
+        sight: 6,
+        menu: (page: Economy, slot: 2),
+        reseeds: true,
+    ),
+    (
+        id: "farm",
+        name: "Farm",
+        description: "A field of 300 food, worked by one villager. When it runs out it is reseeded if the mill has a reseed queued, otherwise it is gone.",
+        age: Tribal,
+        cost: (wood: 60),
+        hp: 300,
+        build_time: 15,
+        // Three cells a side: a villager works it standing in the middle.
+        footprint: (6, 6),
+        walkable: true,
+        field: "farm_field",
+        menu: (page: Economy, slot: 4),
     ),
 ]

@@ -493,12 +493,38 @@ def mining_camp(b):
         banner(b, (-2.4, -1.9), 4.0)  # in front of the roof, where the camera sees it
 
 
+def mill(b):
+    # A timber mill house with a millstone and grain sacks by the door, 6 x 6 m.
+    # Shifted so its bounds centre on the footprint (millstone and sacks stand in front).
+    with b.at((0.16, 0.30, 0)):
+        b.box((4.0, 3.6, 2.4), (0, 0.4, 1.2), "raw_wood")
+        gable_roof(b, 4.6, 4.2, 2.6, 4.2, "thatch", y=0.4)
+        b.box((1.0, 0.15, 1.6), (0, -1.45, 0.8), "dark_timber")  # door
+        b.cylinder(0.9, 0.35, (-1.9, -2.2, 0.175), "cut_stone", segments=10)  # millstone
+        b.cylinder(0.12, 0.2, (-1.9, -2.2, 0.45), "dark_timber", segments=6)
+        for (x, y) in ((1.4, -2.0), (1.9, -2.3), (1.6, -2.6)):
+            b.ball(0.38, (x, y, 0.36), "felt")  # sacks
+        b.cylinder(0.08, 4.6, (-1.9, 2.2, 2.3), "raw_wood", segments=5)  # banner pole, its flag facing the camera
+        b.box((0.9, 0.04, 0.6), (-1.43, 2.2, 4.3), PLAYER)
+
+
+def farm(b):
+    # A tilled plot in a low wattle fence, 6 x 6 m; the crop is the field's own model.
+    b.box((5.8, 5.8, 0.06), (0, 0, 0.03), "dark_timber")
+    for side in (-1, 1):
+        b.box((5.8, 0.12, 0.35), (0, side * 2.85, 0.175), "raw_wood")
+        b.box((0.12, 5.8, 0.35), (side * 2.85, 0, 0.175), "raw_wood")
+    b.box((0.5, 0.06, 0.3), (2.5, -2.92, 0.5), PLAYER)  # a cloth tied to the fence
+
+
 BUILDINGS = {
     "town_center": town_center,
     "house": house,
     "barracks": barracks,
     "lumber_camp": lumber_camp,
     "mining_camp": mining_camp,
+    "mill": mill,
+    "farm": farm,
 }
 
 
@@ -539,11 +565,20 @@ def gold_mine(b):
         b.ball(r, (x, y, z), "gold_trim")
 
 
+def farm_field(b):
+    # Rows of ripe grain on a farm: five low ridges across the plot.
+    for k in range(5):
+        y = -2.0 + k * 1.0
+        b.box((5.0, 0.55, 0.56), (0, y, 0.28), "thatch")
+        b.box((5.0, 0.3, 0.12), (0, y, 0.56), "gold_trim")  # the ears, catching the light
+
+
 PROPS = {
     "tree": tree,
     "berry_bush": berry_bush,
     "deer": deer,
     "gold_mine": gold_mine,
+    "farm_field": farm_field,
 }
 
 

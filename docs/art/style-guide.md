@@ -88,6 +88,16 @@ folder. A kind with several models (`tree_1` … `tree_3`: oak, pine, plane tree
 them chosen by the node's id, so a forest is mixed and each tree keeps its look. A prop's pivot is
 the middle of what touches the ground, as the acceptance checks measure it.
 
+![A track with a bend, and a stone road, in the game](roads.png)
+
+**Roads** are not models: the game draws each road kind's finished pieces as ribbons on the
+ground (`src/view/roads.rs`), one strip per straight run so the texture runs on unbroken, sampling
+a strip texture made by `tools/blender/roads.py` from the palette's swatches — 256 px across, 512
+along, tiling along. The track is dirt with two wheel ruts, dry grass between them and ragged grass
+edges cut out by alpha; the stone road flagstones in running bond between dark kerbs. Known
+faults: a bend is two strips crossing, square, not a curve; the bridge has no look yet (it comes
+with water, phase 4).
+
 **Architecture kits.** A nation's buildings are assembled from its kit, pieces on the 2 m module
 built at their own origin and placed with `Builder.at` (`tools/blender/kit_ottoman.py`: 42 pieces —
 walls, the projecting timber upper floor, hipped roofs, drums and domes, the minaret in four parts,

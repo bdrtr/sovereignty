@@ -1,8 +1,13 @@
 //! Roads as the player sees them: the finished pieces of each road kind drawn as one network of
-//! ribbons (`gizmo`'s `MeshData::ribbon`), a strip from each piece's middle to each neighbour's of
-//! the same kind, so a road runs on through its bends and junctions rather than as a row of tiles.
+//! ribbons (`gizmo`'s `MeshData::ribbon`), a strip along each straight run of pieces of the same
+//! kind, so a road runs on through its bends and junctions rather than as a row of tiles.
 //! Rebuilt when the set of finished pieces changes. The map is flat for now: the ribbons lie on
 //! y = 0.
+//!
+//! Each kind samples its strip texture (`tools/blender/roads.py`): u across, v along, repeating
+//! every two widths (the texture is twice as long as it is wide). A straight run of pieces is one
+//! strip, so the texture runs on unbroken; where strips overlap at a bend or a junction, those
+//! along z lie a little above those along x, so the same one always shows.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,7 +17,6 @@ use gizmo::renderer::components::MeshData;
 use gizmo::rts::PlacementGrid;
 
 use crate::data::GameData;
-use crate::grid::CELL_SIZE;
 use crate::sim::{Construction, SimBuilding};
 
 /// The network as last drawn: per road kind, its cells and the entity drawing it (a resource).
@@ -21,13 +25,16 @@ pub(super) struct RoadViews {
     drawn: BTreeMap<String, (BTreeSet<(i32, i32)>, Entity)>,
 }
 
-/// How a road kind looks: its width across, metres, and its colour (palette swatch).
+/// How a road kind looks: its width across, metres, and its texture (under `assets/textures`).
 fn look(kind: &str) -> (f32, &'static str) {
     match kind {
-        "stone_road" => (1.9, "grey_ashlar"),
-        _ => (1.5, "dirt"),
+        "stone_road" => (2.0, "road_stone.png"),
+        _ => (1.9, "road_track.png"),
     }
 }
+
+/// Over the ground: a lone piece's square, the strips along x, the strips along z, metres.
+const LIFT: [f32; 3] = [0.026, 0.030, 0.034];
 
 /// Brings the drawn network up to date with the finished road pieces.
 pub(super) fn update(world: &mut World) {
@@ -65,42 +72,61 @@ pub(super) fn update(world: &mut World) {
 }
 
 fn draw(world: &mut World, kind: &str, cells: &BTreeSet<(i32, i32)>) -> Entity {
-    let (width, swatch) = look(kind);
-    let colour = world
-        .get_resource::<GameData>()
-        .and_then(|d| d.palette.materials.iter().chain(d.palette.terrain.iter()).find(|s| s.name == swatch).map(|s| super::albedo(s.colour)))
-        .unwrap_or(Vec4::splat(0.5));
+    let (width, texture) = look(kind);
     let centre = |c: (i32, i32)| world.get_resource::<PlacementGrid>().map_or(Vec2::ZERO, |g| {
         let p = g.centre_of(gizmo::rts::CellRect { x: c.0, z: c.1, width: 1, depth: 1 });
         Vec2::new(p.x, p.z)
     });
-    let ribbon = Ribbon { lift: 0.03, skirt: 0.0, repeat: width, ..Ribbon::new(width) };
+    let ribbon = |lift: f32| Ribbon { lift, skirt: 0.0, repeat: width * 2.0, ..Ribbon::new(width) };
     let mut vertices = Vec::new();
-    for &c in cells {
-        let at = centre(c);
-        let mut joined = false;
-        // Each join once: to the neighbours to +x and +z.
-        for n in [(c.0 + 1, c.1), (c.0, c.1 + 1)] {
-            if cells.contains(&n) {
-                vertices.extend(ribbon_data(&[at, centre(n)], &ribbon, &|_, _| 0.0));
-                joined = true;
+    // Straight runs along x, then along z: one strip each, so the texture runs on unbroken, each
+    // reaching half a width past its end cells' middles to close the corner at a bend.
+    let runs = |along_x: bool| {
+        let mut out: Vec<((i32, i32), (i32, i32))> = Vec::new();
+        for &c in cells {
+            let step = |c: (i32, i32), k: i32| if along_x { (c.0 + k, c.1) } else { (c.0, c.1 + k) };
+            if cells.contains(&step(c, -1)) {
+                continue;
+            }
+            let mut end = c;
+            while cells.contains(&step(end, 1)) {
+                end = step(end, 1);
+            }
+            out.push((c, end));
+        }
+        out
+    };
+    let mut alone: BTreeSet<(i32, i32)> = cells.clone();
+    for (along_x, lift) in [(true, LIFT[1]), (false, LIFT[2])] {
+        for (first, last) in runs(along_x) {
+            if first == last {
+                continue;
+            }
+            alone.remove(&first);
+            alone.remove(&last);
+            let (a, b) = (centre(first), centre(last));
+            let dir = (b - a).normalize_or_zero() * width * 0.5;
+            vertices.extend(ribbon_data(&[a - dir, b + dir], &ribbon(lift), &|_, _| 0.0));
+            // The cells between are in the run too.
+            let mut c = first;
+            while c != last {
+                alone.remove(&c);
+                c = if along_x { (c.0 + 1, c.1) } else { (c.0, c.1 + 1) };
             }
         }
-        let alone = !joined && ![(c.0 - 1, c.1), (c.0, c.1 - 1)].iter().any(|n| cells.contains(n));
-        if alone {
-            // A piece on its own: a square of road.
-            let half = Vec2::new(CELL_SIZE * 0.5, 0.0);
-            vertices.extend(ribbon_data(&[at - half, at + half], &Ribbon { width: CELL_SIZE * 0.8, ..ribbon }, &|_, _| 0.0));
-        }
-        // A square at every piece's middle fills the corner where two strips meet at a bend.
-        let half = Vec2::new(width * 0.5, 0.0);
-        vertices.extend(ribbon_data(&[at - half, at + half], &ribbon, &|_, _| 0.0));
     }
+    // A piece with no neighbour: a square of road.
+    for &c in &alone {
+        let half = Vec2::new(width * 0.5, 0.0);
+        vertices.extend(ribbon_data(&[centre(c) - half, centre(c) + half], &ribbon(LIFT[0]), &|_, _| 0.0));
+    }
+    let path = crate::data::root().join("assets/textures").join(texture).to_string_lossy().into_owned();
     world.spawn_bundle((
         Transform::new(Vec3::ZERO),
         GlobalTransform::default(),
         MeshData::new(vertices),
-        MaterialDesc::new().with_pbr(colour, 0.95, 0.0),
+        // The track's ragged grass edges are cut out.
+        MaterialDesc::new().with_pbr(Vec4::ONE, 0.95, 0.0).with_alpha_cutoff(0.5).with_texture_source(path),
         MeshRenderer::new(),
     ))
 }

@@ -66,7 +66,7 @@
 - [x] `[OYUN]` Lojistik teknolojileri: Dingil Yağı, Büyük Ambar — Ambar'da; Kâğnı +%15 hız, yerel depo ×2 (`Stat::Capacity`); süreler belgede yok: 40, 60 sn
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Patika, taş yol ve köprü görselleri (şerit mesh için doku)
+- [x] `[TASARIM]` Patika, taş yol ve köprü görselleri (şerit mesh için doku) — `tools/blender/roads.py`: patika (tekerlek izleri, çimen kenarı) ve taş yol (bordürlü kaldırım) dokuları, paletten; köprü Faz 4'e taşındı
 - [ ] `[TASARIM]` Ambar modeli; Kâğnı + öküz, yürüyüş ve yük boşaltma animasyonu
 - [x] `[TASARIM]` Kâğnı üstünde görünen yükler: kütük, çuval, altın sandığı — `cargo_*` kaba modelleri, görünüm yüke göre takar
 - [ ] `[TASARIM]` Köylü animasyonları son hali (7 animasyon)

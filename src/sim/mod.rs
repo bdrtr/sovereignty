@@ -505,6 +505,42 @@ mod tests {
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
     }
 
+    /// A wall with a gate in it: the owner's villager walks through the gate; the rival's never
+    /// steps into it (it may walk round the wall's end, as it should).
+    #[test]
+    fn a_gate_opens_for_its_owner_only() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let centre = {
+            let (_, e) = town_center(&world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
+        let middle = Vec2::new(centre.x, centre.z) + ahead * 24.0;
+        // A wall along z, 15 cells, the gate in the middle.
+        for k in -7..=7 {
+            let at = Vec3::new(middle.x, 0.0, middle.y + k as f32 * crate::grid::CELL_SIZE);
+            let kind = if k == 0 { "wooden_gate" } else { "wooden_wall" };
+            building::spawn(&mut world, &data.buildings[kind], PlayerId(0), at).expect("open ground");
+        }
+        let side = |x: f32| Vec3::new(middle.x + x, 0.0, middle.y);
+        let friend = unit::spawn(&mut world, &data.units["villager"], PlayerId(0), side(-6.0));
+        let stranger = unit::spawn(&mut world, &data.units["villager"], PlayerId(1), side(-6.0) + Vec3::new(0.0, 0.0, 2.0));
+        for (who, id) in [(PlayerId(0), friend), (PlayerId(1), stranger)] {
+            world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: who, step: 0, kind: CommandKind::Move { units: vec![id], to: Vec2::new(middle.x + 6.0, middle.y) } });
+        }
+        let gate = Vec3::new(middle.x, 0.0, middle.y);
+        let at = |w: &World, id: SimId| w.query::<&Transform>().get(w.get_resource::<SimIndex>().unwrap().entity(id).unwrap()).unwrap().position;
+        let (mut friend_closest, mut stranger_closest) = (f32::MAX, f32::MAX);
+        for _ in 0..(8 * HZ) {
+            step(&mut world);
+            friend_closest = friend_closest.min(at(&world, friend).distance(gate));
+            stranger_closest = stranger_closest.min(at(&world, stranger).distance(gate));
+        }
+        assert!(friend_closest < 0.8 && at(&world, friend).x - middle.x > 4.0, "through its own gate");
+        assert!(stranger_closest > crate::grid::CELL_SIZE, "the rival never steps into it: {stranger_closest}");
+    }
+
     /// An arrow tower shoots an enemy within 8 m of it — the shot lands, for its damage less the
     /// target's pierce armour — and not one farther.
     #[test]

@@ -207,4 +207,17 @@
         line: true,
         menu: (page: Military, slot: 7),
     ),
+    (
+        id: "wooden_gate",
+        name: "Wooden Gate",
+        description: "Opens for your units and stays shut to everyone else's: set it in a wall.",
+        age: Kingdom,
+        cost: (wood: 30),
+        hp: 1200,
+        build_time: 30,
+        // One cell, a wall piece's.
+        footprint: (2, 2),
+        gate: true,
+        menu: (page: Military, slot: 8),
+    ),
 ]

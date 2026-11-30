@@ -565,6 +565,20 @@ def wooden_wall(b):
     b.box((0.5, 0.04, 0.5), (0.0, -1.1, 2.0), PLAYER)
 
 
+def wooden_gate(b):
+    # A palisade gate, one cell: two tall gateposts joined by a lintel, the plank doors between,
+    # a banner over it. The same from every side, so it sits in a wall running either way.
+    for x in (-0.8, 0.8):
+        for y in (-0.8, 0.8):
+            b.cylinder(0.26, 3.6, (x, y, 1.8), "dark_timber", segments=6)
+    for y in (-0.8, 0.8):
+        b.box((1.9, 0.3, 0.3), (0, y, 3.3), "dark_timber")
+    for x in (-0.8, 0.8):
+        b.box((0.3, 1.9, 0.3), (x, 0, 3.3), "dark_timber")
+    b.box((1.3, 1.3, 0.12), (0, 0, 2.4), "raw_wood")  # the planked roof of the gateway
+    b.box((0.9, 0.04, 0.7), (0, -0.98, 2.7), PLAYER)
+
+
 def archery_range(b):
     # An open timber shed with targets in front, 8 x 8 m; shifted so its bounds centre.
     with b.at((-0.19, -0.37, 0)):
@@ -661,6 +675,7 @@ BUILDINGS = {
     "watch_tower": watch_tower,
     "arrow_tower": arrow_tower,
     "wooden_wall": wooden_wall,
+    "wooden_gate": wooden_gate,
     "archery_range": archery_range,
     "stable": stable,
     "blacksmith": blacksmith,

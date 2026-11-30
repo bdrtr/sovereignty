@@ -325,7 +325,7 @@ fn bury(world: &mut World) -> usize {
                 g.footprint_at(at, size)
             });
             if let Some(cells) = cells {
-                super::building::take_ground(world, cells, b.blocks, false);
+                super::building::free_ground(world, &b, cells);
             }
             super::farm::remove_field(world, id);
             tracing::debug!(step, id = id.0, building = %b.kind, owner = b.owner.0, "building destroyed");

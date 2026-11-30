@@ -44,18 +44,20 @@ const SEPARATION_WEIGHT: f32 = 1.5;
 pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3) -> SimId {
     let at = Vec3::new(at.x, 0.0, at.z);
     let id = world.get_resource::<SimIndex>().expect("sim::setup inserts the SimIndex").peek();
+    // Replans spread by the unit's own id, not its entity's: entity ids depend on what else the
+    // process spawned (views, effects), and the simulation must not. Standing, it steps aside for
+    // a unit walking through and comes back: a block that has formed up does not wall in the ones
+    // still coming to their places. It carries its owner's key: their gates open for it.
+    let mut agent = NavAgent::new(super::tech::unit_speed(world, owner, &def.id).unwrap_or(def.speed), STEERING, ARRIVAL_RADIUS)
+        .with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT)
+        .with_phase_key(id.0)
+        .yielding();
+    agent.pass_key = Some(super::building::gate_key(owner));
     let entity = world.spawn_bundle((
         Transform::new(at),
         GlobalTransform::default(),
         Velocity::default(),
-        // Replans spread by the unit's own id, not its entity's: entity ids depend on what else the
-        // process spawned (views, effects), and the simulation must not.
-        NavAgent::new(super::tech::unit_speed(world, owner, &def.id).unwrap_or(def.speed), STEERING, ARRIVAL_RADIUS)
-            .with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT)
-            .with_phase_key(id.0)
-            // Standing, it steps aside for a unit walking through and comes back: a block that
-            // has formed up does not wall in the ones still coming to their places.
-            .yielding(),
+        agent,
         SimUnit { id, owner, kind: def.id.clone() },
         PrevPosition(at),
     ));

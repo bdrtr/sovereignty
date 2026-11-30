@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use gizmo::prelude::*;
 
-use super::building::{take_ground, SimBuilding};
+use super::building::SimBuilding;
 use super::construction::Construction;
 use super::economy::{charge, Shortfall, Stock};
 use super::ids::{SimId, SimIndex};
@@ -74,7 +74,7 @@ pub(super) fn run_out(world: &mut World, farm: SimId, owner: PlayerId) {
         g.footprint_at(at, ((b.footprint.x / CELL_SIZE).round() as u32, (b.footprint.y / CELL_SIZE).round() as u32))
     });
     if let Some(cells) = cells {
-        take_ground(world, cells, b.blocks, false);
+        super::building::free_ground(world, &b, cells);
     }
     world.get_resource_mut::<SimIndex>().expect("sim::setup").remove(farm);
     if let Some(e) = world.live(entity) {

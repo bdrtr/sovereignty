@@ -29,6 +29,8 @@ pub struct SimBuilding {
     pub accepts: Vec<Resource>,
     /// Whether it blocks paths; a farm does not (units walk over it).
     pub blocks: bool,
+    /// A gate: open to its owner's units only.
+    pub gate: bool,
 }
 gizmo::core::impl_component!(SimBuilding);
 
@@ -88,14 +90,18 @@ pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: V
     let entity = world.spawn_bundle((
         Transform::new(centre),
         GlobalTransform::default(),
-        SimBuilding { id, owner, kind: def.id.clone(), footprint: Vec2::new(w, d), accepts: def.accepts.clone(), blocks: !def.walkable },
+        SimBuilding { id, owner, kind: def.id.clone(), footprint: Vec2::new(w, d), accepts: def.accepts.clone(), blocks: !def.walkable && !def.gate, gate: def.gate },
         Health::full(def.hp),
     ));
     if world.get_resource::<crate::data::GameData>().is_some_and(|d| super::production::has_queue(&d, &def.id)) {
         world.add_component(entity, ProductionQueue::default());
     }
-    take_ground(world, cells, !def.walkable, true);
-    if !def.walkable {
+    if def.gate {
+        gate_ground(world, cells, owner, true);
+    } else {
+        take_ground(world, cells, !def.walkable, true);
+    }
+    if !def.walkable && !def.gate {
         step_off(world, entity);
     }
     Ok((world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity), entity))
@@ -120,6 +126,35 @@ fn step_off(world: &mut World, building: Entity) {
             prev.0 = out;
         }
         tracing::debug!(x = out.x, z = out.z, "a unit stepped off a new building");
+    }
+}
+
+/// Takes (or frees) `cells` from building and makes them a gate open to `owner`'s units (or ground
+/// again): the key a unit carries is its owner's ([`gate_key`]).
+pub(super) fn gate_ground(world: &mut World, cells: CellRect, owner: PlayerId, taken: bool) {
+    let centres: Vec<Vec3> = {
+        let Some(mut grid) = world.get_resource_mut::<PlacementGrid>() else { return };
+        grid.set(cells, taken);
+        cells.cells().map(|(x, z)| grid.centre_of(CellRect { x, z, width: 1, depth: 1 })).collect()
+    };
+    if let Some(mut nav) = world.get_resource_mut::<NavGrid>() {
+        for c in centres {
+            nav.set_gate_world(c, taken.then_some(gate_key(owner)));
+        }
+    }
+}
+
+/// The key `player`'s units carry: their own gates open to it.
+pub fn gate_key(player: PlayerId) -> u32 {
+    u32::from(player.0)
+}
+
+/// Frees `building`'s ground the way it took it: a gate's, a blocking building's, a farm's.
+pub(super) fn free_ground(world: &mut World, b: &SimBuilding, cells: CellRect) {
+    if b.gate {
+        gate_ground(world, cells, b.owner, false);
+    } else {
+        take_ground(world, cells, b.blocks, false);
     }
 }
 
@@ -156,7 +191,7 @@ mod tests {
     use super::*;
 
     fn house() -> SimBuilding {
-        SimBuilding { id: SimId(0), owner: PlayerId(0), kind: "house".into(), footprint: Vec2::new(4.0, 4.0), accepts: vec![], blocks: true }
+        SimBuilding { id: SimId(0), owner: PlayerId(0), kind: "house".into(), footprint: Vec2::new(4.0, 4.0), accepts: vec![], blocks: true, gate: false }
     }
 
     #[test]

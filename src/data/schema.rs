@@ -165,6 +165,9 @@ pub struct BuildingDef {
     /// It shoots (a tower): at the nearest enemy unit within `range` of its footprint.
     #[serde(default)]
     pub attack: Option<Attack>,
+    /// A gate: its owner's units walk through it, everyone else's are stopped.
+    #[serde(default)]
+    pub gate: bool,
     /// What it can be upgraded into where it stands (id in `buildings.ron`, the same footprint),
     /// paying that building's cost over its building time; its hit points keep their share.
     #[serde(default)]

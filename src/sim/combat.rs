@@ -146,6 +146,7 @@ pub(super) fn step(world: &mut World) -> usize {
         let fighters = world.query::<&Combat>();
         index.iter().filter(|(_, e)| fighters.get(*e).is_some()).map(|(_, e)| e).collect()
     };
+    index_units(world);
     for unit in fighters {
         think(world, unit);
     }
@@ -357,14 +358,27 @@ fn target_of(world: &World, target: SimId, owner: PlayerId) -> Option<(Entity, V
 
 /// The nearest enemy unit within `radius` (and, with `buildings`, the nearest enemy building when
 /// no unit is), ties by id.
+/// Where every unit stands this step, by id and owner (a resource): what the search for the
+/// nearest enemy asks instead of walking every unit (roadmap, phase 2: target search on a spatial
+/// query). Rebuilt at the start of each combat step; nobody moves until the step's end.
+pub(super) struct UnitGrid(gizmo::rts::PointGrid<(SimId, PlayerId)>);
+
+/// Cell width of the [`UnitGrid`], metres: about a unit's sight.
+const UNIT_GRID_CELL: f32 = 10.0;
+
+fn index_units(world: &mut World) {
+    let mut grid = world.remove_resource::<UnitGrid>().unwrap_or_else(|| UnitGrid(gizmo::rts::PointGrid::new(UNIT_GRID_CELL)));
+    if let Some(index) = world.get_resource::<SimIndex>() {
+        let units = world.query::<(&SimUnit, &Transform)>();
+        grid.0.rebuild(index.iter().filter_map(|(id, e)| units.get(e).map(|(u, t)| ((id, u.owner), t.position))));
+    }
+    world.insert_resource(grid);
+}
+
 fn nearest_enemy(world: &World, owner: PlayerId, at: Vec3, radius: f32, buildings: bool) -> Option<SimId> {
     let index = world.get_resource::<SimIndex>()?;
-    let units = world.query::<(&SimUnit, &Transform)>();
-    let best = index
-        .iter()
-        .filter_map(|(id, e)| units.get(e).filter(|(u, _)| u.owner != owner).map(|(_, t)| (id, t.position.distance(at))))
-        .filter(|(_, d)| *d <= radius)
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    // The nearest of another player's units, ties by id (the grid's key order: id first).
+    let best = world.get_resource::<UnitGrid>()?.0.nearest(at, radius, |(_, o)| o != owner).map(|((id, _), d)| (id, d));
     if best.is_some() || !buildings {
         return best.map(|(id, _)| id);
     }

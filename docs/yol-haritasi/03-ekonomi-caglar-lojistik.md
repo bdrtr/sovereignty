@@ -8,8 +8,8 @@
 
 ## Hafta 1–2: Motor altyapısı
 
-- [ ] `[MOTOR #4]` Fizik gövdesi olmadan uzamsal sorgu: fizikteki `spatial_hash`'i oyun mantığına aç ("10 m içindeki en yakın düşman", "şu dairedeki birimler")
-- [ ] `[MOTOR #4]` Benchmark: 600 birimde her adımda sorgu süresi
+- [x] `[MOTOR #4]` Fizik gövdesi olmadan uzamsal sorgu: fizikteki `spatial_hash`'i oyun mantığına aç ("10 m içindeki en yakın düşman", "şu dairedeki birimler") — fizik gövdeye bağlı olduğu için ayrı bir dizin: `gizmo_rts::PointGrid` (`within`, `nearest`; belirlenimci, eşitlikte anahtar), Gizmo C16ar
+- [x] `[MOTOR #4]` Benchmark: 600 birimde her adımda sorgu süresi — 600 birim, dizin baştan kurulup her biri 10 m içindeki en yakın düşmanı sorunca adım başına 99 µs (`spatial_bench`)
 - [ ] `[MOTOR #13]` `NavGrid`'e hücre başına maliyet / hız çarpanı (yol hücreleri ucuz ve hızlı)
 - [ ] `[MOTOR #3]` Akış alanı (flow field) yol bulma: aynı hedefe giden grup için tek alan
 - [ ] `[MOTOR #3]` Grup ve dizi hareketi: önde yakın dövüşçü, arkada okçu, en yavaşın hızıyla
@@ -19,7 +19,7 @@
 - [x] `[MOTOR]` Bir glTF modelini oyun güncellemesinden, çizici olmadan örnekle (bileşenle istenir, kare hazırlanırken kurulur; görüntüsüz testte de çalışır) — Sovereignty'nin birim/bina görüntüleri çalışırken doğuyor, `spawn_gltf` ise yalnız kurulumda çiziciyle çalışıyor (2026-11-29) — motorda zaten varmış: `GltfModel::new(yol)` taşıyan kök, sonraki karede kuruluyor; görüntüsüz testte veri olarak kalıyor (oyun orada kutu çiziyor)
 - [x] `[OYUN]` Birlik ve bina modellerinde `player_colour` yuvasını sahibinin rengine boya — faz 1'de, modeller oyuna girerken: `view/models.rs` `player_colour` adlı parçayı sahibinin rengine boyuyor
 - [ ] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
-- [ ] `[OYUN]` Hareketi flow field'a, hedef aramayı uzamsal sorguya geçir
+- [ ] `[OYUN]` Hareketi flow field'a, hedef aramayı uzamsal sorguya geçir — hedef arama geçti: `combat::UnitGrid` her adım kurulur, en yakın düşman ondan sorulur (10 dakikalık maçın sonucu birebir aynı); hareket flow field gelince
 
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Osmanlı mimari kiti (~40 parça): duvar, çatı, kapı, pencere, kubbe, süs

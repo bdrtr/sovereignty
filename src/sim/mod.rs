@@ -505,6 +505,26 @@ mod tests {
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
     }
 
+    /// The blacksmith's technologies reach the battle: Iron Casting makes a militia strike one
+    /// harder, the rival's Scale Armour takes one off; Fletching lengthens an archer's reach.
+    #[test]
+    fn blacksmith_technologies_change_the_blows() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let theirs = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), Vec3::new(1.0, 0.0, 0.0));
+        let target = world.get_resource::<SimIndex>().unwrap().entity(theirs).unwrap();
+        let blow = |w: &World| combat::damage(w, &combat::attack_of(w, PlayerId(0), &data.units["militia"]).unwrap(), target);
+        let base = blow(&world);
+        tech::complete(&mut world, PlayerId(0), "iron_casting");
+        assert_eq!(blow(&world), base + 1.0, "Iron Casting");
+        tech::complete(&mut world, PlayerId(1), "scale_armor");
+        assert_eq!(blow(&world), base, "the rival's Scale Armour");
+        let range = |w: &World| combat::attack_of(w, PlayerId(0), &data.units["archer"]).unwrap().range;
+        let before = range(&world);
+        tech::complete(&mut world, PlayerId(0), "fletching");
+        assert_eq!(range(&world), before + 1.0, "Fletching");
+    }
+
     /// A standard bearer's banner gives friendly units within 8 m one more armour: a militia's
     /// blow lands for one less on its neighbour, and for its full weight on one farther off.
     #[test]

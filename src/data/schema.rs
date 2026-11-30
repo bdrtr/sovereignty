@@ -303,6 +303,13 @@ pub enum Stat {
     /// What a resource node of the tag's kind (an id in `data/resources.ron`) holds: a farm's
     /// field when it grows; every gold mine on the map when the technology is done.
     Amount,
+    /// The attack's damage of the units carrying the tag, whatever its kind.
+    Attack,
+    /// The attack's range of the units carrying the tag, metres.
+    Range,
+    /// The melee and the pierce armour of the units carrying the tag.
+    MeleeArmor,
+    PierceArmor,
 }
 
 /// What a technology does. The set grows in phase 2.

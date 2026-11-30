@@ -156,12 +156,25 @@ pub(super) fn step(world: &mut World) -> usize {
     bury(world)
 }
 
+/// `def`'s attack for `owner`: its damage and range with what the owner has researched added
+/// (Iron Casting, Fletching).
+pub(super) fn attack_of(world: &World, owner: PlayerId, def: &UnitDef) -> Option<crate::data::Attack> {
+    let mut attack = def.attack.clone()?;
+    if let Some(m) = world.get_resource::<super::tech::Modifiers>() {
+        attack.damage += m.bonus(owner, &def.tags, crate::data::Stat::Attack);
+        attack.range += m.bonus(owner, &def.tags, crate::data::Stat::Range);
+    }
+    Some(attack)
+}
+
 /// What one fighter does this step.
 fn think(world: &mut World, unit: Entity) {
     let Some(mut c) = world.query::<&Combat>().get(unit).cloned() else { return };
     let Some((owner, kind)) = world.query::<&SimUnit>().get(unit).map(|u| (u.owner, u.kind.clone())) else { return };
-    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&kind).cloned()) else { return };
-    let Some(attack) = def.attack.clone() else { return };
+    let Some(mut def) = world.get_resource::<GameData>().and_then(|d| d.unit(&kind).cloned()) else { return };
+    let Some(attack) = attack_of(world, owner, &def) else { return };
+    // Struck with as it is now, researched attack included.
+    def.attack = Some(attack.clone());
     let at = position(world, unit);
     let standing = world.query::<&NavAgent>().get(unit).is_none_or(|a| a.target.is_none());
     c.cooldown = c.cooldown.saturating_sub(1);
@@ -260,16 +273,16 @@ pub(super) fn loose(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, t
 
 /// `max(1, attack + bonuses − armour)` of `attack` on `target`.
 pub(super) fn damage(world: &World, attack: &crate::data::Attack, target: Entity) -> f32 {
-    let target_def = world
-        .query::<&SimUnit>()
-        .get(target)
-        .and_then(|u| world.get_resource::<GameData>().and_then(|d| d.unit(&u.kind).cloned()));
+    let target_unit = world.query::<&SimUnit>().get(target).map(|u| (u.owner, u.kind.clone()));
+    let target_def = target_unit.as_ref().and_then(|(_, kind)| world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()));
     let (tags, armour) = target_def.map_or((Vec::new(), 0.0), |d| {
-        let armour = match attack.kind {
-            AttackKind::Melee => d.armor.melee,
-            AttackKind::Pierce => d.armor.pierce,
+        let (armour, stat) = match attack.kind {
+            AttackKind::Melee => (d.armor.melee, crate::data::Stat::MeleeArmor),
+            AttackKind::Pierce => (d.armor.pierce, crate::data::Stat::PierceArmor),
         };
-        (d.tags, armour)
+        // Its owner's armour technologies (Scale Armour, Horse Armour, Leather Vest).
+        let researched = target_unit.as_ref().and_then(|(owner, _)| world.get_resource::<super::tech::Modifiers>().map(|m| m.bonus(*owner, &d.tags, stat))).unwrap_or(0.0);
+        (d.tags, armour + researched)
     });
     let armour = armour + aura_armour(world, target);
     let bonus: f32 = attack.bonuses.iter().filter(|b| tags.contains(&b.against)).map(|b| b.amount).sum();

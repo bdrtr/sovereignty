@@ -26,6 +26,8 @@ pub struct GameData {
     pub techs: BTreeMap<String, TechDef>,
     pub nations: BTreeMap<String, NationDef>,
     pub resources: BTreeMap<String, ResourceDef>,
+    /// Advancing into each age after the first, by age.
+    pub ages: BTreeMap<Age, AgeDef>,
     pub rules: MatchRules,
     pub palette: Palette,
 }
@@ -40,12 +42,14 @@ impl GameData {
         let palette_file = dir.join("palette.ron");
         let resources_file = dir.join("resources.ron");
         let rules_file = dir.join("match.ron");
+        let ages_file = dir.join("ages.ron");
 
         let units: Vec<UnitDef> = read_ron(&units_file)?;
         let buildings: Vec<BuildingDef> = read_ron(&buildings_file)?;
         let techs: Vec<TechDef> = if techs_file.exists() { read_ron(&techs_file)? } else { Vec::new() };
         let resources: Vec<ResourceDef> = read_ron(&resources_file)?;
         let rules: MatchRules = read_ron(&rules_file)?;
+        let ages: Vec<AgeDef> = if ages_file.exists() { read_ron(&ages_file)? } else { Vec::new() };
         let palette: Palette = read_ron(&palette_file)?;
         if let Some(problem) = palette.problem() {
             return Err(invalid(&palette_file, problem));
@@ -66,6 +70,18 @@ impl GameData {
             techs: by_id(&techs_file, techs, |t| &t.id)?,
             nations,
             resources: by_id(&resources_file, resources, |r| &r.id)?,
+            ages: {
+                let mut by_age = BTreeMap::new();
+                for a in ages {
+                    if a.age == Age::Tribal {
+                        return Err(invalid(&ages_file, "the first age is where every player starts; nothing advances into it"));
+                    }
+                    if by_age.insert(a.age, a).is_some() {
+                        return Err(invalid(&ages_file, "an age is given twice"));
+                    }
+                }
+                by_age
+            },
             rules,
             palette,
         };
@@ -74,6 +90,7 @@ impl GameData {
         data.check_rules(&rules_file)?;
         data.check_buildings(&buildings_file)?;
         data.check_techs(&techs_file)?;
+        data.check_ages(&ages_file)?;
         Ok(data)
     }
 
@@ -179,6 +196,25 @@ impl GameData {
         Ok(())
     }
 
+    fn check_ages(&self, file: &Path) -> Result<(), DataError> {
+        for a in self.ages.values() {
+            for r in &a.requires {
+                match r {
+                    AgeRequirement::Buildings(kinds) => {
+                        if let Some(k) = kinds.iter().find(|k| !self.buildings.contains_key(*k)) {
+                            return Err(invalid(file, format!("{} requires \"{k}\", which is not in buildings.ron", a.name)));
+                        }
+                    }
+                    AgeRequirement::Tech(t) if !self.techs.contains_key(t) => {
+                        return Err(invalid(file, format!("{} requires \"{t}\", which is not in techs.ron", a.name)));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn check_techs(&self, file: &Path) -> Result<(), DataError> {
         for t in self.techs.values() {
             if !self.buildings.contains_key(&t.building) {
@@ -194,7 +230,7 @@ impl GameData {
 
 /// Every file [`GameData::load`] reads from `dir`, as it stands now: what to watch for changes.
 pub fn files(dir: &Path) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "match.ron", "palette.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
+    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
     files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
     files
 }

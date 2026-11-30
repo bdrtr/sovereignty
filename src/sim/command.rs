@@ -7,6 +7,7 @@ use gizmo::prelude::*;
 use super::combat::{self, Combat, Stance};
 use super::construction;
 use super::production::{self, Rally};
+use super::age;
 use super::farm;
 use super::gather;
 use super::march;
@@ -46,6 +47,8 @@ pub enum CommandKind {
     Reseed { mill: SimId, count: u32 },
     /// Queue `tech` (id in `data/techs.ron`) at `building`, paying for it.
     Research { building: SimId, tech: String },
+    /// Start advancing into the next age at `building` (a town center), paying for it.
+    Advance { building: SimId },
 }
 
 /// Who, at which step, what.
@@ -113,7 +116,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                         production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
-                        production::Refused::NotABuilding | production::Refused::DoesNotTrain | production::Refused::Research(_) => None,
+                        production::Refused::NotABuilding | production::Refused::DoesNotTrain | production::Refused::TooEarly | production::Refused::Research(_) | production::Refused::Advance(_) => None,
                     };
                     if let Some(kind) = kind {
                         notice::tell(world, command.player, kind);
@@ -139,6 +142,26 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                         production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
+                        _ => None,
+                    };
+                    if let Some(kind) = kind {
+                        notice::tell(world, command.player, kind);
+                    }
+                }
+            }
+            return;
+        }
+        CommandKind::Advance { building } => {
+            match production::advance(world, command.player, *building) {
+                Ok(age) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?age, "advancing"),
+                Err(refused) => {
+                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?refused, "not advancing");
+                    let kind = match refused {
+                        production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        production::Refused::Full => Some(NoticeKind::QueueFull),
+                        production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
+                        production::Refused::Advance(age::Refused::Requires(age::Unmet::KindsOf { age, count })) => Some(NoticeKind::NeedsKindsOf { age, count }),
+                        production::Refused::Advance(age::Refused::Requires(age::Unmet::Other)) => Some(NoticeKind::NotReady),
                         _ => None,
                     };
                     if let Some(kind) = kind {
@@ -251,7 +274,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 let kind = match refused {
                     construction::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
                     construction::Refused::Taken => Some(NoticeKind::PlaceTaken),
-                    construction::Refused::Unknown | construction::Refused::NoFootprint => None,
+                    construction::Refused::Unknown | construction::Refused::NoFootprint | construction::Refused::TooEarly => None,
                 };
                 if let Some(kind) = kind {
                     notice::tell(world, command.player, kind);
@@ -282,7 +305,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 combat::set_stance(world, e, *stance);
             }
         }
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } => {}
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } => {}
     }
 }
 

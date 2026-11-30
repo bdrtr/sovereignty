@@ -1,6 +1,7 @@
 //! What the simulation tells a player when it does not do what they asked (a resource the screen
 //! reads): an order it refused, and why — the stock does not cover the cost, the queue is full, the
-//! building is still going up, the ground is taken — and a unit trained but waiting for a house.
+//! building is still going up, the ground is taken — a unit trained but waiting for a house, and
+//! that a player has advanced into a new age.
 //!
 //! An output, like the log: no step reads it back, and it is not in `state_hash`. A server would
 //! send each player their own.
@@ -10,6 +11,7 @@ use std::collections::VecDeque;
 use gizmo::prelude::*;
 
 use super::economy::Shortfall;
+use crate::data::Age;
 use super::{PlayerId, SimClock};
 
 /// How many notices are kept: the screen shows the latest few seconds' only.
@@ -28,6 +30,12 @@ pub enum NoticeKind {
     PlaceTaken,
     /// A unit is trained but the population cap has no room: it waits at the door.
     NeedsHouse,
+    /// Advancing needs finished buildings of `count` different kinds of `age` first.
+    NeedsKindsOf { age: Age, count: u32 },
+    /// Advancing needs a building or a technology first.
+    NotReady,
+    /// Not a refusal: a player (`who`, perhaps the one told) has advanced into `age`.
+    Advanced { who: PlayerId, age: Age },
 }
 
 /// One notice: to whom, when (the step), what.

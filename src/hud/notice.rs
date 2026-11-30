@@ -7,8 +7,9 @@ use gizmo::renderer::components::TextAnchor;
 use gizmo::renderer::text::FontId;
 
 use super::{label, node, place, set_text, WOOD};
+use crate::data::{Age, GameData};
 use crate::sim::economy::Shortfall;
-use crate::sim::{NoticeKind, Notices, SimClock, HZ};
+use crate::sim::{NoticeKind, Notices, PlayerId, SimClock, HZ};
 use crate::view::Viewer;
 
 /// How long a notice stays, seconds.
@@ -30,11 +31,11 @@ impl NoticeLine {
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
         let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-        let shown = world
-            .get_resource::<Viewer>()
-            .and_then(|v| world.get_resource::<Notices>()?.latest(v.player))
+        let viewer = world.get_resource::<Viewer>().map(|v| v.player);
+        let shown = viewer
+            .and_then(|v| world.get_resource::<Notices>()?.latest(v))
             .filter(|n| now < n.step + SHOWN_S * u64::from(HZ))
-            .map(|n| words(n.kind));
+            .map(|n| words(n.kind, viewer, world.get_resource::<GameData>().as_deref()));
         // Over the selection panel, placed by the same rule: centred, but never over the grid.
         let x = ((window.x - WIDTH) / 2.0).min(window.x - super::command_grid::WIDTH - WIDTH - 12.0).max(0.0);
         let at = Vec2::new(x, window.y - ABOVE - HEIGHT);
@@ -44,14 +45,40 @@ impl NoticeLine {
     }
 }
 
-/// A notice in plain words.
-fn words(kind: NoticeKind) -> String {
+/// A notice in plain words, for `viewer` (a player's advance is "You" to themselves, their colour's
+/// name to the others).
+fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) -> String {
     match kind {
         NoticeKind::CannotAfford(short) => format!("Not enough {}", lacking(short)),
         NoticeKind::QueueFull => "The queue is full".into(),
         NoticeKind::NotBuilt => "Not built yet".into(),
         NoticeKind::PlaceTaken => "Something is in the way".into(),
         NoticeKind::NeedsHouse => "Population limit reached: build a house".into(),
+        NoticeKind::NeedsKindsOf { age, count } => format!("Advancing needs {} different kinds of {} buildings", number(count), age_name(age)),
+        NoticeKind::NotReady => "Advancing needs more first".into(),
+        NoticeKind::Advanced { who, age } => {
+            let name = if Some(who) == viewer {
+                "You".to_string()
+            } else {
+                data.and_then(|d| d.palette.players.get(usize::from(who.0))).map_or(format!("Player {}", who.0 + 1), |p| p.name.clone())
+            };
+            format!("{name} advanced to the {}", age_name(age))
+        }
+    }
+}
+
+/// "Kingdom Age".
+pub(super) fn age_name(age: Age) -> String {
+    format!("{age:?} Age")
+}
+
+/// Small counts in words.
+fn number(n: u32) -> String {
+    match n {
+        1 => "one".into(),
+        2 => "two".into(),
+        3 => "three".into(),
+        n => n.to_string(),
     }
 }
 
@@ -69,7 +96,7 @@ mod tests {
 
     #[test]
     fn a_shortfall_reads_as_what_and_how_much() {
-        assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 0 })), "Not enough food: 25 more");
-        assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 10 })), "Not enough food and gold: 25 and 10 more");
+        assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 0 }), None, None), "Not enough food: 25 more");
+        assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 10 }), None, None), "Not enough food and gold: 25 and 10 more");
     }
 }

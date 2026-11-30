@@ -502,6 +502,42 @@ mod tests {
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
     }
 
+    /// Advancing needs two kinds of tribal buildings besides the town center; then it is paid,
+    /// takes its time with the town center training nothing behind it, and every player is told.
+    #[test]
+    fn advancing_waits_for_two_kinds_of_buildings_then_takes_its_time() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let (tc, tc_entity) = town_center(&world, PlayerId(0));
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 2000, wood: 2000, gold: 2000 }));
+        let order = |w: &mut World, kind| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind });
+        order(&mut world, CommandKind::Advance { building: tc });
+        step(&mut world);
+        let queued = |w: &World| w.query::<&ProductionQueue>().get(tc_entity).unwrap().items.clone();
+        assert!(queued(&world).is_empty(), "no buildings yet");
+        assert_eq!(world.get_resource::<Notices>().unwrap().latest(PlayerId(0)).map(|n| n.kind), Some(NoticeKind::NeedsKindsOf { age: crate::data::Age::Tribal, count: 2 }));
+        own_building(&mut world, "house", 0.0);
+        own_building(&mut world, "lumber_camp", -1.0);
+        let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food);
+        let before = food(&world);
+        order(&mut world, CommandKind::Advance { building: tc });
+        order(&mut world, CommandKind::Train { building: tc, unit: "villager".into() });
+        step(&mut world);
+        assert_eq!(before - food(&world), u64::from(data.ages[&crate::data::Age::Kingdom].cost.food) + u64::from(data.units["villager"].cost.food));
+        let steps = (data.ages[&crate::data::Age::Kingdom].time * HZ as f32) as u64;
+        for _ in 0..steps - 5 {
+            step(&mut world);
+        }
+        assert_eq!(age::of(&world, PlayerId(0)), crate::data::Age::Tribal, "not before its time");
+        assert!(matches!(queued(&world).back(), Some(Job::Unit(_))), "the villager waits behind the advance");
+        for _ in 0..10 {
+            step(&mut world);
+        }
+        assert_eq!(age::of(&world, PlayerId(0)), crate::data::Age::Kingdom);
+        let told = NoticeKind::Advanced { who: PlayerId(0), age: crate::data::Age::Kingdom };
+        assert_eq!(world.get_resource::<Notices>().unwrap().latest(PlayerId(1)).map(|n| n.kind), Some(told), "the rival is told");
+    }
+
     /// A technology is paid for when queued, takes its time, and then changes what it says: Double
     /// Axe, villagers chop 15% faster. It is researched once.
     #[test]

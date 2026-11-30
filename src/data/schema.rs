@@ -308,6 +308,33 @@ pub struct TechDef {
     pub effects: Vec<Effect>,
 }
 
+/// Advancing into an age (design document, section 3), researched at the town center.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgeDef {
+    pub age: Age,
+    /// "Kingdom Age".
+    pub name: String,
+    pub cost: Cost,
+    /// Seconds; the town center trains nothing meanwhile.
+    pub time: f32,
+    /// What the player must have first.
+    #[serde(default)]
+    pub requires: Vec<AgeRequirement>,
+}
+
+/// One condition for advancing.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub enum AgeRequirement {
+    /// Finished buildings of `count` different kinds of `age` (the town center does not count:
+    /// every player has one).
+    KindsOf { age: Age, count: u32 },
+    /// A finished building of each of these kinds.
+    Buildings(Vec<String>),
+    /// This technology researched.
+    Tech(String),
+}
+
 /// A nation. Its full bonus schema arrives in phase 3.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]

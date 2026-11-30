@@ -5,8 +5,9 @@
 //! - **Villagers:** R the economic buildings, T the military ones (a page each: its buildings in the
 //!   slots `data/buildings.ron` gives them, J/M back — placing one with the mouse); F stop.
 //! - **Soldiers:** F stop; V aggressive, B defensive, N stand ground, M passive.
-//! - **A building that trains:** R its unit (Shift: five), G repeat mode.
+//! - **A building that trains:** its units along the top row, R T Y U (Shift: five), G repeat mode.
 //! - **A building that researches:** its technologies open to the player now, V B N M then F H J.
+//! - **The town center:** U advances to the next age (the grid offers it while there is one).
 //! - **A mill:** R queues a farm reseed (Shift: five), paid now at a farm's price.
 
 use gizmo::core::input::{code_from_name, Input};
@@ -40,6 +41,8 @@ pub enum Action {
     Train(String),
     /// Queue a technology (its id) at the first selected building that researches it.
     Research(String),
+    /// Start advancing into the next age at the selected town center.
+    Advance,
     /// Turn repeat mode on (or off, when it is on everywhere).
     Repeat,
     /// Queue a farm reseed at the selected mill (Shift: five).
@@ -140,8 +143,13 @@ pub fn grid(world: &World) -> Grid {
                 g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
             }
             Some(page) => {
+                let age = world.get_resource::<Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
                 for (id, def) in &data.buildings {
                     let Some(MenuPlace { slot: at, .. }) = def.menu.filter(|m| m.page == page) else { continue };
+                    // A later age's building is not offered until the player is in it.
+                    if def.age > age {
+                        continue;
+                    }
                     let (row, col) = (at as usize / 4, at as usize % 4);
                     g[row][col] = priced(row, col, Action::Place(id.clone()), id, def.name.clone(), def.cost, &stock);
                 }
@@ -157,8 +165,12 @@ pub fn grid(world: &World) -> Grid {
         }
     } else if let Some((_, kind, _)) = sel.trainers.first() {
         let trains = data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty());
-        if let Some((unit, def)) = data.buildings.get(kind).and_then(|b| b.trains.first()).and_then(|u| Some((u, data.unit(u)?))) {
-            g[0][0] = priced(0, 0, Action::Train(unit.clone()), unit, def.name.clone(), def.cost, &stock);
+        // Its units the viewer's age allows, along the top row.
+        let age = world.get_resource::<Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
+        let units = data.buildings.get(kind).map(|b| b.trains.clone()).unwrap_or_default();
+        let open = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(_, d)| d.age <= age);
+        for (col, (unit, def)) in open.take(4).enumerate() {
+            g[0][col] = priced(0, col, Action::Train(unit.clone()), unit, def.name.clone(), def.cost, &stock);
         }
         if trains {
             let on = sel.trainers.iter().all(|(_, _, r)| *r);
@@ -172,6 +184,10 @@ pub fn grid(world: &World) -> Grid {
             .iter()
             .filter(|(_, t)| viewer.is_some_and(|p| crate::sim::tech::available(world, p, kind, t)))
             .collect();
+        // Advancing, at the town center: top right (U), while there is an age to go to.
+        if let Some(def) = viewer.filter(|p| crate::sim::age::may_advance_here(world, *p, kind)).and_then(|p| crate::sim::age::next(&data, crate::sim::age::of(world, p))) {
+            g[0][3] = priced(0, 3, Action::Advance, "research", format!("Advance to the {}", def.name), def.cost, &stock);
+        }
         let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
         for ((id, def), (row, col)) in open.into_iter().zip(free) {
             if g[row][col].is_none() {
@@ -225,6 +241,7 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
             let at = data.techs.get(tech).map(|t| t.building.clone());
             sel.trainers.iter().find(|(_, kind, _)| Some(kind) == at.as_ref()).map(|(b, _, _)| CommandKind::Research { building: *b, tech: tech.clone() }).into_iter().collect()
         }
+        Action::Advance => sel.trainers.iter().find(|(_, kind, _)| kind == "town_center").map(|(b, _, _)| CommandKind::Advance { building: *b }).into_iter().collect(),
         Action::Reseed => match sel.mills.first() {
             Some(&mill) => vec![CommandKind::Reseed { mill, count: if shift { SHIFT_BATCH as u32 } else { 1 } }],
             None => Vec::new(),

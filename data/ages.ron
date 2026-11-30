@@ -1,0 +1,22 @@
+// Ages — design document, section 3. Advancing is researched at the town center, which trains
+// nothing meanwhile. Schema: src/data/schema.rs → AgeDef, AgeRequirement.
+// "Two different kinds of tribal buildings": the town center does not count — every player has one,
+// and counting it would make one more building enough (read so in phase 2, 2026-11-30).
+// The Sovereignty and Industrial ages arrive in phases 3–4, with the castle, the university and
+// the rest they require.
+[
+    (
+        age: Kingdom,
+        name: "Kingdom Age",
+        cost: (food: 500),
+        time: 90,
+        requires: [KindsOf(age: Tribal, count: 2)],
+    ),
+    (
+        age: Empire,
+        name: "Empire Age",
+        cost: (food: 800, gold: 300),
+        time: 120,
+        requires: [KindsOf(age: Kingdom, count: 2)],
+    ),
+]

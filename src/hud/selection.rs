@@ -180,19 +180,24 @@ fn queue_status(world: &World, owner: PlayerId, data: &GameData, q: &ProductionQ
         .iter()
         .map(|j| match j {
             Job::Unit(u) => (u.clone(), String::new()),
-            Job::Tech(_) => ("research".to_string(), String::new()),
+            Job::Tech(_) | Job::Advance(_) => ("research".to_string(), String::new()),
         })
         .collect();
     let repeat = if q.repeat { " · repeat on" } else { "" };
     let name = |j: &Job| match j {
         Job::Unit(u) => data.unit(u).map_or(u.clone(), |d| d.name.clone()),
         Job::Tech(t) => data.techs.get(t).map_or(t.clone(), |d| d.name.clone()),
+        Job::Advance(a) => data.ages.get(a).map_or(format!("{a:?}"), |d| format!("the {}", d.name)),
     };
     let status = match q.items.front() {
         Some(first) if q.housed => format!("Training {} — needs a house{repeat}", name(first)),
         Some(first) => {
             let share = q.fraction(job_steps(world, owner, first));
-            let doing = if matches!(first, Job::Tech(_)) { "Researching" } else { "Training" };
+            let doing = match first {
+                Job::Unit(_) => "Training",
+                Job::Tech(_) => "Researching",
+                Job::Advance(_) => "Advancing to",
+            };
             format!("{doing} {} {:.0}%{repeat}", name(first), share * 100.0)
         }
         None => format!("Idle{repeat}"),

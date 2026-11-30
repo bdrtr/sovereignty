@@ -19,7 +19,7 @@ use super::ids::{SimId, SimIndex};
 use super::resource::SimResource;
 use super::worker::Worker;
 use super::{gather, unit, PlayerId};
-use crate::data::GameData;
+use crate::data::{Age, GameData};
 
 /// Where a building's new units go.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,13 +37,16 @@ pub enum Job {
     Unit(String),
     /// A technology, its id in `data/techs.ron`.
     Tech(String),
+    /// Advancing into an age.
+    Advance(Age),
 }
 
 impl Job {
-    /// Its id in the data.
+    /// Its id in the data (an age has none).
     pub fn id(&self) -> &str {
         match self {
             Job::Unit(id) | Job::Tech(id) => id,
+            Job::Advance(_) => "",
         }
     }
 }
@@ -89,8 +92,12 @@ pub enum Refused {
     Full,
     /// The player's stock does not cover the unit's cost by this much.
     CannotAfford(Shortfall),
+    /// The unit belongs to an age the player is not in yet.
+    TooEarly,
     /// The technology cannot be researched now, and why.
     Research(super::tech::Refused),
+    /// The player cannot advance now, and why.
+    Advance(super::age::Refused),
 }
 
 /// The training time of `unit`, steps; `None` if it has none.
@@ -111,12 +118,29 @@ pub fn job_steps(world: &World, owner: PlayerId, job: &Job) -> u64 {
             ((base as f64 / f64::from(factor.max(0.01))).round() as u64).max(1)
         }
         Job::Tech(tech) => data.techs.get(tech).map_or(1, |t| ((t.time * HZ as f32).round() as u64).max(1)),
+        Job::Advance(age) => data.ages.get(age).map_or(1, |a| ((a.time * HZ as f32).round() as u64).max(1)),
     }
 }
 
 /// Whether a building of `kind` needs a queue: it trains units or researches technologies.
 pub fn has_queue(data: &GameData, kind: &str) -> bool {
     data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty()) || data.techs.values().any(|t| t.building == kind)
+}
+
+/// Queues advancing into the next age at `building` (a town center) for `player`, paying for it.
+pub(super) fn advance(world: &mut World, player: PlayerId, building: SimId) -> Result<Age, Refused> {
+    let entity = trainer(world, player, building).ok_or_else(|| if going_up(world, player, building) { Refused::NotBuilt } else { Refused::NotABuilding })?;
+    let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
+    let def = super::age::may_advance(world, player, &kind).map_err(Refused::Advance)?;
+    let limit = world.get_resource::<GameData>().map_or(0, |d| d.rules.queue_limit as usize);
+    if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
+        return Err(Refused::Full);
+    }
+    super::economy::charge(world, player, &Stock::from_cost(def.cost)).map_err(Refused::CannotAfford)?;
+    if let Some(mut queue) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+        queue.items.push_back(Job::Advance(def.age));
+    }
+    Ok(def.age)
 }
 
 /// Queues `unit` at `building` for `player`, paying for it.
@@ -128,6 +152,9 @@ pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: 
         let trains = data.buildings.get(&kind).is_some_and(|b| b.trains.iter().any(|u| u == unit));
         if !trains || train_steps(&data, unit).is_none() {
             return Err(Refused::DoesNotTrain);
+        }
+        if data.unit(unit).is_some_and(|u| u.age > super::age::of(world, player)) {
+            return Err(Refused::TooEarly);
         }
         (Stock::from_cost(data.unit(unit).map(|u| u.cost).unwrap_or_default()), data.rules.queue_limit as usize)
     };
@@ -191,11 +218,12 @@ pub(super) fn step(world: &mut World) {
         index.iter().filter(|(_, e)| queues.get(*e).is_some_and(|q| !q.items.is_empty() || q.repeat) && sites.get(*e).is_none()).collect()
     };
     for (id, entity) in queues {
-        advance(world, id, entity);
+        work_on(world, id, entity);
     }
 }
 
-fn advance(world: &mut World, id: SimId, entity: Entity) {
+/// One step of `entity`'s queue: its first job a step further, or done.
+fn work_on(world: &mut World, id: SimId, entity: Entity) {
     let Some(queue) = world.query::<&ProductionQueue>().get(entity).cloned() else { return };
     let Some(owner) = world.query::<&SimBuilding>().get(entity).map(|b| b.owner) else { return };
     let Some(front) = queue.items.front().cloned() else {
@@ -231,6 +259,13 @@ fn advance(world: &mut World, id: SimId, entity: Entity) {
                 q.progress = 0;
             }
             return super::tech::complete(world, owner, &tech);
+        }
+        Job::Advance(age) => {
+            if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+                q.items.pop_front();
+                q.progress = 0;
+            }
+            return super::age::reach(world, owner, age);
         }
     };
     let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&front).cloned()) else { return };

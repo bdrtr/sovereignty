@@ -45,6 +45,8 @@ pub enum Refused {
     Taken,
     /// The player's stock does not cover its cost by this much.
     CannotAfford(super::economy::Shortfall),
+    /// It belongs to an age the player is not in yet.
+    TooEarly,
 }
 
 /// Lays a foundation of `kind` for `player` as near `at` as the grid allows and takes its cost
@@ -54,6 +56,9 @@ pub(super) fn place(world: &mut World, player: PlayerId, kind: &str, at: Vec2) -
         let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
         (data.buildings.get(kind).cloned().ok_or(Refused::Unknown)?, data.rules.foundation_hp)
     };
+    if super::age::of(world, player) < def.age {
+        return Err(Refused::TooEarly);
+    }
     let cost = Stock::from_cost(def.cost);
     let have = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
     if !have.covers(&cost) {

@@ -69,7 +69,8 @@ impl Strip {
         place(world, self.raid, raid_at, Vec2::new(200.0, if raid_at.y > 0.0 { 24.0 } else { HEIGHT }), coming);
         set_text(world, self.raid, &next.unwrap_or_default());
         place(world, self.age, Vec2::new(window.x - 216.0, 0.0), Vec2::new(200.0, HEIGHT), true);
-        set_text(world, self.age, "Tribal Age");
+        let age = world.get_resource::<crate::view::Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
+        set_text(world, self.age, &super::notice::age_name(age));
     }
 }
 

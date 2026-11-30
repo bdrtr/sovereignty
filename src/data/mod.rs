@@ -181,6 +181,9 @@ impl GameData {
                     return Err(invalid(file, format!("\"{}\" and \"{}\" share a menu slot", b.id, other.id)));
                 }
             }
+            if b.line && b.footprint.is_some_and(|(x, z)| x != crate::grid::CELL_SIZE || z != crate::grid::CELL_SIZE) {
+                return Err(invalid(file, format!("\"{}\" is laid as a line, so its footprint is one cell", b.id)));
+            }
             if let Some(field) = &b.field {
                 if !self.resources.get(field).is_some_and(|r| r.field) {
                     return Err(invalid(file, format!("\"{}\" grows \"{field}\", which is not a field in resources.ron", b.id)));

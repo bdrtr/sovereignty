@@ -164,6 +164,13 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
     super::farm::grow(world, entity);
     let builders: Vec<Entity> =
         world.query::<(Entity, &Worker)>().iter().filter(|(_, w)| w.task == Task::Build(id)).map(|(e, _)| e).collect();
+    // On to the next of the owner's foundations close by (the rest of a fence), else to gather.
+    if let Some(site) = next_site(world, entity) {
+        for unit in builders {
+            assign(world, unit, site);
+        }
+        return;
+    }
     let next = next_work(world, entity);
     for unit in builders {
         match next {
@@ -171,6 +178,23 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
             None => set_task(world, unit, Task::Idle),
         }
     }
+}
+
+/// How far from a finished building its builders look for another foundation to build, metres
+/// (the design document's 8 m for a worker's next resource node, section 2).
+pub const NEXT_SITE_RADIUS: f32 = 8.0;
+
+/// The owner's unfinished foundation nearest `building` within [`NEXT_SITE_RADIUS`], ties by id.
+fn next_site(world: &World, building: Entity) -> Option<SimId> {
+    let (owner, at) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.owner, t.position))?;
+    let index = world.get_resource::<SimIndex>()?;
+    let sites = world.query::<(&SimBuilding, &Transform, &Construction)>();
+    index
+        .iter()
+        .filter_map(|(id, e)| sites.get(e).filter(|(b, _, _)| b.owner == owner).map(|(_, t, _)| (id, t.position)))
+        .filter(|(_, p)| p.distance(at) <= NEXT_SITE_RADIUS)
+        .min_by(|a, b| a.1.distance(at).total_cmp(&b.1.distance(at)).then(a.0.cmp(&b.0)))
+        .map(|(id, _)| id)
 }
 
 /// The resource node a finished building's builders go to: the nearest of a kind it takes, or of

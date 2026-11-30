@@ -35,7 +35,7 @@
 - [x] `[OYUN]` Ekonomi teknolojileri: El Arabası, Tekerlekli Araba, Nüfus Sayımı, Çift Balta, Bıçkı Testeresi, Hızar, Saban, Sulama, Üç Tarla, Altın Madenciliği, Derin Galeri — hepsi `techs.ron`'da belgenin sayılarıyla; II ve III. çağınkiler çağ atlamayla açılır
 - [x] `[OYUN]` Çağ atlama I → II → III: maliyet, süre, şart, Merkez meşgul — `data/ages.ron` + `sim::age`: Merkez kuyruğunda (U), şart karşılanmazsa nedeni söylenir ("iki farklı tür Kabile binası", Merkez sayılmaz), herkese bildirim; sonraki çağın binası/birliği o çağa kadar sunulmaz ve reddedilir; şeritte oyuncunun çağı
 - [x] `[OYUN]` Çağ geçişinde binalar yeni modele geçer, can oranı korunur; bildirim ve müzik tetikleyici — `view::models`: bina sahibinin çağına uyan en geç `<tür>_<çağ>.glb` ile çizilir, çağ atlanınca yerinde değişir (can simülasyonun, değişmez); bildirim herkese gider. Müzik: oyunda henüz ses yok, ses gelince bildirimden tetiklenecek. Krallık Evi ve Merkezi kaba modelleri
-- [ ] `[OYUN]` Ahşap Çit (Çağ I, parça başına 2 O, 200 can): yol aracıyla aynı sürükle-döşe
+- [x] `[OYUN]` Ahşap Çit (Çağ I, parça başına 2 O, 200 can): yol aracıyla aynı sürükle-döşe — motora `Placing::line` (sürükle, hücre başına hayalet, 4-bağlantılı hat; Gizmo C16av); `BuildLine` her hücreye temel atar, stok bitince durur; inşa edenler 8 m içindeki sıradaki temele geçer (çitin geri kalanı); askerî sayfada T
 - [ ] `[OYUN]` Krallık binaları: Okçu Meydanı, Ahır, Demirci, Pazar, Ahşap Sur ve Kapı, Ok Kulesi, Gözcü Kulesi yükseltmesi
 - [ ] `[OYUN]` Birlikler: Kılıçlı, Sancaktar, İzci, Kervan
 - [ ] `[OYUN]` Demirci teknolojileri (I. kademe): Demir Döküm, Sertleştirilmiş Oklar, Pul Zırh, At Zırhı, Deri Yelek

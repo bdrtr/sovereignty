@@ -103,4 +103,16 @@
         field: "farm_field",
         menu: (page: Economy, slot: 4),
     ),
+    (
+        id: "wooden_fence",
+        name: "Wooden Fence",
+        description: "An early barrier, laid as a line: drag from where it starts to where it ends.",
+        age: Tribal,
+        cost: (wood: 2),
+        hp: 200,
+        build_time: 5,
+        footprint: (2, 2),
+        line: true,
+        menu: (page: Military, slot: 1),
+    ),
 ]

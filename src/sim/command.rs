@@ -30,6 +30,10 @@ pub enum CommandKind {
     /// Lay a foundation of `building` (id in `data/buildings.ron`) as near world `(x, z)` `at` as
     /// the grid allows, paying for it, and set the workers among `units` to build it.
     Build { units: Vec<SimId>, building: String, at: Vec2 },
+    /// Lay a foundation of `building` (a piece laid as a line) on each of world `(x, z)` `at`, in
+    /// order, paying for each — stopping where the stock runs out — and set the workers among
+    /// `units` to build them, the first first.
+    BuildLine { units: Vec<SimId>, building: String, at: Vec<Vec2> },
     /// Set the workers among `units` to build `site`, one of the player's foundations.
     Construct { units: Vec<SimId>, site: SimId },
     /// Queue a `unit` (id in `data/units.ron`) at `building`, paying for it.
@@ -194,6 +198,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     | CommandKind::Stop { units }
     | CommandKind::Gather { units, .. }
     | CommandKind::Build { units, .. }
+    | CommandKind::BuildLine { units, .. }
     | CommandKind::Construct { units, .. }
     | CommandKind::Attack { units, .. }
     | CommandKind::SetStance { units, .. }) = &command.kind
@@ -281,6 +286,27 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 }
             }
         },
+        CommandKind::BuildLine { building, at, .. } => {
+            let (mut first, mut laid) = (None, 0usize);
+            for spot in at {
+                match construction::place(world, command.player, building, *spot) {
+                    Ok((site, _)) => {
+                        first.get_or_insert(site);
+                        laid += 1;
+                    }
+                    Err(construction::Refused::CannotAfford(short)) => {
+                        notice::tell(world, command.player, NoticeKind::CannotAfford(short));
+                        break;
+                    }
+                    // Taken since the player's screen showed it free: that piece is left out.
+                    Err(_) => {}
+                }
+            }
+            tracing::debug!(step = command.step, player = command.player.0, building = %building, asked = at.len(), laid, "line laid");
+            if let Some(site) = first {
+                set_to_build(world, &own, site);
+            }
+        }
         CommandKind::Construct { site, .. } => set_to_build(world, &own, *site),
         CommandKind::Attack { target, .. } => {
             let target_at = world

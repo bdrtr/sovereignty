@@ -10,7 +10,7 @@ pub mod grid;
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
-use gizmo::rts::{OrderKind, OrderRequest, OrderTarget, PlacementConfirmed, PlacementGrid, RtsFrame, SelectMode, Selection};
+use gizmo::rts::{LineConfirmed, OrderKind, OrderRequest, OrderTarget, PlacementConfirmed, PlacementGrid, RtsFrame, SelectMode, Selection};
 
 use crate::data::GameData;
 use crate::sim::{
@@ -56,6 +56,7 @@ pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
         .iter()
         .flat_map(|order| commands(world, order))
         .chain(frame.placed.and_then(|placed| build(world, &placed)))
+        .chain(frame.laid.as_ref().and_then(|laid| build_line(world, laid)))
         .map(|kind| Command { player, step, kind })
         .collect();
     let queued = commands.len();
@@ -180,6 +181,15 @@ fn build(world: &World, placed: &PlacementConfirmed) -> Option<CommandKind> {
     let at = world.get_resource::<PlacementGrid>()?.centre_of(placed.cells);
     let units = selected_workers(world);
     (!units.is_empty()).then(|| CommandKind::Build { units, building, at: Vec2::new(at.x, at.z) })
+}
+
+/// The line laid: a `BuildLine` command for the selected workers, a piece on each cell.
+fn build_line(world: &World, laid: &LineConfirmed) -> Option<CommandKind> {
+    let building = world.get_resource::<GameData>()?.buildings.keys().nth(laid.kind as usize)?.clone();
+    let grid = world.get_resource::<PlacementGrid>()?;
+    let at: Vec<Vec2> = laid.cells.iter().map(|c| grid.centre_of(*c)).map(|p| Vec2::new(p.x, p.z)).collect();
+    let units = selected_workers(world);
+    (!units.is_empty() && !at.is_empty()).then_some(CommandKind::BuildLine { units, building, at })
 }
 
 /// The viewer's selected workers, by simulation id.

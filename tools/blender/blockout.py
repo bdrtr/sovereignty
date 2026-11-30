@@ -517,6 +517,17 @@ def farm(b):
     b.box((0.5, 0.06, 0.3), (2.5, -2.92, 0.5), PLAYER)  # a cloth tied to the fence
 
 
+def wooden_fence(b):
+    # One 2 m piece of stake fence: a cluster of sharpened stakes filling the cell, the same from
+    # every side — buildings are not turned, so a piece must join its neighbours whichever way the
+    # line runs.
+    for i, (x, y) in enumerate(((-0.7, -0.7), (0.0, -0.75), (0.7, -0.7), (-0.75, 0.0), (0.0, 0.0), (0.75, 0.0), (-0.7, 0.7), (0.0, 0.75), (0.7, 0.7))):
+        h = 1.3 + 0.15 * (i % 3)
+        b.cylinder(0.32, h, (x, y, h / 2), "raw_wood", segments=6)  # thick enough to touch: a barrier
+        b.cylinder(0.32, 0.35, (x, y, h + 0.175), "raw_wood", segments=6, top=0.0)
+    b.box((0.4, 0.04, 0.3), (0.0, -0.93, 1.0), PLAYER)  # a painted tag on the stake facing the camera
+
+
 # --- the kingdom age (design document, section 3): a stone footing under every building, painted
 # timbers, shingle or tile roofs, banners -----------------------------------------------------------
 
@@ -556,6 +567,7 @@ BUILDINGS = {
     "mining_camp": mining_camp,
     "mill": mill,
     "farm": farm,
+    "wooden_fence": wooden_fence,
     "house_kingdom": house_kingdom,
     "town_center_kingdom": town_center_kingdom,
 }

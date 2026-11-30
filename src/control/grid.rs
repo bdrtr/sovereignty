@@ -292,9 +292,14 @@ fn start_placing(world: &mut World, building: &str) {
     }
     let placing = {
         let Some(data) = world.get_resource::<GameData>() else { return };
-        let Some((w, d)) = data.buildings.get(building).and_then(|b| b.footprint) else { return };
+        let Some(def) = data.buildings.get(building) else { return };
+        let Some((w, d)) = def.footprint else { return };
         let kind = data.buildings.keys().position(|k| k == building).expect("found above") as u32;
-        Placing { kind, size: ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32) }
+        if def.line {
+            Placing::line(kind)
+        } else {
+            Placing::new(kind, ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32))
+        }
     };
     tracing::debug!(building, "placing");
     world.insert_resource(placing);

@@ -502,6 +502,45 @@ mod tests {
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
     }
 
+    /// A fence laid as a line: a foundation on every cell, each paid for, and the villagers build
+    /// one after another until the whole line stands.
+    #[test]
+    fn a_fence_line_is_paid_piece_by_piece_and_built_end_to_end() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let centre = {
+            let (_, e) = town_center(&world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
+        let across = Vec2::X; // along the grid: the game lays a line cell by cell
+        let start = Vec2::new(centre.x, centre.z) + ahead * 24.0;
+        let at: Vec<Vec2> = (0..5).map(|k| start + across * (k as f32 * crate::grid::CELL_SIZE)).collect();
+        let workers: Vec<SimId> = {
+            let index = world.get_resource::<SimIndex>().unwrap();
+            let units = world.query::<&SimUnit>();
+            let found = index.iter().filter(|(_, e)| units.get(*e).is_some_and(|u| u.owner == PlayerId(0) && u.kind == "villager")).map(|(id, _)| id).take(2).collect();
+            found
+        };
+        let wood = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood);
+        let before = wood(&world);
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::BuildLine { units: workers, building: "wooden_fence".into(), at } });
+        step(&mut world);
+        assert_eq!(before - wood(&world), 5 * u64::from(data.buildings["wooden_fence"].cost.wood), "each piece paid");
+        let fences = |w: &World| {
+            let index = w.get_resource::<SimIndex>().unwrap();
+            let b = w.query::<&SimBuilding>();
+            let sites = w.query::<&Construction>();
+            let all: Vec<bool> = index.iter().filter_map(|(_, e)| b.get(e).filter(|b| b.kind == "wooden_fence").map(|_| sites.get(e).is_none())).collect();
+            all
+        };
+        assert_eq!(fences(&world).len(), 5, "a foundation on every cell");
+        for _ in 0..(60 * HZ) {
+            step(&mut world);
+        }
+        assert!(fences(&world).iter().all(|done| *done), "the whole line stands: {:?}", fences(&world));
+    }
+
     /// Advancing needs two kinds of tribal buildings besides the town center; then it is paid,
     /// takes its time with the town center training nothing behind it, and every player is told.
     #[test]

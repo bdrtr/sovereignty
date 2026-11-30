@@ -159,6 +159,9 @@ pub struct BuildingDef {
     /// Farms are queued for reseeding here (the mill).
     #[serde(default)]
     pub reseeds: bool,
+    /// Laid as a line by a drag, a piece on every cell (a fence, a wall): its footprint is one cell.
+    #[serde(default)]
+    pub line: bool,
 }
 
 /// A villager build menu (the command grid's pages).

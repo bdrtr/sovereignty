@@ -60,6 +60,7 @@
 ## Hafta 7–9: Deniz ve donanma
 
 - [ ] `[MOTOR #16]` Su katmanında yol bulma: sığ/derin, kıyı algılama, gemi çarpışmadan kaçınma
+- [ ] `[OYUN]` Köprü (II, 150 O 75 A, 12 m'ye kadar, 1200 can) — Faz 3'ten taşındı: su olmadan anlamı yok
 - [ ] `[MOTOR #17]` Hafif yüzdürme: kinematik gövde + görsel sallanma; batarken `FluidZone` tam fiziğe geçiş
 - [ ] `[MOTOR #17]` Benchmark: 50 gemi; demo + `--test`
 - [ ] `[OYUN]` Kıyı test haritası: deniz, sığlık, derin su

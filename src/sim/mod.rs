@@ -62,7 +62,7 @@ pub use age::Ages;
 pub use market::Prices;
 pub use trade::Trader;
 pub use depot::Store;
-pub use haul::Hauler;
+pub use haul::{ends as route_ends, Hauler};
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;

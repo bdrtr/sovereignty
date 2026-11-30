@@ -64,7 +64,7 @@ fn room(world: &World, building: Entity) -> Option<u64> {
 }
 
 /// How many times its data's capacity a store holds for its owner (Big Granary: twice).
-fn capacity_factor(world: &World, building: Entity) -> u32 {
+pub fn capacity_factor(world: &World, building: Entity) -> u32 {
     let Some(owner) = world.query::<&SimBuilding>().get(building).map(|b| b.owner) else { return 1 };
     let factor = world.get_resource::<super::tech::Modifiers>().map_or(1.0, |m| m.factor(owner, &[STORE_TAG.to_string()], crate::data::Stat::Capacity));
     factor.round().max(1.0) as u32

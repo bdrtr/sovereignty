@@ -14,6 +14,7 @@ pub mod camera;
 mod effects;
 mod models;
 mod placeholder;
+mod logistics;
 mod roads;
 mod scene;
 
@@ -177,6 +178,7 @@ pub fn sync(world: &mut World, dt: f32) {
     models::restyle(world);
     models::cargo(world);
     roads::update(world);
+    logistics::update(world);
     models::update(world, dt);
 }
 

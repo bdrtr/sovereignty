@@ -103,6 +103,14 @@ pub(super) fn step(world: &mut World) {
     }
 }
 
+/// The two ends of `cart`'s route — where it loads, where it unloads — if it is on one.
+pub fn ends(world: &World, cart: Entity) -> Option<(Entity, Entity)> {
+    let (h, owner) = world.query::<(&Hauler, &SimUnit)>().get(cart).map(|(h, u)| (*h, u.owner))?;
+    let from = depot::depot(world, owner, h.from?)?;
+    let at = world.query::<&Transform>().get(cart).map_or(Vec3::ZERO, |t| t.position);
+    Some((from, destination(world, owner, &h, at)?))
+}
+
 /// Where `h` unloads: its named end if it is still one of `owner`'s stores, else the owner's
 /// drop-off writing to the main stock nearest `at` (ties by id).
 fn destination(world: &World, owner: PlayerId, h: &Hauler, at: Vec3) -> Option<Entity> {

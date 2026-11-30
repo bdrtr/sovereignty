@@ -68,7 +68,14 @@ impl Strip {
         let coming = next.is_some();
         place(world, self.raid, raid_at, Vec2::new(200.0, if raid_at.y > 0.0 { 24.0 } else { HEIGHT }), coming);
         set_text(world, self.raid, &next.unwrap_or_default());
-        place(world, self.age, Vec2::new(window.x - 216.0, 0.0), Vec2::new(200.0, HEIGHT), true);
+        // At the right of the strip; in a window too narrow for the items and it, at the right
+        // under the strip, below the controls hint.
+        let items_end = 16.0 + ITEMS.len() as f32 * ITEM;
+        if items_end < window.x - 216.0 {
+            place(world, self.age, Vec2::new(window.x - 216.0, 0.0), Vec2::new(200.0, HEIGHT), true);
+        } else {
+            place(world, self.age, Vec2::new(window.x - 216.0, HEIGHT + 30.0), Vec2::new(200.0, 24.0), true);
+        }
         let age = world.get_resource::<crate::view::Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
         set_text(world, self.age, &super::notice::age_name(age));
     }

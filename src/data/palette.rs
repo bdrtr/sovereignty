@@ -13,6 +13,12 @@ use serde::Deserialize;
 pub const MIN_PLAYER_DISTANCE: f32 = 25.0;
 /// HSV saturation above which a terrain swatch competes with the units on it.
 pub const MAX_TERRAIN_SATURATION: f32 = 0.35;
+/// Cells in a model atlas (8 × 8, `tools/blender/atlas.py`).
+pub const ATLAS_CELLS: usize = 64;
+/// The atlas cell a nation's first own swatch takes: the shared materials fill the cells before it,
+/// so a shared swatch sits in the same cell in every nation's atlas and a model can move between
+/// them.
+pub const NATION_FIRST_CELL: usize = 40;
 
 /// An sRGB colour written as `"#RRGGBB"`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,6 +85,19 @@ pub struct Palette {
     pub terrain: Vec<Swatch>,
     /// Building and unit materials, more saturated than the ground.
     pub materials: Vec<Swatch>,
+    /// Each nation's own materials, added to the shared ones in that nation's atlas.
+    #[serde(default)]
+    pub nations: Vec<NationSwatches>,
+}
+
+/// One nation's own swatches (`atlas_<nation>.png`).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NationSwatches {
+    /// The nation's id (`data/nations/<id>.ron`).
+    pub nation: String,
+    /// Its materials, from cell [`NATION_FIRST_CELL`] on.
+    pub materials: Vec<Swatch>,
 }
 
 impl Palette {
@@ -94,6 +113,17 @@ impl Palette {
                     swatch.name,
                     swatch.colour.saturation()
                 ));
+            }
+        }
+        if self.materials.len() > NATION_FIRST_CELL {
+            return Some(format!("{} shared materials do not fit the {NATION_FIRST_CELL} atlas cells before the nations'", self.materials.len()));
+        }
+        for nation in &self.nations {
+            if nation.materials.len() > ATLAS_CELLS - NATION_FIRST_CELL {
+                return Some(format!("nation \"{}\" has {} materials; its atlas holds {}", nation.nation, nation.materials.len(), ATLAS_CELLS - NATION_FIRST_CELL));
+            }
+            if let Some(clash) = nation.materials.iter().find(|s| self.materials.iter().any(|m| m.name == s.name)) {
+                return Some(format!("nation \"{}\" swatch \"{}\" is also a shared one", nation.nation, clash.name));
             }
         }
         let (distance, vision, a, b) = closest_players(&self.players);
@@ -173,6 +203,20 @@ mod tests {
         assert_eq!(Colour::from_hex("#0443FF"), Some(Colour { r: 4, g: 0x43, b: 255 }));
         assert_eq!(Colour::from_hex("0443FF"), None);
         assert_eq!(Colour::from_hex("#04G3FF"), None);
+    }
+
+    #[test]
+    fn a_nation_swatch_may_not_shadow_a_shared_one() {
+        let swatch = |name: &str| Swatch { name: name.into(), colour: Colour::from_hex("#808080").unwrap() };
+        let palette = |nation: Vec<Swatch>| Palette {
+            players: players(&["#0443FF", "#B20303", "#05995A", "#F1D85F", "#51D9FF", "#B33A98", "#E16902", "#FFFFFF"]),
+            terrain: vec![],
+            materials: vec![swatch("plaster")],
+            nations: vec![NationSwatches { nation: "ottoman".into(), materials: nation }],
+        };
+        assert_eq!(palette(vec![swatch("ottoman_lead")]).problem(), None);
+        assert!(palette(vec![swatch("plaster")]).problem().unwrap().contains("also a shared one"));
+        assert!(palette((0..25).map(|i| swatch(&format!("s{i}"))).collect()).problem().unwrap().contains("atlas holds 24"));
     }
 
     #[test]

@@ -94,9 +94,18 @@ def player_share(objects) -> float:
     return player / total if total else 0.0
 
 
+def atlas_nation() -> str | None:
+    """Whose atlas the `atlas` material samples: None for the shared one, else the nation in its
+    file name (`atlas_<nation>.png`)."""
+    mat = bpy.data.materials.get(sov.ATLAS_MATERIAL)
+    images = [n.image for n in (mat.node_tree.nodes if mat and mat.node_tree else []) if n.type == "TEX_IMAGE" and n.image]
+    stem = Path(images[0].filepath).stem if images else "atlas_common"
+    return None if stem == "atlas_common" else stem.removeprefix("atlas_")
+
+
 def stray_atlas_faces(objects) -> int:
     """Faces on the atlas whose UVs fall outside every used swatch cell (they would show magenta)."""
-    used = len(atlas.swatch_names())
+    used = set(atlas.swatch_cells(atlas_nation()).values())
     stray = 0
     for obj in objects:
         uv = obj.data.uv_layers.active
@@ -109,7 +118,7 @@ def stray_atlas_faces(objects) -> int:
             us = [uv.data[i].uv for i in poly.loop_indices]
             u, v = sum(p.x for p in us) / len(us), sum(p.y for p in us) / len(us)
             col, row = int(u * atlas.CELLS), int((1.0 - v) * atlas.CELLS)
-            if not (0 <= col < atlas.CELLS and 0 <= row < atlas.CELLS) or row * atlas.CELLS + col >= used:
+            if not (0 <= col < atlas.CELLS and 0 <= row < atlas.CELLS) or row * atlas.CELLS + col not in used:
                 stray += 1
     return stray
 

@@ -14,16 +14,16 @@
 - [x] `[MOTOR #3]` Akış alanı (flow field) yol bulma: aynı hedefe giden grup için tek alan — `gizmo_ai::FlowField`; aynı karede aynı hücreye 8+ ajan yol isteyince bir alan kurulur, ızgara değişene dek saklanır (`FlowFields`) (Gizmo C16at)
 - [x] `[MOTOR #3]` Grup ve dizi hareketi: önde yakın dövüşçü, arkada okçu, en yavaşın hızıyla — `gizmo_rts::formation::{slots, pace}`, `NavAgent::set_target_in_group`; duran ajan yürüyene yol verip yerine döner (`yielding`)
 - [x] `[MOTOR #3]` Demo: 300 birim tek emirle karşıya yürür; `--test` geçiyor — `alay`: ırmağı iki sığlıktan geçen 300 asker, tek akış alanı, hepsi yerinde, en hızlısı en yavaşın hızında
-- [ ] `[MOTOR #18]` Genel graf yardımcıları: bağlılık, en kısa hat (`gizmo-rts` içinde)
+- [x] `[MOTOR #18]` Genel graf yardımcıları: bağlılık, en kısa hat (`gizmo-rts` içinde) — `gizmo_rts::Graph`: `reachable`, `connected`, `components`, `shortest`; belirlenimci (Gizmo C16au)
 - [x] `[MOTOR]` glTF malzeme adlarını koru: yükleyici şu an atıyor, oyun modelin `player_colour` yuvasını bulup oyuncu rengine boyayamıyor (2026-11-29, `preview` ile görüldü) — faz 1'de, birlikler oyuna model olarak girerken yapıldı: `GltfPrimitive::material_name`, kurulan parça malzemesinin adını taşıyor (Gizmo C16ap)
 - [x] `[MOTOR]` Bir glTF modelini oyun güncellemesinden, çizici olmadan örnekle (bileşenle istenir, kare hazırlanırken kurulur; görüntüsüz testte de çalışır) — Sovereignty'nin birim/bina görüntüleri çalışırken doğuyor, `spawn_gltf` ise yalnız kurulumda çiziciyle çalışıyor (2026-11-29) — motorda zaten varmış: `GltfModel::new(yol)` taşıyan kök, sonraki karede kuruluyor; görüntüsüz testte veri olarak kalıyor (oyun orada kutu çiziyor)
 - [x] `[OYUN]` Birlik ve bina modellerinde `player_colour` yuvasını sahibinin rengine boya — faz 1'de, modeller oyuna girerken: `view/models.rs` `player_colour` adlı parçayı sahibinin rengine boyuyor
-- [ ] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
+- [x] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi — C16ar (uzamsal sorgu), C16as (zemin hızı), C16at (grup hareketi, `alay`), C16au (graf)
 - [x] `[OYUN]` Hareketi flow field'a, hedef aramayı uzamsal sorguya geçir — hedef arama geçti: `combat::UnitGrid` her adım kurulur, en yakın düşman ondan sorulur (10 dakikalık maçın sonucu birebir aynı); hareket: birden çok birimli yürü emri `sim::march` ile dizi düzeninde, en yavaşın hızında, tek akış alanından; birimler yol veriyor
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Osmanlı mimari kiti (~40 parça): duvar, çatı, kapı, pencere, kubbe, süs
-- [ ] `[TASARIM]` Osmanlı palet atlası (1024²)
+- [x] `[TASARIM]` Osmanlı mimari kiti (~40 parça): duvar, çatı, kapı, pencere, kubbe, süs — `tools/blender/kit_ottoman.py`, 42 parça (en ağırı tam minare, 552 üçgen), `docs/art/ottoman-kit.png`
+- [x] `[TASARIM]` Osmanlı palet atlası (1024²) — `assets/textures/atlas_ottoman.png`: ortak 24 renk aynı hücrelerde, ulusun 8 rengi 40. hücreden (`palette.ron` `nations:`, yükte denetlenir)
 
 ---
 

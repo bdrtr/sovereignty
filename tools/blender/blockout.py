@@ -35,15 +35,30 @@ PLAYER = "player"
 class Builder:
     """Accumulates parts into one bmesh, each face tagged with its material and atlas cell."""
 
-    def __init__(self):
+    def __init__(self, nation: str | None = None):
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.deform = self.bm.verts.layers.deform.verify()
-        self.cells = {name: i for i, name in enumerate(atlas.swatch_names())}
+        #: Whose atlas the faces sample: the shared one, or a nation's (its own swatches as well).
+        self.nation = nation
+        self.cells = atlas.swatch_cells(nation)
         #: Vertex group names, by index, in the order first used.
         self.groups: list[str] = []
         self._bone: str | None = None
         self._prefix = ""
+        #: Where the parts being built go: a kit piece built at its own origin, placed by `at`.
+        self._frame = Matrix.Identity(4)
+
+    @contextlib.contextmanager
+    def at(self, loc=(0.0, 0.0, 0.0), turn=0.0):
+        """The parts built inside are moved to `loc` and turned `turn` degrees about Z (nesting
+        composes): how a building places kit pieces."""
+        outer = self._frame
+        self._frame = outer @ Matrix.LocRotScale(Vector(loc), Euler((0, 0, math.radians(turn))).to_quaternion(), None)
+        try:
+            yield
+        finally:
+            self._frame = outer
 
     @contextlib.contextmanager
     def prefixed(self, prefix: str):
@@ -87,27 +102,74 @@ class Builder:
         return Matrix.LocRotScale(Vector(loc), Euler([math.radians(a) for a in rot]).to_quaternion(), Vector(scale))
 
     def box(self, size, loc, swatch, rot=(0, 0, 0)):
-        verts = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._matrix(loc, rot, size))["verts"]
+        verts = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._frame @ self._matrix(loc, rot, size))["verts"]
         self._finish(verts, swatch)
 
     def cylinder(self, radius, depth, loc, swatch, rot=(0, 0, 0), segments=6, top=None):
         """A prism or a frustum (`top` radius); `depth` along its local Z."""
         verts = bmesh.ops.create_cone(
             self.bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius if top is None else top,
-            depth=depth, matrix=self._matrix(loc, rot),
+            depth=depth, matrix=self._frame @ self._matrix(loc, rot),
         )["verts"]
         self._finish(verts, swatch)
 
     def ball(self, radius, loc, swatch):
-        verts = bmesh.ops.create_icosphere(self.bm, subdivisions=1, radius=radius, matrix=self._matrix(loc, (0, 0, 0)))["verts"]
+        verts = bmesh.ops.create_icosphere(self.bm, subdivisions=1, radius=radius, matrix=self._frame @ self._matrix(loc, (0, 0, 0)))["verts"]
         self._finish(verts, swatch)
+
+    def mesh(self, verts, faces, swatch):
+        """Faces over `verts` (local points; each face a tuple of indices, counter-clockwise seen
+        from outside)."""
+        made = [self.bm.verts.new(self._frame @ Vector(v)) for v in verts]
+        for f in faces:
+            self.bm.faces.new([made[i] for i in f])
+        self._finish(made, swatch)
+
+    def prism(self, outline, depth, loc, swatch, turn=0.0):
+        """A flat shape drawn in X (across) and Z (up) — an arch, a bracket, a crenellation —
+        thickened `depth` along Y, centred on `loc`, turned `turn` degrees about Z. `outline` is
+        counter-clockwise seen from -Y (the front)."""
+        m = Matrix.LocRotScale(Vector(loc), Euler((0, 0, math.radians(turn))).to_quaternion(), None)
+        n = len(outline)
+        verts = [m @ Vector((x, y, z)) for y in (-depth / 2, depth / 2) for (x, z) in outline]
+        faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+        faces += [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)]
+        # The front (-Y) face as drawn is counter-clockwise from -Y, so it already faces out.
+        self.mesh(verts, faces, swatch)
+
+    def dome(self, radius, loc, swatch, segments=8, rings=3, rise=None, lantern=0.0):
+        """A dome on a circle of `radius` at `loc`: `rings` bands up to its crown, `rise` high (a
+        hemisphere when None). `lantern` > 0 leaves a flat top of that radius for a finial."""
+        rise = radius if rise is None else rise
+        verts, faces = [], []
+        for r in range(rings + 1):
+            a = (math.pi / 2) * r / rings
+            rr = max(radius * math.cos(a), lantern) if r < rings else lantern
+            z = rise * math.sin(a)
+            for s in range(segments):
+                t = 2 * math.pi * (s + 0.5) / segments
+                verts.append((loc[0] + rr * math.cos(t), loc[1] + rr * math.sin(t), loc[2] + z))
+        for r in range(rings):
+            for s in range(segments):
+                a, b = r * segments + s, r * segments + (s + 1) % segments
+                faces.append((a, b, b + segments, a + segments))
+        if lantern > 0:
+            faces.append(tuple(rings * segments + s for s in range(segments)))
+        else:
+            verts.append((loc[0], loc[1], loc[2] + rise))
+            top = len(verts) - 1
+            faces = faces[:-segments] if rings > 0 else faces
+            for s in range(segments):
+                a, b = (rings - 1) * segments + s, (rings - 1) * segments + (s + 1) % segments
+                faces.append((a, b, top))
+        self.mesh(verts, faces, swatch)
 
     def to_object(self, name):
         mesh = bpy.data.meshes.new(name)
         self.bm.normal_update()
         self.bm.to_mesh(mesh)
         self.bm.free()
-        mesh.materials.append(atlas_material())
+        mesh.materials.append(atlas_material(self.nation))
         mesh.materials.append(player_material())
         obj = bpy.data.objects.new(name, mesh)
         for group in self.groups:
@@ -116,7 +178,8 @@ class Builder:
         return obj
 
 
-def atlas_material():
+def atlas_material(nation: str | None = None):
+    """The one `atlas` material, sampling the shared atlas or `nation`'s (one file holds one)."""
     mat = bpy.data.materials.get(sov.ATLAS_MATERIAL)
     if mat:
         return mat
@@ -124,7 +187,7 @@ def atlas_material():
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
     tex = nodes.new("ShaderNodeTexImage")
-    tex.image = bpy.data.images.load(str(atlas.OUT), check_existing=True)
+    tex.image = bpy.data.images.load(str(atlas.out(nation)), check_existing=True)
     tex.interpolation = "Closest"
     bsdf = nodes.get("Principled BSDF")
     bsdf.inputs["Roughness"].default_value = 0.85

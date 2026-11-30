@@ -45,13 +45,27 @@ pair is 26.1 ΔE. Checked on every load by `src/data/palette.rs`.
 (checked on load): grass, dry grass, dirt, rock, sand, shallow water.
 
 **Materials** (wood, thatch, plaster, stone, tile, brick, lead, felt, iron, steel, gold, skin, two
-horse coats, and a few nation accents) are richer than the ground. Nations add their own swatches in
-phases 2–3.
+horse coats, and a few nation accents) are richer than the ground. Each nation adds its own swatches
+under `nations:` (the Ottomans: plaster, tile, lead, ochre, painted timber, marble, Iznik turquoise,
+cypress); a nation swatch may not reuse a shared name (checked on load).
 
 **The atlas.** Every model uses one material, `atlas`, sampling a 1024 px texture of flat swatch
 cells (8 × 8 cells of 128 px) built from the material swatches by `tools/blender/atlas.py`
 (`assets/textures/atlas_common.png`). A face takes a colour by putting its UVs inside that swatch's
-cell. Unused cells are magenta, so a stray UV shows at once in the game.
+cell. Unused cells are magenta, so a stray UV shows at once in the game. A nation's atlas
+(`atlas_<nation>.png`) holds the shared swatches in the same cells and its own from cell 40, so
+its buildings draw with one material and a shared-swatch model looks the same in every atlas;
+`Builder("ottoman")` builds against it and `export_glb.py` checks UVs against the atlas the model
+samples.
+
+![The Ottoman architecture kit](ottoman-kit.png)
+
+**Architecture kits.** A nation's buildings are assembled from its kit, pieces on the 2 m module
+built at their own origin and placed with `Builder.at` (`tools/blender/kit_ottoman.py`: 42 pieces —
+walls, the projecting timber upper floor, hipped roofs, drums and domes, the minaret in four parts,
+porticoes, defences, fountain, tomb, cypress and the player-colour awnings, stalls and pennants).
+`blender --background --factory-startup --python tools/blender/kit_ottoman.py` checks every piece
+against the prop budget, saves `assets/source/kits/ottoman.blend` and renders the sheet above.
 
 **Player colour on models.** The second and only other material, `player_colour`, is white in the
 file and tinted with the owner's colour by the game: banners, shields, cloaks, tunics, horse

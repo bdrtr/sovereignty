@@ -50,4 +50,25 @@
         (name: "berry", colour: "#A3283A"),
         (name: "deer_coat", colour: "#8F5E3A"),
     ],
+    // Each nation's own swatches, in its atlas from cell 40 on (moodboards.md, "Colours to try").
+    nations: [
+        (nation: "ottoman", materials: [
+            // Whitewashed masonry, warmer in the shade than the shared whitewash.
+            (name: "ottoman_plaster", colour: "#E4D6BE"),
+            // Red tile of the hipped roofs: warmer and lighter than the shared roof tile.
+            (name: "ottoman_tile", colour: "#B8613C"),
+            // Lead of the domes and minaret caps, bluer than the shared lead.
+            (name: "ottoman_lead", colour: "#5D7994"),
+            // Ochre stone of the courses, arches and bases.
+            (name: "ottoman_ochre", colour: "#B59E52"),
+            // The projecting timber upper floors, painted a dark red-brown.
+            (name: "painted_timber", colour: "#6E3426"),
+            // Marble of fountains, balconies and window frames.
+            (name: "marble", colour: "#E9E5DC"),
+            // Iznik turquoise, beside the shared Iznik blue.
+            (name: "iznik_turquoise", colour: "#2E9C9A"),
+            // Cypress, darker and bluer than the shared leaf.
+            (name: "cypress", colour: "#2E4A33"),
+        ]),
+    ],
 )

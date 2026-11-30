@@ -28,6 +28,11 @@ def main():
         raise SystemExit("usage: sheet.py -- <out.png> <name> [name ...]")
     out = Path(args[0]) if Path(args[0]).is_absolute() else sov.REPO / args[0]
     scene = sov.reset_scene()
+    render_sheet(scene, [blockout.build(name) for name in args[1:]], out)
+
+
+def render_sheet(scene, objs, out: Path, per_row: int = PER_ROW):
+    """Lays `objs` out in rows of `per_row` and renders them through the game camera to `out`."""
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
     scene.view_settings.view_transform = "Standard"
@@ -37,9 +42,8 @@ def main():
     world.color = sov.srgb_hex_to_linear(sov.palette()["grass"])
     scene.world = world
 
-    # Rows of at most PER_ROW, each as deep as its deepest model, the whole set centred.
-    objs = [blockout.build(name) for name in args[1:]]
-    rows = [objs[i:i + PER_ROW] for i in range(0, len(objs), PER_ROW)]
+    # Rows of at most per_row, each as deep as its deepest model, the whole set centred.
+    rows = [objs[i:i + per_row] for i in range(0, len(objs), per_row)]
 
     def size(o):
         xs, ys = [c[0] for c in o.bound_box], [c[1] for c in o.bound_box]

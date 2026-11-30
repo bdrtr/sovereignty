@@ -17,7 +17,7 @@
 - [ ] `[MOTOR #18]` Genel graf yardımcıları: bağlılık, en kısa hat (`gizmo-rts` içinde)
 - [x] `[MOTOR]` glTF malzeme adlarını koru: yükleyici şu an atıyor, oyun modelin `player_colour` yuvasını bulup oyuncu rengine boyayamıyor (2026-11-29, `preview` ile görüldü) — faz 1'de, birlikler oyuna model olarak girerken yapıldı: `GltfPrimitive::material_name`, kurulan parça malzemesinin adını taşıyor (Gizmo C16ap)
 - [x] `[MOTOR]` Bir glTF modelini oyun güncellemesinden, çizici olmadan örnekle (bileşenle istenir, kare hazırlanırken kurulur; görüntüsüz testte de çalışır) — Sovereignty'nin birim/bina görüntüleri çalışırken doğuyor, `spawn_gltf` ise yalnız kurulumda çiziciyle çalışıyor (2026-11-29) — motorda zaten varmış: `GltfModel::new(yol)` taşıyan kök, sonraki karede kuruluyor; görüntüsüz testte veri olarak kalıyor (oyun orada kutu çiziyor)
-- [ ] `[OYUN]` Birlik ve bina modellerinde `player_colour` yuvasını sahibinin rengine boya
+- [x] `[OYUN]` Birlik ve bina modellerinde `player_colour` yuvasını sahibinin rengine boya — faz 1'de, modeller oyuna girerken: `view/models.rs` `player_colour` adlı parçayı sahibinin rengine boyuyor
 - [ ] `[MOTOR]` `STATUS.md` ve `CAPABILITY_GAPS.md` güncellendi
 - [ ] `[OYUN]` Hareketi flow field'a, hedef aramayı uzamsal sorguya geçir
 

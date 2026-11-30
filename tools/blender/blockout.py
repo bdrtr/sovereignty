@@ -286,6 +286,37 @@ def militia(b):
         b.cylinder(0.07, 0.3, (-0.38, -0.05, 3.45), "steel", top=0.0)
 
 
+def ox_cart(b):
+    """An ox before a two-wheeled cart, 1.3x scale: the ox on the horse skeleton (bulkier, shorter in
+    the leg, horned), the cart rigid with its back. The load is the view's (cargo_* props)."""
+    # Shifted so its pivot is the middle of what touches the ground: hooves and wheels.
+    with b.at((0, -0.86, 0)):
+        with b.bone("spine"):
+            b.box((0.75, 1.7, 0.85), (0, 0.05, 1.25), "deer_coat")  # the ox's body
+            b.box((0.82, 1.0, 0.5), (0, 0.1, 1.5), PLAYER)  # a blanket over its back
+            b.box((0.9, 0.12, 0.12), (0, -0.6, 1.75), "dark_timber")  # the yoke
+            # The cart behind it: two shafts, a bed, two wheels, a painted board.
+            for x in (-0.35, 0.35):
+                b.box((0.08, 1.6, 0.08), (x, 1.3, 1.0), "raw_wood")
+            b.box((1.3, 1.4, 0.12), (0, 2.4, 0.95), "raw_wood")
+            for x in (-0.65, 0.65):
+                b.box((0.08, 1.4, 0.45), (x, 2.4, 1.2), PLAYER)  # painted sides
+                b.cylinder(0.5, 0.1, (x * 1.1, 2.4, 0.5), "dark_timber", rot=(0, 90, 0), segments=8)
+            b.box((1.3, 0.06, 0.35), (0, 3.1, 1.15), PLAYER)
+        for x, side in ((-0.2, "R"), (0.2, "L")):
+            for y, leg in ((-0.6, "front"), (0.65, "hind")):
+                with b.bone(f"{leg}_upper.{side}"):
+                    b.box((0.16, 0.16, 0.85), (x, y, 0.42), "deer_coat")
+        with b.bone("neck"):
+            b.box((0.4, 0.45, 0.5), (0, -0.95, 1.45), "deer_coat", rot=(20, 0, 0))
+        with b.bone("head"):
+            b.box((0.32, 0.5, 0.35), (0, -1.25, 1.35), "deer_coat")
+            for side in (-1, 1):
+                b.box((0.35, 0.06, 0.06), (side * 0.3, -1.15, 1.6), "felt", rot=(0, side * -25, 0))  # horns
+        with b.bone("tail"):
+            b.box((0.06, 0.08, 0.6), (0, 0.85, 1.25), "dark_timber", rot=(15, 0, 0))
+
+
 # --- the upgrade lines: each tier the one below, better armed --------------------------------------
 
 def spearman(b):
@@ -454,6 +485,7 @@ UNITS = {
     "long_swordsman": long_swordsman,
     "crossbowman": crossbowman,
     "cavalry_company": cavalry_company,
+    "ox_cart": ox_cart,
 }
 
 
@@ -576,6 +608,25 @@ def farm(b):
         b.box((5.8, 0.12, 0.35), (0, side * 2.85, 0.175), "raw_wood")
         b.box((0.12, 5.8, 0.35), (side * 2.85, 0, 0.175), "raw_wood")
     b.box((0.5, 0.06, 0.3), (2.5, -2.92, 0.5), PLAYER)  # a cloth tied to the fence
+
+
+def granary(b):
+    # A timber store raised on stone piers against damp and rats, a ladder to its door, 6 x 6 m.
+    with b.at((0, 0.3, 0)):
+        for x in (-1.8, 0.0, 1.8):
+            for y in (-1.6, 1.6):
+                b.box((0.45, 0.45, 0.9), (x, y, 0.45), "cut_stone")
+        b.box((4.4, 4.0, 0.2), (0, 0, 1.0), "dark_timber")
+        b.box((4.2, 3.8, 2.0), (0, 0, 2.1), "raw_wood")
+        gable_roof(b, 4.8, 4.4, 3.1, 4.6, "thatch")
+        b.box((0.9, 0.1, 1.4), (0, -1.92, 1.85), "dark_timber")  # door
+        for z in (0.3, 0.7):
+            b.box((0.9, 0.06, 0.06), (0, -2.35, z), "raw_wood")  # ladder rungs
+        for x in (-0.42, 0.42):
+            b.box((0.06, 0.06, 1.1), (x, -2.3, 0.55), "raw_wood", rot=(-20, 0, 0))
+        for (x, y) in ((1.7, -2.5), (2.1, -2.0)):
+            b.ball(0.35, (x, y, 0.35), "felt")  # sacks
+        banner(b, (-2.5, -2.2), 4.5)
 
 
 def wooden_fence(b):
@@ -732,6 +783,7 @@ BUILDINGS = {
     "mining_camp": mining_camp,
     "mill": mill,
     "farm": farm,
+    "granary": granary,
     "wooden_fence": wooden_fence,
     "watch_tower": watch_tower,
     "arrow_tower": arrow_tower,
@@ -791,12 +843,33 @@ def farm_field(b):
         b.box((5.0, 0.3, 0.12), (0, y, 0.56), "gold_trim")  # the ears, catching the light
 
 
+# --- what an ox cart carries, set on its bed by the view -------------------------------------------
+
+def cargo_wood(b):
+    for i, (x, z) in enumerate(((-0.3, 0.16), (0.0, 0.16), (0.3, 0.16), (-0.15, 0.42), (0.15, 0.42))):
+        b.cylinder(0.15, 1.2, (x, 0, z), "raw_wood", rot=(90, 0, 0), segments=6)
+
+
+def cargo_food(b):
+    for (x, y, z) in ((-0.3, -0.3, 0.22), (0.3, -0.3, 0.22), (-0.3, 0.3, 0.22), (0.3, 0.3, 0.22), (0.0, 0.0, 0.55)):
+        b.ball(0.24, (x, y, z), "felt")
+
+
+def cargo_gold(b):
+    b.box((0.9, 0.6, 0.45), (0, 0, 0.225), "dark_timber")  # a chest
+    b.box((0.94, 0.64, 0.08), (0, 0, 0.47), "iron")
+    b.box((0.7, 0.4, 0.12), (0, 0, 0.57), "gold_trim")
+
+
 PROPS = {
     "tree": tree,
     "berry_bush": berry_bush,
     "deer": deer,
     "gold_mine": gold_mine,
     "farm_field": farm_field,
+    "cargo_wood": cargo_wood,
+    "cargo_food": cargo_food,
+    "cargo_gold": cargo_gold,
 }
 
 

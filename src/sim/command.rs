@@ -12,6 +12,7 @@ use super::farm;
 use super::gather;
 use super::market;
 use super::trade;
+use super::haul;
 use super::march;
 use super::notice::{self, NoticeKind};
 use super::worker::{self, Worker};
@@ -63,6 +64,9 @@ pub enum CommandKind {
     /// The caravans among `units` trade between their nearest market and `market`; the others
     /// walk to it.
     Trade { units: Vec<SimId>, market: SimId },
+    /// The carriers among `units` haul from the store `from` to `to` (or the nearest drop-off
+    /// writing to the main stock), back and forth; the others walk to `from`.
+    Haul { units: Vec<SimId>, from: SimId, to: Option<SimId> },
 }
 
 /// Who, at which step, what.
@@ -235,6 +239,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     | CommandKind::Build { units, .. }
     | CommandKind::BuildLine { units, .. }
     | CommandKind::Trade { units, .. }
+    | CommandKind::Haul { units, .. }
     | CommandKind::Construct { units, .. }
     | CommandKind::Attack { units, .. }
     | CommandKind::SetStance { units, .. }) = &command.kind
@@ -268,6 +273,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     // Any order a caravan is given ends its trading run (a Trade order starts a new one).
     for &e in &own {
         trade::stop(world, e);
+        haul::stop(world, e);
     }
     match &command.kind {
         CommandKind::Trade { market, .. } => {
@@ -282,6 +288,17 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                     trade::start(world, command.player, e, *market);
                 } else if let (Some(to), Some(mut agent)) = (market_at, world.query_mut::<&mut NavAgent>().get_mut(e)) {
                     agent.set_target(to);
+                }
+            }
+        }
+        CommandKind::Haul { from, to, .. } => {
+            let from_at = world.get_resource::<SimIndex>().and_then(|i| i.entity(*from)).and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
+            for &e in &own {
+                combat::disengage(world, e);
+                if world.query::<&haul::Hauler>().get(e).is_some() {
+                    haul::route(world, command.player, e, *from, *to);
+                } else if let (Some(at), Some(mut agent)) = (from_at, world.query_mut::<&mut NavAgent>().get_mut(e)) {
+                    agent.set_target(at);
                 }
             }
         }

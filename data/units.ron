@@ -204,4 +204,19 @@
         tags: ["cavalry"],
         train_time: 30,
     ),
+    (
+        id: "ox_cart",
+        name: "Ox Cart",
+        description: "Hauls 60 from one store to another, back and forth: give it a route with a right click on the store to load at, then the one to unload at.",
+        age: Kingdom,
+        cost: (wood: 60, gold: 30),
+        hp: 120,
+        speed: 2.0,
+        radius: 1.1,
+        sight: 8,
+        tags: ["carrier"],
+        haul: 60,
+        // Section 2 gives no training time: set in phase 2 (2026-11-30).
+        train_time: 30,
+    ),
 ]

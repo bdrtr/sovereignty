@@ -174,6 +174,7 @@ pub fn sync(world: &mut World, dt: f32) {
         }
     }
     models::restyle(world);
+    models::cargo(world);
     models::update(world, dt);
 }
 

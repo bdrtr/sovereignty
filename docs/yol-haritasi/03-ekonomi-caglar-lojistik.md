@@ -51,24 +51,24 @@
 
 ## Hafta 5–6: Lojistik
 
-- [ ] `[MOTOR #14]` Eğri boyunca araziye oturan şerit mesh üretimi (yol, ray, köprü için ortak)
-- [ ] `[MOTOR #14]` Demo + `--test`
-- [ ] `[OYUN]` Ana stok kuralı: Merkez'in 30 m çevresindeki bırakma anında hesaba geçer
-- [ ] `[OYUN]` Yerel depo: uzak kamp ve Ambar'da stok birikir (Ambar 600), üstünde sayaç
-- [ ] `[OYUN]` Ambar binası
+- [x] `[MOTOR #14]` Eğri boyunca araziye oturan şerit mesh üretimi (yol, ray, köprü için ortak) — `MeshData::ribbon` (Catmull–Rom, her metrede kesit, etek, boyuna tekrar eden doku) ve `AssetManager::terrain_height_at` (Gizmo C16ax)
+- [x] `[MOTOR #14]` Demo + `--test` — `yol`: tepelerde patika ve taş yol, vadide köprü; üst yüz zeminden 0 mm sapıyor, etekler zeminin altında, güverte düz
+- [x] `[OYUN]` Ana stok kuralı: Merkez'in 30 m çevresindeki bırakma anında hesaba geçer — `sim::depot` (`match.ron` `main_radius`)
+- [x] `[OYUN]` Yerel depo: uzak kamp ve Ambar'da stok birikir (Ambar 600), üstünde sayaç — dolunca köylü bekler; sayaç binanın üstünde (`hud::stores`) ve seçim panelinde; kampların kapasitesi belgede yok, sınırsız
+- [x] `[OYUN]` Ambar binası — her kaynağı alır, 600; Çağ II'den Kâğnı üretir (canı ve inşa süresi belgede yok: 1000, 40 sn)
 - [ ] `[OYUN]` Yol döşeme aracı: tıkla, sürükle, en kısa geçerli rota önerisi, canlı maliyet; köylüler hattı inşa eder
 - [ ] `[OYUN]` Patika (I, +%25) ve Taş Yol (II, +%50, taşıyıcılara +%75); `NavGrid` maliyetine bağla
 - [ ] `[OYUN]` Köprü (II, 12 m'ye kadar)
-- [ ] `[OYUN]` Kâğnı (60 kapasite) ve hat atama: kaynak deposu → hedef depo, otomatik mekik
+- [x] `[OYUN]` Kâğnı (60 kapasite) ve hat atama: kaynak deposu → hedef depo, otomatik mekik — `sim::haul`: kendi deposuna sağ tık, en çok tuttuğu kaynaktan yükler, en yakın ana depoya boşaltır, başka emre dek gider gelir; yükü modelinde görünür
 - [ ] `[OYUN]` Bağlı depo hesabı: Merkez'e yolla bağlı depolar (graf yardımcısıyla)
-- [ ] `[OYUN]` Lojistiğe saldırı: taşıyıcılar öldürülebilir, depo yıkılınca kaynağın yarısı yağmalanır
+- [x] `[OYUN]` Lojistiğe saldırı: taşıyıcılar öldürülebilir, depo yıkılınca kaynağın yarısı yağmalanır — binaya son vuranın sahibi yarısını alır (`StruckBy`)
 - [ ] `[OYUN]` Lojistik görünümü (L tuşu): hatlar, depo doluluğu, akış okları
-- [ ] `[OYUN]` Lojistik teknolojileri: Dingil Yağı, Büyük Ambar
+- [x] `[OYUN]` Lojistik teknolojileri: Dingil Yağı, Büyük Ambar — Ambar'da; Kâğnı +%15 hız, yerel depo ×2 (`Stat::Capacity`); süreler belgede yok: 40, 60 sn
 
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Patika, taş yol ve köprü görselleri (şerit mesh için doku)
 - [ ] `[TASARIM]` Ambar modeli; Kâğnı + öküz, yürüyüş ve yük boşaltma animasyonu
-- [ ] `[TASARIM]` Kâğnı üstünde görünen yükler: kütük, çuval, altın sandığı
+- [x] `[TASARIM]` Kâğnı üstünde görünen yükler: kütük, çuval, altın sandığı — `cargo_*` kaba modelleri, görünüm yüke göre takar
 - [ ] `[TASARIM]` Köylü animasyonları son hali (7 animasyon)
 
 ---

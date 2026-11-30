@@ -1,0 +1,145 @@
+//! Carriers (design document, section 2): an ox cart given a route — the store to load at, the
+//! store to unload at — shuttles between them on its own until it is given another order. It
+//! loads up to its haul of whatever its source holds most of, and unloads it at the other end
+//! (into the main stock if that end writes to it). With no end named it unloads at its owner's
+//! nearest drop-off that writes to the main stock. At an empty source it waits for the source to
+//! fill; at a full end it waits for room.
+
+use gizmo::ai::NavAgent;
+use gizmo::prelude::*;
+
+use super::building::{SimBuilding, STAND_OFF};
+use super::depot;
+use super::economy::MICRO;
+use super::ids::{SimId, SimIndex};
+use super::unit::SimUnit;
+use super::PlayerId;
+use crate::data::Resource;
+
+/// How close to a store's footprint a carrier counts as there, metres.
+const ARRIVED: f32 = 1.5;
+
+/// A carrier: what it hauls at most, its route, and its load (a component).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Hauler {
+    /// Micro-units.
+    pub capacity: u64,
+    /// The store it loads at.
+    pub from: Option<SimId>,
+    /// The one it unloads at; `None`: its owner's nearest that writes to the main stock.
+    pub to: Option<SimId>,
+    pub load: Option<(Resource, u64)>,
+}
+gizmo::core::impl_component!(Hauler);
+
+impl Hauler {
+    /// A carrier that hauls `haul` whole units.
+    pub fn new(haul: u32) -> Self {
+        Self { capacity: u64::from(haul) * MICRO, ..Self::default() }
+    }
+}
+
+/// Gives `unit` (a carrier of `owner`'s) its route: load at `from`, unload at `to` (or the nearest
+/// main drop-off). Nothing happens if `from` is not one of the owner's stores.
+pub(super) fn route(world: &mut World, owner: PlayerId, unit: Entity, from: SimId, to: Option<SimId>) {
+    if depot::depot(world, owner, from).is_none() {
+        return;
+    }
+    if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(unit) {
+        h.from = Some(from);
+        h.to = to.filter(|&t| t != from);
+    }
+}
+
+/// Any other order ends the route (the load stays on the cart).
+pub(super) fn stop(world: &mut World, unit: Entity) {
+    if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(unit) {
+        h.from = None;
+        h.to = None;
+    }
+}
+
+/// One step of every carrier on a route, in id order.
+pub(super) fn step(world: &mut World) {
+    let carts: Vec<(Entity, PlayerId, Hauler)> = {
+        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let haulers = world.query::<(&Hauler, &SimUnit)>();
+        index.iter().filter_map(|(_, e)| haulers.get(e).filter(|(h, _)| h.from.is_some()).map(|(h, u)| (e, u.owner, *h))).collect()
+    };
+    for (cart, owner, h) in carts {
+        let Some(from) = h.from.and_then(|f| depot::depot(world, owner, f)) else {
+            // Its source is gone: the route is over.
+            stop(world, cart);
+            continue;
+        };
+        let at = world.query::<&Transform>().get(cart).map_or(Vec3::ZERO, |t| t.position);
+        match h.load {
+            None => {
+                if !arrived(world, from, at) {
+                    walk_to(world, cart, from);
+                    continue;
+                }
+                if let Some(load) = depot::take(world, from, None, h.capacity) {
+                    set_load(world, cart, Some(load));
+                    if let Some(to) = destination(world, owner, &h, at) {
+                        walk_to(world, cart, to);
+                    }
+                }
+            }
+            Some((resource, amount)) => {
+                let Some(to) = destination(world, owner, &h, at) else { continue };
+                if !arrived(world, to, at) {
+                    walk_to(world, cart, to);
+                    continue;
+                }
+                if depot::deliver(world, owner, to, resource, amount) {
+                    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+                    tracing::debug!(step, owner = owner.0, ?resource, amount = amount / MICRO, "cart unloaded");
+                    set_load(world, cart, None);
+                    walk_to(world, cart, from);
+                }
+            }
+        }
+    }
+}
+
+/// Where `h` unloads: its named end if it is still one of `owner`'s stores, else the owner's
+/// drop-off writing to the main stock nearest `at` (ties by id).
+fn destination(world: &World, owner: PlayerId, h: &Hauler, at: Vec3) -> Option<Entity> {
+    if let Some(to) = h.to.and_then(|t| depot::depot(world, owner, t)) {
+        return Some(to);
+    }
+    let index = world.get_resource::<SimIndex>()?;
+    let buildings = world.query::<(&SimBuilding, &Transform)>();
+    let found = index
+        .iter()
+        .filter_map(|(id, _)| depot::depot(world, owner, id).filter(|e| depot::is_main(world, *e)).map(|e| (id, e)))
+        .filter_map(|(id, e)| buildings.get(e).map(|(b, t)| (id, e, b.distance_to(t.position, at))))
+        .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+        .map(|(_, e, _)| e);
+    found
+}
+
+fn arrived(world: &World, building: Entity, at: Vec3) -> bool {
+    world.query::<(&SimBuilding, &Transform)>().get(building).is_some_and(|(b, t)| b.distance_to(t.position, at) <= STAND_OFF + ARRIVED)
+}
+
+fn set_load(world: &mut World, cart: Entity, load: Option<(Resource, u64)>) {
+    if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(cart) {
+        h.load = load;
+    }
+}
+
+/// Walks the cart to `building`'s nearest side, unless it is already going there.
+fn walk_to(world: &mut World, cart: Entity, building: Entity) {
+    let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else { return };
+    let from = world.query::<&Transform>().get(cart).map_or(centre, |t| t.position);
+    let spot = b.stand_spot(centre, from);
+    let going = world.query::<&NavAgent>().get(cart).and_then(|a| a.target);
+    if going.is_some_and(|g| g.distance(spot) < 0.5) {
+        return;
+    }
+    if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(cart) {
+        agent.set_target(spot);
+    }
+}

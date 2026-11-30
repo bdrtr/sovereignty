@@ -147,6 +147,12 @@ fn one_thing(world: &World, data: &GameData, e: Entity) -> Shown {
             return Shown { portrait: Some(b.kind.clone()), name, health, status, slots: Vec::new() };
         }
         let (status, slots) = world.query::<&ProductionQueue>().get(e).map_or((String::new(), Vec::new()), |q| queue_status(world, b.owner, data, q));
+        // A local store: what it holds, of how much.
+        let status = match store_status(world, e, data, &b.kind) {
+            Some(held) if status.is_empty() => held,
+            Some(held) => format!("{status} · {held}"),
+            None => status,
+        };
         return Shown { portrait: Some(b.kind.clone()), name, health, status, slots };
     }
     if let Some(n) = world.query::<&SimResource>().get(e) {
@@ -205,6 +211,23 @@ fn queue_status(world: &World, owner: PlayerId, data: &GameData, q: &ProductionQ
         None => format!("Idle{repeat}"),
     };
     (status, slots)
+}
+
+/// "Holds 120 of 600: 80 food, 40 wood" for a drop-off away from the town center; `None` for one
+/// that writes to the main stock.
+fn store_status(world: &World, building: gizmo::prelude::Entity, data: &GameData, kind: &str) -> Option<String> {
+    if crate::sim::depot::is_main(world, building) || data.buildings.get(kind).is_none_or(|b| b.accepts.is_empty()) {
+        return None;
+    }
+    let held = world.query::<&crate::sim::Store>().get(building).copied().unwrap_or_default();
+    let of = data.buildings.get(kind).and_then(|b| b.capacity).map(|c| format!(" of {c}")).unwrap_or_default();
+    let parts: Vec<String> = [("food", held.held.food), ("wood", held.held.wood), ("gold", held.held.gold)]
+        .into_iter()
+        .filter(|(_, n)| *n >= crate::sim::economy::MICRO)
+        .map(|(name, n)| format!("{} {name}", n / crate::sim::economy::MICRO))
+        .collect();
+    let list = if parts.is_empty() { String::new() } else { format!(": {}", parts.join(", ")) };
+    Some(format!("Holds {}{of}{list}", held.total()))
 }
 
 fn stance_name(stance: Stance) -> &'static str {

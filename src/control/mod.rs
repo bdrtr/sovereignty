@@ -117,6 +117,12 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
                 // On one of the player's markets: the caravans trade with it, the rest walk there.
                 return Some(CommandKind::Trade { units, market: id });
             }
+            let store = world.query::<&SimBuilding>().get(sim).is_some_and(|b| !b.accepts.is_empty()) && world.query::<&Construction>().get(sim).is_none();
+            if store {
+                // On one of the player's drop-offs: the carriers haul from it to the main stock,
+                // the rest walk there.
+                return Some(CommandKind::Haul { units, from: id, to: None });
+            }
             // On one of the player's own units or buildings: walk to it, until garrisoning exists.
             let at = world.query::<&Transform>().get(sim)?.position;
             Some(CommandKind::Move { units, to: Vec2::new(at.x, at.z) })

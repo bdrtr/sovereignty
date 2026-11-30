@@ -121,6 +121,9 @@ pub struct UnitDef {
     /// What a gatherer carries at most, of one resource; left out for units that do not gather.
     #[serde(default)]
     pub carry: Option<u32>,
+    /// What a carrier hauls between depots at most, whole units (the ox cart's 60).
+    #[serde(default)]
+    pub haul: Option<u32>,
     /// Seconds to train one; left out where the design document gives none yet (such a unit cannot
     /// be trained).
     #[serde(default)]
@@ -188,6 +191,10 @@ pub struct BuildingDef {
     /// A market: it barters, and its caravans trade between markets.
     #[serde(default)]
     pub trades: bool,
+    /// How much a local store here holds, whole units of all resources together; left out: as
+    /// much as is brought (the document gives the granary's and the station's only).
+    #[serde(default)]
+    pub capacity: Option<u32>,
     /// What it can be upgraded into where it stands (id in `buildings.ron`, the same footprint),
     /// paying that building's cost over its building time; its hit points keep their share.
     #[serde(default)]
@@ -282,6 +289,9 @@ pub struct MatchRules {
     pub waves: Vec<Wave>,
     /// The market's barter and the caravans' trade (section 2).
     pub market: MarketRules,
+    /// Drop-offs within this many metres of their owner's town center write to the main stock;
+    /// farther ones keep what is brought as a local store (section 2, "Lojistik").
+    pub main_radius: f32,
 }
 
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade
@@ -335,6 +345,8 @@ pub enum Stat {
     PierceArmor,
     /// The gold a trader carrying the tag brings home.
     TradeGold,
+    /// How much a local store holds (the tag `store`: every one), a factor.
+    Capacity,
 }
 
 /// What a technology does. The set grows in phase 2.

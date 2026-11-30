@@ -25,6 +25,9 @@
     foundation_hp: 0.1,
     // Phase 1 roadmap: "a production queue of at most 5".
     queue_limit: 5,
+    // Section 2: drop-offs within 30 m of the town center write to the main stock; farther ones
+    // are local stores.
+    main_radius: 30,
     // The market (section 2): lots of 100, each trade moving the price 3%, back to balance in 60 s.
     // The balance price (100 gold a lot) and a caravan's gold a metre (0.4: a trip between markets
     // 100 m apart brings 40) are not in the document; set in phase 2 (2026-11-30).

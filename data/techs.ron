@@ -235,4 +235,25 @@
         time: 60,
         effects: [Multiply(tag: "caravan", stat: Speed, by: 1.20), Multiply(tag: "caravan", stat: TradeGold, by: 1.10)],
     ),
+    // --- Granary (section 7, the logistics tree). No times given: 40 s and 60 s, set in phase 2.
+    (
+        id: "axle_grease",
+        name: "Axle Grease",
+        description: "Ox carts move 15% faster.",
+        age: Kingdom,
+        building: "granary",
+        cost: (food: 100, wood: 75),
+        time: 40,
+        effects: [Multiply(tag: "carrier", stat: Speed, by: 1.15)],
+    ),
+    (
+        id: "big_granary",
+        name: "Big Granary",
+        description: "Local stores hold twice as much.",
+        age: Empire,
+        building: "granary",
+        cost: (wood: 200, gold: 100),
+        time: 60,
+        effects: [Multiply(tag: "store", stat: Capacity, by: 2.0)],
+    ),
 ]

@@ -79,6 +79,11 @@ pub struct Combat {
 }
 gizmo::core::impl_component!(Combat);
 
+/// Who struck a building last (a component).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct StruckBy(pub SimId);
+gizmo::core::impl_component!(StruckBy);
+
 /// An arrow in flight.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SimProjectile {
@@ -312,6 +317,10 @@ fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
     if let Some(mut h) = world.query_mut::<&mut Health>().get_mut(target) {
         h.hp -= amount;
     }
+    // A building remembers who struck it last: a store destroyed is plundered by them.
+    if world.query::<&SimBuilding>().get(target).is_some() {
+        world.add_component(target, StruckBy(by));
+    }
     if let Some(mut c) = world.query_mut::<&mut Combat>().get_mut(target) {
         c.hit_by = Some(by);
     }
@@ -361,6 +370,7 @@ fn bury(world: &mut World) -> usize {
                 super::building::free_ground(world, &b, cells);
             }
             super::farm::remove_field(world, id);
+            plunder(world, entity, &b);
             tracing::debug!(step, id = id.0, building = %b.kind, owner = b.owner.0, "building destroyed");
         } else if let Some(u) = world.query::<&SimUnit>().get(entity).cloned() {
             tracing::debug!(step, id = id.0, unit = %u.kind, owner = u.owner.0, "unit killed");
@@ -368,6 +378,26 @@ fn bury(world: &mut World) -> usize {
         remove(world, id, entity);
     }
     dead.len()
+}
+
+/// A store destroyed: half of what it held goes to the player whose unit struck it last
+/// (section 2: "half the resources in a destroyed local store go to whoever destroyed it").
+fn plunder(world: &mut World, building: Entity, b: &SimBuilding) {
+    let Some(held) = world.query::<&super::depot::Store>().get(building).map(|s| s.held) else { return };
+    let Some(by) = world.query::<&StruckBy>().get(building).map(|s| s.0) else { return };
+    let Some(taker) = world.get_resource::<SimIndex>().and_then(|i| i.entity(by)).and_then(|e| world.query::<&SimUnit>().get(e).map(|u| u.owner)) else { return };
+    if taker == b.owner {
+        return;
+    }
+    let half = super::economy::Stock { food: held.food / 2, wood: held.wood / 2, gold: held.gold / 2 };
+    if let Some(mut stocks) = world.get_resource_mut::<super::economy::Stocks>() {
+        let s = stocks.0.entry(taker).or_default();
+        s.add(crate::data::Resource::Food, half.food);
+        s.add(crate::data::Resource::Wood, half.wood);
+        s.add(crate::data::Resource::Gold, half.gold);
+    }
+    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    tracing::debug!(step, taker = taker.0, owner = b.owner.0, food = half.food / super::economy::MICRO, wood = half.wood / super::economy::MICRO, gold = half.gold / super::economy::MICRO, "store plundered");
 }
 
 fn remove(world: &mut World, id: SimId, entity: Entity) {
@@ -477,6 +507,7 @@ mod tests {
             carry: None,
             train_time: None,
             aura: None,
+            haul: None,
         }
     }
 

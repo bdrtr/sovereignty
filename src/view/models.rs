@@ -253,6 +253,57 @@ pub(super) fn restyle(world: &mut World) {
     }
 }
 
+/// Where a cart's load sits on its model, model space metres: on the bed behind the ox
+/// (tools/blender/blockout.py `ox_cart`).
+const CARGO_AT: Vec3 = Vec3::new(0.0, 1.01, -1.54);
+
+/// The load a carrier's model shows (a component on the view's root): which, and its entity.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Cargo {
+    resource: Resource,
+    body: Entity,
+}
+gizmo::core::impl_component!(Cargo);
+
+/// A carrier's load on its model: `cargo_food`, `cargo_wood` or `cargo_gold` set on its bed while
+/// it carries that, taken off when it unloads.
+pub(super) fn cargo(world: &mut World) {
+    // (view root, what the cart carries, what its model shows, its model's body).
+    type Cart = (Entity, Option<Resource>, Option<Cargo>, Option<Entity>);
+    let carts: Vec<Cart> = {
+        let haulers = world.query::<&crate::sim::Hauler>();
+        let shown = world.query::<&Cargo>();
+        let bodies = world.query::<&ModelBody>();
+        world
+            .query::<(Entity, &super::SimView)>()
+            .iter()
+            .filter_map(|(root, v)| haulers.get(v.sim).map(|h| (root, h.load.map(|(r, _)| r))))
+            .map(|(root, load)| (root, load, shown.get(root).copied(), bodies.get(root).map(|m| m.body)))
+            .collect()
+    };
+    for (root, load, shown, body) in carts {
+        if shown.map(|c| c.resource) == load {
+            continue;
+        }
+        if let Some(old) = shown {
+            if let Some(e) = world.live(old.body) {
+                world.despawn(e);
+            }
+            world.remove_component::<Cargo>(root);
+        }
+        let (Some(resource), Some(body)) = (load, body) else { continue };
+        let name = match resource {
+            Resource::Food => "cargo_food",
+            Resource::Wood => "cargo_wood",
+            Resource::Gold => "cargo_gold",
+        };
+        let Some(path) = world.get_resource::<Models>().and_then(|m| m.path(name, None, 0)) else { continue };
+        let piece = world.spawn_bundle((Transform::new(CARGO_AT), GlobalTransform::default(), GltfModel::new(path)));
+        world.add_child(body, piece);
+        world.add_component(root, Cargo { resource, body: piece });
+    }
+}
+
 /// Every model this frame: facing, colour, clip. `dt` in seconds. Corpses are the views without
 /// a simulation object (`sim` is `None`).
 pub(super) fn update(world: &mut World, dt: f32) {

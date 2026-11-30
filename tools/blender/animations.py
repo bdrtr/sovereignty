@@ -229,6 +229,8 @@ UNITS = {
     "long_swordsman": ("human", {**HUMAN, "attack": SLASH}),
     "crossbowman": ("human", {**HUMAN, "attack": SHOOT}),
     "cavalry_company": ("mounted", MOUNTED),
+    # The ox walks as the horse; the cart, rigid with its back, sways with it.
+    "ox_cart": ("horse", HORSE),
 }
 
 

@@ -18,10 +18,12 @@ mod clock;
 pub mod combat;
 mod command;
 pub mod construction;
+pub mod depot;
 pub mod economy;
 pub mod farm;
 pub mod gather;
 pub mod market;
+mod haul;
 mod health;
 mod ids;
 pub mod notice;
@@ -58,6 +60,8 @@ pub use tech::{Modifiers, Researched};
 pub use age::Ages;
 pub use market::Prices;
 pub use trade::Trader;
+pub use depot::Store;
+pub use haul::Hauler;
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
@@ -186,6 +190,7 @@ pub fn step(world: &mut World) {
     production::step(world);
     market::step(world);
     trade::step(world);
+    haul::step(world);
     waves::step(world);
     combat::step(world);
     victory::step(world);
@@ -246,6 +251,8 @@ pub fn state_hash(world: &World) -> u64 {
     let arrows = world.query::<(&SimProjectile, &Transform)>();
     let volleys = world.query::<&tower::Volley>();
     let traders = world.query::<&Trader>();
+    let haulers = world.query::<&Hauler>();
+    let stores = world.query::<&Store>();
     for (id, entity) in index.iter() {
         id.hash(&mut h);
         if let Some((unit, t)) = units.get(entity) {
@@ -263,6 +270,7 @@ pub fn state_hash(world: &World) -> u64 {
                 format!("{:?}", c).hash(&mut h);
             }
             traders.get(entity).copied().hash(&mut h);
+            haulers.get(entity).copied().hash(&mut h);
         }
         if let Some((p, t)) = arrows.get(entity) {
             (p.target, p.damage.to_bits()).hash(&mut h);
@@ -279,6 +287,7 @@ pub fn state_hash(world: &World) -> u64 {
             health.get(entity).map(|hp| hp.hp.to_bits()).hash(&mut h);
             sites.get(entity).copied().hash(&mut h);
             volleys.get(entity).copied().hash(&mut h);
+            stores.get(entity).copied().hash(&mut h);
             if let Some(q) = queues.get(entity) {
                 format!("{:?}", q).hash(&mut h);
             }
@@ -520,6 +529,80 @@ mod tests {
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
         let dir = Vec2::new(ahead.x * side.cos() - ahead.y * side.sin(), ahead.x * side.sin() + ahead.y * side.cos());
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
+    }
+
+    /// A finished building of player 0's of `kind` `distance` metres from its town center along
+    /// its facing turned by `turn` radians.
+    fn building_at(world: &mut World, kind: &str, distance: f32, turn: f32) -> (SimId, Entity) {
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let centre = {
+            let (_, e) = town_center(world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
+        let dir = Vec2::new(ahead.x * turn.cos() - ahead.y * turn.sin(), ahead.x * turn.sin() + ahead.y * turn.cos());
+        building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * distance).expect("open ground")
+    }
+
+    /// Wood brought to a lumber camp near the town center is in the main stock at once; brought to
+    /// one far out it stays in the camp's store, counted but not spendable.
+    #[test]
+    fn far_drop_offs_keep_a_local_store() {
+        let mut world = duel();
+        let (_, near) = building_at(&mut world, "lumber_camp", 16.0, 0.0);
+        let (_, far) = building_at(&mut world, "lumber_camp", 50.0, 0.0);
+        let wood = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood);
+        let before = wood(&world);
+        assert!(depot::deliver(&mut world, PlayerId(0), near, crate::data::Resource::Wood, 10 * economy::MICRO));
+        assert_eq!(wood(&world), before + 10, "near: the main stock");
+        assert!(depot::deliver(&mut world, PlayerId(0), far, crate::data::Resource::Wood, 10 * economy::MICRO));
+        assert_eq!(wood(&world), before + 10, "far: not the main stock");
+        assert_eq!(world.query::<&Store>().get(far).map(|s| s.total()), Some(10), "but the camp's");
+    }
+
+    /// A granary holds 600; a load that would pass that waits. An ox cart routed from it hauls what
+    /// it holds home, 60 a trip.
+    #[test]
+    fn a_granary_fills_and_an_ox_cart_hauls_it_home() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let (granary, entity) = building_at(&mut world, "granary", 45.0, 0.6);
+        for _ in 0..60 {
+            assert!(depot::deliver(&mut world, PlayerId(0), entity, crate::data::Resource::Gold, 10 * economy::MICRO));
+        }
+        assert!(!depot::deliver(&mut world, PlayerId(0), entity, crate::data::Resource::Gold, 10 * economy::MICRO), "600 and full");
+        let at = world.query::<&Transform>().get(entity).unwrap().position;
+        let cart = unit::spawn(&mut world, &data.units["ox_cart"], PlayerId(0), at + Vec3::new(0.0, 0.0, 5.0));
+        let gold = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
+        let before = gold(&world);
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Haul { units: vec![cart], from: granary, to: None } });
+        for _ in 0..(90 * HZ) {
+            step(&mut world);
+        }
+        let got = gold(&world) - before;
+        assert!(got >= 60 && got % 60 == 0, "whole loads of 60 home: {got}");
+        assert_eq!(world.query::<&Store>().get(entity).unwrap().total() + got, 600, "what left the granary came home");
+    }
+
+    /// A store destroyed is plundered: half of what it held goes to whoever struck it last.
+    #[test]
+    fn a_destroyed_store_is_plundered() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let (_, camp) = building_at(&mut world, "lumber_camp", 50.0, 0.0);
+        assert!(depot::deliver(&mut world, PlayerId(0), camp, crate::data::Resource::Wood, 100 * economy::MICRO));
+        let at = world.query::<&Transform>().get(camp).unwrap().position;
+        let raider = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(5.0, 0.0, 0.0));
+        let wood = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(1)].whole(crate::data::Resource::Wood);
+        let before = wood(&world);
+        world.query_mut::<&mut Health>().get_mut(camp).unwrap().hp = 1.0;
+        let target = world.query::<&SimBuilding>().get(camp).unwrap().id;
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(1), step: 0, kind: CommandKind::Attack { units: vec![raider], target } });
+        for _ in 0..(10 * HZ) {
+            step(&mut world);
+        }
+        assert!(world.live(camp).is_none(), "destroyed");
+        assert_eq!(wood(&world) - before, 50, "half of the 100 it held");
     }
 
     /// Buying a lot of food costs its price and raises it 3%; selling wood lowers wood's; both

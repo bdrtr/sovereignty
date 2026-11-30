@@ -10,7 +10,6 @@ use gizmo::prelude::*;
 
 use super::building::{SimBuilding, STAND_OFF};
 use super::construction::Construction;
-use super::economy::Stocks;
 use super::ids::{SimId, SimIndex};
 use super::resource::{self, SimResource};
 use super::unit::SimUnit;
@@ -93,8 +92,10 @@ pub(super) fn to_drop(world: &mut World, unit: Entity, node: Option<SimId>) {
         return set_task(world, unit, Task::Idle);
     };
     if building.distance_to(centre, at) <= STAND_OFF + AT_SPOT {
-        if let Some(mut stocks) = world.get_resource_mut::<Stocks>() {
-            stocks.0.entry(owner).or_default().add(resource, load);
+        // Into the main stock, or the building's store; a full store keeps the worker waiting.
+        let Some(entity) = world.get_resource::<SimIndex>().and_then(|i| i.entity(building.id)) else { return };
+        if !super::depot::deliver(world, owner, entity, resource, load) {
+            return;
         }
         if let Some(mut w) = world.query_mut::<&mut Worker>().get_mut(unit) {
             w.carrying = None;

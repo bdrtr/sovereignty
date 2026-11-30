@@ -34,6 +34,7 @@ pub mod tech;
 mod tower;
 mod trade;
 mod resource;
+mod reload;
 pub mod roads;
 #[cfg(test)]
 mod transport_tests;
@@ -149,22 +150,13 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
 /// `app::DataFiles`). It bypasses the command queue, so a replay does not record it: never call it
 /// in a multiplayer match or a recorded one. A unit whose kind has left the data keeps its stats.
 pub fn replace_data(world: &mut World, data: GameData) {
-    let mut updated = 0;
-    let mut orphaned = 0;
-    for (unit, mut agent) in world.query_mut::<(&SimUnit, &mut gizmo::ai::NavAgent)>().iter_mut() {
-        match data.unit(&unit.kind) {
-            Some(def) => {
-                agent.max_speed = def.speed;
-                updated += 1;
-            }
-            None => orphaned += 1,
-        }
-    }
-    if orphaned > 0 {
-        tracing::warn!(orphaned, "units whose kind is no longer in units.ron keep their old stats");
-    }
-    tracing::info!(updated, step = world.get_resource::<SimClock>().map_or(0, |c| c.step), "game data replaced");
+    let old = world.remove_resource::<GameData>();
     world.insert_resource(data);
+    let done = reload::refresh(world, old.as_ref());
+    if done.orphaned > 0 {
+        tracing::warn!(orphaned = done.orphaned, "units whose kind is no longer in units.ron keep their old stats");
+    }
+    tracing::info!(units = done.units, nodes = done.nodes, step = world.get_resource::<SimClock>().map_or(0, |c| c.step), "game data replaced");
 }
 
 /// Runs as many steps as `frame_dt` holds; returns how many ran.
@@ -547,6 +539,31 @@ mod tests {
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
         let dir = Vec2::new(ahead.x * turn.cos() - ahead.y * turn.sin(), ahead.x * turn.sin() + ahead.y * turn.cos());
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * distance).expect("open ground")
+    }
+
+    /// New data reaches what is already on the map: a tree's rate and amount, a villager's load and
+    /// hit points — and a villager's speed keeps its owner's technology on top of the new one.
+    #[test]
+    fn reloaded_data_reaches_the_units_and_nodes_on_the_map() {
+        let mut world = duel();
+        tech::complete(&mut world, PlayerId(0), "wheelbarrow");
+        let (_, villager) = unit_of(&world, PlayerId(0), "villager");
+        let tree = world.query::<(Entity, &SimResource)>().iter().find(|(_, r)| r.kind == "tree").map(|(e, _)| e).unwrap();
+        let held = world.query::<&SimResource>().get(tree).unwrap().remaining;
+        let mut data = world.get_resource::<GameData>().unwrap().clone();
+        data.resources.get_mut("tree").unwrap().rate = 0.8;
+        data.resources.get_mut("tree").unwrap().amount *= 2;
+        let v = data.units.get_mut("villager").unwrap();
+        (v.speed, v.carry, v.hp) = (3.0, Some(20), v.hp * 2.0);
+        replace_data(&mut world, data);
+        let node = world.query::<&SimResource>().get(tree).unwrap().clone();
+        assert_eq!(node.rate, economy::per_step(0.8), "the tree's rate");
+        assert_eq!(node.remaining, held * 2, "what it holds keeps its share of the amount");
+        assert_eq!(world.query::<&Worker>().get(villager).unwrap().capacity, 20 * economy::MICRO, "the villager's load");
+        let h = world.query::<&Health>().get(villager).unwrap().clone();
+        assert_eq!((h.hp, h.max), (h.max, h.max), "full hit points stay full");
+        let speed = world.query::<&gizmo::ai::NavAgent>().get(villager).unwrap().max_speed;
+        assert!((speed - 3.0 * 1.10).abs() < 1e-4, "the new speed, with the wheelbarrow's 10%: {speed}");
     }
 
     /// A road laid from the town center to a far lumber camp: each finished piece is fast ground,

@@ -854,28 +854,45 @@ fn ten_minutes(dir: &Path) -> bool {
 /// How long the economy match lasts, seconds.
 const ECONOMY_S: u32 = 900;
 
-/// The tenth check: [`economist`] reaches the empire age within [`ECONOMY_S`].
-fn economy_match(dir: &Path) -> bool {
-    use crate::data::{Age, GameData, Resource};
-    let mut data = match GameData::load(dir) {
-        Ok(d) => d,
-        Err(e) => {
-            tracing::error!("{e}");
-            return false;
-        }
-    };
-    // An economy alone: no raids, and no other player.
+/// What one economy match came to.
+struct EconomyRun {
+    /// When it reached each age past the first, seconds.
+    reached: Vec<(crate::data::Age, u32)>,
+    villagers: usize,
+    stock: sim::Stock,
+}
+
+impl EconomyRun {
+    fn at(&self, age: crate::data::Age) -> Option<u32> {
+        self.reached.iter().find(|(a, _)| *a == age).map(|(_, s)| *s)
+    }
+}
+
+fn clock(seconds: Option<u32>) -> String {
+    seconds.map_or_else(|| "—".into(), |s| format!("{}:{:02}", s / 60, s % 60))
+}
+
+/// [`economist`] alone on the test duel's map for [`ECONOMY_S`] with `data` — no raids, no rival —
+/// and, at `swap.0` seconds, the data replaced by `swap.1` the way a saved file reaches a running
+/// match (`sim::replace_data`).
+fn economy_run(mut data: crate::data::GameData, swap: Option<(u32, crate::data::GameData)>) -> Result<EconomyRun, sim::SetupError> {
+    use crate::data::Age;
     data.rules.waves.clear();
     let mut scenario = Scenario::test_duel();
     scenario.players.retain(|p| p.player == economist::ME);
     let mut world = World::new();
-    if let Err(e) = sim::setup(&mut world, data, &scenario) {
-        tracing::error!("{e}");
-        return false;
-    }
-    let started = std::time::Instant::now();
+    sim::setup(&mut world, data, &scenario)?;
+    let mut swap = swap.map(|(at, mut d)| {
+        d.rules.waves.clear();
+        (at * sim::HZ, d)
+    });
     let mut reached: Vec<(Age, u32)> = Vec::new();
     for step in 0..(ECONOMY_S * sim::HZ) {
+        if swap.as_ref().is_some_and(|(at, _)| *at == step) {
+            if let Some((_, d)) = swap.take() {
+                sim::replace_data(&mut world, d);
+            }
+        }
         economist::think(&mut world);
         sim::step(&mut world);
         let now = sim::age::of(&world, economist::ME);
@@ -883,15 +900,84 @@ fn economy_match(dir: &Path) -> bool {
             reached.push((now, step / sim::HZ));
         }
     }
-    let at = |age: Age| reached.iter().find(|(a, _)| *a == age).map(|(_, s)| format!("{}:{:02}", s / 60, s % 60)).unwrap_or_else(|| "—".into());
     let villagers = world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == economist::ME && u.kind == "villager").count();
     let stock = world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&economist::ME).copied()).unwrap_or_default();
-    let (food, wood, gold) = (stock.whole(Resource::Food), stock.whole(Resource::Wood), stock.whole(Resource::Gold));
-    println!("15-minute economy: kingdom age at {}, empire age at {}; {villagers} villagers; food {food}, wood {wood}, gold {gold}", at(Age::Kingdom), at(Age::Empire));
-    let empire = reached.iter().any(|(a, _)| *a == Age::Empire);
+    Ok(EconomyRun { reached, villagers, stock })
+}
+
+/// The tenth check: [`economist`] reaches the empire age within [`ECONOMY_S`].
+fn economy_match(dir: &Path) -> bool {
+    use crate::data::{Age, GameData, Resource};
+    let started = std::time::Instant::now();
+    let run = match GameData::load(dir).map_err(|e| e.to_string()).and_then(|d| economy_run(d, None).map_err(|e| e.to_string())) {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("{e}");
+            return false;
+        }
+    };
+    let villagers = run.villagers;
+    let (food, wood, gold) = (run.stock.whole(Resource::Food), run.stock.whole(Resource::Wood), run.stock.whole(Resource::Gold));
+    println!(
+        "15-minute economy: kingdom age at {}, empire age at {}; {villagers} villagers; food {food}, wood {wood}, gold {gold}",
+        clock(run.at(Age::Kingdom)),
+        clock(run.at(Age::Empire))
+    );
+    let empire = run.at(Age::Empire).is_some();
     if !empire {
         tracing::error!(villagers, food, wood, gold, "the scripted economy did not reach the empire age in 15 minutes");
     }
     tracing::info!(villagers, empire, seconds = started.elapsed().as_secs_f32(), "15-minute economy");
     empire
+}
+
+/// Ten balance changes, each made two minutes into the 15-minute economy through the live reload
+/// path, against the match with none: what each does to when the ages come. A probe for the
+/// owner's balance work, not a check (`cargo test --release balance_probe -- --ignored --nocapture`;
+/// results in `docs/measurements.md`).
+#[cfg(test)]
+mod balance_probe {
+    use super::*;
+    use crate::data::{Age, GameData};
+
+    #[test]
+    #[ignore = "a probe: ten 15-minute matches"]
+    fn balance_probe() {
+        let base = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        type Tweak = (&'static str, fn(&mut GameData));
+        let tweaks: [Tweak; 10] = [
+            ("villager speed 2.2 → 2.6", |d| d.units.get_mut("villager").unwrap().speed = 2.6),
+            ("villager carries 10 → 15", |d| d.units.get_mut("villager").unwrap().carry = Some(15)),
+            ("villager costs 50 → 40 food", |d| d.units.get_mut("villager").unwrap().cost.food = 40),
+            ("berry bush 0.35 → 0.45 a second", |d| d.resources.get_mut("berry_bush").unwrap().rate = 0.45),
+            ("deer 100 → 150 food", |d| d.resources.get_mut("deer").unwrap().amount = 150),
+            ("farm 0.33 → 0.40 a second", |d| d.resources.get_mut("farm_field").unwrap().rate = 0.40),
+            ("farm costs 60 → 40 wood", |d| d.buildings.get_mut("farm").unwrap().cost.wood = 40),
+            ("tree 0.40 → 0.30 a second", |d| d.resources.get_mut("tree").unwrap().rate = 0.30),
+            ("kingdom age 500 → 400 food", |d| d.ages.get_mut(&Age::Kingdom).unwrap().cost.food = 400),
+            ("empire age 800 → 650 food", |d| d.ages.get_mut(&Age::Empire).unwrap().cost.food = 650),
+        ];
+        let row = |name: &str, r: &EconomyRun| {
+            println!("| {name} | {} | {} | {} |", clock(r.at(Age::Kingdom)), clock(r.at(Age::Empire)), r.villagers);
+        };
+        println!("| change, at 2:00 | kingdom age | empire age | villagers at 15:00 |\n|---|---|---|---|");
+        row("none", &economy_run(base.clone(), None).unwrap());
+        let runs: Vec<(&str, EconomyRun)> = std::thread::scope(|s| {
+            let handles: Vec<_> = tweaks
+                .iter()
+                .map(|&(name, change)| {
+                    let base = base.clone();
+                    s.spawn(move || {
+                        let mut changed = base.clone();
+                        change(&mut changed);
+                        (name, economy_run(base, Some((120, changed))).unwrap())
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        for (name, r) in &runs {
+            row(name, r);
+        }
+    }
 }

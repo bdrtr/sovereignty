@@ -55,3 +55,36 @@ villagers feels late for a 15-minute economy.
 when its own ran out they walked to the rival's base and its scout killed them (the match now has
 no rival, and the pilot works within 60 m of its town center); seven villagers on one bush; a mill
 put beyond 30 m would have kept its food instead of paying for the age.
+
+## Ten balance changes, reloaded while playing (phase 2, weeks 7–8)
+
+Each change made two minutes into the 15-minute economy through the live reload path
+(`sim::replace_data`, what a saved `data/` file goes through), against the match with none
+(`cargo test --release balance_probe -- --ignored --nocapture`, `src/selftest/mod.rs`).
+
+| change, at 2:00 | kingdom age | empire age | villagers at 15:00 |
+|---|---|---|---|
+| none | 8:24 | 13:53 | 22 |
+| villager speed 2.2 → 2.6 | 8:22 | 13:49 | 22 |
+| villager carries 10 → 15 | 8:30 | 13:53 | 22 |
+| villager costs 50 → 40 food | 8:07 | 13:02 | 22 |
+| berry bush 0.35 → 0.45 a second | 7:48 | 13:14 | 23 |
+| deer 100 → 150 food | 8:24 | 13:32 | 23 |
+| farm 0.33 → 0.40 a second | 8:24 | 13:53 | 22 |
+| farm costs 60 → 40 wood | 8:24 | 13:52 | 22 |
+| tree 0.40 → 0.30 a second | 8:24 | 14:15 | 21 |
+| kingdom age 500 → 400 food | 7:45 | 13:06 | 22 |
+| empire age 800 → 650 food | 8:24 | 12:57 | 22 |
+
+**Reading it.** The levers on the early game are food ones: the villager's price and the bushes'
+rate move the kingdom age by 17–36 s, the ages' prices by 40–56 s at the age they price. Speed and
+load barely matter at these distances (everything is within 20 m of the town center); a bigger load
+even delays the first drop. Farms do not show: the scripted player only farms once the bushes and
+deer are gone, a minute before the empire age. Wood is never short, so a slower forest only shows
+late.
+
+**Found on the way, and fixed:** a reload reached a unit's walking speed and nothing else. A node's
+rate and amount, a villager's load, a cart's haul and loading time, a unit's road affinity and hit
+points were copied when it appeared and kept their old values; the first run of this table showed
+the resource changes doing nothing. And the speed it did reach dropped the owner's technologies
+(a reload undid Wheelbarrow). `sim::reload` now brings all of them up to the new data.

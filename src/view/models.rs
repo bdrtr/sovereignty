@@ -3,7 +3,10 @@
 //! resource nodes still.
 //!
 //! A view gets a model child — a `GltfModel` the engine builds on its next drawn frame — when
-//! [`Models`] has a file for its kind. A unit's or a building's takes its owner's colour on the part
+//! [`Models`] has a file for its kind. A building has one per age it changes in, `<kind>_<age>.glb`
+//! (`house_kingdom.glb`): it is drawn as the latest one its owner's age has reached, and when the
+//! owner advances it changes on the spot (design document, section 3) — its hit points are the
+//! simulation's and stay as they were. A unit's or a building's takes its owner's colour on the part
 //! named `player_colour` (the material the art pipeline leaves white for that). A unit's, each
 //! frame, also turns toward where the unit is going — or, standing, toward what it works or fights —
 //! and plays the clip the simulation's state calls for: working → `chop`, `gather` or `build`; fighting → `attack`; moving → `walk`; else `idle`. A
@@ -22,8 +25,8 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{AnimationPlayer, Material};
 use gizmo::renderer::gltf_model::GltfModel;
 
-use crate::data::Resource;
-use crate::sim::{Combat, SimIndex, SimResource, Task, Worker};
+use crate::data::{Age, Resource};
+use crate::sim::{Combat, SimBuilding, SimIndex, SimResource, Task, Worker};
 
 /// The material a model leaves for its owner's colour (sov.PLAYER_MATERIAL in tools/blender).
 const PLAYER_MATERIAL: &str = "player_colour";
@@ -58,8 +61,26 @@ impl Models {
         Self { dir: dir.to_path_buf(), kinds }
     }
 
-    fn path(&self, kind: &str) -> Option<String> {
-        self.kinds.contains(kind).then(|| self.dir.join(format!("{kind}.glb")).to_string_lossy().into_owned())
+    /// The latest age up to `age` that `kind` has its own model for (`None`: its base model).
+    fn style(&self, kind: &str, age: Age) -> Option<Age> {
+        AGES.iter().rev().filter(|a| **a <= age).find(|a| self.kinds.contains(&styled(kind, Some(**a)))).copied()
+    }
+
+    /// The file of `kind`'s model in `style`, if there is one.
+    fn path(&self, kind: &str, style: Option<Age>) -> Option<String> {
+        let name = styled(kind, style);
+        self.kinds.contains(&name).then(|| self.dir.join(format!("{name}.glb")).to_string_lossy().into_owned())
+    }
+}
+
+/// The ages a building may have its own model for, in order (the first is its base model).
+const AGES: [Age; 4] = [Age::Kingdom, Age::Empire, Age::Sovereignty, Age::Industrial];
+
+/// `house`, `house_kingdom`.
+fn styled(kind: &str, style: Option<Age>) -> String {
+    match style {
+        None => kind.to_string(),
+        Some(age) => format!("{kind}_{}", format!("{age:?}").to_lowercase()),
     }
 }
 
@@ -75,20 +96,58 @@ pub(super) struct ModelBody {
     /// Which way the model faces, radians about Y from +Z.
     heading: f32,
     clip: Option<&'static str>,
+    /// The age whose model it is (`None`: the base model).
+    style: Option<Age>,
 }
 gizmo::core::impl_component!(ModelBody);
 
-/// Gives `root` the model of `kind` if there is one — `animated` for a unit — false when there is
-/// not, and the placeholder is drawn instead.
-pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<Vec4>, animated: bool) -> bool {
-    let Some(path) = world.get_resource::<Models>().and_then(|m| m.path(kind)) else { return false };
+/// Gives `root` the model of `kind` as of `age` if there is one — `animated` for a unit — false
+/// when there is not, and the placeholder is drawn instead.
+pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<Vec4>, animated: bool, age: Age) -> bool {
+    let Some((path, style)) = world.get_resource::<Models>().and_then(|m| {
+        let style = m.style(kind, age);
+        Some((m.path(kind, style)?, style))
+    }) else {
+        return false;
+    };
     let body = world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), GltfModel::new(path)));
     if animated {
         world.add_component(body, AnimationPlayer::default());
     }
     world.add_child(root, body);
-    world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), animated, heading: 0.0, clip: None });
+    world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), animated, heading: 0.0, clip: None, style });
     true
+}
+
+/// Buildings whose owner has advanced into an age they have a model for change into it.
+pub(super) fn restyle(world: &mut World) {
+    let Some(models) = world.remove_resource::<Models>() else { return };
+    let changes: Vec<(Entity, ModelBody, String)> = {
+        let sims = world.query::<&super::SimView>();
+        let buildings = world.query::<&SimBuilding>();
+        world
+            .query::<(Entity, &ModelBody)>()
+            .iter()
+            .filter(|(_, m)| !m.animated)
+            .filter_map(|(root, m)| {
+                let b = buildings.get(sims.get(root)?.sim)?;
+                let want = models.style(&b.kind, crate::sim::age::of(world, b.owner));
+                (want != m.style).then(|| (root, *m, b.kind.clone()))
+            })
+            .collect()
+    };
+    world.insert_resource(models);
+    for (root, model, kind) in changes {
+        let owner = world.query::<&super::SimView>().get(root).and_then(|v| world.query::<&SimBuilding>().get(v.sim).map(|b| b.owner));
+        let Some(owner) = owner else { continue };
+        if let Some(e) = world.live(model.body) {
+            world.despawn(e);
+        }
+        world.remove_component::<ModelBody>(root);
+        let age = crate::sim::age::of(world, owner);
+        attach(world, root, &kind, model.owner, false, age);
+        tracing::debug!(building = %kind, owner = owner.0, ?age, "building changed into its new age's model");
+    }
 }
 
 /// Every model this frame: facing, colour, clip. `dt` in seconds. Corpses are the views without
@@ -217,4 +276,42 @@ fn tint(world: &mut World, body: Entity, owner: Vec4) -> bool {
 /// An angle in -π..π.
 fn wrap(a: f32) -> f32 {
     (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::{self, Ages, PlayerId, Scenario};
+
+    /// A building is drawn as the latest age's model its owner has reached, and changes into the
+    /// next one when its owner advances.
+    #[test]
+    fn a_building_changes_into_its_owners_new_age() {
+        let dir = std::env::temp_dir().join(format!("sovereignty-models-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["town_center.glb", "town_center_kingdom.glb", "town_center_lod1.glb"] {
+            std::fs::write(dir.join(name), b"").unwrap();
+        }
+        let models = Models::load(&dir);
+        assert_eq!(models.style("town_center", Age::Tribal), None);
+        assert_eq!(models.style("town_center", Age::Empire), Some(Age::Kingdom), "the latest it has, up to the age");
+        assert_eq!(models.style("house", Age::Kingdom), None);
+
+        let data = crate::data::GameData::load(&crate::data::default_dir()).unwrap();
+        let mut world = World::new();
+        sim::setup(&mut world, data, &Scenario::test_duel()).unwrap();
+        world.insert_resource(models);
+        crate::view::sync(&mut world, 0.05);
+        let tc_style = |w: &World| {
+            let views = w.query::<(&super::super::SimView, &ModelBody)>();
+            let buildings = w.query::<&SimBuilding>();
+            let found = views.iter().find(|(v, _)| buildings.get(v.sim).is_some_and(|b| b.owner == PlayerId(0))).map(|(_, m)| m.style);
+            found
+        };
+        assert_eq!(tc_style(&world), Some(None), "the base model in the tribal age");
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), Age::Kingdom);
+        crate::view::sync(&mut world, 0.05);
+        assert_eq!(tc_style(&world), Some(Some(Age::Kingdom)), "the kingdom model once advanced");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

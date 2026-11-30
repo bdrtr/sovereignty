@@ -22,7 +22,7 @@ use gizmo::core::hierarchy::HierarchyExt;
 use gizmo::prelude::*;
 use gizmo::rts::{HealthBar, RingColour, Selectable};
 
-use crate::data::{Colour, GameData};
+use crate::data::{Age, Colour, GameData};
 use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimProjectile, SimResource, SimUnit, HZ};
 
 pub use models::Models;
@@ -173,6 +173,7 @@ pub fn sync(world: &mut World, dt: f32) {
             }
         }
     }
+    models::restyle(world);
     models::update(world, dt);
 }
 
@@ -254,9 +255,9 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
     }
     let modelled = match what {
-        Shown::Unit(unit) => models::attach(world, root, &unit.kind, ring, true),
-        Shown::Building(b) => models::attach(world, root, &b.kind, ring, false),
-        Shown::Resource(r) => models::attach(world, root, &r.kind, None, false),
+        Shown::Unit(unit) => models::attach(world, root, &unit.kind, ring, true, Age::Tribal),
+        Shown::Building(b) => models::attach(world, root, &b.kind, ring, false, crate::sim::age::of(world, b.owner)),
+        Shown::Resource(r) => models::attach(world, root, &r.kind, None, false, Age::Tribal),
         Shown::Projectile(_) => false,
     };
     if modelled {

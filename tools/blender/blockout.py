@@ -517,6 +517,37 @@ def farm(b):
     b.box((0.5, 0.06, 0.3), (2.5, -2.92, 0.5), PLAYER)  # a cloth tied to the fence
 
 
+# --- the kingdom age (design document, section 3): a stone footing under every building, painted
+# timbers, shingle or tile roofs, banners -----------------------------------------------------------
+
+def house_kingdom(b):
+    # The hut grown into a cottage on a stone footing, 4 x 4 m.
+    b.box((3.6, 3.6, 0.6), (0, 0, 0.3), "cut_stone")
+    b.box((3.2, 3.2, 2.0), (0, 0, 1.6), "plaster")
+    for x in (-1.55, 1.55):
+        b.box((0.16, 3.25, 2.0), (x, 0, 1.6), "dark_timber")  # painted corner posts
+    b.box((3.25, 0.16, 0.16), (0, -1.6, 2.5), "dark_timber")
+    b.cylinder(2.7, 1.7, (0, 0, 3.45), "roof_tile", top=0.0, segments=4, rot=(0, 0, 45))
+    b.box((0.9, 0.15, 1.5), (0, -1.62, 1.35), "dark_timber")
+    b.box((0.7, 0.04, 0.5), (1.1, -1.66, 2.1), PLAYER)  # a painted shield over the window
+
+
+def town_center_kingdom(b):
+    # The timber hall on a stone platform, its roof tiled, banners on both sides; 10 x 10 m.
+    b.box((9.6, 9.6, 0.6), (0, 0, 0.3), "cut_stone")
+    b.box((7.2, 5.0, 2.8), (0, 0.6, 2.0), "plaster")
+    for x in (-3.5, -1.2, 1.2, 3.5):
+        b.box((0.22, 5.05, 2.8), (x, 0.6, 2.0), "dark_timber")
+    gable_roof(b, 7.8, 5.6, 3.4, 5.9, "roof_tile", y=0.6)
+    b.box((1.4, 0.2, 2.0), (0, -1.95, 1.6), "dark_timber")  # door
+    b.box((1.2, 1.2, 1.4), (2.0, 2.0, 6.2), "cut_stone")  # a stone chimney through the roof
+    for x in (-3.2, 3.2):
+        b.box((0.3, 0.3, 3.4), (x, -2.2, 2.3), "dark_timber")
+    b.box((7.6, 1.4, 0.15), (0, -2.6, 3.8), PLAYER)
+    banner(b, (3.6, -4.2), 6.0, (1.3, 0.9))
+    banner(b, (-4.4, -4.2), 6.0, (1.3, 0.9))
+
+
 BUILDINGS = {
     "town_center": town_center,
     "house": house,
@@ -525,6 +556,8 @@ BUILDINGS = {
     "mining_camp": mining_camp,
     "mill": mill,
     "farm": farm,
+    "house_kingdom": house_kingdom,
+    "town_center_kingdom": town_center_kingdom,
 }
 
 

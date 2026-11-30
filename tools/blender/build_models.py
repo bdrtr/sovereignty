@@ -50,6 +50,19 @@ def footprints() -> dict:
     return out
 
 
+#: The ages a building may have its own model for: `house_kingdom` is the house's kingdom-age model
+#: (src/view/models.rs picks it by its owner's age).
+AGE_SUFFIXES = ("_kingdom", "_empire", "_sovereignty", "_industrial")
+
+
+def base_kind(name: str) -> str:
+    """The data id a model is of: `house` for `house_kingdom`."""
+    for suffix in AGE_SUFFIXES:
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return name
+
+
 def fits_footprint(obj, size) -> str | None:
     """Why a building's blockout overruns its footprint, or None."""
     corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
@@ -71,10 +84,10 @@ def build_one(name: str, prints: dict) -> bool:
     model.objects.link(obj)
 
     if kind == "building":
-        if name not in prints:
+        if base_kind(name) not in prints:
             print(f"  [FAIL] {name}: no footprint in data/buildings.ron")
             return False
-        problem = fits_footprint(obj, prints[name])
+        problem = fits_footprint(obj, prints[base_kind(name)])
         print(f"  [{'FAIL' if problem else 'ok'}] {name}: fits its footprint{' — ' + problem if problem else ''}")
         if problem:
             return False

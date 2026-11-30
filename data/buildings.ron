@@ -3,7 +3,7 @@
 // barracks' and the lumber camp's were set in phase 1 (2026-11-29), the design document having none;
 // the mining camp, the mill and the blacksmith take the lumber camp's, the archery range, the
 // stable and the market the barracks'; the farm's and the towers' (one cell) were set in phase 2
-// (2026-11-30). The arrow tower's sight is set to its range plus a little, the document giving none. `menu` places a building in a villager build page (slot 2
+// (2026-11-30). Towers see 14 m (section 9). `menu` places a building in a villager build page (slot 2
 // of Economy is kept for the mill).
 [
     (
@@ -16,7 +16,7 @@
         build_time: 150,
         footprint: (10, 10),
         pop: 10,
-        trains: ["villager"],
+        trains: ["villager", "scout"],
         accepts: [Food, Wood, Gold],
         sight: 12,
         menu: (page: Economy, slot: 5),
@@ -44,8 +44,7 @@
         build_time: 50,
         // Four houses' worth of ground: smaller than the town center, far from the castle.
         footprint: (8, 8),
-        // Swordsman and standard bearer join once they are in units.ron.
-        trains: ["militia"],
+        trains: ["militia", "standard_bearer", "swordsman"],
         menu: (page: Military, slot: 0),
     ),
     (
@@ -178,6 +177,7 @@
         build_time: 60,
         // The barracks' ground.
         footprint: (8, 8),
+        trains: ["caravan"],
         menu: (page: Economy, slot: 6),
     ),
     (
@@ -192,7 +192,7 @@
         // Section 4: 6 damage, 8 m. Every shot two seconds apart and an arrow at 25 m/s, as a
         // unit's (section 5).
         attack: (damage: 6, kind: Pierce, range: 8, interval: 2, projectile_speed: 25),
-        sight: 10,
+        sight: 14,
         menu: (page: Military, slot: 6),
     ),
     (

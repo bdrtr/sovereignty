@@ -143,6 +143,16 @@ SHOOT = (32, {
     "spine": bend((0, 0), (16, -4), (22, -4), (24, 2), (32, 0)),
 }, [])
 
+#: A sword cut: the arm raised back over the shoulder, brought down and across in front, and back
+#: to guard, the body turning into the blow.
+SLASH = (24, {
+    "upper_arm.R": swing((0, 20), (8, -120), (12, -120), (15, 40), (18, 50), (24, 20)),
+    "upper_arm.L": swing((0, 25), (12, 35), (24, 25)),
+    "spine": bend((0, 0), (8, -6), (15, 14), (18, 14), (24, 0)),
+    "thigh.L": swing((0, 15), (15, 30), (24, 15)),
+    "thigh.R": swing((0, -8), (15, -18), (24, -8)),
+}, [(0, (0, 0, 0)), (15, (0, -0.15, 0)), (24, (0, 0, 0))])
+
 # --- the mounted ----------------------------------------------------------------------------------
 
 #: Horse and rider on one skeleton (rigs.MOUNTED). The horse's legs and the rider's arms point down,
@@ -195,6 +205,13 @@ SCOUT = {
     }, []),
 }
 
+#: The horse alone (the caravan's pack horse, rigs.HORSE): the mounted clips without a rider.
+HORSE = {
+    name: (frames, {b: keys for b, keys in bones.items() if not b.startswith("rider.")}, body)
+    for name, (frames, bones, body) in MOUNTED.items()
+    if name != "attack"
+}
+
 #: unit -> (skeleton, clips).
 UNITS = {
     "villager": ("human", {**HUMAN, **VILLAGER}),
@@ -202,6 +219,10 @@ UNITS = {
     "archer": ("human", {**HUMAN, "attack": SHOOT}),
     "light_cavalry": ("mounted", MOUNTED),
     "scout": ("mounted", SCOUT),
+    "swordsman": ("human", {**HUMAN, "attack": SLASH}),
+    # The banner pole stands in the right hand: the arm kept steady, as the spearman's.
+    "standard_bearer": ("human", steady_right_arm(HUMAN)),
+    "caravan": ("horse", HORSE),
 }
 
 

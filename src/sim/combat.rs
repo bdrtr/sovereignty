@@ -271,8 +271,28 @@ pub(super) fn damage(world: &World, attack: &crate::data::Attack, target: Entity
         };
         (d.tags, armour)
     });
+    let armour = armour + aura_armour(world, target);
     let bonus: f32 = attack.bonuses.iter().filter(|b| tags.contains(&b.against)).map(|b| b.amount).sum();
     (attack.damage + bonus - armour).max(1.0)
+}
+
+/// The armour friendly auras around `target` (a unit) add: the largest of its own side's within
+/// their radius, itself included (a standard bearer's banner covers it too), not added up.
+fn aura_armour(world: &World, target: Entity) -> f32 {
+    let Some((owner, at)) = world.query::<(&SimUnit, &Transform)>().get(target).map(|(u, t)| (u.owner, t.position)) else { return 0.0 };
+    let (Some(grid), Some(index), Some(data)) = (world.get_resource::<UnitGrid>(), world.get_resource::<SimIndex>(), world.get_resource::<GameData>()) else { return 0.0 };
+    let units = world.query::<&SimUnit>();
+    let best = grid
+        .0
+        .within(at, crate::data::MAX_AURA_RADIUS)
+        .into_iter()
+        .filter(|((_, side), _)| *side == owner)
+        .filter_map(|((id, _), d)| {
+            let aura = data.unit(&units.get(index.entity(id)?)?.kind)?.aura?;
+            (d <= aura.radius).then_some(aura.armor)
+        })
+        .fold(0.0, f32::max);
+    best
 }
 
 fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
@@ -370,7 +390,7 @@ pub(super) struct UnitGrid(gizmo::rts::PointGrid<(SimId, PlayerId)>);
 /// Cell width of the [`UnitGrid`], metres: about a unit's sight.
 const UNIT_GRID_CELL: f32 = 10.0;
 
-fn index_units(world: &mut World) {
+pub(super) fn index_units(world: &mut World) {
     let mut grid = world.remove_resource::<UnitGrid>().unwrap_or_else(|| UnitGrid(gizmo::rts::PointGrid::new(UNIT_GRID_CELL)));
     if let Some(index) = world.get_resource::<SimIndex>() {
         let units = world.query::<(&SimUnit, &Transform)>();
@@ -443,6 +463,7 @@ mod tests {
             pop: 1,
             carry: None,
             train_time: None,
+            aura: None,
         }
     }
 

@@ -505,6 +505,24 @@ mod tests {
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
     }
 
+    /// A standard bearer's banner gives friendly units within 8 m one more armour: a militia's
+    /// blow lands for one less on its neighbour, and for its full weight on one farther off.
+    #[test]
+    fn a_standard_bearer_shields_those_around_it() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let at = Vec3::new(0.0, 0.0, 0.0);
+        let near = unit::spawn(&mut world, &data.units["militia"], PlayerId(0), at);
+        let far = unit::spawn(&mut world, &data.units["militia"], PlayerId(0), at + Vec3::new(20.0, 0.0, 0.0));
+        unit::spawn(&mut world, &data.units["standard_bearer"], PlayerId(0), at + Vec3::new(3.0, 0.0, 0.0));
+        combat::index_units(&mut world);
+        let attack = data.units["militia"].attack.clone().unwrap();
+        let entity = |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+        let full = (attack.damage - data.units["militia"].armor.melee).max(1.0);
+        assert_eq!(combat::damage(&world, &attack, entity(&world, far)), full, "out of the banner's reach");
+        assert_eq!(combat::damage(&world, &attack, entity(&world, near)), (full - 1.0).max(1.0), "one more armour under it");
+    }
+
     /// A wall with a gate in it: the owner's villager walks through the gate; the rival's never
     /// steps into it (it may walk round the wall's end, as it should).
     #[test]

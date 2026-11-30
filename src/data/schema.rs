@@ -74,6 +74,20 @@ pub struct Attack {
     pub projectile_speed: Option<f32>,
 }
 
+/// The farthest an aura may reach, metres (what the simulation searches around a unit for one).
+pub const MAX_AURA_RADIUS: f32 = 12.0;
+
+/// What a unit does for its own side around it (the standard bearer's).
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Aura {
+    /// Metres.
+    pub radius: f32,
+    /// Added to the melee and pierce armour of friendly units within it (not added up: several
+    /// bearers give what one gives).
+    pub armor: f32,
+}
+
 /// A unit type.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -111,6 +125,9 @@ pub struct UnitDef {
     /// be trained).
     #[serde(default)]
     pub train_time: Option<f32>,
+    /// What it does for its own side around it.
+    #[serde(default)]
+    pub aura: Option<Aura>,
 }
 
 fn one() -> u32 {

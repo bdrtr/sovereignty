@@ -283,15 +283,19 @@ def militia(b):
 
 def standard_bearer(b):
     human(b)
-    b.cylinder(0.035, 3.8, (-0.38, 0, 1.9), "raw_wood")
-    b.box((0.9, 0.04, 0.6), (-0.85, 0, 3.4), PLAYER)
+    with b.bone("upper_arm.R"):  # the banner pole, rigid with the right arm
+        b.cylinder(0.035, 3.8, (-0.38, 0, 1.9), "raw_wood")
+        b.box((0.9, 0.04, 0.6), (-0.85, 0, 3.4), PLAYER)
 
 
 def swordsman(b):
     human(b, tunic=PLAYER, legs="iron")
-    b.cylinder(0.22, 0.32, (0, 0, 2.2), "steel", top=0.08)  # helmet
-    b.box((0.08, 0.75, 0.95), (0.42, -0.05, 1.3), PLAYER)  # shield, a broad plate on the left arm
-    b.box((0.07, 0.03, 0.95), (-0.42, -0.1, 1.45), "steel", rot=(15, 0, 0))  # sword
+    with b.bone("head"):
+        b.cylinder(0.22, 0.32, (0, 0, 2.2), "steel", top=0.08)  # helmet
+    with b.bone("upper_arm.L"):
+        b.box((0.08, 0.75, 0.95), (0.42, -0.05, 1.3), PLAYER)  # shield, a broad plate on the left arm
+    with b.bone("upper_arm.R"):
+        b.box((0.07, 0.03, 0.95), (-0.42, -0.1, 1.45), "steel", rot=(15, 0, 0))  # sword
 
 
 def archer(b):
@@ -321,9 +325,10 @@ def light_cavalry(b):
 
 def caravan(b):
     horse(b, coat="horse_grey")
-    for x in (-0.45, 0.45):
-        b.box((0.35, 0.7, 0.55), (x, 0.1, 1.6), "raw_wood")  # crates
-    b.box((0.7, 0.9, 0.35), (0, 0.1, 2.1), PLAYER)  # covered bundle
+    with b.bone("spine"):  # the load rides on the back
+        for x in (-0.45, 0.45):
+            b.box((0.35, 0.7, 0.55), (x, 0.1, 1.6), "raw_wood")  # crates
+        b.box((0.7, 0.9, 0.35), (0, 0.1, 2.1), PLAYER)  # covered bundle
 
 
 def heavy_cavalry(b):

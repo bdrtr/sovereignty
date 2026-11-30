@@ -32,6 +32,8 @@
         armor: (pierce: 2),
         sight: 16,
         tags: ["cavalry", "scout"],
+        // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
+        train_time: 30,
     ),
     (
         id: "militia",
@@ -77,5 +79,54 @@
         tags: ["cavalry"],
         // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
         train_time: 30,
+    ),
+    (
+        id: "standard_bearer",
+        name: "Standard Bearer",
+        description: "Carries the banner: friendly units within 8 m have 1 more armour. Does not fight.",
+        age: Tribal,
+        cost: (food: 60, gold: 40),
+        hp: 60,
+        speed: 2.2,
+        radius: 0.4,
+        armor: (melee: 1, pierce: 1),
+        sight: 10,
+        tags: ["infantry", "standard_bearer"],
+        // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
+        train_time: 30,
+        aura: (radius: 8, armor: 1),
+    ),
+    (
+        id: "swordsman",
+        name: "Swordsman",
+        // Section 5: "strong against infantry and buildings"; how strong it does not say yet, so
+        // no bonus is given.
+        description: "Heavy infantry with a sword: hits harder than the militia.",
+        age: Kingdom,
+        cost: (food: 60, gold: 20),
+        hp: 70,
+        attack: (damage: 9, kind: Melee, interval: 2),
+        speed: 2.0,
+        radius: 0.45,
+        armor: (melee: 1, pierce: 1),
+        sight: 10,
+        tags: ["infantry", "swordsman"],
+        // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
+        train_time: 21,
+    ),
+    (
+        id: "caravan",
+        name: "Caravan",
+        description: "A pack horse that carries trade between markets for gold. Does not fight.",
+        age: Kingdom,
+        cost: (wood: 100, gold: 50),
+        hp: 70,
+        speed: 2.6,
+        radius: 1.0,
+        armor: (pierce: 2),
+        sight: 10,
+        tags: ["caravan"],
+        // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
+        train_time: 40,
     ),
 ]

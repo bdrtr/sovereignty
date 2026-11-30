@@ -103,6 +103,9 @@ impl GameData {
             if u.hp <= 0.0 || u.speed <= 0.0 || u.sight <= 0.0 || u.radius <= 0.0 {
                 return Err(invalid(file, format!("\"{}\": hp, speed, sight and radius must be above zero", u.id)));
             }
+            if u.aura.is_some_and(|a| a.radius <= 0.0 || a.radius > MAX_AURA_RADIUS) {
+                return Err(invalid(file, format!("\"{}\": an aura reaches above zero and at most {MAX_AURA_RADIUS} m", u.id)));
+            }
             if let Some(attack) = &u.attack {
                 if attack.kind == AttackKind::Pierce && attack.range <= 0.0 {
                     return Err(invalid(file, format!("\"{}\": a pierce attack needs a range", u.id)));

@@ -65,10 +65,11 @@ samples.
 **A nation's buildings** are assembled from its kit (`tools/blender/ottoman_buildings.py`): its six
 tribal-age kinds in both ages (`<kind>`, `<kind>_kingdom`), its kingdom-age kinds once, through the
 same pipeline and checks as every model, into `assets/models/<nation>/`. The game draws a
-building as its owner's nation's model when there is one, the shared grey box otherwise. Known
-faults of the first Ottoman set: the tribal town center and barracks are both walled yards and too
-alike; the kingdom town center's fountain canopy covers the gateway; stone-banded walls read as
-steps from behind. A wall made of bays is stretched or narrowed to its length (`Builder.at`'s
+building as its owner's nation's model when there is one, the shared grey box otherwise. The
+tribal town center is a plastered walled yard with a well; the tribal barracks an open drill ground
+fenced in timber, with straw men and a rack of spears — the first set had both as walled yards, too
+alike. The kingdom town center's fountain stands in the yard's corner, three quarters size, clear of
+the gateway it first covered. Known fault: stone-banded walls read as steps from behind. A wall made of bays is stretched or narrowed to its length (`Builder.at`'s
 `scale`), and a building is centred on its footprint by its bounds.
 
 ![Damaged states: whole, below 66%, below 33%](ottoman-damage.png)
@@ -108,8 +109,7 @@ against the prop budget, saves `assets/source/kits/ottoman.blend` and renders th
 **Player colour on models.** The second and only other material, `player_colour`, is white in the
 file and tinted with the owner's colour by the game: banners, shields, cloaks, tunics, horse
 blankets, painted siege timbers. At least 20% of a unit's surface carries it (measured by
-`export_glb.py`). *Engine gap:* the glTF loader drops material names today, so the tint is not
-applied yet — tracked in roadmap phase 2.
+`export_glb.py`). The game tints it per owner (`src/view/models.rs`, by the material's name).
 
 ## Light
 

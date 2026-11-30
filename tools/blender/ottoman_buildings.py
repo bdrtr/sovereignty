@@ -117,10 +117,11 @@ def town_center_kingdom(b):
         roof(b, 8.0, 4.0, TOP + kit.UPPER + 0.2, rise=1.4)
         with b.at((0, 0.2, TOP + kit.UPPER + 0.2)):
             kit.dome_small(b)
-    with b.at((-2.6, -2.2, 0)):
+    # The fountain in the yard's corner, three quarters size: clear of the gateway it stood before.
+    with b.at((-2.85, -1.7, 0), 0, (0.75, 0.75, 0.75)):
         kit.fountain(b)
+    # One pennant: a second by the fountain stood before its canopy.
     pennant(b, (3.4, -3.6, 0), 6.0)
-    pennant(b, (-4.2, -3.6, 0), 6.0)
 
 
 def house(b):
@@ -145,20 +146,30 @@ def house_kingdom(b):
 
 
 def barracks(b):
-    # A walled drill yard before a long barrack hall, 8 x 8 m.
-    for x in (-3, -1, 1, 3):
-        with b.at((x, -3.75, 0)):
-            (kit.wall_arcade if x == -1 else kit.courtyard_wall)(b)
-    for y in (-3, -1):
-        for side, turn in ((-3.75, -90), (3.75, 90)):
-            with b.at((side, y, 0), turn):
-                kit.courtyard_wall(b)
+    # An open drill ground fenced in timber before a long barrack hall, 8 x 8 m. Not walled in
+    # plaster like the town center's yard: posts and rails, straw men to strike at, a rack of arms —
+    # the two read apart at a glance.
+    for x in (-3.6, -2.4, -1.2, 1.2, 2.4, 3.6):  # the front, open in the middle
+        b.box((0.16, 0.16, 1.2), (x, -3.7, 0.6), kit.DARK)
+    for y in (-3.7, -2.5, -1.3, -0.1):
+        for side in (-3.6, 3.6):
+            b.box((0.16, 0.16, 1.2), (side, y, 0.6), kit.DARK)
+    for z in (0.5, 1.0):
+        for x0, x1 in ((-3.6, -1.2), (1.2, 3.6)):
+            b.box((x1 - x0, 0.08, 0.1), ((x0 + x1) / 2, -3.7, z), kit.TIMBER)
+        for side in (-3.6, 3.6):
+            b.box((0.08, 3.6, 0.1), (side, -1.9, z), kit.TIMBER)
+    for x in (-2.0, 0.0):  # straw men: a post, a crossbar for arms, a sack for a head
+        b.box((0.14, 0.14, 1.8), (x, -1.9, 0.9), kit.DARK)
+        b.box((0.9, 0.12, 0.12), (x, -1.9, 1.45), kit.DARK)
+        b.cylinder(0.28, 0.7, (x, -1.9, 1.35), kit.OCHRE, segments=6)
+        b.cylinder(0.2, 0.3, (x, -1.9, 1.95), kit.OCHRE, segments=6)
     with b.at((0, 2.0, 0)):
         walls(b, 7.2, 3.4, front=(kit.wall_window, kit.wall_door, kit.wall_window, kit.wall_window))
         roof(b, 7.2, 3.4, TOP, rise=1.4, eave=0.3)
-    for x in (1.2, 2.2):  # a weapon rack in the yard
-        b.cylinder(0.04, 2.0, (x, -1.6, 1.0), kit.IRON, segments=4)
-    b.box((1.6, 0.12, 0.12), (1.7, -1.6, 1.6), kit.DARK)
+    for x in (1.6, 2.6):  # a rack of spears in the yard
+        b.cylinder(0.04, 2.2, (x, -1.6, 1.1), kit.IRON, segments=4)
+    b.box((1.6, 0.12, 0.12), (2.1, -1.6, 1.6), kit.DARK)
     pennant(b, (-3.2, -2.6, 0))
 
 

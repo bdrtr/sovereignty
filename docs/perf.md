@@ -11,6 +11,7 @@ at second 5 — walking 136 m, then fighting. After 10 s of warm-up, 50 s of fra
 | 2026-11-29 | 151 / 138 / 113 | 138–141 | 7.1–7.3 / 9.4–10.5 / 18–23 ms | the same; with hit sparks and arrow trails, and units' replans spread by their own ids (below); two runs |
 | 2026-11-29 | 151 / 140 / 113 | 90 | 11.2 / 16.5 / 50 ms | the same; units drawn as their skinned, animated models (`view/models.rs`); one run — two more were held at exactly 60 fps (3000 frames in 50 s) by the display's sync, the window being behind others, and measure nothing |
 | 2026-11-29 | 151 / 138 / 113 | 128–140 | 7.2–7.8 / 9.0–10.6 / 16–17 ms | the same; buildings and resource nodes drawn as their models too, the scout as its own; two runs back to back |
+| 2026-11-30 | 151 / 136 / 113 | 135–136 | 7.3–7.4 / 8.9–9.1 / 14.5–15.3 ms | the same, at the end of phase 2: flow fields and formations, the Ottoman buildings and their damage states, farms, roads and the logistics step; two runs back to back. No frame over 16.7 ms |
 
 Placeholder boxes, no models yet; the phase 1 gate's "150 units" (roadmap) is met at 60 fps with room
 on this machine. The worst frames (over 16.7 ms) are rare and not yet looked into: the route searches

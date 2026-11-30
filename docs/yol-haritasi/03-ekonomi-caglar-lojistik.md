@@ -76,7 +76,7 @@
 ## Hafta 7–8: Ölçüm ve toparlama
 
 - [x] `[TEST]` 100 m uzak madende yöntem başına saniyede taşınan altını ölç; dokümandaki tabloyla karşılaştır — `docs/measurements.md`: köylü 0,086 / taş yolda 0,110 / Kâğnı 1,13 (belge 0,11 / 0,16 / 1,0; köylü satırları kazma süresini saymıyor). Yolda bulunan üç hata düzeltildi: rota düzeltme yolu terk ediyordu (Gizmo C16az), yol depoyu ana stoka ışınlıyordu, Kâğnı 3 sn yüklemiyordu
-- [ ] `[TEST]` 150 birimle PC'de 60 fps; değilse profil çıkar, düzelt
+- [x] `[TEST]` 150 birimle PC'de 60 fps; değilse profil çıkar, düzelt — `--bench`: 151 birimde ortalama 135–136 fps, en kötü kare 15,3 ms, 16,7 ms'yi aşan kare yok (`docs/perf.md`)
 - [ ] `[TEST]` Sıcak yeniden yükleme ile 10 denge ayarı dene, sonuçları not et
 - [x] `[OYUN]` `--test`: 15 dakikalık ekonomi maçı (Çağ III'e ulaşan otomatik oyuncu) — `selftest/economist.rs`, onuncu denetim: Krallık 8:24, İmparatorluk 13:53, 22 köylü (`docs/measurements.md`)
 - [ ] `[OYUN]` Hata listesi temizliği

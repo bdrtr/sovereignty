@@ -23,6 +23,7 @@ mod health;
 mod ids;
 pub mod notice;
 pub mod map;
+mod march;
 pub mod production;
 mod resource;
 mod scenario;
@@ -462,6 +463,53 @@ mod tests {
         let footprint = world.query::<&SimBuilding>().get(tc_entity).unwrap().footprint;
         let reach = footprint.max_element() * 0.5 * std::f32::consts::SQRT_2 + 2.5;
         assert!(at.distance(centre) < reach, "the scout stopped {} m from the town center's centre", at.distance(centre));
+    }
+
+    /// Several units sent to one point march as one body: at the slowest one's pace, and formed up
+    /// there with the militia in front of the archers, not piled on the point.
+    #[test]
+    fn a_group_marches_formed_up_at_the_slowest_pace() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let centre = {
+            let (_, e) = town_center(&world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        let facing = Scenario::facing(Vec2::new(centre.x, centre.z));
+        let start = centre + Vec3::new(facing.x, 0.0, facing.y) * 20.0;
+        // Archers in front at the start, militia behind: the order has to swap them.
+        let mut ids = Vec::new();
+        for k in 0..12 {
+            let kind = if k < 6 { "archer" } else { "militia" };
+            let across = Vec3::new(-facing.y, 0.0, facing.x) * ((k % 6) as f32 * 1.5 - 3.75);
+            let back = Vec3::new(facing.x, 0.0, facing.y) * if k < 6 { 0.0 } else { -2.0 };
+            ids.push(unit::spawn(&mut world, &data.units[kind], PlayerId(0), start + across + back));
+        }
+        let to = start + Vec3::new(facing.x, 0.0, facing.y) * 25.0;
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Move { units: ids.clone(), to: Vec2::new(to.x, to.z) } });
+        let pace = data.units["archer"].speed.min(data.units["militia"].speed);
+        let mut fastest: f32 = 0.0;
+        for _ in 0..(30 * HZ) {
+            step(&mut world);
+            let index = world.get_resource::<SimIndex>().unwrap();
+            let v = world.query::<&Velocity>();
+            for id in &ids {
+                fastest = fastest.max(v.get(index.entity(*id).unwrap()).unwrap().linear.length());
+            }
+        }
+        assert!(fastest <= pace + 0.05, "kept to the slowest pace {pace}: {fastest}");
+        let index = world.get_resource::<SimIndex>().unwrap();
+        let ts = world.query::<&Transform>();
+        let at: Vec<Vec3> = ids.iter().map(|id| ts.get(index.entity(*id).unwrap()).unwrap().position).collect();
+        let along = |p: &Vec3| (*p - to).dot(Vec3::new(facing.x, 0.0, facing.y));
+        let mean = |r: std::ops::Range<usize>| r.clone().map(|k| along(&at[k])).sum::<f32>() / r.len() as f32;
+        assert!(mean(6..12) > mean(0..6) + 1.0, "militia in front: {} vs archers {}", mean(6..12), mean(0..6));
+        assert!(at.iter().all(|p| p.distance(to) < 6.0), "all came: {at:?}");
+        for (i, a) in at.iter().enumerate() {
+            for b in &at[i + 1..] {
+                assert!(a.distance(*b) > 0.8, "not piled: {a:?} {b:?}");
+            }
+        }
     }
 
     /// Regression (2026-11-30, playtest): villagers picked berries standing two metres off the bush:

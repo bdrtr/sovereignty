@@ -8,6 +8,7 @@ use super::combat::{self, Combat, Stance};
 use super::construction;
 use super::production::{self, Rally};
 use super::gather;
+use super::march;
 use super::notice::{self, NoticeKind};
 use super::worker::{self, Worker};
 use super::ids::{SimId, SimIndex};
@@ -162,13 +163,11 @@ pub(super) fn apply(world: &mut World, command: &Command) {
 
     match &command.kind {
         CommandKind::Move { to, .. } => {
-            for e in own {
+            for &e in &own {
                 worker::drop_task(world, e);
                 combat::disengage(world, e);
-                if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
-                    agent.set_target(Vec3::new(to.x, 0.0, to.y));
-                }
             }
+            march::order(world, &own, *to);
         }
         CommandKind::Stop { .. } => {
             for e in own {

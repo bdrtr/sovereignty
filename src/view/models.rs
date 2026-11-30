@@ -129,34 +129,38 @@ pub(super) fn attach(world: &mut World, root: Entity, kind: &str, owner: Option<
 /// building upgraded into another kind changes into that kind's.
 pub(super) fn restyle(world: &mut World) {
     let Some(models) = world.remove_resource::<Models>() else { return };
-    let changes: Vec<(Entity, ModelBody, String)> = {
+    // (root, its model, the kind it is now, its owner's age for a building).
+    let changes: Vec<(Entity, ModelBody, String, Option<Age>)> = {
         let sims = world.query::<&super::SimView>();
         let buildings = world.query::<&SimBuilding>();
+        let units = world.query::<&crate::sim::SimUnit>();
         let kinds = world.query::<&ModelKind>();
         world
             .query::<(Entity, &ModelBody)>()
             .iter()
-            .filter(|(_, m)| !m.animated)
             .filter_map(|(root, m)| {
-                let b = buildings.get(sims.get(root)?.sim)?;
-                let want = models.style(&b.kind, crate::sim::age::of(world, b.owner));
-                let same_kind = kinds.get(root).is_some_and(|k| k.0 == b.kind);
-                (want != m.style || !same_kind).then(|| (root, *m, b.kind.clone()))
+                let sim = sims.get(root)?.sim;
+                let same = |kind: &str| kinds.get(root).is_some_and(|k| k.0 == kind);
+                if m.animated {
+                    // A unit upgraded along its line (a militia now a spearman).
+                    let u = units.get(sim)?;
+                    return (!same(&u.kind)).then(|| (root, *m, u.kind.clone(), None));
+                }
+                let b = buildings.get(sim)?;
+                let age = crate::sim::age::of(world, b.owner);
+                (models.style(&b.kind, age) != m.style || !same(&b.kind)).then(|| (root, *m, b.kind.clone(), Some(age)))
             })
             .collect()
     };
     world.insert_resource(models);
-    for (root, model, kind) in changes {
-        let owner = world.query::<&super::SimView>().get(root).and_then(|v| world.query::<&SimBuilding>().get(v.sim).map(|b| b.owner));
-        let Some(owner) = owner else { continue };
+    for (root, model, kind, age) in changes {
         if let Some(e) = world.live(model.body) {
             world.despawn(e);
         }
         world.remove_component::<ModelBody>(root);
         world.remove_component::<ModelKind>(root);
-        let age = crate::sim::age::of(world, owner);
-        attach(world, root, &kind, model.owner, false, age);
-        tracing::debug!(building = %kind, owner = owner.0, ?age, "building changed into its new age's model");
+        attach(world, root, &kind, model.owner, model.animated, age.unwrap_or(Age::Tribal));
+        tracing::debug!(kind = %kind, ?age, "a view changed into its new model");
     }
 }
 

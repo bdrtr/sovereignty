@@ -193,7 +193,10 @@ pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: 
     let (cost, limit) = {
         let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
         let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
-        let trains = data.buildings.get(&kind).is_some_and(|b| b.trains.iter().any(|u| u == unit));
+        // What the building trains, along the player's upgrade lines: a barracks whose militia
+        // line is upgraded trains spearmen.
+        let modifiers = world.get_resource::<super::tech::Modifiers>();
+        let trains = data.buildings.get(&kind).is_some_and(|b| b.trains.iter().any(|u| modifiers.as_ref().map_or(u.clone(), |m| m.converted(player, u)) == unit));
         if !trains || train_steps(&data, unit).is_none() {
             return Err(Refused::DoesNotTrain);
         }
@@ -320,6 +323,8 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
             return become_kind(world, entity, &to);
         }
     };
+    // Queued before its line was upgraded, it comes out as the upgraded kind.
+    let front = world.get_resource::<super::tech::Modifiers>().map_or(front.clone(), |m| m.converted(owner, &front));
     let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&front).cloned()) else { return };
     // Trained: out it comes, if the population cap has room.
     let pop = population(world, owner);

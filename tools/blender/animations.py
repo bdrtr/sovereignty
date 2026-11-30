@@ -223,6 +223,12 @@ UNITS = {
     # The banner pole stands in the right hand: the arm kept steady, as the spearman's.
     "standard_bearer": ("human", steady_right_arm(HUMAN)),
     "caravan": ("horse", HORSE),
+    # The upgrade lines play the clips of the tier below.
+    "spearman": ("human", {**steady_right_arm(HUMAN), "attack": THRUST}),
+    "pikeman": ("human", {**steady_right_arm(HUMAN), "attack": THRUST}),
+    "long_swordsman": ("human", {**HUMAN, "attack": SLASH}),
+    "crossbowman": ("human", {**HUMAN, "attack": SHOOT}),
+    "cavalry_company": ("mounted", MOUNTED),
 }
 
 

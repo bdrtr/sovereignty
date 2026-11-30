@@ -238,6 +238,13 @@ impl GameData {
             if !self.buildings.contains_key(&t.building) {
                 return Err(invalid(file, format!("\"{}\" is researched at \"{}\", which is not in buildings.ron", t.id, t.building)));
             }
+            for e in &t.effects {
+                if let Effect::Convert { from, to } = e {
+                    if let Some(u) = [from, to].into_iter().find(|u| !self.units.contains_key(*u)) {
+                        return Err(invalid(file, format!("\"{}\" converts \"{u}\", which is not in units.ron", t.id)));
+                    }
+                }
+            }
             if let Some(req) = t.requires.iter().find(|r| !self.techs.contains_key(*r)) {
                 return Err(invalid(file, format!("\"{}\" requires \"{req}\", which is not in techs.ron", t.id)));
             }

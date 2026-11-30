@@ -281,6 +281,52 @@ def militia(b):
         b.cylinder(0.07, 0.3, (-0.38, -0.05, 3.45), "steel", top=0.0)
 
 
+# --- the upgrade lines: each tier the one below, better armed --------------------------------------
+
+def spearman(b):
+    militia(b)
+    with b.bone("head"):
+        b.cylinder(0.22, 0.3, (0, 0, 2.2), "steel", top=0.06)  # an iron cap
+
+
+def pikeman(b):
+    human(b)
+    with b.bone("head"):
+        b.cylinder(0.24, 0.32, (0, 0, 2.2), "steel", top=0.04)
+    with b.bone("chest"):
+        b.box((0.62, 0.36, 0.5), (0, 0, 1.55), "steel")  # a breastplate
+    with b.bone("upper_arm.R"):  # a pike, a metre longer than the spear
+        b.cylinder(0.03, 4.2, (-0.38, -0.05, 2.2), "raw_wood")
+        b.cylinder(0.08, 0.35, (-0.38, -0.05, 4.45), "steel", top=0.0)
+
+
+def long_swordsman(b):
+    swordsman(b)
+    with b.bone("head"):
+        b.box((0.06, 0.4, 0.3), (0, 0.02, 2.45), PLAYER)  # a plume
+    with b.bone("chest"):
+        b.box((0.62, 0.36, 0.5), (0, 0, 1.55), "steel")
+
+
+def crossbowman(b):
+    human(b, tunic=PLAYER)
+    with b.bone("head"):
+        b.cylinder(0.22, 0.28, (0, 0, 2.2), "steel", top=0.06)
+    with b.bone("hand.L"):  # the crossbow held out in front, its bow across
+        b.box((0.08, 0.7, 0.08), (0.3, -0.35, 1.1), "dark_timber")
+        b.box((0.7, 0.06, 0.06), (0.3, -0.65, 1.1), "steel")
+    with b.bone("spine"):
+        b.cylinder(0.1, 0.6, (0.12, 0.2, 1.5), "dark_timber", rot=(-15, 0, 0))  # bolt case
+
+
+def cavalry_company(b):
+    light_cavalry(b)
+    with b.bone("rider.chest"):
+        b.box((0.62, 0.36, 0.5), (0, 0, 1.55 + sov.RIDER_LIFT), "steel")  # mail
+    with b.bone("neck"):
+        b.box((0.34, 0.4, 0.5), (0, -1.0, 2.05), "steel", rot=(35, 0, 0))  # the horse's crinet
+
+
 def standard_bearer(b):
     human(b)
     with b.bone("upper_arm.R"):  # the banner pole, rigid with the right arm
@@ -398,6 +444,11 @@ UNITS = {
     "mangonel": mangonel,
     "priest": priest,
     "cannon": cannon,
+    "spearman": spearman,
+    "pikeman": pikeman,
+    "long_swordsman": long_swordsman,
+    "crossbowman": crossbowman,
+    "cavalry_company": cavalry_company,
 }
 
 

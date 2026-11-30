@@ -38,6 +38,8 @@ impl Researched {
 pub struct PlayerModifiers {
     factor: BTreeMap<(String, Stat), f32>,
     add: BTreeMap<(String, Stat), f32>,
+    /// Upgrade lines: a unit kind trained, and in the field, as another.
+    converts: BTreeMap<String, String>,
 }
 
 /// Each player's changes to stats from what they have researched (a resource).
@@ -57,6 +59,22 @@ impl Modifiers {
         tags.iter().filter_map(|t| m.add.get(&(t.clone(), stat))).sum()
     }
 
+    /// What `player` trains when asked for `unit`: `unit` taken along the upgrade lines they have
+    /// researched (militia → spearman → pikeman).
+    pub fn converted(&self, player: PlayerId, unit: &str) -> String {
+        let mut at = unit.to_string();
+        if let Some(m) = self.0.get(&player) {
+            // A line has a handful of tiers; the bound keeps a bad chain from looping.
+            for _ in 0..8 {
+                match m.converts.get(&at) {
+                    Some(next) => at = next.clone(),
+                    None => break,
+                }
+            }
+        }
+        at
+    }
+
     /// Hashes the modifiers bit for bit, for `sim::state_hash`.
     pub fn hash_into<H: std::hash::Hasher>(&self, h: &mut H) {
         use std::hash::Hash;
@@ -65,6 +83,7 @@ impl Modifiers {
             for ((tag, stat), v) in m.factor.iter().chain(m.add.iter()) {
                 (tag, stat, v.to_bits()).hash(h);
             }
+            m.converts.hash(h);
         }
     }
 }
@@ -141,11 +160,37 @@ pub(super) fn complete(world: &mut World, player: PlayerId, tech: &str) {
                     enrich_nodes(world, tag, *amount);
                 }
             }
-            Effect::Unlock { .. } | Effect::Convert { .. } => {
+            Effect::Convert { from, to } => {
+                let mut m = world.remove_resource::<Modifiers>().unwrap_or_default();
+                m.0.entry(player).or_default().converts.insert(from.clone(), to.clone());
+                world.insert_resource(m);
+                convert_units(world, player, from, to);
+            }
+            Effect::Unlock { .. } => {
                 tracing::warn!(tech, ?effect, "this kind of effect does not work yet; skipped");
             }
         }
     }
+}
+
+/// `player`'s units of kind `from` become `to` where they stand: hit points keeping their share,
+/// the new kind's speed.
+fn convert_units(world: &mut World, player: PlayerId, from: &str, to: &str) {
+    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(to).cloned()) else { return };
+    let units: Vec<Entity> = world.query::<(Entity, &SimUnit)>().iter().filter(|(_, u)| u.owner == player && u.kind == from).map(|(e, _)| e).collect();
+    for e in &units {
+        if let Some(mut u) = world.query_mut::<&mut SimUnit>().get_mut(*e) {
+            u.kind = to.to_string();
+        }
+        if let Some(mut h) = world.query_mut::<&mut super::health::Health>().get_mut(*e) {
+            let share = h.hp / h.max.max(1.0);
+            h.max = def.hp;
+            h.hp = def.hp * share;
+        }
+    }
+    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    tracing::debug!(step, player = player.0, from, to, units = units.len(), "units upgraded");
+    refresh_speeds(world, player);
 }
 
 /// `player`'s units walk at their kind's speed times their factor.

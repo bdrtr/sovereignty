@@ -168,8 +168,18 @@ pub fn grid(world: &World) -> Grid {
     } else if let Some((_, kind, _)) = sel.trainers.first() {
         let trains = data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty());
         // Its units the viewer's age allows, along the top row.
-        let age = world.get_resource::<Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
-        let units = data.buildings.get(kind).map(|b| b.trains.clone()).unwrap_or_default();
+        let viewer_player = world.get_resource::<Viewer>().map(|v| v.player);
+        let age = viewer_player.map_or(crate::data::Age::Tribal, |p| crate::sim::age::of(world, p));
+        // Along the viewer's upgrade lines: a barracks shows spearmen once militia are upgraded.
+        let modifiers = world.get_resource::<crate::sim::Modifiers>();
+        let units: Vec<String> = data
+            .buildings
+            .get(kind)
+            .map(|b| b.trains.iter().map(|u| match (&modifiers, viewer_player) {
+                (Some(m), Some(p)) => m.converted(p, u),
+                _ => u.clone(),
+            }).collect())
+            .unwrap_or_default();
         let open = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(_, d)| d.age <= age);
         for (col, (unit, def)) in open.take(4).enumerate() {
             g[0][col] = priced(0, col, Action::Train(unit.clone()), unit, def.name.clone(), def.cost, &stock);

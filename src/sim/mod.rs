@@ -505,6 +505,40 @@ mod tests {
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
     }
 
+    /// Upgrading the spear line turns the militia in the field into spearmen at once — a wounded
+    /// one keeps its share of hit points — and the barracks trains spearmen from then on, a
+    /// militia already queued coming out a spearman.
+    #[test]
+    fn an_upgraded_line_changes_the_field_and_the_barracks() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let barracks = own_building(&mut world, "barracks", 0.0);
+        let soldier = unit::spawn(&mut world, &data.units["militia"], PlayerId(0), Vec3::new(1.0, 0.0, 1.0));
+        let entity = world.get_resource::<SimIndex>().unwrap().entity(soldier).unwrap();
+        world.query_mut::<&mut Health>().get_mut(entity).unwrap().hp = data.units["militia"].hp / 2.0;
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 1000, wood: 1000, gold: 1000 }));
+        // The spear line opens in the Kingdom Age.
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Kingdom);
+        let order = |w: &mut World, kind| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind });
+        order(&mut world, CommandKind::Train { building: barracks, unit: "militia".into() });
+        step(&mut world);
+        tech::complete(&mut world, PlayerId(0), "spearman_line");
+        let u = world.query::<&SimUnit>().get(entity).unwrap().kind.clone();
+        let h = *world.query::<&Health>().get(entity).unwrap();
+        assert_eq!(u, "spearman");
+        assert_eq!((h.max, h.hp), (data.units["spearman"].hp, data.units["spearman"].hp / 2.0), "half, as before");
+        for _ in 0..((data.units["militia"].train_time.unwrap() as u64 + 2) * u64::from(HZ)) {
+            step(&mut world);
+        }
+        let spearmen = world.query::<&SimUnit>().iter().filter(|u| u.owner == PlayerId(0) && u.kind == "spearman").count();
+        assert_eq!(spearmen, 2, "the queued militia came out a spearman");
+        order(&mut world, CommandKind::Train { building: barracks, unit: "militia".into() });
+        order(&mut world, CommandKind::Train { building: barracks, unit: "spearman".into() });
+        step(&mut world);
+        let queued: Vec<String> = world.query::<&ProductionQueue>().get(world.get_resource::<SimIndex>().unwrap().entity(barracks).unwrap()).unwrap().items.iter().map(|j| j.id().to_string()).collect();
+        assert_eq!(queued, ["spearman"], "militia no longer, spearmen now");
+    }
+
     /// The blacksmith's technologies reach the battle: Iron Casting makes a militia strike one
     /// harder, the rival's Scale Armour takes one off; Fletching lengthens an archer's reach.
     #[test]

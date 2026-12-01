@@ -116,25 +116,46 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     let error = world.get_resource::<DataFiles>().and_then(|f| f.error().map(str::to_owned));
     hud::show_data_error(world, error.as_deref());
 
+    let mut parts = Parts::default();
+    let mut clock = std::time::Instant::now();
+    let mut lap = |parts: &mut Parts, i: usize| {
+        let now = std::time::Instant::now();
+        parts.0[i] += now - clock;
+        clock = now;
+    };
     control::next_idle(world);
     control::grid::keys(world);
     let orders = gizmo::rts::rts_frame(world, dt);
     control::apply(world, &orders);
+    lap(&mut parts, 0);
     sim::advance(world, dt);
+    lap(&mut parts, 1);
     view::sync(world, dt);
+    lap(&mut parts, 2);
     sync_transforms(world);
+    lap(&mut parts, 3);
     gizmo::rts::rts_overlays(world);
+    lap(&mut parts, 4);
     hud::update(world);
-    measure(world, dt);
+    lap(&mut parts, 5);
+    measure(world, dt, parts);
+}
+
+/// How long the game's own work took in a frame, by part ([`Parts::NAMES`]).
+#[derive(Clone, Copy, Default)]
+struct Parts([std::time::Duration; 6]);
+
+impl Parts {
+    const NAMES: [&'static str; 6] = ["selection and orders", "simulation", "views", "transforms", "overlays", "HUD"];
 }
 
 /// Takes the frame's time into the [`FrameStats`], if any, and closes the app when they are done.
-fn measure(world: &mut World, dt: f32) {
+fn measure(world: &mut World, dt: f32, parts: Parts) {
     if world.get_resource::<FrameStats>().is_none() {
         return;
     }
     let units = world.query::<&sim::SimUnit>().iter().count();
-    let Some(report) = world.get_resource_mut::<FrameStats>().and_then(|mut s| s.record(dt, units)) else { return };
+    let Some(report) = world.get_resource_mut::<FrameStats>().and_then(|mut s| s.record(dt, units, parts)) else { return };
     println!("sovereignty --bench: {report}");
     tracing::info!("{report}");
     world.insert_resource(gizmo::core::window::AppExit);
@@ -149,19 +170,39 @@ pub struct FrameStats {
     frames: Vec<f32>,
     /// The units alive at each kept frame.
     units: Vec<usize>,
+    /// The game's own work over the kept frames, summed.
+    parts: Parts,
+    /// Headless: no drawing, and a frame's time is the wall clock's between two frames (the
+    /// frames themselves are given a fixed `dt`).
+    headless: Option<std::time::Instant>,
 }
 
 impl FrameStats {
     pub fn new(warmup: f32, length: f32) -> Self {
-        Self { warmup, length, elapsed: 0.0, frames: Vec::new(), units: Vec::new() }
+        Self { warmup, length, elapsed: 0.0, frames: Vec::new(), units: Vec::new(), parts: Parts::default(), headless: None }
+    }
+
+    /// The same, for frames run without a window: each frame timed by the wall clock.
+    pub fn headless(warmup: f32, length: f32) -> Self {
+        Self { headless: Some(std::time::Instant::now()), ..Self::new(warmup, length) }
     }
 
     /// Takes one frame's `dt` and how many units there were; `Some(report)` once the window is over.
-    fn record(&mut self, dt: f32, units: usize) -> Option<String> {
+    fn record(&mut self, dt: f32, units: usize, parts: Parts) -> Option<String> {
         self.elapsed += dt;
+        let took = match &mut self.headless {
+            Some(last) => {
+                let now = std::time::Instant::now();
+                (now - std::mem::replace(last, now)).as_secs_f32()
+            }
+            None => dt,
+        };
         if self.elapsed > self.warmup {
-            self.frames.push(dt);
+            self.frames.push(took);
             self.units.push(units);
+            for (sum, d) in self.parts.0.iter_mut().zip(parts.0) {
+                *sum += d;
+            }
         }
         if self.elapsed < self.warmup + self.length || self.frames.is_empty() {
             return None;
@@ -173,14 +214,19 @@ impl FrameStats {
         let worst = *sorted.last().expect("not empty");
         let (most, least) = (self.units.iter().max().copied().unwrap_or(0), self.units.iter().min().copied().unwrap_or(0));
         let average = self.units.iter().sum::<usize>() as f32 / self.units.len().max(1) as f32;
+        let per_frame: Vec<f32> = self.parts.0.iter().map(|d| d.as_secs_f32() * 1000.0 / sorted.len() as f32).collect();
+        let game: f32 = per_frame.iter().sum();
+        let parts = Parts::NAMES.iter().zip(&per_frame).map(|(n, ms)| format!("{n} {ms:.1}")).collect::<Vec<_>>().join(", ");
+        let headless = if self.headless.is_some() { "headless, nothing drawn; " } else { "" };
         Some(format!(
-            "units {most} at most, {average:.0} on average, {least} at least; {} frames in {:.0} s: {:.0} fps on average, frame {:.1} ms mean, {:.1} ms at the 95th percentile, {:.1} ms at worst",
+            "{headless}units {most} at most, {average:.0} on average, {least} at least; {} frames in {:.0} s: {:.0} fps on average, frame {:.1} ms mean, {:.1} ms at the 95th percentile, {:.1} ms at worst; of a mean frame, ms: {parts}; the engine {:.1}",
             sorted.len(),
             self.length,
             1.0 / mean,
             mean * 1000.0,
             p95 * 1000.0,
-            worst * 1000.0
+            worst * 1000.0,
+            mean * 1000.0 - game
         ))
     }
 }

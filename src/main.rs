@@ -1,5 +1,7 @@
 //! `sovereignty` opens the game; `sovereignty --test` plays it headless and exits 0 or 1;
-//! `sovereignty --bench` opens it with about 150 units fighting and reports the frame rate.
+//! `sovereignty --bench [units] [--headless]` opens it with about 150 units fighting (or about
+//! `units`) and reports the frame rate; `--headless` plays it without a window, the game's own work
+//! alone.
 //!
 //! Logging goes through the engine's console subscriber: `GIZMO_LOG` (or `RUST_LOG`) picks the
 //! level — `error`, `warn` (the default), `info`, `debug`, `trace`, `off`.
@@ -9,7 +11,12 @@ fn main() {
         gizmo::simple::run_self_test(sovereignty::selftest::run);
     }
     gizmo::core::logger::install_console_subscriber();
-    let run = if std::env::args().any(|a| a == "--bench") { sovereignty::bench::run() } else { sovereignty::app::run_windowed() };
+    let args: Vec<String> = std::env::args().collect();
+    let run = match args.iter().position(|a| a == "--bench") {
+        // `--bench 600`: about that many units instead of 150.
+        Some(i) => sovereignty::bench::run(args.get(i + 1).and_then(|n| n.parse().ok()), args.iter().any(|a| a == "--headless")),
+        None => sovereignty::app::run_windowed(),
+    };
     if let Err(e) = run {
         // Printed whatever the log level: the player has to see why the game did not open.
         eprintln!("sovereignty: {e}");

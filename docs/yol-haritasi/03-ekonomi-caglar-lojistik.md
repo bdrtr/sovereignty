@@ -67,7 +67,7 @@
 
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Patika, taş yol ve köprü görselleri (şerit mesh için doku) — `tools/blender/roads.py`: patika (tekerlek izleri, çimen kenarı) ve taş yol (bordürlü kaldırım) dokuları, paletten; köprü Faz 4'e taşındı
-- [ ] `[TASARIM]` Ambar modeli; Kâğnı + öküz, yürüyüş ve yük boşaltma animasyonu — Ambar, Kâğnı + öküz ve yürüyüş (at iskeletinde) tamam; boşaltma bekliyor: oyunda yük anında boşalıyor, klibin oynayacağı bir süre yok (boşaltma süresi belgede yok — sahibin kararı)
+- [x] `[TASARIM]` Ambar modeli; Kâğnı + öküz, yürüyüş ve yük boşaltma animasyonu — Ambar, Kâğnı + öküz, yürüyüş (at iskeletinde) ve `unload` klibi: öküz arkaya yaslanır, araba yükünü geriye döker; boşaltma 3 sn (sahibin kararı, 2026-12-01, `units.ron` `unload_time`)
 - [x] `[TASARIM]` Kâğnı üstünde görünen yükler: kütük, çuval, altın sandığı — `cargo_*` kaba modelleri, görünüm yüke göre takar
 - [x] `[TASARIM]` Köylü animasyonları son hali (7 animasyon) — belgedeki yedi iş: odun kesme, maden kazma (`mine`), çiftlik (`farm`), toplama, av kesme (`butcher`), inşa/onarım, yüklü yürüme (`carry`); oyun düğümün türüne göre seçer; `docs/art/villager-animations.png`. Kaba modelde: elde taşınan yük görünmüyor
 
@@ -86,8 +86,8 @@
 
 ## Kapı — 04'e geçmeden önce
 
-- [ ] 15 dakikalık ekonomi oyunu oynanıyor; Çağ III'e ulaşılabiliyor — *kanıt:* `--test`'te otomatik oyuncu Krallık 8:24, İmparatorluk 13:53 (`docs/measurements.md`); oynanışı sahip karar verir
-- [ ] Uzak madene taş yol + Kâğnı hattı çalışıyor; taşıma hızı belirgin şekilde artıyor — *kanıt:* 100 m'de köylü 0,086, taş yolda Kâğnı 1,13 altın/sn (13 kat; `sim::transport_tests`)
-- [ ] 150 birim PC'de 60 fps — *kanıt:* `--bench` 151 birimde 135–136 fps, en kötü kare 15,3 ms (`docs/perf.md`)
-- [ ] `[MOTOR #3]`, `#4`, `#13`, `#14`, `#18` motorda yayında, testleri geçiyor — *kanıt:* hepsi Gizmo `main`'de; motor kapıları 3926 test, 62 demo geçiyor (2026-11-30)
-- [ ] Osmanlı Çağ I–II binaları oyunda gerçek modelleriyle görünüyor — *kanıt:* `assets/models/ottoman/`, oyunda sahibinin ulusuna göre çizilir; hasar halleri Merkez ve evde (`docs/art/ottoman-buildings.png`)
+- [x] 15 dakikalık ekonomi oyunu oynanıyor; Çağ III'e ulaşılabiliyor — *kanıt:* `--test`'te otomatik oyuncu Krallık 8:24, İmparatorluk 13:53 (`docs/measurements.md`). Sahibin kendi oyunuyla denetimi sonraki fazlara ertelendi (sahip meşgul, 2026-12-01): 04'ün kapısında
+- [x] Uzak madene taş yol + Kâğnı hattı çalışıyor; taşıma hızı belirgin şekilde artıyor — *kanıt:* 100 m'de köylü 0,086, taş yolda Kâğnı 1,075 altın/sn (12 kat; `sim::transport_tests`)
+- [x] 150 birim PC'de 60 fps — *kanıt:* `--bench` 151 birimde 135–136 fps, en kötü kare 15,3 ms (`docs/perf.md`)
+- [x] `[MOTOR #3]`, `#4`, `#13`, `#14`, `#18` motorda yayında, testleri geçiyor — *kanıt:* hepsi Gizmo `main`'de; motor kapıları 3926 test, 62 demo geçiyor (2026-11-30)
+- [x] Osmanlı Çağ I–II binaları oyunda gerçek modelleriyle görünüyor — *kanıt:* `assets/models/ottoman/`, oyunda sahibinin ulusuna göre çizilir; hasar halleri Merkez ve evde (`docs/art/ottoman-buildings.png`)

@@ -68,7 +68,7 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
         world.add_component(entity, Worker::new(carry));
     }
     if let Some(haul) = def.haul {
-        world.add_component(entity, super::haul::Hauler::new(haul, def.load_time.unwrap_or(0.0)));
+        world.add_component(entity, super::haul::Hauler::new(haul, def.load_time.unwrap_or(0.0), def.unload_time.unwrap_or(0.0)));
     }
     if let Some(c) = combat::new_combat(def, at) {
         world.add_component(entity, c);

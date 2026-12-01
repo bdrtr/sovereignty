@@ -247,6 +247,17 @@ HORSE = {
     if name != "attack"
 }
 
+#: The ox standing at a store while its cart is emptied (3 s, the owner's unloading time): it leans
+#: back on its haunches so the cart, rigid with its back, tips its load out behind; head down,
+#: tail flicking; then up again.
+UNLOAD = (72, {
+    "spine": bend((0, 0), (18, -9), (54, -9), (72, 0)),
+    "neck": bend((0, 0), (18, 14), (54, 14), (72, 0)),
+    "hind_upper.L": swing((0, 0), (18, -10), (54, -10), (72, 0)),
+    "hind_upper.R": swing((0, 0), (18, -10), (54, -10), (72, 0)),
+    "tail": turn(2, (0, 0), (24, 14), (36, -14), (48, 14), (60, -10), (72, 0)),
+}, lift((0, 0.0), (18, -0.06), (54, -0.06), (72, 0.0)))
+
 #: unit -> (skeleton, clips).
 UNITS = {
     "villager": ("human", {**HUMAN, **VILLAGER}),
@@ -265,7 +276,7 @@ UNITS = {
     "crossbowman": ("human", {**HUMAN, "attack": SHOOT}),
     "cavalry_company": ("mounted", MOUNTED),
     # The ox walks as the horse; the cart, rigid with its back, sways with it.
-    "ox_cart": ("horse", HORSE),
+    "ox_cart": ("horse", {**HORSE, "unload": UNLOAD}),
 }
 
 

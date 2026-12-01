@@ -515,6 +515,7 @@ mod tests {
             haul: None,
             road_affinity: None,
             load_time: None,
+            unload_time: None,
         }
     }
 

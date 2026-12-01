@@ -365,6 +365,10 @@ fn work_of(world: &World, sim: Entity) -> Option<Vec3> {
 
 /// The clip a living unit's state calls for.
 fn clip_for(world: &World, sim: Entity, moving: bool) -> &'static str {
+    // An ox cart standing while its load is taken off.
+    if world.query::<&crate::sim::Hauler>().get(sim).is_some_and(|h| h.unloading > 0) {
+        return "unload";
+    }
     let worker = world.query::<&Worker>().get(sim).map(|w| (w.task.clone(), w.carrying.is_some()));
     if moving {
         // A villager with something in its hands carries it.

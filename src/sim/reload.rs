@@ -44,9 +44,10 @@ pub(super) fn refresh(world: &mut World, old: Option<&GameData>) -> Refreshed {
             w.capacity = u64::from(carry) * MICRO;
         }
         if let (Some(haul), Some(mut h)) = (def.haul, world.query_mut::<&mut Hauler>().get_mut(e)) {
-            let fresh = Hauler::new(haul, def.load_time.unwrap_or(0.0));
+            let fresh = Hauler::new(haul, def.load_time.unwrap_or(0.0), def.unload_time.unwrap_or(0.0));
             h.capacity = fresh.capacity;
             h.load_steps = fresh.load_steps;
+            h.unload_steps = fresh.unload_steps;
         }
         if let Some(mut h) = world.query_mut::<&mut Health>().get_mut(e) {
             let share = h.hp / h.max.max(1.0);

@@ -2,8 +2,9 @@
 //! store to unload at — shuttles between them on its own until it is given another order. It
 //! loads up to its haul of whatever its source holds most of, and unloads it at the other end
 //! (into the main stock if that end writes to it). With no end named it unloads at its owner's
-//! nearest drop-off that writes to the main stock. Loading takes its unit's `load_time`; at an
-//! empty source it waits for the source to fill; at a full end it waits for room.
+//! nearest drop-off that writes to the main stock. Loading takes its unit's `load_time` and
+//! unloading its `unload_time`, standing; at an empty source it waits for the source to fill; at a
+//! full end it waits for room.
 
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
@@ -33,13 +34,19 @@ pub struct Hauler {
     pub loading: u32,
     /// Steps loading takes.
     pub load_steps: u32,
+    /// Steps left standing to unload (the load is delivered when they start).
+    pub unloading: u32,
+    /// Steps unloading takes.
+    pub unload_steps: u32,
 }
 gizmo::core::impl_component!(Hauler);
 
 impl Hauler {
-    /// A carrier that hauls `haul` whole units and loads in `load_time` seconds.
-    pub fn new(haul: u32, load_time: f32) -> Self {
-        Self { capacity: u64::from(haul) * MICRO, load_steps: (load_time * super::HZ as f32).round() as u32, ..Self::default() }
+    /// A carrier that hauls `haul` whole units, loads in `load_time` seconds and unloads in
+    /// `unload_time`.
+    pub fn new(haul: u32, load_time: f32, unload_time: f32) -> Self {
+        let steps = |s: f32| (s * super::HZ as f32).round() as u32;
+        Self { capacity: u64::from(haul) * MICRO, load_steps: steps(load_time), unload_steps: steps(unload_time), ..Self::default() }
     }
 }
 
@@ -61,6 +68,7 @@ pub(super) fn stop(world: &mut World, unit: Entity) {
         h.from = None;
         h.to = None;
         h.loading = 0;
+        h.unloading = 0;
     }
 }
 
@@ -77,9 +85,14 @@ pub(super) fn step(world: &mut World) {
             stop(world, cart);
             continue;
         };
-        if h.loading > 0 {
+        if h.loading > 0 || h.unloading > 0 {
             if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(cart) {
-                h.loading -= 1;
+                h.loading = h.loading.saturating_sub(1);
+                h.unloading = h.unloading.saturating_sub(1);
+            }
+            // Done standing at its end: back to the source.
+            if h.unloading == 1 {
+                walk_to(world, cart, from);
             }
             continue;
         }
@@ -108,7 +121,12 @@ pub(super) fn step(world: &mut World) {
                     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
                     tracing::debug!(step, owner = owner.0, ?resource, amount = amount / MICRO, "cart unloaded");
                     set_load(world, cart, None);
-                    walk_to(world, cart, from);
+                    if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(cart) {
+                        h.unloading = h.unload_steps;
+                    }
+                    if h.unload_steps == 0 {
+                        walk_to(world, cart, from);
+                    }
                 }
             }
         }

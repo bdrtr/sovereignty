@@ -107,3 +107,4 @@
 - [ ] Ray hattı + Atlı Vagon çalışıyor, vagonlar çarpışmıyor
 - [ ] `[MOTOR #5]`, `#15`, `#16`, `#17` motorda yayında, testleri geçiyor
 - [ ] 600 birim + 30 gemide PC'de 60 fps
+- [ ] *03'ten ertelendi (sahip meşgul, 2026-12-01):* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`'deki denge denemeleri)

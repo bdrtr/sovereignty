@@ -79,7 +79,7 @@
 - [x] `[TEST]` 150 birimle PC'de 60 fps; değilse profil çıkar, düzelt — `--bench`: 151 birimde ortalama 135–136 fps, en kötü kare 15,3 ms, 16,7 ms'yi aşan kare yok (`docs/perf.md`)
 - [x] `[TEST]` Sıcak yeniden yükleme ile 10 denge ayarı dene, sonuçları not et — ekonomi maçında 2. dakikada canlı yükleme yoluyla; sonuçlar `docs/measurements.md`. Bulunan hata: yükleme yalnızca yürüme hızını güncelliyordu (düğüm hızı/miktarı, taşıma, can vb. eski kalıyordu) ve teknoloji çarpanını siliyordu — `sim::reload` düzeltti
 - [x] `[OYUN]` `--test`: 15 dakikalık ekonomi maçı (Çağ III'e ulaşan otomatik oyuncu) — `selftest/economist.rs`, onuncu denetim: Krallık 8:24, İmparatorluk 13:53, 22 köylü (`docs/measurements.md`)
-- [ ] `[OYUN]` Hata listesi temizliği
+- [x] `[OYUN]` Hata listesi temizliği — düzeltilenler: sıcak yükleme yalnızca hızı güncelliyordu ve teknolojiyi siliyordu; rota düzeltme yolu terk ediyordu (Gizmo); yol depoyu ana stoka ışınlıyordu; Kâğnı yüklemesi anındaydı; dar pencerede çağ yazısı stokun üstüne biniyordu; Kabile kışlası ile Merkez birbirine benziyordu; Krallık Merkezi'nin çeşmesi kapıyı örtüyordu; birimler düşmanı da itiyordu (artık yalnız kendi tarafını). Açık kalanlar sahibin kararına: süvarileri gövde genişliğinde ayırmak dövüş dengesini değiştiriyor (`docs/playtest.md`); Kâğnı boşaltma süresi belgede yok
 - [ ] `[TASARIM]` Simge seti v1: yeni bina, birlik, teknoloji simgeleri
 
 ---

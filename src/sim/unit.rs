@@ -32,11 +32,11 @@ const ARRIVAL_RADIUS: f32 = 0.6;
 pub(super) const ARRIVAL_SLACK: f32 = ARRIVAL_RADIUS * 2.5;
 /// How hard an agent turns toward its route; high, so units do not drift past corners.
 const STEERING: f32 = 12.0;
-/// Neighbours closer than this push each other apart, metres; under the 2 m spacing units start at.
-/// The same for every unit. Spaced by their bodies (a rider 2.3 m) riders crowd less, but the
-/// engine's separation pushes from every neighbour, enemies too: tried 2026-11-30, spearmen were
-/// kept off the riders they fought and lost the combat check. Spacing among one's own units only
-/// needs the engine to tell them apart.
+/// Neighbours of the same side closer than this push each other apart, metres; the same for every
+/// unit. Only one's own units are pushed off (the engine's separation group, the owner), so a unit
+/// never pushes off the enemy it fights. Riders spaced by their bodies (2.3 m) ride into each other
+/// less, but a spread squadron beats the spearmen of the combat check — a balance change, left to
+/// the owner's play (tried 2026-12-01, docs/playtest.md).
 const SEPARATION_RADIUS: f32 = 1.0;
 const SEPARATION_WEIGHT: f32 = 1.5;
 
@@ -50,6 +50,7 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
     // still coming to their places. It carries its owner's key: their gates open for it.
     let mut agent = NavAgent::new(super::tech::unit_speed(world, owner, &def.id).unwrap_or(def.speed), STEERING, ARRIVAL_RADIUS)
         .with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT)
+        .with_separation_group(u32::from(owner.0))
         .with_phase_key(id.0)
         .yielding();
     agent.pass_key = Some(super::building::gate_key(owner));

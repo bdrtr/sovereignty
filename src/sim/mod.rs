@@ -560,7 +560,7 @@ mod tests {
         assert_eq!(node.rate, economy::per_step(0.8), "the tree's rate");
         assert_eq!(node.remaining, held * 2, "what it holds keeps its share of the amount");
         assert_eq!(world.query::<&Worker>().get(villager).unwrap().capacity, 20 * economy::MICRO, "the villager's load");
-        let h = world.query::<&Health>().get(villager).unwrap().clone();
+        let h = *world.query::<&Health>().get(villager).unwrap();
         assert_eq!((h.hp, h.max), (h.max, h.max), "full hit points stay full");
         let speed = world.query::<&gizmo::ai::NavAgent>().get(villager).unwrap().max_speed;
         assert!((speed - 3.0 * 1.10).abs() < 1e-4, "the new speed, with the wheelbarrow's 10%: {speed}");

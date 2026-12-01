@@ -44,6 +44,9 @@ const INK: Vec4 = Vec4::new(0.0242, 0.0152, 0.0091, 1.0);
 #[derive(Default)]
 pub struct Icons(BTreeMap<String, SpriteImageId>);
 
+/// The icon a name with none of its own falls back to.
+const RESEARCH: &str = "research";
+
 impl Icons {
     /// Every `<name>@64.png` in `dir`, by `<name>`. An icon that does not load is left out and
     /// warned about: the HUD draws an empty slot for it.
@@ -66,8 +69,10 @@ impl Icons {
         Self(icons)
     }
 
+    /// The icon `name`; for a technology, an age or an upgrade without one of its own (named by
+    /// its id), the research icon.
     fn get(&self, name: &str) -> Option<SpriteImageId> {
-        self.0.get(name).copied()
+        self.0.get(name).or_else(|| self.0.get(RESEARCH)).copied()
     }
 }
 

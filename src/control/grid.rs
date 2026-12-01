@@ -126,6 +126,15 @@ fn slot(row: usize, col: usize, action: Action, icon: &str, label: String, on: b
 }
 
 /// A slot for something that costs `cost`, against the viewer's `stock`.
+/// The icon of advancing into `age`: `kingdom_age`, `empire_age`, … (the HUD falls back to the
+/// research icon for one it lacks).
+pub fn age_icon(age: crate::data::Age) -> String {
+    format!("{}_age", format!("{age:?}").to_lowercase())
+}
+
+/// The icon of upgrading a building where it stands.
+pub const UPGRADE_ICON: &str = "upgrade";
+
 fn priced(row: usize, col: usize, action: Action, icon: &str, label: String, cost: Cost, stock: &Stock) -> Option<Slot> {
     let affordable = stock.covers(&Stock::from_cost(cost));
     Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on: false, cost: Some(cost), affordable })
@@ -201,7 +210,7 @@ pub fn grid(world: &World) -> Grid {
             .collect();
         // Advancing, at the town center: top right (U), while there is an age to go to.
         if let Some(def) = viewer.filter(|p| crate::sim::age::may_advance_here(world, *p, kind)).and_then(|p| crate::sim::age::next(&data, crate::sim::age::of(world, p))) {
-            g[0][3] = priced(0, 3, Action::Advance, "research", format!("Advance to the {}", def.name), def.cost, &stock);
+            g[0][3] = priced(0, 3, Action::Advance, &age_icon(def.age), format!("Advance to the {}", def.name), def.cost, &stock);
         }
         // A market's barter, along the bottom row: buy food, buy wood, sell food, sell wood, at
         // the viewer's prices now.
@@ -227,13 +236,13 @@ pub fn grid(world: &World) -> Grid {
         });
         if let Some(to) = data.buildings.get(kind).and_then(|b| b.upgrades_to.as_ref()).and_then(|t| data.buildings.get(t)) {
             if to.age <= age && upgrading == Some(false) {
-                g[0][3] = priced(0, 3, Action::Upgrade, "research", format!("Upgrade to {}", to.name), to.cost, &stock);
+                g[0][3] = priced(0, 3, Action::Upgrade, UPGRADE_ICON, format!("Upgrade to {}", to.name), to.cost, &stock);
             }
         }
         let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
         for ((id, def), (row, col)) in open.into_iter().zip(free) {
             if g[row][col].is_none() {
-                g[row][col] = priced(row, col, Action::Research(id.clone()), "research", def.name.clone(), def.cost, &stock);
+                g[row][col] = priced(row, col, Action::Research(id.clone()), id, def.name.clone(), def.cost, &stock);
             }
         }
     } else if !sel.mills.is_empty() {

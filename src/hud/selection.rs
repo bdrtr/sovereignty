@@ -180,13 +180,15 @@ fn worker_status(w: &Worker) -> String {
 }
 
 fn queue_status(world: &World, owner: PlayerId, data: &GameData, q: &ProductionQueue) -> (String, Vec<(String, String)>) {
-    // A technology's slot shows the research icon; a unit's, the unit.
+    // A slot shows what is made: the unit, the technology, the age, the upgrade.
     let slots: Vec<(String, String)> = q
         .items
         .iter()
         .map(|j| match j {
             Job::Unit(u) => (u.clone(), String::new()),
-            Job::Tech(_) | Job::Advance(_) | Job::Upgrade(_) => ("research".to_string(), String::new()),
+            Job::Tech(t) => (t.clone(), String::new()),
+            Job::Advance(age) => (crate::control::grid::age_icon(*age), String::new()),
+            Job::Upgrade(_) => (crate::control::grid::UPGRADE_ICON.to_string(), String::new()),
         })
         .collect();
     let repeat = if q.repeat { " · repeat on" } else { "" };

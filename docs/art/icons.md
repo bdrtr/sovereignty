@@ -1,4 +1,4 @@
-# Icons v0
+# Icons v1
 
 36 icons for phase 1: the resources, the four buildings and five units of the core prototype, the
 commands of the 3 × 4 grid, and the work a right click would start, shown beside the pointer
@@ -13,6 +13,23 @@ panels (section 10); each icon is kept at 128 px (`assets/ui/icons/<name>.png`) 
 | 1 — units and buildings | `food` `wood` `gold` `population` · `town_center` `house` `barracks` `lumber_camp` · `villager` `militia` `archer` `light_cavalry` · `scout` `idle_villager` `gather` `build` |
 | 2 — commands | `move` `stop` `attack` `repair` · `rally_point` `repeat` `garrison` `ungarrison` · `delete` `stance_aggressive` `stance_defensive` `stance_ground` · `stance_passive` `patrol` `research` `cancel` |
 | 3 — work (the pointer's) | `chop` `hunt` · `mine` `carry` |
+
+**v1** (phase 2, 2026-12-01) adds 53: the phase's buildings and units, every technology, the two
+ages to advance into, upgrading a building, the logistics view and a cart's route.
+
+![The 53 icons of v1 at 64 px, doubled, on the panel colour](icons-v1.png)
+
+| sheet | icons, row by row |
+|---|---|
+| 4 — buildings | `mining_camp` `mill` `farm` `granary` · `track` `stone_road` `wooden_fence` `watch_tower` · `archery_range` `stable` `blacksmith` `market` · `arrow_tower` `wooden_wall` `wooden_gate` `ox_cart` |
+| 5 — units and technologies | `standard_bearer` `swordsman` `caravan` `spearman` · `pikeman` `long_swordsman` `crossbowman` `cavalry_company` · `wheelbarrow` `hand_cart` `census` `double_axe` · `bow_saw` `two_man_saw` `plow` `irrigation` |
+| 6 — technologies and orders | `three_field_system` `gold_mining` `deep_gallery` `iron_casting` · `fletching` `scale_armor` `horse_armor` `leather_vest` · `trade_routes` `axle_grease` `big_granary` `kingdom_age` · `empire_age` `upgrade` `logistics` `haul` |
+| drawn | the five upgrade lines (`spearman_line` … `cavalry_company_line`): the unit they make with a brass badge of two upward chevrons, by `tools/ui/line_icons.py` |
+
+The command grid names a technology's icon by its id, advancing by the age (`kingdom_age`), an
+upgrade `upgrade`; the HUD falls back to `research` for a name with no icon. Known fault: the
+kingdom age's crown carries a cross, wrong for the Ottomans (the empire age's has a crescent); to
+redraw with the nations' own icons (phase 3).
 
 ## How they are made
 
@@ -29,7 +46,26 @@ centres every icon on a square canvas. It refuses a sheet with an empty cell.
 python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet1-units-buildings.png food wood gold population town_center house barracks lumber_camp villager militia archer light_cavalry scout idle_villager gather build
 python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet2-commands.png move stop attack repair rally_point repeat garrison ungarrison delete stance_aggressive stance_defensive stance_ground stance_passive patrol research cancel
 python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet3-work.png chop hunt mine carry --grid 2
+python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet4-buildings.png mining_camp mill farm granary track stone_road wooden_fence watch_tower archery_range stable blacksmith market arrow_tower wooden_wall wooden_gate ox_cart
+python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet5-units-techs.png standard_bearer swordsman caravan spearman pikeman long_swordsman crossbowman cavalry_company wheelbarrow hand_cart census double_axe bow_saw two_man_saw plow irrigation
+python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet6-techs.png three_field_system gold_mining deep_gallery iron_casting fletching scale_armor horse_armor leather_vest trade_routes axle_grease big_granary kingdom_age empire_age upgrade logistics haul
+python3 tools/ui/line_icons.py
 ```
+
+**Sheets 4–6** (v1): GPT Image 2.6 (Flare, high, 2K, transparent), image-to-image with sheet 1 as
+the style reference, one take each, 160 credits a sheet (480, 2026-12-01). Each prompt opens as
+sheet 2's — "a style reference only; a new sheet of 16 icons in exactly its style … every cell
+filled" — and names the sixteen row by row: sheet 4 the mining camp (a shed by a gold-veined rock
+and a pickaxe), the mill (a stone mill house with a millstone and a flour sack), the farm (a fenced
+plot of furrows), the granary (on stone piers), the track (a rutted dirt path), the stone road
+(flagstones between kerbs), the fence, the watch tower, an archery target, a stable door with a
+horse, an anvil, a striped market stall, a round stone arrow tower, a log palisade, its gate, and
+the ox cart; sheet 5 the eight soldiers from the waist up in blue, then a wheelbarrow, a hand cart,
+a census scroll, a double axe, a bow saw, a two-man saw, a plough and an irrigation sluice; sheet 6
+three fields, a pickaxe and lantern on gold, a mine mouth, iron poured, fletched arrows, scale
+armour, a barded horse, a leather vest, pack animals on a road to a domed town, a wheel with a
+grease pot, a granary with a blue up arrow, a crown on a cushion, an imperial crown with a
+crescent, a building with gold chevrons, a map of joined towns, an ox cart between two arrows.
 
 **Sheet 1 prompt.** A set of 16 game interface icons for a medieval real-time strategy game, laid
 out in a 4 by 4 grid with wide empty transparent gaps between them; every icon stands alone, centred

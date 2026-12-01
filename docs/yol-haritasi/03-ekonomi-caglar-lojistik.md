@@ -86,8 +86,8 @@
 
 ## Kapı — 04'e geçmeden önce
 
-- [ ] 15 dakikalık ekonomi oyunu oynanıyor; Çağ III'e ulaşılabiliyor
-- [ ] Uzak madene taş yol + Kâğnı hattı çalışıyor; taşıma hızı belirgin şekilde artıyor
-- [ ] 150 birim PC'de 60 fps
-- [ ] `[MOTOR #3]`, `#4`, `#13`, `#14`, `#18` motorda yayında, testleri geçiyor
-- [ ] Osmanlı Çağ I–II binaları oyunda gerçek modelleriyle görünüyor
+- [ ] 15 dakikalık ekonomi oyunu oynanıyor; Çağ III'e ulaşılabiliyor — *kanıt:* `--test`'te otomatik oyuncu Krallık 8:24, İmparatorluk 13:53 (`docs/measurements.md`); oynanışı sahip karar verir
+- [ ] Uzak madene taş yol + Kâğnı hattı çalışıyor; taşıma hızı belirgin şekilde artıyor — *kanıt:* 100 m'de köylü 0,086, taş yolda Kâğnı 1,13 altın/sn (13 kat; `sim::transport_tests`)
+- [ ] 150 birim PC'de 60 fps — *kanıt:* `--bench` 151 birimde 135–136 fps, en kötü kare 15,3 ms (`docs/perf.md`)
+- [ ] `[MOTOR #3]`, `#4`, `#13`, `#14`, `#18` motorda yayında, testleri geçiyor — *kanıt:* hepsi Gizmo `main`'de; motor kapıları 3926 test, 62 demo geçiyor (2026-11-30)
+- [ ] Osmanlı Çağ I–II binaları oyunda gerçek modelleriyle görünüyor — *kanıt:* `assets/models/ottoman/`, oyunda sahibinin ulusuna göre çizilir; hasar halleri Merkez ve evde (`docs/art/ottoman-buildings.png`)

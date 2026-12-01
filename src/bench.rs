@@ -21,7 +21,7 @@ const UNITS: usize = 2 * VILLAGERS + 75;
 
 /// Runs the measurement with about `units` units at the most (scaling every count; 150 when
 /// `None`); the report is printed. `headless`: no window, nothing drawn — the game's own work
-/// alone, each frame timed by the wall clock.
+/// alone and the draw on the GPU, into a texture nobody sees, each frame timed by the wall clock.
 pub fn run(units: Option<usize>, headless: bool) -> Result<(), Box<dyn std::error::Error>> {
     let scale = units.map_or(1.0, |u| u as f32 / UNITS as f32);
     let dir = bench_data(scale)?;
@@ -34,17 +34,60 @@ pub fn run(units: Option<usize>, headless: bool) -> Result<(), Box<dyn std::erro
 /// Frames are a 60th of a second, as in a window at 60 Hz.
 const FRAME_DT: f32 = 1.0 / 60.0;
 
+/// The bench with no window: drawn on the GPU into a texture nobody sees (`gizmo::simple::GpuFrames`),
+/// each frame timed by the wall clock, the draw broken into its parts.
 fn run_headless(files: app::DataFiles) -> Result<(), Box<dyn std::error::Error>> {
-    use gizmo::prelude::*;
-    let mut world = World::new();
-    world.insert_resource(WindowInfo { width: 1600.0, height: 900.0 });
-    app::start_match(&mut world, files, &crate::sim::Scenario::test_duel())?;
-    world.insert_resource(app::FrameStats::headless(WARMUP_S, MEASURE_S));
-    let mut run = gizmo::simple::HeadlessFrames::new(world).add_plugin(gizmo::ui::UiPlugin);
+    let scenario = crate::sim::Scenario::test_duel();
+    scenario.validate(files.get())?;
+    let mut files = Some(files);
+    let mut run = gizmo::simple::GpuFrames::new(1600, 900, |scene, _| {
+        let files = files.take().expect("the scene is built once");
+        app::build_scene(scene, files, &scenario, Some(app::FrameStats::headless(WARMUP_S, MEASURE_S)));
+    })?
+    .add_plugin(gizmo::ui::UiPlugin);
+    // The draw's laps, the GPU's among them (where the device has timestamps), land in it.
+    run.world.insert_resource(gizmo::core::FrameProfiler::new());
+    let (mut sum, mut counted) = (gizmo::simple::GpuFrameTimes::default(), 0u32);
     while run.world.get_resource::<gizmo::core::window::AppExit>().is_none() {
-        run.frame(FRAME_DT, app::frame);
+        let t = run.frame(FRAME_DT, app::frame);
+        if run.elapsed > WARMUP_S {
+            sum.prepare += t.prepare;
+            sum.record += t.record;
+            sum.gpu += t.gpu;
+            counted += 1;
+        }
+    }
+    let ms = |d: std::time::Duration| d.as_secs_f32() * 1000.0 / counted.max(1) as f32;
+    let line = format!("the engine's part of a mean frame, ms: sync point {:.1}, recording {:.1}, the GPU {:.1}", ms(sum.prepare), ms(sum.record), ms(sum.gpu));
+    println!("sovereignty --bench: {line}");
+    tracing::info!("{line}");
+    for (what, gpu) in [("the GPU's parts", true), ("the engine's CPU laps", false)] {
+        if let Some(parts) = profile_parts(&run.world, gpu) {
+            println!("sovereignty --bench: {what} of a mean frame, ms: {parts}");
+            tracing::info!("{what} of a mean frame, ms: {parts}");
+        }
     }
     Ok(())
+}
+
+/// The time of each of the engine's laps over the profiler's last frames, largest first: the
+/// GPU's passes (its `gpu.*` scopes, from the renderer's timestamps), or the CPU's laps of the sync
+/// point and the draw; `None` without any.
+fn profile_parts(world: &gizmo::prelude::World, gpu: bool) -> Option<String> {
+    let profiler = world.get_resource::<gizmo::core::FrameProfiler>()?;
+    let frames = profiler.history();
+    let mut sums: std::collections::BTreeMap<&str, f64> = std::collections::BTreeMap::new();
+    for frame in frames {
+        for scope in frame.scopes.iter().filter(|s| s.name.starts_with("gpu.") == gpu && s.name != "gpu.between") {
+            *sums.entry(scope.name.trim_start_matches("gpu.")).or_default() += scope.duration_ms();
+        }
+    }
+    if sums.is_empty() {
+        return None;
+    }
+    let mut parts: Vec<(&str, f64)> = sums.into_iter().map(|(n, ms)| (n, ms / frames.len() as f64)).collect();
+    parts.sort_by(|a, b| b.1.total_cmp(&a.1));
+    Some(parts.iter().filter(|(_, ms)| *ms >= 0.05).map(|(n, ms)| format!("{n} {ms:.1}")).collect::<Vec<_>>().join(", "))
 }
 
 /// A copy of `data/` with the bench's start and wave.

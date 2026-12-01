@@ -217,7 +217,7 @@ impl FrameStats {
         let per_frame: Vec<f32> = self.parts.0.iter().map(|d| d.as_secs_f32() * 1000.0 / sorted.len() as f32).collect();
         let game: f32 = per_frame.iter().sum();
         let parts = Parts::NAMES.iter().zip(&per_frame).map(|(n, ms)| format!("{n} {ms:.1}")).collect::<Vec<_>>().join(", ");
-        let headless = if self.headless.is_some() { "headless, nothing drawn; " } else { "" };
+        let headless = if self.headless.is_some() { "no window; " } else { "" };
         Some(format!(
             "{headless}units {most} at most, {average:.0} on average, {least} at least; {} frames in {:.0} s: {:.0} fps on average, frame {:.1} ms mean, {:.1} ms at the 95th percentile, {:.1} ms at worst; of a mean frame, ms: {parts}; the engine {:.1}",
             sorted.len(),
@@ -228,6 +228,23 @@ impl FrameStats {
             worst * 1000.0,
             mean * 1000.0 - game
         ))
+    }
+}
+
+/// Builds the match's scene on a renderer: the models, the match, the HUD's font and icons, and
+/// `stats` if the frames are to be measured. The window's setup, and the windowless bench's.
+pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, scenario: &Scenario, stats: Option<FrameStats>) {
+    // Before the match starts, so its first views are drawn as models.
+    scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models")));
+    start_match(scene.world, files, scenario).expect("the scenario was validated against this data");
+    let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
+        scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
+    });
+    let icons = hud::Icons::load(scene.renderer, &crate::data::root().join("assets/ui/icons"));
+    scene.world.insert_resource(icons);
+    hud::spawn(scene.world, font);
+    if let Some(stats) = stats {
+        scene.world.insert_resource(stats);
     }
 }
 
@@ -248,18 +265,7 @@ pub fn run_window(files: DataFiles, stats: Option<FrameStats>) -> Result<(), Box
         .add_plugin(UiPlugin)
         .with_simple_scene(move |scene, _state| {
             let files = files.take().expect("the scene is built once");
-            // Before the match starts, so its first views are drawn as models.
-            scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models")));
-            start_match(scene.world, files, &scenario).expect("the scenario was validated against this data");
-            let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
-                scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
-            });
-            let icons = hud::Icons::load(scene.renderer, &crate::data::root().join("assets/ui/icons"));
-            scene.world.insert_resource(icons);
-            hud::spawn(scene.world, font);
-            if let Some(stats) = stats.take() {
-                scene.world.insert_resource(stats);
-            }
+            build_scene(scene, files, &scenario, stats.take());
         })
         .replace_update(frame)
         .run()?;

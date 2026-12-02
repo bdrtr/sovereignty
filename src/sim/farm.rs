@@ -49,7 +49,7 @@ pub(super) fn grow(world: &mut World, farm: Entity) {
     };
     if let Some(mut def) = field {
         // The owner's technologies add to what the field holds (Plow, Three-Field System).
-        let bonus = world.get_resource::<super::tech::Modifiers>().map_or(0.0, |m| m.bonus(owner, std::slice::from_ref(&def.id), crate::data::Stat::Amount));
+        let bonus = world.get_resource::<super::Modifiers>().map_or(0.0, |m| m.bonus(owner, std::slice::from_ref(&def.id), crate::data::Stat::Amount));
         def.amount += bonus.max(0.0).round() as u32;
         let node = resource::spawn_field(world, &def, id, owner, at);
         tracing::debug!(farm = id.0, owner = owner.0, node = node.0, "field grown");
@@ -104,8 +104,8 @@ pub(super) fn queue(world: &mut World, player: PlayerId, mill: SimId, count: u32
         if !data.buildings.get(&b).is_some_and(|d| d.reseeds) {
             return Err(Refused::NotAMill);
         }
-        let farm = data.buildings.values().find(|d| d.field.is_some()).ok_or(Refused::NotAMill)?.cost;
-        let one = Stock::from_cost(farm);
+        let farm = data.buildings.values().find(|d| d.field.is_some()).ok_or(Refused::NotAMill)?.id.clone();
+        let one = Stock::from_cost(super::modifiers::price(world, player, &farm));
         Stock { food: one.food * u64::from(count), wood: one.wood * u64::from(count), gold: one.gold * u64::from(count) }
     };
     if world.query::<&Construction>().get(entity).is_some() {

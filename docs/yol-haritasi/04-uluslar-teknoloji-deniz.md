@@ -11,7 +11,7 @@
 - [x] `[MOTOR #5]` Kalabalık animasyonu: GPU skinning veya animasyon dokusu (VAT) ile instanced karakterler — pişirilmiş GPU skinning: `CrowdAnimation` taşıyan modelin klipleri dosya başına bir kez saniyede 30 poz olarak pişirilir, her örnek yalnızca hangi iki poz arasında olduğunu söyler, köşe gölgelendiricisi eklemleri okur; bir türün bütün birlikleri tek çizim (Gizmo C16bc). Oyunda bütün animasyonlu birlikler (`view/models.rs`)
 - [x] `[MOTOR #5]` Benchmark: 600 animasyonlu birim; `animation_lod` ile birlikte ölç — `--bench 600 --headless`, 586 birim: iskelet pozlama 2,9 ms (`animation_lod` açıkken) → 0,3 ms, ortalama kare 23,5 → 17,6–20,4 ms (`docs/perf.md`)
 - [x] `[MOTOR #5]` Demo + `--test`, belgeler güncellendi — `kalabalik`: 400 yürüyen asker, kalabalık olarak 2 çizim / 6,7 ms, canlı pozlanarak 401 çizim / 9,1 ms; `STATUS.md`, `CAPABILITY_GAPS.md` C16bc
-- [ ] `[OYUN]` Ulus sistemi: `NationDef`'ten bonus uygulayıcı (çarpan, indirim, açma, özel bina)
+- [x] `[OYUN]` Ulus sistemi: `NationDef`'ten bonus uygulayıcı (çarpan, indirim, açma, özel bina) — `sim::nation`: ulusun etkileri teknolojininkilerle aynı yoldan (`sim::modifiers`); başlangıç stoku ve birlikleri, baştan geçen bonuslar, çağa bağlı bonuslar (`age_bonuses`), indirim (`Stat::Cost`), can çarpanı (`Stat::Hp`), av hızı, erken açma (`Unlock { id, age }`), ulusa özel birlik/bina ve yerine geçen bina (`replaces`); ızgara ulusun fiyatını ve sunduklarını gösterir. Yolda: Osmanlı'nın +50 altını veride vardı, hiç verilmiyordu
 - [ ] `[OYUN]` `data/nations/osmanli.ron`, `mogol.ron`, `bizans.ron`, `ingiltere.ron`
 - [ ] `[OYUN]` Ulus seçim ekranı (geçici)
 

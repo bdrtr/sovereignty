@@ -116,8 +116,8 @@ pub fn job_steps(world: &World, owner: PlayerId, job: &Job) -> u64 {
     match job {
         Job::Unit(unit) => {
             let base = train_steps(&data, unit).unwrap_or(1);
-            let tags = data.unit(unit).map(|u| u.tags.clone()).unwrap_or_default();
-            let factor = world.get_resource::<super::tech::Modifiers>().map_or(1.0, |m| m.factor(owner, &tags, crate::data::Stat::TrainSpeed));
+            let tags = data.unit(unit).map(|u| super::modifiers::tags_of(&u.id, &u.tags)).unwrap_or_default();
+            let factor = world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(owner, &tags, crate::data::Stat::TrainSpeed));
             ((base as f64 / f64::from(factor.max(0.01))).round() as u64).max(1)
         }
         Job::Tech(tech) => data.techs.get(tech).map_or(1, |t| ((t.time * HZ as f32).round() as u64).max(1)),
@@ -139,11 +139,16 @@ pub(super) fn upgrade(world: &mut World, player: PlayerId, building: SimId) -> R
         let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
         let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
         let to = data.buildings.get(&kind).and_then(|b| b.upgrades_to.clone()).ok_or(Refused::DoesNotTrain)?;
-        let def = data.buildings.get(&to).ok_or(Refused::DoesNotTrain)?;
-        if def.age > super::age::of(world, player) {
-            return Err(Refused::TooEarly);
+        if !data.buildings.contains_key(&to) {
+            return Err(Refused::DoesNotTrain);
         }
-        (to, Stock::from_cost(def.cost))
+        match super::nation::opens(world, player, &to) {
+            None => return Err(Refused::DoesNotTrain),
+            Some(age) if age > super::age::of(world, player) => return Err(Refused::TooEarly),
+            Some(_) => {}
+        }
+        let price = super::modifiers::price(world, player, &to);
+        (to, Stock::from_cost(price))
     };
     let queue = world.query::<&ProductionQueue>().get(entity).cloned().unwrap_or_default();
     if queue.items.iter().any(|j| matches!(j, Job::Upgrade(_))) {
@@ -160,14 +165,16 @@ pub(super) fn upgrade(world: &mut World, player: PlayerId, building: SimId) -> R
 /// the most it can have.
 fn become_kind(world: &mut World, entity: Entity, to: &str) {
     let Some(def) = world.get_resource::<GameData>().and_then(|d| d.buildings.get(to).cloned()) else { return };
+    let Some(owner) = world.query::<&SimBuilding>().get(entity).map(|b| b.owner) else { return };
     if let Some(mut b) = world.query_mut::<&mut SimBuilding>().get_mut(entity) {
         b.kind = def.id.clone();
         b.accepts = def.accepts.clone();
     }
+    let max = super::modifiers::max_hp(world, owner, to).unwrap_or(def.hp);
     if let Some(mut h) = world.query_mut::<&mut super::health::Health>().get_mut(entity) {
         let share = h.hp / h.max.max(1.0);
-        h.max = def.hp;
-        h.hp = def.hp * share;
+        h.max = max;
+        h.hp = max * share;
     }
 }
 
@@ -195,15 +202,17 @@ pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: 
         let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
         // What the building trains, along the player's upgrade lines: a barracks whose militia
         // line is upgraded trains spearmen.
-        let modifiers = world.get_resource::<super::tech::Modifiers>();
+        let modifiers = world.get_resource::<super::Modifiers>();
         let trains = data.buildings.get(&kind).is_some_and(|b| b.trains.iter().any(|u| modifiers.as_ref().map_or(u.clone(), |m| m.converted(player, u)) == unit));
         if !trains || train_steps(&data, unit).is_none() {
             return Err(Refused::DoesNotTrain);
         }
-        if data.unit(unit).is_some_and(|u| u.age > super::age::of(world, player)) {
-            return Err(Refused::TooEarly);
+        match super::nation::opens(world, player, unit) {
+            None => return Err(Refused::DoesNotTrain),
+            Some(age) if age > super::age::of(world, player) => return Err(Refused::TooEarly),
+            Some(_) => {}
         }
-        (Stock::from_cost(data.unit(unit).map(|u| u.cost).unwrap_or_default()), data.rules.queue_limit as usize)
+        (Stock::from_cost(super::modifiers::price(world, player, unit)), data.rules.queue_limit as usize)
     };
     if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
         return Err(Refused::Full);
@@ -224,7 +233,7 @@ pub(super) fn research(world: &mut World, player: PlayerId, building: SimId, tec
         let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
         let def = data.techs.get(tech).ok_or(Refused::DoesNotTrain)?;
         super::tech::may_research(world, player, &kind, def).map_err(Refused::Research)?;
-        (Stock::from_cost(def.cost), data.rules.queue_limit as usize)
+        (Stock::from_cost(super::modifiers::price(world, player, tech)), data.rules.queue_limit as usize)
     };
     if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
         return Err(Refused::Full);
@@ -282,7 +291,7 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
             world.get_resource::<GameData>()?.buildings.get(&kind)?.trains.first().cloned()
         };
         if let (true, Some(last)) = (queue.repeat, queue.last.clone().or_else(first)) {
-            let cost = world.get_resource::<GameData>().and_then(|d| d.unit(&last).map(|u| Stock::from_cost(u.cost)));
+            let cost = world.get_resource::<GameData>().is_some_and(|d| d.unit(&last).is_some()).then(|| Stock::from_cost(super::modifiers::price(world, owner, &last)));
             if cost.is_some_and(|cost| super::economy::charge(world, owner, &cost).is_ok()) {
                 if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
                     q.items.push_back(Job::Unit(last));
@@ -324,7 +333,7 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
         }
     };
     // Queued before its line was upgraded, it comes out as the upgraded kind.
-    let front = world.get_resource::<super::tech::Modifiers>().map_or(front.clone(), |m| m.converted(owner, &front));
+    let front = world.get_resource::<super::Modifiers>().map_or(front.clone(), |m| m.converted(owner, &front));
     let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&front).cloned()) else { return };
     // Trained: out it comes, if the population cap has room.
     let pop = population(world, owner);

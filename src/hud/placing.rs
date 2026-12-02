@@ -47,7 +47,9 @@ fn line_cost(world: &World) -> Option<String> {
     let grid = world.get_resource::<PlacementGrid>()?;
     let pieces = placing.cells(&grid, ground).into_iter().filter(|c| grid.is_free(*c)).count() as u32;
     let data = world.get_resource::<GameData>()?;
-    let one = data.buildings.values().nth(placing.kind as usize)?.cost;
+    let kind = data.buildings.keys().nth(placing.kind as usize)?;
+    let viewer = world.get_resource::<crate::view::Viewer>().map_or(crate::sim::PlayerId(0), |v| v.player);
+    let one = crate::sim::modifiers::price(world, viewer, kind);
     let all = Cost { food: one.food * pieces, wood: one.wood * pieces, gold: one.gold * pieces };
     Some(format!("{pieces} {}: {}", if pieces == 1 { "piece" } else { "pieces" }, describe::price(all)))
 }

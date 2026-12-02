@@ -165,9 +165,10 @@ pub(super) fn step(world: &mut World) -> usize {
 /// (Iron Casting, Fletching).
 pub(super) fn attack_of(world: &World, owner: PlayerId, def: &UnitDef) -> Option<crate::data::Attack> {
     let mut attack = def.attack.clone()?;
-    if let Some(m) = world.get_resource::<super::tech::Modifiers>() {
-        attack.damage += m.bonus(owner, &def.tags, crate::data::Stat::Attack);
-        attack.range += m.bonus(owner, &def.tags, crate::data::Stat::Range);
+    if let Some(m) = world.get_resource::<super::Modifiers>() {
+        let tags = super::modifiers::tags_of(&def.id, &def.tags);
+        attack.damage += m.bonus(owner, &tags, crate::data::Stat::Attack);
+        attack.range += m.bonus(owner, &tags, crate::data::Stat::Range);
     }
     Some(attack)
 }
@@ -286,7 +287,7 @@ pub(super) fn damage(world: &World, attack: &crate::data::Attack, target: Entity
             AttackKind::Pierce => (d.armor.pierce, crate::data::Stat::PierceArmor),
         };
         // Its owner's armour technologies (Scale Armour, Horse Armour, Leather Vest).
-        let researched = target_unit.as_ref().and_then(|(owner, _)| world.get_resource::<super::tech::Modifiers>().map(|m| m.bonus(*owner, &d.tags, stat))).unwrap_or(0.0);
+        let researched = target_unit.as_ref().and_then(|(owner, _)| world.get_resource::<super::Modifiers>().map(|m| m.bonus(*owner, &super::modifiers::tags_of(&d.id, &d.tags), stat))).unwrap_or(0.0);
         (d.tags, armour + researched)
     });
     let armour = armour + aura_armour(world, target);

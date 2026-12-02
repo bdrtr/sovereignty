@@ -48,7 +48,7 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
     // process spawned (views, effects), and the simulation must not. Standing, it steps aside for
     // a unit walking through and comes back: a block that has formed up does not wall in the ones
     // still coming to their places. It carries its owner's key: their gates open for it.
-    let mut agent = NavAgent::new(super::tech::unit_speed(world, owner, &def.id).unwrap_or(def.speed), STEERING, ARRIVAL_RADIUS)
+    let mut agent = NavAgent::new(super::modifiers::unit_speed(world, owner, &def.id).unwrap_or(def.speed), STEERING, ARRIVAL_RADIUS)
         .with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT)
         .with_separation_group(u32::from(owner.0))
         .with_phase_key(id.0)
@@ -63,7 +63,7 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
         SimUnit { id, owner, kind: def.id.clone() },
         PrevPosition(at),
     ));
-    world.add_component(entity, Health::full(def.hp));
+    world.add_component(entity, Health::full(super::modifiers::max_hp(world, owner, &def.id).unwrap_or(def.hp)));
     if let Some(carry) = def.carry {
         world.add_component(entity, Worker::new(carry));
     }

@@ -56,9 +56,11 @@ impl GameData {
         }
 
         let mut nations = BTreeMap::new();
+        let mut nation_files = BTreeMap::new();
         for file in ron_files_in(&dir.join("nations"))? {
             let nation: NationDef = read_ron(&file)?;
             check_id(&file, &nation.id)?;
+            nation_files.insert(nation.id.clone(), file.clone());
             if nations.insert(nation.id.clone(), nation).is_some() {
                 return Err(invalid(&file, "this nation id is already used by another file"));
             }
@@ -91,6 +93,7 @@ impl GameData {
         data.check_buildings(&buildings_file)?;
         data.check_techs(&techs_file)?;
         data.check_ages(&ages_file)?;
+        data.check_nations(&nation_files)?;
         Ok(data)
     }
 
@@ -241,18 +244,83 @@ impl GameData {
             if !self.buildings.contains_key(&t.building) {
                 return Err(invalid(file, format!("\"{}\" is researched at \"{}\", which is not in buildings.ron", t.id, t.building)));
             }
-            for e in &t.effects {
-                if let Effect::Convert { from, to } = e {
-                    if let Some(u) = [from, to].into_iter().find(|u| !self.units.contains_key(*u)) {
-                        return Err(invalid(file, format!("\"{}\" converts \"{u}\", which is not in units.ron", t.id)));
-                    }
-                }
-            }
+            self.check_effects(file, &t.id, &t.effects)?;
             if let Some(req) = t.requires.iter().find(|r| !self.techs.contains_key(*r)) {
                 return Err(invalid(file, format!("\"{}\" requires \"{req}\", which is not in techs.ron", t.id)));
             }
         }
         Ok(())
+    }
+
+    /// The effects of `who` (a technology or a nation) name what is in the data.
+    fn check_effects(&self, file: &Path, who: &str, effects: &[Effect]) -> Result<(), DataError> {
+        for e in effects {
+            match e {
+                Effect::Convert { from, to } => {
+                    if let Some(u) = [from, to].into_iter().find(|u| !self.units.contains_key(*u)) {
+                        return Err(invalid(file, format!("\"{who}\" converts \"{u}\", which is not in units.ron")));
+                    }
+                }
+                Effect::Unlock { id, .. } => {
+                    if !self.is_offered_thing(id) {
+                        return Err(invalid(file, format!("\"{who}\" unlocks \"{id}\", which is no unit, building or technology")));
+                    }
+                }
+                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity, by, .. } if *by <= 0.0 => {
+                    return Err(invalid(file, format!("\"{who}\": a cost, hit point or capacity factor must be above zero")));
+                }
+                Effect::Add { stat: stat @ (Stat::Cost | Stat::Hp | Stat::Capacity), .. } => {
+                    return Err(invalid(file, format!("\"{who}\": {stat:?} is a factor — Multiply it, not Add")));
+                }
+                Effect::Multiply { .. } | Effect::Add { .. } => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether `id` is a unit, a building or a technology.
+    fn is_offered_thing(&self, id: &str) -> bool {
+        self.units.contains_key(id) || self.buildings.contains_key(id) || self.techs.contains_key(id)
+    }
+
+    /// Each nation's starting units, effects and own things are in the data, and no two nations
+    /// claim the same thing as their own.
+    fn check_nations(&self, files: &BTreeMap<String, PathBuf>) -> Result<(), DataError> {
+        let mut owner: BTreeMap<&str, &str> = BTreeMap::new();
+        for n in self.nations.values() {
+            let file = &files[&n.id];
+            if let Some(u) = n.starting_units.iter().find(|u| !self.units.contains_key(*u)) {
+                return Err(invalid(file, format!("starts with \"{u}\", which is not in units.ron")));
+            }
+            self.check_effects(file, &n.id, &n.bonuses)?;
+            for b in &n.age_bonuses {
+                self.check_effects(file, &n.id, &b.effects)?;
+            }
+            for own in n.own_things() {
+                if !self.is_offered_thing(own) {
+                    return Err(invalid(file, format!("its own \"{own}\" is no unit or building in the data")));
+                }
+                if let Some(other) = owner.insert(own, &n.id) {
+                    return Err(invalid(file, format!("\"{own}\" is already the nation \"{other}\"'s own")));
+                }
+            }
+            for (common, own) in &n.replaces {
+                if !self.buildings.contains_key(common) {
+                    return Err(invalid(file, format!("replaces \"{common}\", which is not in buildings.ron")));
+                }
+                if n.unique_building.as_deref() != Some(own.as_str()) {
+                    return Err(invalid(file, format!("replaces \"{common}\" with \"{own}\", which is not its unique_building")));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl NationDef {
+    /// What is this nation's alone: its unique unit, super unit and unique building.
+    pub fn own_things(&self) -> impl Iterator<Item = &str> {
+        [&self.unique_unit, &self.super_unit, &self.unique_building].into_iter().filter_map(|t| t.as_deref())
     }
 }
 
@@ -351,6 +419,49 @@ mod tests {
         let militia = &data.units["militia"];
         assert_eq!(militia.cost, Cost { food: 35, wood: 25, gold: 0 });
         assert_eq!(militia.attack.as_ref().unwrap().bonuses[0].amount, 12.0);
+    }
+
+    /// A nation is checked against the rest of the data: what it unlocks and calls its own exists,
+    /// no two nations claim one thing, it replaces a building only with its own, and a factor stat
+    /// is multiplied.
+    #[test]
+    fn a_nation_names_only_what_is_in_the_data() {
+        let data = GameData::load(&default_dir()).unwrap_or_else(|e| panic!("{e}"));
+        let nation = |id: &str| NationDef {
+            id: id.into(),
+            name: id.into(),
+            starting_bonus: Cost::default(),
+            starting_units: Vec::new(),
+            bonuses: Vec::new(),
+            age_bonuses: Vec::new(),
+            unique_unit: None,
+            super_unit: None,
+            unique_building: None,
+            replaces: BTreeMap::new(),
+        };
+        let check = |nations: Vec<NationDef>| {
+            let mut d = data.clone();
+            let files: BTreeMap<String, PathBuf> = nations.iter().map(|n| (n.id.clone(), PathBuf::from(format!("{}.ron", n.id)))).collect();
+            d.nations = nations.into_iter().map(|n| (n.id.clone(), n)).collect();
+            d.check_nations(&files).map_err(|e| e.to_string())
+        };
+        assert_eq!(check(vec![nation("a")]), Ok(()));
+        let mut a = nation("a");
+        a.bonuses.push(Effect::Unlock { id: "catapult".into(), age: Age::Tribal });
+        assert!(check(vec![a]).unwrap_err().contains("catapult"));
+        let mut a = nation("a");
+        a.starting_units.push("dragon".into());
+        assert!(check(vec![a]).unwrap_err().contains("dragon"));
+        let (mut a, mut b) = (nation("a"), nation("b"));
+        a.unique_building = Some("market".into());
+        b.unique_building = Some("market".into());
+        assert!(check(vec![a, b]).unwrap_err().contains("already"));
+        let mut a = nation("a");
+        a.replaces.insert("mill".into(), "market".into());
+        assert!(check(vec![a]).unwrap_err().contains("not its unique_building"));
+        let mut a = nation("a");
+        a.age_bonuses.push(AgeBonus { age: Age::Kingdom, effects: vec![Effect::Add { tag: "farm".into(), stat: Stat::Cost, amount: -10.0 }] });
+        assert!(check(vec![a]).unwrap_err().contains("Multiply"));
     }
 
     #[test]

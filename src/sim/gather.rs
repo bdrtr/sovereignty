@@ -59,14 +59,14 @@ pub(super) fn gathering(world: &mut World, unit: Entity, node: SimId) {
     let Some((resource, rate, kind, at)) = world
         .query::<(&SimResource, &Transform)>()
         .get(entity)
-        .map(|(n, t)| (n.resource, super::tech::gather_rate(world, owner, &tags, n), n.kind.clone(), t.position))
+        .map(|(n, t)| (n.resource, super::modifiers::gather_rate(world, owner, &tags, n), n.kind.clone(), t.position))
     else {
         return next_node(world, unit);
     };
     let (capacity, carried) = {
         let Some(w) = world.query::<&Worker>().get(unit).map(|w| (w.capacity, w.carrying)) else { return };
         // A load of another resource is dropped where the worker stands.
-        (w.0 + super::tech::extra_carry(world, owner, &tags), w.1.filter(|(r, _)| *r == resource).map_or(0, |(_, m)| m))
+        (w.0 + super::modifiers::extra_carry(world, owner, &tags), w.1.filter(|(r, _)| *r == resource).map_or(0, |(_, m)| m))
     };
     let taken = resource::take(world, entity, rate.min(capacity - carried));
     let full = carried + taken >= capacity;

@@ -87,11 +87,12 @@ pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: V
         (cells, grid.centre_of(cells))
     };
     let id = world.get_resource::<SimIndex>().expect("sim::setup inserts the SimIndex").peek();
+    let max_hp = super::modifiers::max_hp(world, owner, &def.id).unwrap_or(def.hp);
     let entity = world.spawn_bundle((
         Transform::new(centre),
         GlobalTransform::default(),
         SimBuilding { id, owner, kind: def.id.clone(), footprint: Vec2::new(w, d), accepts: def.accepts.clone(), blocks: !def.walkable && !def.gate, gate: def.gate },
-        Health::full(def.hp),
+        Health::full(max_hp),
     ));
     if world.get_resource::<crate::data::GameData>().is_some_and(|d| super::production::has_queue(&d, &def.id)) {
         world.add_component(entity, ProductionQueue::default());

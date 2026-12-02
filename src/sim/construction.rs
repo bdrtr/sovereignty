@@ -56,10 +56,12 @@ pub(super) fn place(world: &mut World, player: PlayerId, kind: &str, at: Vec2) -
         let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
         (data.buildings.get(kind).cloned().ok_or(Refused::Unknown)?, data.rules.foundation_hp)
     };
-    if super::age::of(world, player) < def.age {
-        return Err(Refused::TooEarly);
+    match super::nation::opens(world, player, kind) {
+        None => return Err(Refused::Unknown),
+        Some(age) if super::age::of(world, player) < age => return Err(Refused::TooEarly),
+        Some(_) => {}
     }
-    let cost = Stock::from_cost(def.cost);
+    let cost = Stock::from_cost(super::modifiers::price(world, player, kind));
     let have = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
     if !have.covers(&cost) {
         return Err(Refused::CannotAfford(have.shortfall(&cost)));

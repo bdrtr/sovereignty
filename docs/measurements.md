@@ -41,9 +41,10 @@ shares by age (a resource held beyond what the next age and its buildings need g
 share), puts its camps, mill and farms inside the main stock's 30 m, and with a market trades what
 it has too much of for what it lacks.
 
-| date | kingdom age | empire age | villagers at 15:00 |
-|---|---|---|---|
+| date | kingdom age | empire age | villagers at 15:00 | |
+|---|---|---|---|---|
 | 2026-11-30 | 8:24 | 13:53 | 22 |
+| 2026-12-02 | 8:24 | 13:27 | 21 | the Ottomans' +50 gold at the start, given from now on (`sim::nation`): it was in their data and never applied |
 
 **Reading it.** Food is the whole game until the empire age: 500 for the kingdom age, 800 for the
 empire, 50 a villager, from six bushes (750), eight deer (800) and then farms. The scripted player

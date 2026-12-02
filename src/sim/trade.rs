@@ -95,7 +95,7 @@ fn pay(world: &mut World, unit: Entity, distance: f32) {
     let tags = data.unit(&kind).map(|u| u.tags.clone()).unwrap_or_default();
     let per_metre = data.rules.market.gold_per_metre;
     drop(data);
-    let factor = world.get_resource::<super::tech::Modifiers>().map_or(1.0, |m| m.factor(owner, &tags, Stat::TradeGold));
+    let factor = world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(owner, &tags, Stat::TradeGold));
     let gold = (f64::from(distance) * f64::from(per_metre) * f64::from(factor) * MICRO as f64).round() as u64;
     if let Some(mut stocks) = world.get_resource_mut::<Stocks>() {
         stocks.0.entry(owner).or_default().add(Resource::Gold, gold);

@@ -149,6 +149,11 @@ pub fn grid(world: &World) -> Grid {
         .get_resource::<Viewer>()
         .and_then(|v| world.get_resource::<Stocks>().and_then(|s| s.0.get(&v.player).copied()))
         .unwrap_or_default();
+    let me = world.get_resource::<Viewer>().map_or(crate::sim::PlayerId(0), |v| v.player);
+    // What the viewer pays for `id`, their nation's and technologies' discounts in it.
+    let price = |id: &str| crate::sim::modifiers::price(world, me, id);
+    // Whether the viewer may have `id` now: their age, their nation.
+    let offered = |id: &str| crate::sim::nation::open_now(world, me, id);
     if !sel.workers.is_empty() {
         match world.get_resource::<BuildPage>().and_then(|p| p.0) {
             None => {
@@ -157,15 +162,15 @@ pub fn grid(world: &World) -> Grid {
                 g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
             }
             Some(page) => {
-                let age = world.get_resource::<Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
                 for (id, def) in &data.buildings {
                     let Some(MenuPlace { slot: at, .. }) = def.menu.filter(|m| m.page == page) else { continue };
-                    // A later age's building is not offered until the player is in it.
-                    if def.age > age {
+                    // A later age's building is not offered until the player is in it, nor another
+                    // nation's own.
+                    if !offered(id) {
                         continue;
                     }
                     let (row, col) = (at as usize / 4, at as usize % 4);
-                    g[row][col] = priced(row, col, Action::Place(id.clone()), id, def.name.clone(), def.cost, &stock);
+                    g[row][col] = priced(row, col, Action::Place(id.clone()), id, def.name.clone(), price(id), &stock);
                 }
                 g[2][3] = slot(2, 3, Action::Page(None), "cancel", "Back".into(), false);
             }
@@ -179,9 +184,8 @@ pub fn grid(world: &World) -> Grid {
         }
     } else if let Some((_, kind, _)) = sel.trainers.first() {
         let trains = data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty());
-        // Its units the viewer's age allows, along the top row.
+        // Its units the viewer's age and nation allow, along the top row.
         let viewer_player = world.get_resource::<Viewer>().map(|v| v.player);
-        let age = viewer_player.map_or(crate::data::Age::Tribal, |p| crate::sim::age::of(world, p));
         // Along the viewer's upgrade lines: a barracks shows spearmen once militia are upgraded.
         let modifiers = world.get_resource::<crate::sim::Modifiers>();
         let units: Vec<String> = data
@@ -192,9 +196,9 @@ pub fn grid(world: &World) -> Grid {
                 _ => u.clone(),
             }).collect())
             .unwrap_or_default();
-        let open = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(_, d)| d.age <= age);
-        for (col, (unit, def)) in open.take(4).enumerate() {
-            g[0][col] = priced(0, col, Action::Train(unit.clone()), unit, def.name.clone(), def.cost, &stock);
+        let trainable = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(u, _)| offered(u));
+        for (col, (unit, def)) in trainable.take(4).enumerate() {
+            g[0][col] = priced(0, col, Action::Train(unit.clone()), unit, def.name.clone(), price(unit), &stock);
         }
         if trains {
             let on = sel.trainers.iter().all(|(_, _, r)| *r);
@@ -235,20 +239,20 @@ pub fn grid(world: &World) -> Grid {
             Some(world.query::<&ProductionQueue>().get(e)?.items.iter().any(|j| matches!(j, crate::sim::Job::Upgrade(_))))
         });
         if let Some(to) = data.buildings.get(kind).and_then(|b| b.upgrades_to.as_ref()).and_then(|t| data.buildings.get(t)) {
-            if to.age <= age && upgrading == Some(false) {
-                g[0][3] = priced(0, 3, Action::Upgrade, UPGRADE_ICON, format!("Upgrade to {}", to.name), to.cost, &stock);
+            if offered(&to.id) && upgrading == Some(false) {
+                g[0][3] = priced(0, 3, Action::Upgrade, UPGRADE_ICON, format!("Upgrade to {}", to.name), price(&to.id), &stock);
             }
         }
         let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
         for ((id, def), (row, col)) in open.into_iter().zip(free) {
             if g[row][col].is_none() {
-                g[row][col] = priced(row, col, Action::Research(id.clone()), id, def.name.clone(), def.cost, &stock);
+                g[row][col] = priced(row, col, Action::Research(id.clone()), id, def.name.clone(), price(id), &stock);
             }
         }
     } else if !sel.mills.is_empty() {
-        if let Some((id, farm)) = data.buildings.iter().find(|(_, d)| d.field.is_some()) {
+        if let Some(id) = data.buildings.iter().find(|(_, d)| d.field.is_some()).map(|(id, _)| id) {
             let queued = world.get_resource::<Viewer>().and_then(|v| world.get_resource::<Reseeds>().map(|r| r.of(v.player))).unwrap_or(0);
-            g[0][0] = priced(0, 0, Action::Reseed, id, format!("Reseed a farm ({queued} queued)"), farm.cost, &stock);
+            g[0][0] = priced(0, 0, Action::Reseed, id, format!("Reseed a farm ({queued} queued)"), price(id), &stock);
         }
     }
     g

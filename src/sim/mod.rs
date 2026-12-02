@@ -29,6 +29,10 @@ mod ids;
 pub mod notice;
 pub mod map;
 mod march;
+pub mod modifiers;
+pub mod nation;
+#[cfg(test)]
+mod nation_tests;
 pub mod production;
 pub mod tech;
 mod tower;
@@ -60,7 +64,8 @@ pub use victory::Outcome;
 pub use notice::{Notice, NoticeKind, Notices};
 pub use health::Health;
 pub use production::{Job, ProductionQueue, Rally};
-pub use tech::{Modifiers, Researched};
+pub use modifiers::Modifiers;
+pub use tech::Researched;
 pub use age::Ages;
 pub use market::Prices;
 pub use trade::Trader;
@@ -109,7 +114,11 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     let mut stocks = Stocks::default();
     let rules = data.rules.clone();
     for start in &scenario.players {
-        stocks.0.insert(start.player, Stock::from_cost(rules.starting_stock));
+        let nation = data.nations.get(&start.nation).expect("checked by Scenario::validate");
+        stocks.0.insert(start.player, Stock::from_cost(nation::starting_stock(rules.starting_stock, nation)));
+        // Before anything of theirs stands: what spawns reads it (a tower's hit points).
+        nation::start(world, start.player);
+        let start_units: Vec<&String> = rules.start_units.iter().chain(&nation.starting_units).collect();
         let centre = Vec3::new(start.base.x, 0.0, start.base.y);
         for kind in &rules.start_buildings {
             let def = data.buildings.get(kind).expect("checked by GameData::load");
@@ -122,7 +131,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
             let grid = world.get_resource::<gizmo::rts::PlacementGrid>().expect("inserted above");
             let mut reserved = Scenario::clearing(start.base, &grid, BASE_CLEARING);
             // And the spots the starting units line up on.
-            reserved.extend((0..rules.start_units.len()).map(|i| grid.cell_at(Scenario::start_position(start.base, i))));
+            reserved.extend((0..start_units.len()).map(|i| grid.cell_at(Scenario::start_position(start.base, i))));
             reserved
         };
         for nodes in &rules.start_nodes {
@@ -135,7 +144,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
                 resource::spawn(world, def, at);
             }
         }
-        for (i, kind) in rules.start_units.iter().enumerate() {
+        for (i, kind) in start_units.into_iter().enumerate() {
             let def = data.unit(kind).expect("checked by GameData::load");
             unit::spawn(world, def, start.player, Scenario::start_position(start.base, i));
         }
@@ -996,9 +1005,9 @@ mod tests {
         let tree = data.resources["tree"].clone();
         let node = SimResource { id: SimId(0), kind: tree.id.clone(), resource: tree.resource, remaining: 1, rate: economy::per_step(tree.rate), radius: 1.0, blocks: true, farm: None };
         let tags = data.units["villager"].tags.clone();
-        let rate = tech::gather_rate(&world, PlayerId(0), &tags, &node);
+        let rate = modifiers::gather_rate(&world, PlayerId(0), &tags, &node);
         assert_eq!(rate, (node.rate as f64 * 1.15).round() as u64, "15% faster");
-        assert_eq!(tech::gather_rate(&world, PlayerId(1), &tags, &node), node.rate, "only for the player who researched it");
+        assert_eq!(modifiers::gather_rate(&world, PlayerId(1), &tags, &node), node.rate, "only for the player who researched it");
         research(&mut world);
         step(&mut world);
         assert!(world.query::<&ProductionQueue>().get(world.get_resource::<SimIndex>().unwrap().entity(camp).unwrap()).unwrap().items.is_empty(), "researched once");

@@ -18,7 +18,7 @@ pub struct PlayerStart {
     pub player: PlayerId,
     /// Where the base's centre stands, world `(x, z)`.
     pub base: Vec2,
-    /// The nation played (id in `data/nations/`): its buildings' look now, its bonuses in phase 3.
+    /// The nation played (id in `data/nations/`): its buildings' look, its bonuses (`sim::nation`).
     pub nation: String,
 }
 

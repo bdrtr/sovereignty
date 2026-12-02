@@ -35,7 +35,7 @@ pub(super) fn refresh(world: &mut World, old: Option<&GameData>) -> Refreshed {
             orphaned += 1;
             continue;
         };
-        let speed = super::tech::unit_speed(world, unit.owner, &unit.kind).unwrap_or(def.speed);
+        let speed = super::modifiers::unit_speed(world, unit.owner, &unit.kind).unwrap_or(def.speed);
         if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
             agent.max_speed = speed;
             agent.road_affinity = def.road_affinity.unwrap_or(1.0);
@@ -49,10 +49,11 @@ pub(super) fn refresh(world: &mut World, old: Option<&GameData>) -> Refreshed {
             h.load_steps = fresh.load_steps;
             h.unload_steps = fresh.unload_steps;
         }
+        let max = super::modifiers::max_hp(world, unit.owner, &unit.kind).unwrap_or(def.hp);
         if let Some(mut h) = world.query_mut::<&mut Health>().get_mut(e) {
             let share = h.hp / h.max.max(1.0);
-            h.max = def.hp;
-            h.hp = def.hp * share;
+            h.max = max;
+            h.hp = max * share;
         }
         updated += 1;
     }

@@ -3,6 +3,8 @@
 //! Field names are what a designer types, so they are short and plain. Identifiers (`id`) are
 //! lowercase ASCII (`light_cavalry`); `name` is the English display name until localisation lands.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 /// The five ages, in order: `Age::Kingdom > Age::Tribal`.
@@ -210,6 +212,10 @@ pub struct BuildingDef {
     /// A market: it barters, and its caravans trade between markets.
     #[serde(default)]
     pub trades: bool,
+    /// What bonuses look for besides its id: `wall`, `tower`… (a nation's walls and towers
+    /// stronger).
+    #[serde(default)]
+    pub tags: Vec<String>,
     /// How much a local store here holds, whole units of all resources together; left out: as
     /// much as is brought (the document gives the granary's and the station's only).
     #[serde(default)]
@@ -339,7 +345,8 @@ pub struct Wave {
     pub units: Vec<(String, u32)>,
 }
 
-/// A number a technology changes. Each says what its effect's `tag` names.
+/// A number a technology or a nation changes. Each says what its effect's `tag` names. A tag
+/// matches what carries it among its `tags`, and what has it as its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
 pub enum Stat {
     /// Walking speed of the units carrying the tag.
@@ -366,17 +373,24 @@ pub enum Stat {
     TradeGold,
     /// How much a local store holds (the tag `store`: every one), a factor.
     Capacity,
+    /// What a unit, building or technology carrying the tag costs, a factor (a discount: 0.75).
+    Cost,
+    /// The most hit points of the units and buildings carrying the tag, a factor.
+    Hp,
+    /// How fast the workers carrying the tag gather from hunted animals.
+    HuntGatherRate,
 }
 
-/// What a technology does. The set grows in phase 2.
+/// What a technology or a nation's bonus does.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub enum Effect {
     /// Multiplies a stat of everything carrying a tag: `Multiply(tag: "villager", stat: Speed, by: 1.1)`.
     Multiply { tag: String, stat: Stat, by: f32 },
     /// Adds to a stat of everything carrying a tag.
     Add { tag: String, stat: Stat, amount: f32 },
-    /// Makes a unit, building or technology available.
-    Unlock { id: String },
+    /// Makes a unit, building or technology available from `age`, earlier than its own (the
+    /// Mongols' ox cart in the Tribal Age).
+    Unlock { id: String, age: Age },
     /// Turns every unit of one type into another (upgrade lines, the firearms reform).
     Convert { from: String, to: String },
 }
@@ -399,6 +413,10 @@ pub struct TechDef {
     #[serde(default)]
     pub requires: Vec<String>,
     pub effects: Vec<Effect>,
+    /// What bonuses look for besides its id: `gunpowder`… (a nation's gunpowder technologies
+    /// cheaper).
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
 
 /// Advancing into an age (design document, section 3), researched at the town center.
@@ -428,7 +446,8 @@ pub enum AgeRequirement {
     Tech(String),
 }
 
-/// A nation. Its full bonus schema arrives in phase 3.
+/// A nation (design document, section 6): what its players start with, how they differ, and what
+/// is theirs alone.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NationDef {
@@ -437,12 +456,32 @@ pub struct NationDef {
     /// Added to the starting resources.
     #[serde(default)]
     pub starting_bonus: Cost,
+    /// Units its players start with besides the match's (the Mongols' two scouts).
+    #[serde(default)]
+    pub starting_units: Vec<String>,
+    /// What holds for its players from the start, as a technology's effects do once researched.
     #[serde(default)]
     pub bonuses: Vec<Effect>,
+    /// What holds from an age on, for each player once in it (the English archers' range).
+    #[serde(default)]
+    pub age_bonuses: Vec<AgeBonus>,
+    /// Its own units and building: trained and built by its players alone. Left out until they
+    /// are in the data.
     #[serde(default)]
     pub unique_unit: Option<String>,
     #[serde(default)]
     pub super_unit: Option<String>,
     #[serde(default)]
     pub unique_building: Option<String>,
+    /// Buildings of everyone's its players have one of their own instead: `{"temple": "kulliye"}`.
+    #[serde(default)]
+    pub replaces: BTreeMap<String, String>,
+}
+
+/// A nation's effects that hold from an age on.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgeBonus {
+    pub age: Age,
+    pub effects: Vec<Effect>,
 }

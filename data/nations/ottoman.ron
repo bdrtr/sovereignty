@@ -1,4 +1,4 @@
-// Ottomans — design document, section 6. The full bonus schema arrives in phase 3.
+// Ottomans — design document, section 6.
 // Schema: src/data/schema.rs → NationDef.
 (
     id: "ottoman",

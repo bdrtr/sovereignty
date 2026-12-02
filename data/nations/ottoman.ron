@@ -1,7 +1,24 @@
-// Ottomans — design document, section 6.
-// Schema: src/data/schema.rs → NationDef.
+// Ottomans — design document, section 6: siege, gunpowder, strong infantry.
+// Schema: src/data/schema.rs → NationDef. Effects as in techs.ron.
+//
+// Not here yet, each waiting for what it acts on:
+// - the Foundry (Topane) buildable in Age III, gunpowder technologies 33% cheaper: phase 4, the
+//   Foundry and the gunpowder technologies (a `Multiply(tag: "gunpowder", stat: Cost, by: 0.67)`
+//   once they carry the tag);
+// - Janissary, Şahi cannon, Külliye (in place of the temple): phase 4, "unique units";
+// - Menzilhane: stone roads also built at a track's speed (no build-speed stat yet);
+// - navy (galley and galleon 15% cheaper) and Industrial Age bonuses: later phases.
 (
     id: "ottoman",
     name: "Ottomans",
+    // "Başlangıç: +50 Altın."
     starting_bonus: (gold: 50),
+    bonuses: [
+        // "Kışlada birlik üretimi %20 hızlı": everything the barracks trains is infantry.
+        Multiply(tag: "infantry", stat: TrainSpeed, by: 1.2),
+        // "Altın madenciliği %10 hızlı."
+        Multiply(tag: "villager", stat: GoldGatherRate, by: 1.1),
+        // Menzilhane: "Taş Yol %25 ucuz".
+        Multiply(tag: "stone_road", stat: Cost, by: 0.75),
+    ],
 )

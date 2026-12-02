@@ -12,7 +12,7 @@
 - [x] `[MOTOR #5]` Benchmark: 600 animasyonlu birim; `animation_lod` ile birlikte ölç — `--bench 600 --headless`, 586 birim: iskelet pozlama 2,9 ms (`animation_lod` açıkken) → 0,3 ms, ortalama kare 23,5 → 17,6–20,4 ms (`docs/perf.md`)
 - [x] `[MOTOR #5]` Demo + `--test`, belgeler güncellendi — `kalabalik`: 400 yürüyen asker, kalabalık olarak 2 çizim / 6,7 ms, canlı pozlanarak 401 çizim / 9,1 ms; `STATUS.md`, `CAPABILITY_GAPS.md` C16bc
 - [x] `[OYUN]` Ulus sistemi: `NationDef`'ten bonus uygulayıcı (çarpan, indirim, açma, özel bina) — `sim::nation`: ulusun etkileri teknolojininkilerle aynı yoldan (`sim::modifiers`); başlangıç stoku ve birlikleri, baştan geçen bonuslar, çağa bağlı bonuslar (`age_bonuses`), indirim (`Stat::Cost`), can çarpanı (`Stat::Hp`), av hızı, erken açma (`Unlock { id, age }`), ulusa özel birlik/bina ve yerine geçen bina (`replaces`); ızgara ulusun fiyatını ve sunduklarını gösterir. Yolda: Osmanlı'nın +50 altını veride vardı, hiç verilmiyordu
-- [ ] `[OYUN]` `data/nations/osmanli.ron`, `mogol.ron`, `bizans.ron`, `ingiltere.ron`
+- [x] `[OYUN]` `data/nations/osmanli.ron`, `mogol.ron`, `bizans.ron`, `ingiltere.ron` — İngilizce adlarla: `ottoman`, `mongol`, `byzantine`, `england`; belgenin bugün karşılığı olan bonusları (başlangıç, kışla hızı, altın, süvari hızı, av, Kâğnı Çağ I'de, sur ve kule canı, ticaret altını, mızraklı ve hafif süvari indirimi, ambar kapasitesi, çiftlik indirimi ve hızı, okçu menzili çağ çağ). Karşılığı henüz olmayanlar (özel birlikler, Topane, taş kule, paketlenen binalar, vergi, av verimi, deniz, sanayi) her dosyada not edildi. Moğol "2 izci" toplamda iki diye okundu — sahibin onayına
 - [ ] `[OYUN]` Ulus seçim ekranı (geçici)
 
 ### Tasarım (paralel)

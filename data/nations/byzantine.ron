@@ -1,0 +1,27 @@
+// Byzantines — design document, section 6: defence, trade, cheap counter units.
+// Schema: src/data/schema.rs → NationDef. Effects as in techs.ron.
+//
+// Not here yet, each waiting for what it acts on:
+// - 20% more gold from region tax: phase 5, regions;
+// - Kataphraktos, Greek fire siphon, Thema fort: phase 4, "unique units";
+// - the station's 25% more capacity: the station comes with the railway (the granary's is here);
+// - navy (fire ship +25% damage, harbour fish +20%, trade ship +20% gold) and Industrial Age
+//   bonuses: later.
+(
+    id: "byzantine",
+    name: "Byzantines",
+    // "Başlangıç: +50 Odun."
+    starting_bonus: (wood: 50),
+    bonuses: [
+        // "Surlar ve kuleler %30 daha fazla can."
+        Multiply(tag: "wall", stat: Hp, by: 1.3),
+        Multiply(tag: "tower", stat: Hp, by: 1.3),
+        // "Ticaret ... %20 fazla altın."
+        Multiply(tag: "caravan", stat: TradeGold, by: 1.2),
+        // "Mızraklı hattı ve Hafif Süvari %25 ucuz": militia, spearman, pikeman carry `spearman`.
+        Multiply(tag: "spearman", stat: Cost, by: 0.75),
+        Multiply(tag: "light_cavalry", stat: Cost, by: 0.75),
+        // "Ambar ve İstasyon +%25 kapasite": the only stores with a capacity.
+        Multiply(tag: "store", stat: Capacity, by: 1.25),
+    ],
+)

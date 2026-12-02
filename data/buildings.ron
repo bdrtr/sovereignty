@@ -166,6 +166,7 @@
     (
         id: "watch_tower",
         name: "Watch Tower",
+        tags: ["tower"],
         description: "Sees 14 m around it and does not shoot; upgraded into an arrow tower in the Kingdom Age.",
         age: Tribal,
         cost: (wood: 50, gold: 25),
@@ -231,6 +232,7 @@
     (
         id: "arrow_tower",
         name: "Arrow Tower",
+        tags: ["tower"],
         description: "Shoots the nearest enemy within 8 m.",
         age: Kingdom,
         cost: (wood: 125, gold: 50),
@@ -246,6 +248,7 @@
     (
         id: "wooden_wall",
         name: "Wooden Wall",
+        tags: ["wall"],
         description: "A palisade laid as a line: drag from where it starts to where it ends.",
         age: Kingdom,
         cost: (wood: 5),
@@ -258,6 +261,7 @@
     (
         id: "wooden_gate",
         name: "Wooden Gate",
+        tags: ["wall"],
         description: "Opens for your units and stays shut to everyone else's: set it in a wall.",
         age: Kingdom,
         cost: (wood: 30),

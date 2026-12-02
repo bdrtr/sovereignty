@@ -1,0 +1,26 @@
+// Mongols — design document, section 6: speed, raids, a moving base.
+// Schema: src/data/schema.rs → NationDef. Effects as in techs.ron.
+//
+// "Başlangıç: 2 izci" read as two scouts in all, one more than the match gives — the owner's to
+// confirm (two more would be 160 food's worth against the others' 50–100).
+//
+// Not here yet, each waiting for what it acts on:
+// - hunted animals give 50% more food: no stat for what a node yields to one player yet;
+// - house, barracks, stable, archery range and Ordu packed and set up again in 20 s, at 20% less
+//   hit points: phase 4, "Moğol taşınabilir binalar";
+// - Mangudai, Keşik guard, Ordu: phase 4, "unique units";
+// - Yam: units on a road 10% faster still (no road-speed stat yet);
+// - navy (ships 10% less hit points, transport 33% cheaper) and Industrial Age bonuses: later.
+(
+    id: "mongol",
+    name: "Mongols",
+    starting_units: ["scout"],
+    bonuses: [
+        // "Tüm süvari %15 hızlı."
+        Multiply(tag: "cavalry", stat: Speed, by: 1.15),
+        // "Av %30 hızlı toplanır."
+        Multiply(tag: "villager", stat: HuntGatherRate, by: 1.3),
+        // Yam: "Kâğnı Çağ I'de açılır."
+        Unlock(id: "ox_cart", age: Tribal),
+    ],
+)

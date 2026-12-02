@@ -416,6 +416,10 @@ mod tests {
         for id in ["town_center", "house", "barracks", "lumber_camp"] {
             assert!(data.buildings.contains_key(id), "{id}");
         }
+        // The design document's four nations (section 6), each with its starting bonus.
+        assert_eq!(data.nations.keys().map(String::as_str).collect::<Vec<_>>(), ["byzantine", "england", "mongol", "ottoman"]);
+        assert_eq!(data.nations["ottoman"].starting_bonus.gold, 50);
+        assert_eq!(data.nations["england"].starting_bonus.food, 100);
         let militia = &data.units["militia"];
         assert_eq!(militia.cost, Cost { food: 35, wood: 25, gold: 0 });
         assert_eq!(militia.attack.as_ref().unwrap().bonuses[0].amount, 12.0);

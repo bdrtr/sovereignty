@@ -1,0 +1,25 @@
+// England — design document, section 6: long range, strong farming.
+// Schema: src/data/schema.rs → NationDef. Effects as in techs.ron.
+//
+// Not here yet, each waiting for what it acts on:
+// - towers of stone from Age II: phase 4, the stone tower;
+// - Longbowman, Royal Knight, Motte: phase 4, "unique units";
+// - navy (warships +1 range, dockyard 20% faster), mining tradition (wagon rail 25% cheaper) and
+//   Industrial Age bonuses: later.
+(
+    id: "england",
+    name: "England",
+    // "Başlangıç: +100 Yiyecek."
+    starting_bonus: (food: 100),
+    bonuses: [
+        // "Çiftlikler %25 ucuz ve %15 hızlı toplanır."
+        Multiply(tag: "farm", stat: Cost, by: 0.75),
+        Multiply(tag: "villager", stat: FarmGatherRate, by: 1.15),
+    ],
+    // "Okçu hattı Çağ II'den itibaren her çağda +1 menzil kazanır (IV'te +3)."
+    age_bonuses: [
+        (age: Kingdom, effects: [Add(tag: "archer", stat: Range, amount: 1)]),
+        (age: Empire, effects: [Add(tag: "archer", stat: Range, amount: 1)]),
+        (age: Sovereignty, effects: [Add(tag: "archer", stat: Range, amount: 1)]),
+    ],
+)

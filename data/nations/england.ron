@@ -9,6 +9,7 @@
 (
     id: "england",
     name: "England",
+    description: "Long range and strong farming.",
     // "Başlangıç: +100 Yiyecek."
     starting_bonus: (food: 100),
     bonuses: [

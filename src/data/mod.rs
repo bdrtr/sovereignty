@@ -434,6 +434,7 @@ mod tests {
         let nation = |id: &str| NationDef {
             id: id.into(),
             name: id.into(),
+            description: None,
             starting_bonus: Cost::default(),
             starting_units: Vec::new(),
             bonuses: Vec::new(),

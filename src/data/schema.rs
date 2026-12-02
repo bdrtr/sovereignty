@@ -453,6 +453,9 @@ pub enum AgeRequirement {
 pub struct NationDef {
     pub id: String,
     pub name: String,
+    /// Its way of playing in a few words, for choosing it (section 6's "Tarz").
+    #[serde(default)]
+    pub description: Option<String>,
     /// Added to the starting resources.
     #[serde(default)]
     pub starting_bonus: Cost,

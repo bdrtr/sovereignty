@@ -30,6 +30,9 @@
 //! 10. **A 15-minute economy.** A scripted economy ([`economist`]) plays the real data with no
 //!     raids or rival, straight through the simulation: it must reach the empire age within 15 minutes. When
 //!     it reached each age, and what it had, is printed.
+//! 11. **Choosing the nations.** The window's first screen, headless: the mouse picks the Mongols
+//!     for the player and England for the opponent and presses Start; the panel goes, and the match
+//!     starts and runs with those two nations.
 
 mod autopilot;
 mod economist;
@@ -67,9 +70,10 @@ pub fn run() -> bool {
     let combat = combat(&dir);
     let ten_minutes = ten_minutes(&dir);
     let fifteen = economy_match(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen;
+    let nations = nation_choice(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -80,6 +84,7 @@ pub fn run() -> bool {
         verdict(combat),
         verdict(ten_minutes),
         verdict(fifteen),
+        verdict(nations),
         verdict(passed)
     );
     passed
@@ -929,6 +934,82 @@ fn economy_match(dir: &Path) -> bool {
     }
     tracing::info!(villagers, empire, seconds = started.elapsed().as_secs_f32(), "15-minute economy");
     empire
+}
+
+/// Clicks UI node `e` at its centre, the way the window's mouse would; `false` if it is not laid
+/// out on screen.
+fn click_node(run: &mut HeadlessFrames, e: Entity) -> bool {
+    let Some(at) = run.world.query::<&gizmo::ui::Node>().get(e).filter(|n| n.visible && n.size.min_element() > 0.0).map(|n| n.position + n.size / 2.0) else {
+        return false;
+    };
+    run.input.set_mouse_position(at.x, at.y);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_pressed(mouse::LEFT);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_released(mouse::LEFT);
+    run.frame(FRAME_DT, app::frame);
+    true
+}
+
+fn nation_choice(dir: &Path) -> bool {
+    const PICKS: [&str; 2] = ["mongol", "england"];
+    let files = match app::load_data_from(dir) {
+        Ok(files) => files,
+        Err(e) => {
+            tracing::error!("{e}");
+            return false;
+        }
+    };
+    let mut world = World::new();
+    world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
+    app::choose_nations(&mut world, files, gizmo::renderer::text::FontId::UNRESOLVED);
+    let mut run = HeadlessFrames::new(world).add_plugin(UiPlugin);
+    // Laid out first, so the buttons have their places.
+    run.frame(FRAME_DT, app::frame);
+    run.frame(FRAME_DT, app::frame);
+    if run.world.get_resource::<sim::SimClock>().is_some() {
+        tracing::error!("a match started before the nations were chosen");
+        return false;
+    }
+    let found = run.world.get_resource::<crate::hud::nation_choice::NationChoice>().map(|choice| {
+        let buttons: Vec<Option<Entity>> = PICKS.iter().enumerate().map(|(side, id)| choice.button(side, id)).collect();
+        (buttons, choice.start())
+    });
+    let Some((buttons, start)) = found else {
+        tracing::error!("the nations' choice is not on screen");
+        return false;
+    };
+    for (side, b) in buttons.into_iter().enumerate() {
+        if !b.is_some_and(|b| click_node(&mut run, b)) {
+            tracing::error!(side, nation = PICKS[side], "the nation's button is not on screen");
+            return false;
+        }
+    }
+    if !click_node(&mut run, start) {
+        tracing::error!("the Start button is not on screen");
+        return false;
+    }
+    for _ in 0..(2.0 / FRAME_DT) as u32 {
+        run.frame(FRAME_DT, app::frame);
+    }
+    let mut ok = true;
+    let nations = run.world.get_resource::<sim::Nations>().map(|n| n.0.clone()).unwrap_or_default();
+    let played: Vec<&str> = nations.values().map(String::as_str).collect();
+    if played != PICKS {
+        tracing::error!(?played, expected = ?PICKS, "the match did not start with the nations clicked");
+        ok = false;
+    }
+    if run.world.get_resource::<crate::hud::nation_choice::NationChoice>().is_some() {
+        tracing::error!("the nations' choice stayed on screen after Start");
+        ok = false;
+    }
+    let steps = run.world.get_resource::<sim::SimClock>().map_or(0, |c| c.step);
+    if steps == 0 {
+        tracing::error!("the match did not run after Start");
+        ok = false;
+    }
+    tracing::info!(?played, steps, "nation choice");
+    ok
 }
 
 /// Ten balance changes, each made two minutes into the 15-minute economy through the live reload

@@ -11,6 +11,7 @@
 (
     id: "ottoman",
     name: "Ottomans",
+    description: "Siege, gunpowder and strong infantry.",
     // "Başlangıç: +50 Altın."
     starting_bonus: (gold: 50),
     bonuses: [

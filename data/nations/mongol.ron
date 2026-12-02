@@ -14,6 +14,7 @@
 (
     id: "mongol",
     name: "Mongols",
+    description: "Speed, raids and a base on the move.",
     starting_units: ["scout"],
     bonuses: [
         // "Tüm süvari %15 hızlı."

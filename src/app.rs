@@ -101,6 +101,10 @@ pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> 
 /// One frame: the camera; selection and orders (`gizmo::rts`), queued as commands; the
 /// simulation's steps; the views; the overlays.
 pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Input) {
+    if world.get_resource::<Choosing>().is_some() {
+        choose(world);
+        return;
+    }
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
         camera.update(input, window, dt);
@@ -231,41 +235,80 @@ impl FrameStats {
     }
 }
 
-/// Builds the match's scene on a renderer: the models, the match, the HUD's font and icons, and
-/// `stats` if the frames are to be measured. The window's setup, and the windowless bench's.
-pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, scenario: &Scenario, stats: Option<FrameStats>) {
+/// A match waiting for its nations to be chosen (a resource while the choice is on screen): the
+/// data it will be played on, and the HUD's font.
+struct Choosing {
+    files: DataFiles,
+    font: gizmo::renderer::text::FontId,
+}
+
+/// Builds the match's scene on a renderer: the models, the HUD's font and icons, `stats` if the
+/// frames are to be measured, and the match on `scenario` — or, without one, the nations' choice,
+/// the match starting on the test duel once they are chosen ([`frame`]). The window's setup, and
+/// the windowless bench's.
+pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, scenario: Option<&Scenario>, stats: Option<FrameStats>) {
     // Before the match starts, so its first views are drawn as models.
     scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models")));
-    start_match(scene.world, files, scenario).expect("the scenario was validated against this data");
     let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
         scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
     });
     let icons = hud::Icons::load(scene.renderer, &crate::data::root().join("assets/ui/icons"));
     scene.world.insert_resource(icons);
-    hud::spawn(scene.world, font);
     if let Some(stats) = stats {
         scene.world.insert_resource(stats);
     }
+    match scenario {
+        Some(scenario) => {
+            start_match(scene.world, files, scenario).expect("the scenario was validated against this data");
+            hud::spawn(scene.world, font);
+        }
+        None => choose_nations(scene.world, files, font),
+    }
 }
 
-/// Opens the window and plays the test match until it is closed. The data and the scenario are
-/// checked before the window opens, so a bad file ends the program with its message, not a blank window.
-pub fn run_windowed() -> Result<(), Box<dyn std::error::Error>> {
-    run_window(load_data()?, None)
+/// Puts the nations' choice on screen, the match to be played on `files` once they are chosen
+/// ([`frame`]), its HUD in `font`.
+pub fn choose_nations(world: &mut World, files: DataFiles, font: gizmo::renderer::text::FontId) {
+    let data = files.get().clone();
+    hud::nation_choice::spawn(world, font, &data);
+    world.insert_resource(Choosing { files, font });
 }
 
-/// The window, on `files`; with `stats`, the frame times are measured and the app closes when they
-/// are.
-pub fn run_window(files: DataFiles, stats: Option<FrameStats>) -> Result<(), Box<dyn std::error::Error>> {
-    let scenario = Scenario::test_duel();
-    scenario.validate(files.get())?;
+/// A frame of the nations' choice: once they are chosen, the match starts on the test duel with
+/// them and its HUD appears.
+fn choose(world: &mut World) {
+    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let Some(nations) = hud::nation_choice::update(world, window) else { return };
+    let Some(Choosing { files, font }) = world.remove_resource::<Choosing>() else { return };
+    let scenario = Scenario::test_duel().with_nations(&nations);
+    match start_match(world, files, &scenario) {
+        Ok(()) => hud::spawn(world, font),
+        // The nations come from the data the scenario is checked against: never, but said if so.
+        Err(e) => tracing::error!(%e, "the match could not start"),
+    }
+}
+
+/// Opens the window on the nations' choice, then plays the test match until it is closed; with
+/// `nations`, straight into the match, the players playing them. The data (and the scenario) are
+/// checked before the window opens, so a bad file ends the program with its message, not a blank
+/// window.
+pub fn run_windowed(nations: Option<Vec<String>>) -> Result<(), Box<dyn std::error::Error>> {
+    run_window(load_data()?, nations.map(|n| Scenario::test_duel().with_nations(&n)), None)
+}
+
+/// The window, on `files`: the match on `scenario`, or the nations' choice first without one; with
+/// `stats`, the frame times are measured and the app closes when they are.
+pub fn run_window(files: DataFiles, scenario: Option<Scenario>, stats: Option<FrameStats>) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(scenario) = &scenario {
+        scenario.validate(files.get())?;
+    }
     let mut files = Some(files);
     let mut stats = stats;
     App::<SimpleSceneState>::new("Sovereignty", 1600, 900)
         .add_plugin(UiPlugin)
         .with_simple_scene(move |scene, _state| {
             let files = files.take().expect("the scene is built once");
-            build_scene(scene, files, &scenario, stats.take());
+            build_scene(scene, files, scenario.as_ref(), stats.take());
         })
         .replace_update(frame)
         .run()?;

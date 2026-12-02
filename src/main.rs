@@ -1,7 +1,8 @@
 //! `sovereignty` opens the game; `sovereignty --test` plays it headless and exits 0 or 1;
 //! `sovereignty --bench [units] [--headless]` opens it with about 150 units fighting (or about
 //! `units`) and reports the frame rate; `--headless` plays it without a window, the game's own work
-//! alone.
+//! alone. `sovereignty --nations mongol,england` skips choosing the nations: the player plays the
+//! first, the opponent the second.
 //!
 //! Logging goes through the engine's console subscriber: `GIZMO_LOG` (or `RUST_LOG`) picks the
 //! level — `error`, `warn` (the default), `info`, `debug`, `trace`, `off`.
@@ -15,7 +16,10 @@ fn main() {
     let run = match args.iter().position(|a| a == "--bench") {
         // `--bench 600`: about that many units instead of 150.
         Some(i) => sovereignty::bench::run(args.get(i + 1).and_then(|n| n.parse().ok()), args.iter().any(|a| a == "--headless")),
-        None => sovereignty::app::run_windowed(),
+        None => {
+            let nations = args.iter().position(|a| a == "--nations").and_then(|i| args.get(i + 1)).map(|n| n.split(',').map(str::to_string).collect());
+            sovereignty::app::run_windowed(nations)
+        }
     };
     if let Err(e) = run {
         // Printed whatever the log level: the player has to see why the game did not open.

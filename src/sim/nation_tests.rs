@@ -17,6 +17,7 @@ fn testland() -> NationDef {
     NationDef {
         id: "testland".into(),
         name: "Testland".into(),
+        description: None,
         starting_bonus: Cost { food: 100, wood: 0, gold: 0 },
         starting_units: vec!["scout".into()],
         bonuses: vec![
@@ -166,4 +167,25 @@ fn a_nations_bonuses_are_part_of_the_state() {
     let mut w = World::new();
     setup(&mut w, plain, &Scenario::test_duel()).unwrap();
     assert_ne!(state_hash(&w), state_hash(&world()));
+}
+
+/// Every nation of the repository's data starts a match against the next and plays its first
+/// minute, the same twice.
+#[test]
+fn every_nation_starts_and_plays_a_match() {
+    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let nations: Vec<String> = data.nations.keys().cloned().collect();
+    assert_eq!(nations.len(), 4, "the design document's four");
+    for (i, nation) in nations.iter().enumerate() {
+        let pair = [nation.clone(), nations[(i + 1) % nations.len()].clone()];
+        let play = || {
+            let mut world = World::new();
+            setup(&mut world, data.clone(), &Scenario::test_duel().with_nations(&pair)).unwrap_or_else(|e| panic!("{pair:?}: {e}"));
+            for _ in 0..60 * HZ {
+                step(&mut world);
+            }
+            state_hash(&world)
+        };
+        assert_eq!(play(), play(), "{pair:?} plays the same twice");
+    }
 }

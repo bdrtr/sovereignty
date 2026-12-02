@@ -58,10 +58,10 @@ pub const START_SPACING: f32 = 2.0;
 const LINE_UP_DISTANCE: f32 = 8.0;
 
 impl Scenario {
-    /// The 1v1 test map: flat, 160 m, two bases in opposite corners.
-    /// The nation every player has until choosing one arrives (phase 3): the one with data.
+    /// The nation every player of [`test_duel`](Self::test_duel) plays unless told another.
     pub const NATION: &'static str = "ottoman";
 
+    /// The 1v1 test map: flat, 160 m, two bases in opposite corners.
     pub fn test_duel() -> Self {
         let corner = MapSpec::DUEL.half_extent() * 0.6;
         Scenario {
@@ -71,6 +71,15 @@ impl Scenario {
                 PlayerStart { player: PlayerId(1), base: Vec2::new(corner, -corner), nation: Self::NATION.into() },
             ],
         }
+    }
+
+    /// The same, the players playing `nations` in turn (the first player the first).
+    #[must_use]
+    pub fn with_nations(mut self, nations: &[String]) -> Self {
+        for (start, nation) in self.players.iter_mut().zip(nations) {
+            start.nation = nation.clone();
+        }
+        self
     }
 
     /// Checks the scenario against the data: every player once, every base on the map, every start

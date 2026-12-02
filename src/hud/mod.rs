@@ -2,6 +2,7 @@
 //! the top, the selection panel at the bottom centre, the command grid at the bottom right; the
 //! match's end across the middle ([`banner`]), the controls on F1 ([`help`]), why an order did
 //! not happen ([`notice`]), and what a right click would do, beside the pointer ([`cursor`]).
+//! Before a match, the nations are chosen ([`nation_choice`]).
 //!
 //! This layer sits over `view` and `control`: it reads the simulation and the selection to draw,
 //! and its grid buttons do what the grid's keys do ([`crate::control::grid`]), so the two never
@@ -15,6 +16,7 @@ mod command_grid;
 mod cursor;
 mod describe;
 mod help;
+pub mod nation_choice;
 mod notice;
 mod placing;
 mod selection;

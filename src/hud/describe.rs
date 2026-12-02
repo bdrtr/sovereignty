@@ -4,7 +4,7 @@
 //! and its training time; a technology's effect and research time. Read from the data each time,
 //! so a balance change shows at once.
 
-use crate::data::{AttackKind, BuildingDef, Cost, GameData, Resource, UnitDef};
+use crate::data::{Age, AttackKind, BuildingDef, Cost, Effect, GameData, Resource, Stat, UnitDef};
 
 /// The lines for building `id`.
 pub(super) fn building(data: &GameData, id: &str) -> Vec<String> {
@@ -32,6 +32,72 @@ pub(super) fn unit(data: &GameData, id: &str) -> Vec<String> {
     lines.extend(def.description.clone());
     lines.extend(unit_facts(def));
     lines
+}
+
+/// The lines for nation `id`, for choosing it: its way of playing, then what it starts with and
+/// every bonus, each read from its effects.
+pub(super) fn nation(data: &GameData, id: &str) -> Vec<String> {
+    let Some(def) = data.nations.get(id) else { return Vec::new() };
+    let mut lines: Vec<String> = def.description.iter().cloned().collect();
+    if def.starting_bonus != Cost::default() {
+        lines.push(format!("Extra at the start: {}", price(def.starting_bonus)));
+    }
+    for u in &def.starting_units {
+        lines.push(format!("Starts with one more {}", name_of(data, u)));
+    }
+    lines.extend(def.bonuses.iter().map(|e| effect(data, e)));
+    for b in &def.age_bonuses {
+        lines.extend(b.effects.iter().map(|e| format!("From the {}: {}", age(b.age), effect(data, e))));
+    }
+    lines
+}
+
+/// One effect in words: "Cavalry: speed +15%", "Farm: cost -25%", "Ox Cart from the Tribal Age".
+fn effect(data: &GameData, e: &Effect) -> String {
+    match e {
+        Effect::Multiply { tag, stat, by } => {
+            let percent = ((by - 1.0) * 100.0).round();
+            format!("{}: {} {}{percent}%", name_of(data, tag), stat_name(*stat), if percent >= 0.0 { "+" } else { "" })
+        }
+        Effect::Add { tag, stat, amount } => format!("{}: {} {}{amount}", name_of(data, tag), stat_name(*stat), if *amount >= 0.0 { "+" } else { "" }),
+        Effect::Unlock { id, age: a } => format!("{} from the {}", name_of(data, id), age(*a)),
+        Effect::Convert { from, to } => format!("{} become {}", name_of(data, from), name_of(data, to)),
+    }
+}
+
+/// What a tag or id names: a unit's, building's or technology's name, else the tag in words.
+fn name_of(data: &GameData, tag: &str) -> String {
+    let named = data.unit(tag).map(|u| u.name.clone()).or_else(|| data.buildings.get(tag).map(|b| b.name.clone())).or_else(|| data.techs.get(tag).map(|t| t.name.clone()));
+    named.unwrap_or_else(|| {
+        let words = tag.replace('_', " ");
+        let mut chars = words.chars();
+        chars.next().map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
+    })
+}
+
+fn stat_name(stat: Stat) -> &'static str {
+    match stat {
+        Stat::Speed => "speed",
+        Stat::Carry => "carries",
+        Stat::TrainSpeed => "training speed",
+        Stat::WoodGatherRate => "woodcutting",
+        Stat::GoldGatherRate => "gold mining",
+        Stat::FarmGatherRate => "farming",
+        Stat::HuntGatherRate => "hunting",
+        Stat::Amount => "holds",
+        Stat::Attack => "attack",
+        Stat::Range => "range",
+        Stat::MeleeArmor => "melee armour",
+        Stat::PierceArmor => "pierce armour",
+        Stat::TradeGold => "trade gold",
+        Stat::Capacity => "capacity",
+        Stat::Cost => "cost",
+        Stat::Hp => "hit points",
+    }
+}
+
+fn age(a: Age) -> String {
+    super::notice::age_name(a)
 }
 
 fn building_facts(data: &GameData, def: &BuildingDef) -> String {
@@ -96,6 +162,21 @@ fn resource(r: Resource) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A nation's bonuses read in words, from its data.
+    #[test]
+    fn a_nation_is_described_from_its_bonuses() {
+        let data = GameData::load(&crate::data::default_dir()).unwrap();
+        let mongols = nation(&data, "mongol");
+        assert_eq!(mongols[0], "Speed, raids and a base on the move.");
+        assert!(mongols.contains(&"Starts with one more Scout".to_string()), "{mongols:?}");
+        assert!(mongols.contains(&"Cavalry: speed +15%".to_string()), "{mongols:?}");
+        assert!(mongols.contains(&"Ox Cart from the Tribal Age".to_string()), "{mongols:?}");
+        let england = nation(&data, "england");
+        assert!(england.contains(&"Extra at the start: 100 food".to_string()), "{england:?}");
+        assert!(england.contains(&"Farm: cost -25%".to_string()), "{england:?}");
+        assert!(england.contains(&"From the Kingdom Age: Archer: range +1".to_string()), "{england:?}");
+    }
 
     fn data() -> GameData {
         GameData::load(&crate::data::default_dir()).expect("repository data loads")

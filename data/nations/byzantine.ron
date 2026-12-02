@@ -10,6 +10,7 @@
 (
     id: "byzantine",
     name: "Byzantines",
+    description: "Defence, trade and cheap counter units.",
     // "Başlangıç: +50 Odun."
     starting_bonus: (wood: 50),
     bonuses: [

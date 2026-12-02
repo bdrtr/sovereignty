@@ -123,7 +123,7 @@ fn tooltip(world: &World, slot: &Slot) -> String {
 }
 
 /// `text` cut into lines of at most `width` characters, between words (a longer word stands alone).
-fn wrap(text: &str, width: usize) -> Vec<String> {
+pub(super) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = vec![String::new()];
     for word in text.split_whitespace() {
         let line = lines.last_mut().expect("never empty");

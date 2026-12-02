@@ -214,3 +214,24 @@ fn a_castle_trains_its_nations_own_soldier_alone() {
         assert!(production::train(&mut world, p, castle, other).is_err(), "player {} may not train the {other}", p.0);
     }
 }
+
+/// The Ottomans build the foundry an age early and the külliye in the temple's place; the Mongols
+/// wait for the Sovereignty Age and build the temple.
+#[test]
+fn the_ottomans_build_the_foundry_early_and_the_kulliye_for_a_temple() {
+    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut world = World::new();
+    let nations = ["ottoman".to_string(), "mongol".to_string()];
+    setup(&mut world, data, &Scenario::test_duel().with_nations(&nations)).unwrap();
+    for p in [MINE, THEIRS] {
+        world.get_resource_mut::<Ages>().unwrap().0.insert(p, Age::Empire);
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(p, Stock::from_cost(Cost { food: 5000, wood: 5000, gold: 5000 }));
+    }
+    let place = |world: &mut World, p: PlayerId, kind: &str, metres: f32| construction::place(world, p, kind, beside_base(world, p, metres));
+    assert!(place(&mut world, MINE, "foundry", 18.0).is_ok(), "the Ottomans' foundry in the Empire Age");
+    assert!(matches!(place(&mut world, THEIRS, "foundry", 18.0), Err(construction::Refused::TooEarly)), "the Mongols wait");
+    assert!(place(&mut world, MINE, "kulliye", 30.0).is_ok());
+    assert!(matches!(place(&mut world, MINE, "temple", 30.0), Err(construction::Refused::Unknown)));
+    assert!(place(&mut world, THEIRS, "temple", 30.0).is_ok());
+    assert!(matches!(place(&mut world, THEIRS, "kulliye", 42.0), Err(construction::Refused::Unknown)));
+}

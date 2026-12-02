@@ -183,7 +183,10 @@ impl GameData {
                 if b.footprint.is_none() {
                     return Err(invalid(file, format!("\"{}\" is in a build menu but has no footprint to place", b.id)));
                 }
-                if let Some(other) = self.buildings.values().find(|o| o.id != b.id && o.menu == Some(place)) {
+                // A nation's own building may stand in the slot of the one it replaces: no player is
+                // offered both.
+                let stands_in = |o: &BuildingDef| self.nations.values().any(|n| n.replaces.get(&b.id) == Some(&o.id) || n.replaces.get(&o.id) == Some(&b.id));
+                if let Some(other) = self.buildings.values().find(|o| o.id != b.id && o.menu == Some(place) && !stands_in(o)) {
                     return Err(invalid(file, format!("\"{}\" and \"{}\" share a menu slot", b.id, other.id)));
                 }
             }

@@ -2,11 +2,10 @@
 // Schema: src/data/schema.rs → NationDef. Effects as in techs.ron.
 //
 // Not here yet, each waiting for what it acts on:
-// - the Foundry (Topane) buildable in Age III, gunpowder technologies 33% cheaper: phase 4, the
-//   Foundry and the gunpowder technologies (a `Multiply(tag: "gunpowder", stat: Cost, by: 0.67)`
-//   once they carry the tag);
-// - the Janissary's shot through half the armour, the Şahi cannon, the Külliye (in place of the
-//   temple): phase 4, "unique units";
+// - gunpowder technologies 33% cheaper: phase 4, the gunpowder technologies (a
+//   `Multiply(tag: "gunpowder", stat: Cost, by: 0.67)` once they carry the tag);
+// - the Janissary's shot through half the armour, the Şahi cannon: phase 4, "unique units";
+// - the Külliye's healing and tax: phase 4, the nations' own buildings;
 // - "Kışlada birlik üretimi %20 hızlı" is read as infantry training faster, so the castle's
 //   janissaries train faster too: a bonus by building waits for an effect that can name one;
 // - Menzilhane: stone roads also built at a track's speed (no build-speed stat yet);
@@ -17,6 +16,9 @@
     description: "Siege, gunpowder and strong infantry.",
     // Trained at the castle (section 6).
     unique_unit: "janissary",
+    // "Külliye (Tapınak'ın yerine)".
+    unique_building: "kulliye",
+    replaces: {"temple": "kulliye"},
     // "Başlangıç: +50 Altın."
     starting_bonus: (gold: 50),
     bonuses: [
@@ -24,6 +26,8 @@
         Multiply(tag: "infantry", stat: TrainSpeed, by: 1.2),
         // "Altın madenciliği %10 hızlı."
         Multiply(tag: "villager", stat: GoldGatherRate, by: 1.1),
+        // "Topane Çağ III'te kurulabilir."
+        Unlock(id: "foundry", age: Empire),
         // Menzilhane: "Taş Yol %25 ucuz".
         Multiply(tag: "stone_road", stat: Cost, by: 0.75),
     ],

@@ -844,6 +844,140 @@ def town_center_kingdom(b):
     banner(b, (-4.4, -4.2), 6.0, (1.3, 0.9))
 
 
+# --- the empire age (design document, section 3: stone): ashlar walls, tiled and leaded roofs ------
+
+def crenellate(b: Builder, length, at, z, along_x=True, swatch="grey_ashlar", step=0.8):
+    """A row of merlons `length` long centred on `at`, their feet at height `z`."""
+    n = max(2, int(length / step))
+    for i in range(n):
+        o = -length / 2 + (i + 0.5) * length / n
+        loc = (at[0] + o, at[1], z + 0.25) if along_x else (at[0], at[1] + o, z + 0.25)
+        b.box((0.4, 0.5, 0.5) if along_x else (0.5, 0.4, 0.5), loc, swatch)
+
+
+def castle(b):
+    # A square keep in a curtain wall with four corner towers and a gatehouse, 14 x 14 m.
+    half = 5.6
+    for side in (-1, 1):
+        b.box((11.2, 1.0, 4.0), (0, side * half, 2.0), "cut_stone")  # curtain walls
+        b.box((1.0, 11.2, 4.0), (side * half, 0, 2.0), "cut_stone")
+        crenellate(b, 9.6, (0, side * half), 4.0)
+        crenellate(b, 9.6, (side * half, 0), 4.0, along_x=False)
+    for x in (-half, half):
+        for y in (-half, half):
+            b.cylinder(1.2, 6.0, (x, y, 3.0), "grey_ashlar", segments=8)
+            b.cylinder(1.35, 1.6, (x, y, 6.8), "roof_tile", top=0.0, segments=8)
+    b.box((5.6, 5.6, 7.5), (0, 0.8, 3.75), "grey_ashlar")  # the keep
+    crenellate(b, 5.2, (0, 0.8 - 2.6), 7.5)
+    crenellate(b, 5.2, (0, 0.8 + 2.6), 7.5)
+    crenellate(b, 5.2, (-2.6, 0.8), 7.5, along_x=False)
+    crenellate(b, 5.2, (2.6, 0.8), 7.5, along_x=False)
+    b.box((3.4, 1.8, 5.0), (0, -half, 2.5), "grey_ashlar")  # the gatehouse
+    b.box((1.8, 0.2, 2.6), (0, -half - 0.92, 1.3), "dark_timber")  # its gate
+    for x in (-1.2, 1.2):
+        b.box((1.2, 0.04, 2.0), (x * 1.9, -half - 0.52, 2.6), PLAYER)  # banners hung on the wall
+    banner(b, (0, 0.8), 10.5, (1.6, 1.0))
+
+
+def university(b):
+    # A stone hall with a tiled roof, a domed tower and a cloister front, 8 x 8 m; shifted so its
+    # bounds centre.
+    with b.at((0, -0.6, 0)):
+        _university(b)
+
+
+def _university(b):
+    b.box((7.0, 4.6, 3.6), (0, 1.0, 1.8), "plaster")
+    b.box((7.2, 4.8, 0.4), (0, 1.0, 0.2), "cut_stone")
+    gable_roof(b, 7.6, 5.2, 3.6, 5.4, "roof_tile", y=1.0)
+    for x in (-2.6, -1.3, 0.0, 1.3, 2.6):
+        b.cylinder(0.18, 2.4, (x, -1.8, 1.2), "cut_stone", segments=6)  # the cloister's columns
+    b.box((7.0, 1.2, 0.3), (0, -1.8, 2.55), "cut_stone")
+    b.box((1.8, 1.8, 6.4), (2.6, 2.4, 3.2), "cut_stone")  # the tower
+    b.dome(1.0, (2.6, 2.4, 6.4), "lead_dome", segments=8, rings=3)
+    b.box((1.6, 0.04, 1.0), (-1.6, -1.25, 3.0), PLAYER)
+
+
+def temple(b):
+    # A stone sanctuary under a dome, a porch of columns in front, 8 x 8 m.
+    b.box((7.4, 7.4, 0.5), (0, 0, 0.25), "cut_stone")
+    b.box((5.6, 5.0, 3.8), (0, 0.8, 2.4), "whitewash")
+    b.cylinder(2.2, 0.6, (0, 0.8, 4.6), "cut_stone", segments=10)  # the drum
+    b.dome(2.1, (0, 0.8, 4.9), "lead_dome", segments=10, rings=4)
+    for x in (-2.2, -0.75, 0.75, 2.2):
+        b.cylinder(0.2, 3.0, (x, -2.6, 2.0), "whitewash", segments=6)
+    b.box((5.6, 1.4, 0.4), (0, -2.4, 3.7), "cut_stone")
+    b.box((1.2, 0.2, 2.2), (0, -1.75, 1.6), "dark_timber")
+    b.box((1.4, 0.04, 0.9), (0, -3.12, 3.0), PLAYER)
+
+
+def kulliye(b):
+    # The Ottoman temple: a domed hall with a slender minaret and a portico of small domes, 8 x 8 m.
+    b.box((7.4, 7.4, 0.5), (0, 0, 0.25), "cut_stone")
+    b.box((5.4, 4.6, 3.6), (0, 1.0, 2.3), "whitewash")
+    b.cylinder(2.1, 0.5, (0, 1.0, 4.35), "whitewash", segments=10)
+    b.dome(2.0, (0, 1.0, 4.6), "lead_dome", segments=10, rings=4)
+    for x in (-1.8, 0.0, 1.8):
+        b.dome(0.8, (x, -2.2, 3.0), "lead_dome", segments=8, rings=2)
+        b.box((1.7, 1.7, 2.8), (x, -2.2, 1.6), "whitewash")
+    b.cylinder(0.4, 8.5, (3.2, 3.0, 4.25), "whitewash", segments=8)  # the minaret
+    b.cylinder(0.55, 0.3, (3.2, 3.0, 6.5), "cut_stone", segments=8)  # its balcony
+    b.cylinder(0.42, 1.6, (3.2, 3.0, 9.3), "lead_dome", top=0.0, segments=8)
+    b.box((1.2, 0.04, 0.8), (0, -3.07, 2.2), PLAYER)
+
+
+def foundry(b):
+    # A brick casting hall with two furnace chimneys and a cannon on its carriage outside, 8 x 8 m.
+    b.box((7.0, 4.6, 3.4), (0, 1.2, 1.7), "brick")
+    gable_roof(b, 7.6, 5.2, 3.4, 4.8, "lead_dome", y=1.2)  # a leaded roof over the brick
+    for x in (-2.4, 2.4):
+        b.cylinder(0.6, 6.4, (x, 2.6, 3.2), "brick", segments=8)  # furnace chimneys
+        b.cylinder(0.7, 0.3, (x, 2.6, 6.5), "iron", segments=8)
+    b.box((2.0, 0.2, 2.4), (0, -1.12, 1.2), "dark_timber")  # the casting door
+    # A cast cannon on its carriage before the door, its muzzle toward the camera.
+    b.box((1.0, 2.2, 0.5), (-2.2, -2.2, 0.75), "dark_timber")
+    for x in (-2.75, -1.65):
+        b.cylinder(0.55, 0.16, (x, -2.0, 0.55), "dark_timber", rot=(0, 90, 0), segments=8)
+    b.cylinder(0.38, 2.8, (-2.2, -2.4, 1.25), "iron", rot=(90, 0, 0), segments=8, top=0.28)
+    b.box((1.6, 0.04, 1.0), (1.8, -1.13, 2.6), PLAYER)
+
+
+def stone_wall(b):
+    # One 2 m piece of curtain wall: a square of ashlar filling the cell, crenellated on every side
+    # (buildings are not turned), a band in the owner's colour.
+    b.box((2.0, 2.0, 3.6), (0, 0, 1.8), "grey_ashlar")
+    for side in (-1, 1):
+        for o in (-0.6, 0.6):
+            b.box((0.5, 0.4, 0.5), (o, side * 0.8, 3.85), "grey_ashlar")
+            b.box((0.4, 0.5, 0.5), (side * 0.8, o, 3.85), "grey_ashlar")
+    b.box((2.04, 2.04, 0.25), (0, 0, 3.1), PLAYER)
+
+
+def stone_gate(b):
+    # A stone gatehouse in one cell: two piers, an arch of ashlar over the timber gate, a banner.
+    for x in (-0.75, 0.75):
+        b.box((0.5, 2.0, 4.2), (x, 0, 2.1), "grey_ashlar")
+    b.box((2.0, 2.0, 1.2), (0, 0, 3.6), "grey_ashlar")
+    for side in (-1, 1):
+        b.box((1.0, 0.12, 2.8), (0, side * 0.7, 1.4), "dark_timber")  # the doors, both faces
+        b.box((0.4, 0.5, 0.5), (side * 0.6, 0, 4.45), "grey_ashlar")
+    b.box((1.0, 0.04, 0.8), (0, -1.02, 3.6), PLAYER)
+
+
+def stone_tower(b):
+    # The arrow tower in stone: a battered round tower, crenellated, a conical roof, one cell.
+    b.cylinder(1.0, 0.8, (0, 0, 0.4), "cut_stone", segments=8, top=0.92)
+    b.cylinder(0.9, 5.8, (0, 0, 3.7), "grey_ashlar", segments=8, top=0.85)
+    b.cylinder(1.0, 0.9, (0, 0, 7.05), "grey_ashlar", segments=8)  # the gallery
+    for i in range(8):
+        a = (i + 0.5) / 8 * 2 * math.pi
+        b.box((0.32, 0.32, 0.4), (0.85 * math.cos(a), 0.85 * math.sin(a), 7.7), "grey_ashlar")
+    b.cylinder(0.75, 1.6, (0, 0, 8.3), "roof_tile", top=0.0, segments=8)
+    for z in (3.0, 5.0):
+        b.box((0.12, 0.04, 0.5), (0, -0.92, z), "iron")  # arrow slits
+    b.box((0.8, 0.04, 0.6), (0, -0.95, 6.0), PLAYER)
+
+
 BUILDINGS = {
     "town_center": town_center,
     "house": house,
@@ -864,6 +998,14 @@ BUILDINGS = {
     "market": market,
     "house_kingdom": house_kingdom,
     "town_center_kingdom": town_center_kingdom,
+    "castle": castle,
+    "university": university,
+    "temple": temple,
+    "kulliye": kulliye,
+    "foundry": foundry,
+    "stone_wall": stone_wall,
+    "stone_gate": stone_gate,
+    "stone_tower": stone_tower,
 }
 
 

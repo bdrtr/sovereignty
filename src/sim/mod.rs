@@ -949,6 +949,14 @@ mod tests {
         assert_eq!((h.max, h.hp), (data.buildings["arrow_tower"].hp, data.buildings["arrow_tower"].hp / 2.0), "half its hit points, as before");
         let gold = world.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
         assert_eq!(gold, 500 - u64::from(data.buildings["arrow_tower"].cost.gold));
+        // And in the Empire Age into a stone tower, the line's last.
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 500, wood: 500, gold: 500 }));
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Empire);
+        upgrade(&mut world);
+        for _ in 0..((data.buildings["stone_tower"].build_time as u64 + 1) * u64::from(HZ)) {
+            step(&mut world);
+        }
+        assert_eq!(world.query::<&SimBuilding>().get(entity).unwrap().kind, "stone_tower");
     }
 
     /// A fence laid as a line: a foundation on every cell, each paid for, and the villagers build

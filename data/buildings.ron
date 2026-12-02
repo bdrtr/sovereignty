@@ -236,7 +236,7 @@
         id: "arrow_tower",
         name: "Arrow Tower",
         tags: ["tower"],
-        description: "Shoots the nearest enemy within 8 m.",
+        description: "Shoots the nearest enemy within 8 m; upgraded into a stone tower in the Empire Age.",
         age: Kingdom,
         cost: (wood: 125, gold: 50),
         hp: 1500,
@@ -246,6 +246,8 @@
         // unit's (section 5).
         attack: (damage: 6, kind: Pierce, range: 8, interval: 2, projectile_speed: 25),
         sight: 14,
+        // Section 4's tower line: watch, arrow, stone.
+        upgrades_to: "stone_tower",
         menu: (page: Military, slot: 6),
     ),
     (
@@ -308,5 +310,87 @@
         // The design document gives none: the barracks' ground (phase 4, 2026-12-03).
         footprint: (8, 8),
         menu: (page: Imperial, slot: 1),
+    ),
+    (
+        id: "temple",
+        name: "Temple",
+        description: "Trains priests, who heal your units.",
+        age: Empire,
+        cost: (wood: 175, gold: 75),
+        hp: 2000,
+        build_time: 60,
+        // The design document gives none: the market's ground (phase 4, 2026-12-03). Its priest
+        // and its morale technologies come with the units and the technologies.
+        footprint: (8, 8),
+        menu: (page: Imperial, slot: 2),
+    ),
+    (
+        id: "kulliye",
+        name: "Külliye",
+        tags: ["temple"],
+        description: "The Ottomans' temple: trains healers, heals your units nearby and raises the region's tax.",
+        age: Empire,
+        // Section 6: "Tapınak'ın yerine", no price of its own: the temple's (phase 4, 2026-12-03).
+        // Its healing and tax come with the nations' own buildings (weeks 5–6).
+        cost: (wood: 175, gold: 75),
+        hp: 2000,
+        build_time: 60,
+        footprint: (8, 8),
+        menu: (page: Imperial, slot: 2),
+    ),
+    (
+        id: "foundry",
+        name: "Foundry",
+        description: "Casts cannon and researches gunpowder.",
+        age: Sovereignty,
+        cost: (wood: 250, gold: 250),
+        hp: 2400,
+        build_time: 80,
+        // The design document gives none: the barracks' ground (phase 4, 2026-12-03). Its cannon
+        // and gunpowder technologies come with the units and the technologies.
+        footprint: (8, 8),
+        menu: (page: Imperial, slot: 3),
+    ),
+    (
+        id: "stone_wall",
+        name: "Stone Wall",
+        tags: ["wall"],
+        description: "A stone wall laid as a line, hard to bring down without siege: drag from where it starts to where it ends.",
+        age: Empire,
+        cost: (wood: 10, gold: 5),
+        hp: 2500,
+        build_time: 12,
+        footprint: (2, 2),
+        line: true,
+        menu: (page: Imperial, slot: 4),
+    ),
+    (
+        id: "stone_gate",
+        name: "Stone Gate",
+        tags: ["wall"],
+        description: "Opens for your units and stays shut to everyone else's: set it in a stone wall.",
+        age: Empire,
+        cost: (wood: 60, gold: 30),
+        hp: 3000,
+        build_time: 45,
+        // One cell, a wall piece's.
+        footprint: (2, 2),
+        gate: true,
+        menu: (page: Imperial, slot: 5),
+    ),
+    (
+        id: "stone_tower",
+        name: "Stone Tower",
+        tags: ["tower"],
+        description: "Shoots the nearest enemy within 9 m; stands up to siege.",
+        age: Empire,
+        cost: (wood: 150, gold: 125),
+        hp: 2800,
+        build_time: 80,
+        footprint: (2, 2),
+        // Section 4: 9 damage, 9 m. The arrow tower's interval and arrow speed.
+        attack: (damage: 9, kind: Pierce, range: 9, interval: 2, projectile_speed: 25),
+        sight: 14,
+        menu: (page: Imperial, slot: 6),
     ),
 ]

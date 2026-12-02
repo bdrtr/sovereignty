@@ -159,6 +159,11 @@ pub fn grid(world: &World) -> Grid {
             None => {
                 g[0][0] = slot(0, 0, Action::Page(Some(BuildMenu::Economy)), "build", "Economic buildings".into(), false);
                 g[0][1] = slot(0, 1, Action::Page(Some(BuildMenu::Military)), "barracks", "Military buildings".into(), false);
+                // The empire age's buildings once the viewer may have one of them.
+                let imperial = data.buildings.iter().any(|(id, b)| b.menu.is_some_and(|m| m.page == BuildMenu::Imperial) && offered(id));
+                if imperial {
+                    g[0][2] = slot(0, 2, Action::Page(Some(BuildMenu::Imperial)), "castle", "Imperial buildings".into(), false);
+                }
                 g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
             }
             Some(page) => {

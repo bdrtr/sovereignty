@@ -55,7 +55,7 @@ fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) ->
         NoticeKind::PlaceTaken => "Something is in the way".into(),
         NoticeKind::NeedsHouse => "Population limit reached: build a house".into(),
         NoticeKind::NeedsKindsOf { age, count } => format!("Advancing needs {} different kinds of {} buildings", number(count), age_name(age)),
-        NoticeKind::NotReady => "Advancing needs more first".into(),
+        NoticeKind::NeedsNamed { age } => format!("The {} needs {}", age_name(age), data.map_or_else(|| "more first".into(), |d| named(d, age))),
         NoticeKind::Advanced { who, age } => {
             let name = if Some(who) == viewer {
                 "You".to_string()
@@ -64,6 +64,25 @@ fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) ->
             };
             format!("{name} advanced to the {}", age_name(age))
         }
+    }
+}
+
+/// What advancing into `age` names, in words: "a Castle and a University".
+fn named(data: &GameData, age: Age) -> String {
+    let Some(def) = data.ages.values().find(|a| a.age == age) else { return "more first".into() };
+    let names: Vec<String> = def
+        .requires
+        .iter()
+        .flat_map(|r| match r {
+            crate::data::AgeRequirement::Buildings(ids) => ids.iter().map(|id| data.buildings.get(id).map_or(id.clone(), |b| format!("a {}", b.name))).collect(),
+            crate::data::AgeRequirement::Tech(id) => vec![data.techs.get(id).map_or(id.clone(), |t| t.name.clone())],
+            crate::data::AgeRequirement::KindsOf { .. } => Vec::new(),
+        })
+        .collect();
+    match names.as_slice() {
+        [] => "more first".into(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
 }
 
@@ -98,5 +117,11 @@ mod tests {
     fn a_shortfall_reads_as_what_and_how_much() {
         assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 0 }), None, None), "Not enough food: 25 more");
         assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 10 }), None, None), "Not enough food and gold: 25 and 10 more");
+    }
+
+    #[test]
+    fn an_age_says_what_it_needs_by_name() {
+        let data = GameData::load(&crate::data::default_dir()).unwrap();
+        assert_eq!(words(NoticeKind::NeedsNamed { age: Age::Sovereignty }, None, Some(&data)), "The Sovereignty Age needs a Castle and a University");
     }
 }

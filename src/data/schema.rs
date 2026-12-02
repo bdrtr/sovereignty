@@ -233,6 +233,8 @@ pub enum BuildMenu {
     Economy,
     /// Barracks and the other training buildings, towers, walls.
     Military,
+    /// The empire age's and later: the castle, the university, stone defences, the wonder.
+    Imperial,
 }
 
 /// A building's place in a build menu: its page and its slot, 0 to [`MenuPlace::SLOTS`] − 1 in

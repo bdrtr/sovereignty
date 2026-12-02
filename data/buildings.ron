@@ -272,4 +272,31 @@
         gate: true,
         menu: (page: Military, slot: 8),
     ),
+    (
+        id: "castle",
+        name: "Castle",
+        description: "The seat of your power: trains your nation's own soldiers and houses ten more of your people. With a university, it opens the Sovereignty Age.",
+        age: Empire,
+        cost: (wood: 650, gold: 400),
+        hp: 4800,
+        build_time: 200,
+        // Section 10: "Kale 14 × 14 m".
+        footprint: (14, 14),
+        pop: 10,
+        // Section 9: the town center's and the castle's sight.
+        sight: 12,
+        menu: (page: Imperial, slot: 0),
+    ),
+    (
+        id: "university",
+        name: "University",
+        description: "Researches architecture, ballistics and chemistry. With a castle, it opens the Sovereignty Age.",
+        age: Empire,
+        cost: (wood: 200, gold: 150),
+        hp: 2200,
+        build_time: 70,
+        // The design document gives none: the barracks' ground (phase 4, 2026-12-03).
+        footprint: (8, 8),
+        menu: (page: Imperial, slot: 1),
+    ),
 ]

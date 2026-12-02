@@ -32,8 +32,8 @@ pub enum NoticeKind {
     NeedsHouse,
     /// Advancing needs finished buildings of `count` different kinds of `age` first.
     NeedsKindsOf { age: Age, count: u32 },
-    /// Advancing needs a building or a technology first.
-    NotReady,
+    /// Advancing into `age` needs the buildings or the technology its data names.
+    NeedsNamed { age: Age },
     /// Not a refusal: a player (`who`, perhaps the one told) has advanced into `age`.
     Advanced { who: PlayerId, age: Age },
 }

@@ -979,6 +979,48 @@ mod tests {
         assert_eq!(world.get_resource::<Notices>().unwrap().latest(PlayerId(1)).map(|n| n.kind), Some(told), "the rival is told");
     }
 
+    /// The Sovereignty Age waits for a finished castle and a university (section 3), says so by
+    /// name, and then is reached like any other.
+    #[test]
+    fn the_sovereignty_age_waits_for_a_castle_and_a_university() {
+        use crate::data::Age;
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let (tc, _) = town_center(&world, PlayerId(0));
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), Age::Empire);
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 5000, wood: 5000, gold: 5000 }));
+        let advance = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Advance { building: tc } });
+        let told = |w: &World| w.get_resource::<Notices>().unwrap().latest(PlayerId(0)).map(|n| n.kind);
+        advance(&mut world);
+        step(&mut world);
+        assert_eq!(told(&world), Some(NoticeKind::NeedsNamed { age: Age::Sovereignty }), "neither yet");
+        // A castle is large: the first open ground round the town center.
+        let open_ground = |w: &mut World, kind: &str| {
+            let def = w.get_resource::<GameData>().unwrap().buildings[kind].clone();
+            let centre = {
+                let (_, e) = town_center(w, PlayerId(0));
+                w.query::<&Transform>().get(e).unwrap().position
+            };
+            let placed = (0..48).find_map(|k| {
+                let (distance, turn) = (16.0 + 4.0 * (k / 12) as f32, k as f32 * std::f32::consts::TAU / 12.0);
+                building::spawn(w, &def, PlayerId(0), centre + Vec3::new(turn.cos(), 0.0, turn.sin()) * distance).ok()
+            });
+            assert!(placed.is_some(), "no open ground for a {kind}");
+        };
+        open_ground(&mut world, "castle");
+        advance(&mut world);
+        step(&mut world);
+        assert!(!age::advancing_for_tests(&world, PlayerId(0)), "a castle alone is not enough");
+        open_ground(&mut world, "university");
+        advance(&mut world);
+        step(&mut world);
+        assert!(age::advancing_for_tests(&world, PlayerId(0)), "both: advancing");
+        for _ in 0..(data.ages[&Age::Sovereignty].time * HZ as f32) as u64 + 5 {
+            step(&mut world);
+        }
+        assert_eq!(age::of(&world, PlayerId(0)), Age::Sovereignty);
+    }
+
     /// A technology is paid for when queued, takes its time, and then changes what it says: Double
     /// Axe, villagers chop 15% faster. It is researched once.
     #[test]

@@ -38,8 +38,9 @@ pub enum Refused {
 pub enum Unmet {
     /// Finished buildings of `count` different kinds of `age` (the town center aside).
     KindsOf { age: Age, count: u32 },
-    /// A building or a technology the age requires.
-    Other,
+    /// The buildings or the technology advancing into `age` names (`AgeRequirement::Buildings`,
+    /// `Tech`).
+    Named { age: Age },
 }
 
 /// The age after `age`, if there is one in the data.
@@ -56,8 +57,8 @@ pub fn unmet(world: &World, player: PlayerId, def: &AgeDef) -> Option<Unmet> {
             let have = kinds.iter().filter(|k| *k != TOWN_CENTER && data.buildings.get(*k).is_some_and(|b| b.age == *age)).count();
             (have < *count as usize).then_some(Unmet::KindsOf { age: *age, count: *count })
         }
-        AgeRequirement::Buildings(need) => need.iter().any(|k| !kinds.contains(k)).then_some(Unmet::Other),
-        AgeRequirement::Tech(t) => (!world.get_resource::<super::tech::Researched>().is_some_and(|r| r.has(player, t))).then_some(Unmet::Other),
+        AgeRequirement::Buildings(need) => need.iter().any(|k| !kinds.contains(k)).then_some(Unmet::Named { age: def.age }),
+        AgeRequirement::Tech(t) => (!world.get_resource::<super::tech::Researched>().is_some_and(|r| r.has(player, t))).then_some(Unmet::Named { age: def.age }),
     })
 }
 
@@ -74,6 +75,11 @@ fn finished_kinds(world: &World, player: PlayerId) -> BTreeSet<String> {
 }
 
 /// Whether `player` is advancing now (an advance waits in one of their queues).
+#[cfg(test)]
+pub(super) fn advancing_for_tests(world: &World, player: PlayerId) -> bool {
+    advancing(world, player)
+}
+
 fn advancing(world: &World, player: PlayerId) -> bool {
     let Some(index) = world.get_resource::<SimIndex>() else { return false };
     let queues = world.query::<(&SimBuilding, &ProductionQueue)>();

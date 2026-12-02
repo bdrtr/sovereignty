@@ -23,7 +23,7 @@
 
 ## Hafta 3–4: Çağ IV, Kale ve kuşatma
 
-- [ ] `[OYUN]` Çağ IV (Egemenlik) geçişi; şart: 1 Kale + 1 Üniversite
+- [x] `[OYUN]` Çağ IV (Egemenlik) geçişi; şart: 1 Kale + 1 Üniversite — `data/ages.ron`: 1.200 Y + 800 A, 150 sn, `Buildings([castle, university])`; Kale ve Üniversite veride (maliyet, can, inşa, Kale 14×14 m, +10 nüfus, 12 m görüş; Üniversite'nin tabanı belgede yok, kışlanınki alındı). Köylü ızgarasına üçüncü sayfa: İmparatorluk binaları (Y), içinde sunulan bir bina varken görünür. Eksik şart adıyla söylenir: "The Sovereignty Age needs a Castle and a University". Kale'nin okları, sığınağı ve ulus birliği bir sonraki maddede; ikonlar haftanın binalarıyla tek sayfada
 - [ ] `[OYUN]` Kale: ulus özel birliği, +10 nüfus, ok, 20 birlik sığınma
 - [ ] `[OYUN]` Üniversite, Tapınak (Osmanlı'da Külliye), Topane, Taş Sur ve Kapı, Taş Kule
 - [ ] `[OYUN]` Birlikler: Ağır Süvari, Rahip/Şifacı, Koçbaşı, Mancınık, Top

@@ -179,7 +179,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
                         production::Refused::Advance(age::Refused::Requires(age::Unmet::KindsOf { age, count })) => Some(NoticeKind::NeedsKindsOf { age, count }),
-                        production::Refused::Advance(age::Refused::Requires(age::Unmet::Other)) => Some(NoticeKind::NotReady),
+                        production::Refused::Advance(age::Refused::Requires(age::Unmet::Named { age })) => Some(NoticeKind::NeedsNamed { age }),
                         _ => None,
                     };
                     if let Some(kind) = kind {

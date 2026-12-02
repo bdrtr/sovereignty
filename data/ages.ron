@@ -2,8 +2,7 @@
 // nothing meanwhile. Schema: src/data/schema.rs → AgeDef, AgeRequirement.
 // "Two different kinds of tribal buildings": the town center does not count — every player has one,
 // and counting it would make one more building enough (read so in phase 2, 2026-11-30).
-// The Sovereignty and Industrial ages arrive in phases 3–4, with the castle, the university and
-// the rest they require.
+// The Industrial age arrives in phase 7, with the station and the gunpowder works it requires.
 [
     (
         age: Kingdom,
@@ -18,5 +17,12 @@
         cost: (food: 800, gold: 300),
         time: 120,
         requires: [KindsOf(age: Kingdom, count: 2)],
+    ),
+    (
+        age: Sovereignty,
+        name: "Sovereignty Age",
+        cost: (food: 1200, gold: 800),
+        time: 150,
+        requires: [Buildings(["castle", "university"])],
     ),
 ]

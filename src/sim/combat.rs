@@ -438,7 +438,7 @@ fn indestructible(world: &World, b: &SimBuilding) -> bool {
 /// Where every unit stands this step, by id and owner (a resource): what the search for the
 /// nearest enemy asks instead of walking every unit (roadmap, phase 2: target search on a spatial
 /// query). Rebuilt at the start of each combat step; nobody moves until the step's end.
-pub(super) struct UnitGrid(gizmo::rts::PointGrid<(SimId, PlayerId)>);
+pub(super) struct UnitGrid(pub(super) gizmo::rts::PointGrid<(SimId, PlayerId)>);
 
 /// Cell width of the [`UnitGrid`], metres: about a unit's sight.
 const UNIT_GRID_CELL: f32 = 10.0;
@@ -517,6 +517,7 @@ mod tests {
             carry: None,
             train_time: None,
             aura: None,
+            heal: None,
             haul: None,
             road_affinity: None,
             load_time: None,

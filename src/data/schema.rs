@@ -158,6 +158,22 @@ pub struct UnitDef {
     /// What it does for its own side around it.
     #[serde(default)]
     pub aura: Option<Aura>,
+    /// It heals its own side's units (the priest).
+    #[serde(default)]
+    pub heal: Option<Heal>,
+}
+
+/// How a healer heals: the nearest hurt unit of its own side within `range`, while it stands.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Heal {
+    /// Hit points a second.
+    pub rate: f32,
+    /// Metres, body to body as a blow's reach is measured: centre to centre less both radii.
+    pub range: f32,
+    /// Unit tags it does not heal (siege engines are repaired, not healed).
+    #[serde(default)]
+    pub not: Vec<String>,
 }
 
 fn one() -> u32 {

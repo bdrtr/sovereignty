@@ -203,7 +203,7 @@
         build_time: 50,
         // The barracks' ground.
         footprint: (8, 8),
-        trains: ["light_cavalry"],
+        trains: ["light_cavalry", "heavy_cavalry"],
         menu: (page: Military, slot: 4),
     ),
     (
@@ -319,9 +319,10 @@
         cost: (wood: 175, gold: 75),
         hp: 2000,
         build_time: 60,
-        // The design document gives none: the market's ground (phase 4, 2026-12-03). Its priest
-        // and its morale technologies come with the units and the technologies.
+        // The design document gives none: the market's ground (phase 4, 2026-12-03). Its morale
+        // technologies come with the technologies.
         footprint: (8, 8),
+        trains: ["priest"],
         menu: (page: Imperial, slot: 2),
     ),
     (
@@ -336,6 +337,8 @@
         hp: 2000,
         build_time: 60,
         footprint: (8, 8),
+        // "Şifacı üretir": the priest, called a healer in the Ottomans' tongue.
+        trains: ["priest"],
         menu: (page: Imperial, slot: 2),
     ),
     (
@@ -346,10 +349,24 @@
         cost: (wood: 250, gold: 250),
         hp: 2400,
         build_time: 80,
-        // The design document gives none: the barracks' ground (phase 4, 2026-12-03). Its cannon
-        // and gunpowder technologies come with the units and the technologies.
+        // The design document gives none: the barracks' ground (phase 4, 2026-12-03). Its gunpowder
+        // technologies come with the technologies.
         footprint: (8, 8),
+        trains: ["cannon"],
         menu: (page: Imperial, slot: 3),
+    ),
+    (
+        id: "siege_workshop",
+        name: "Siege Workshop",
+        description: "Builds rams and mangonels.",
+        age: Empire,
+        cost: (wood: 200, gold: 100),
+        hp: 1800,
+        build_time: 60,
+        // The design document gives none: the barracks' ground (phase 4, 2026-12-03).
+        footprint: (8, 8),
+        trains: ["ram", "mangonel"],
+        menu: (page: Imperial, slot: 7),
     ),
     (
         id: "stone_wall",

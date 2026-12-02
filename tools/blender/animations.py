@@ -277,6 +277,9 @@ UNITS = {
     "cavalry_company": ("mounted", MOUNTED),
     # The ox walks as the horse; the cart, rigid with its back, sways with it.
     "ox_cart": ("horse", {**HORSE, "unload": UNLOAD}),
+    "heavy_cavalry": ("mounted", MOUNTED),
+    # The staff stands in the right hand, the arm kept steady; a healer has no attack clip.
+    "priest": ("human", steady_right_arm(HUMAN)),
 }
 
 

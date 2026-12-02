@@ -137,6 +137,8 @@ fn unit_facts(def: &UnitDef) -> Vec<String> {
         let reach = if a.range > 0.0 { format!(", range {} m", a.range) } else { String::new() };
         let kind = match a.kind {
             AttackKind::Melee => "melee",
+            // Stones and iron shot from the siege engines, arrows from the rest.
+            AttackKind::Pierce if def.tags.iter().any(|t| t == "siege") => "shot",
             AttackKind::Pierce => "arrows",
         };
         fight.push(format!("attack {} ({kind}{reach})", a.damage));
@@ -150,6 +152,9 @@ fn unit_facts(def: &UnitDef) -> Vec<String> {
             let bonuses: Vec<String> = a.bonuses.iter().map(|b| format!("+{} against {}", b.amount, b.against)).collect();
             lines.push(bonuses.join(", "));
         }
+    }
+    if let Some(h) = &def.heal {
+        lines.push(format!("heals {} HP a second within {} m", h.rate, h.range));
     }
     if let Some(t) = def.train_time {
         lines.push(format!("trains in {t} s"));

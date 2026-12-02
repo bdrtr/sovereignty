@@ -23,6 +23,7 @@ pub mod economy;
 pub mod farm;
 pub mod gather;
 pub mod garrison;
+mod heal;
 pub mod market;
 mod haul;
 mod health;
@@ -203,6 +204,7 @@ pub fn step(world: &mut World) {
     waves::step(world);
     garrison::step(world);
     combat::step(world);
+    heal::step(world);
     victory::step(world);
     movement(world);
 
@@ -840,6 +842,54 @@ mod tests {
         let full = (attack.damage - data.units["militia"].armor.melee).max(1.0);
         assert_eq!(combat::damage(&world, &attack, entity(&world, far)), full, "out of the banner's reach");
         assert_eq!(combat::damage(&world, &attack, entity(&world, near)), (full - 1.0).max(1.0), "one more armour under it");
+    }
+
+    /// A priest standing by heals a hurt militia a hit point a second, up to its full hit points;
+    /// a ram beside it, a siege engine, it does not heal.
+    #[test]
+    fn a_priest_heals_the_hurt_beside_it_but_not_a_ram() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let at = Vec3::new(0.0, 0.0, 0.0);
+        let entity = |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+        unit::spawn(&mut world, &data.units["priest"], PlayerId(0), at);
+        let militia = unit::spawn(&mut world, &data.units["militia"], PlayerId(0), at + Vec3::new(4.0, 0.0, 0.0));
+        let ram = unit::spawn(&mut world, &data.units["ram"], PlayerId(0), at + Vec3::new(-4.0, 0.0, 0.0));
+        let rival = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(0.0, 0.0, 6.0));
+        for id in [militia, ram, rival] {
+            let e = entity(&world, id);
+            combat::set_stance(&mut world, e, Stance::Passive);
+            world.query_mut::<&mut Health>().get_mut(e).unwrap().hp = 10.0;
+        }
+        for _ in 0..(5 * HZ) {
+            step(&mut world);
+        }
+        let hp = |w: &World, id: SimId| w.query::<&Health>().get(entity(w, id)).unwrap().hp;
+        let rate = data.units["priest"].heal.as_ref().unwrap().rate;
+        assert!((hp(&world, militia) - (10.0 + 5.0 * rate)).abs() < 1e-3, "{}", hp(&world, militia));
+        assert_eq!(hp(&world, ram), 10.0, "a siege engine is not healed");
+        assert_eq!(hp(&world, rival), 10.0, "nor another player's unit");
+        for _ in 0..(60 * HZ) {
+            step(&mut world);
+        }
+        assert_eq!(hp(&world, militia), data.units["militia"].hp, "up to its full hit points");
+    }
+
+    /// The Empire Age's buildings train its units: the stable heavy cavalry, the temple priests,
+    /// the siege workshop rams and mangonels; the foundry its cannon in the Sovereignty Age.
+    #[test]
+    fn the_empire_ages_buildings_train_its_units() {
+        let mut world = duel();
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 5000, wood: 5000, gold: 5000 }));
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Empire);
+        for (building, unit) in [("stable", "heavy_cavalry"), ("temple", "priest"), ("siege_workshop", "ram"), ("siege_workshop", "mangonel"), ("foundry", "cannon")] {
+            let (id, _) = building_at_open(&mut world, building);
+            if unit == "cannon" {
+                assert!(matches!(production::train(&mut world, PlayerId(0), id, unit), Err(production::Refused::TooEarly)));
+                world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Sovereignty);
+            }
+            assert!(production::train(&mut world, PlayerId(0), id, unit).is_ok(), "the {building} trains the {unit}");
+        }
     }
 
     /// A wall with a gate in it: the owner's villager walks through the gate; the rival's never

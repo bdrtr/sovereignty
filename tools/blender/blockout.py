@@ -473,12 +473,17 @@ def caravan(b):
         b.box((0.7, 0.9, 0.35), (0, 0.1, 2.1), PLAYER)  # covered bundle
 
 
-def heavy_cavalry(b):
+def heavy_cavalry(b, d: Dress = COMMON):
+    # The light cavalry's horse under a caparison in the owner's colour, the rider in steel with a
+    # shield and a couched lance.
     horse(b)
-    b.box((0.8, 2.1, 0.95), (0, 0.05, 1.35), PLAYER)  # caparison
-    rider(b, tunic="steel", helmet="steel")
-    b.box((0.07, 0.5, 0.7), (0.4, -0.1, 2.5), PLAYER)  # shield
-    b.cylinder(0.045, 3.6, (-0.38, -1.3, 2.45), "raw_wood", rot=(80, 0, 0))  # lance
+    with b.bone("spine"):
+        b.box((0.8, 2.1, 0.95), (0, 0.05, 1.35), PLAYER)  # caparison
+    rider(b, tunic="steel", helmet="steel", d=d)
+    with b.bone("rider.upper_arm.L"):
+        b.box((0.07, 0.5, 0.7), (0.4, -0.1, 2.5), PLAYER)  # shield
+    with b.bone("rider.upper_arm.R"):  # the lance, rigid with the rider's right arm
+        b.cylinder(0.045, 3.6, (-0.38, -1.3, 2.45), "raw_wood", rot=(80, 0, 0))
 
 
 def ram(b):
@@ -508,13 +513,16 @@ def mangonel(b):
     b.box((0.5, 0.06, 0.4), (0.7, -1.0, 1.0), PLAYER)
 
 
-def priest(b):
-    b.cylinder(0.5, 1.5, (0, 0, 0.75), PLAYER, top=0.25, segments=8)  # robe
-    b.box((0.46, 0.26, 0.65), (0, 0, 1.5), PLAYER)
-    b.box((0.16, 0.06, 0.9), (0, -0.14, 1.35), "gold_trim")  # stole
-    b.ball(0.19, (0, 0, 2.09), "skin")
-    b.cylinder(0.03, 2.7, (-0.38, -0.05, 1.35), "raw_wood")
-    b.ball(0.12, (-0.38, -0.05, 2.8), "gold_trim")
+def priest(b, d: Dress = COMMON):
+    # A figure in a robe to the ankle in the owner's colour, a gilded stole, a staff in the right hand.
+    human(b, tunic=PLAYER, d=d)
+    with b.bone("hips"):
+        b.cylinder(0.34, 1.0, (0, 0, 0.55), PLAYER, top=0.26, segments=8)  # the robe's skirt
+    with b.bone("spine"):
+        b.box((0.14, 0.05, 0.8), (0, -0.15, 1.4), "gold_trim")  # stole
+    with b.bone("upper_arm.R"):  # the staff, rigid with the right arm
+        b.cylinder(0.03, 2.6, (-0.38, 0, 1.3), "raw_wood")
+        b.ball(0.1, (-0.38, 0, 2.6), "gold_trim")
 
 
 def cannon(b):

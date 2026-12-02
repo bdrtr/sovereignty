@@ -130,6 +130,90 @@
         // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
         train_time: 40,
     ),
+    // --- The Empire and Sovereignty Ages' units (section 5). Training times the document leaves to
+    // be set: set in phase 4 (2026-12-03), as are the siege engines' blows and shots apart (the
+    // ram 3 s, the mangonel and the cannon 6 s) and how fast a stone (14 m/s) and an iron shot
+    // (30 m/s) fly. Sight: the table's infantry and cavalry 10 m, the priest and the siege
+    // engines taken as infantry. What siege does to buildings (the ram's 40,
+    // the cannon's double), the mangonel's 4 m least range and the area of its and the cannon's
+    // shot come with phase 4's siege item.
+    (
+        id: "heavy_cavalry",
+        name: "Heavy Cavalry",
+        description: "An armoured rider, the army's main striking force: rides down archers and swordsmen.",
+        age: Empire,
+        cost: (food: 60, gold: 75),
+        hp: 140,
+        attack: (damage: 12, kind: Melee, interval: 2),
+        speed: 3.0,
+        radius: 1.0,
+        armor: (melee: 2, pierce: 2),
+        sight: 10,
+        tags: ["cavalry"],
+        train_time: 35,
+    ),
+    (
+        id: "priest",
+        name: "Priest",
+        description: "Heals your units within 9 m, a hit point a second. Does not fight.",
+        age: Empire,
+        cost: (gold: 100),
+        hp: 30,
+        speed: 1.8,
+        radius: 0.4,
+        armor: (),
+        sight: 10,
+        tags: ["priest"],
+        train_time: 40,
+        // "Saniyede 1 can iyileştirir", "menzil 9 m". Siege engines are not living things.
+        heal: (rate: 1, range: 9, not: ["siege"]),
+    ),
+    (
+        id: "ram",
+        name: "Ram",
+        description: "Breaks gates and buildings; arrows do not hurt it, swords do.",
+        age: Empire,
+        cost: (wood: 160, gold: 75),
+        hp: 175,
+        attack: (damage: 2, kind: Melee, interval: 3),
+        speed: 1.2,
+        radius: 1.2,
+        // "−2/180": swords strike it harder than their number, arrows glance off.
+        armor: (melee: -2, pierce: 180),
+        sight: 10,
+        tags: ["siege"],
+        train_time: 40,
+    ),
+    (
+        id: "mangonel",
+        name: "Mangonel",
+        description: "Hurls stones up to 16 m: breaks walls and towers and scatters massed soldiers.",
+        age: Empire,
+        cost: (wood: 200, gold: 200),
+        hp: 60,
+        attack: (damage: 40, kind: Pierce, range: 16, interval: 6, projectile_speed: 14),
+        speed: 1.0,
+        radius: 1.2,
+        armor: (pierce: 7),
+        sight: 10,
+        tags: ["siege"],
+        train_time: 45,
+    ),
+    (
+        id: "cannon",
+        name: "Cannon",
+        description: "Fires iron shot 14 m: breaks walls and massed infantry.",
+        age: Sovereignty,
+        cost: (wood: 225, gold: 225),
+        hp: 90,
+        attack: (damage: 50, kind: Pierce, range: 14, interval: 6, projectile_speed: 30),
+        speed: 0.9,
+        radius: 1.2,
+        armor: (melee: 2, pierce: 5),
+        sight: 10,
+        tags: ["siege", "gunpowder"],
+        train_time: 50,
+    ),
     // --- The nations' own soldiers (section 6), trained at the castle by their nation alone. Each
     // is in its nation's file as `unique_unit`. What sets them apart beyond their numbers —
     // the janissary ignoring half the armour, the mangudai shooting on the move, the cataphract

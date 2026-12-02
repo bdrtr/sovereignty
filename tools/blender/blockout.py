@@ -992,6 +992,37 @@ def kulliye(b):
     b.box((1.2, 0.04, 0.8), (0, -3.07, 2.2), PLAYER)
 
 
+def wonder(b):
+    # Everyone's wonder until each nation has its own (section 6): a monument on a stepped
+    # platform, a great lead dome on a gilded band over a square hall, four corner towers and a
+    # tall portal, 16 x 16 m.
+    b.box((15.6, 15.6, 0.6), (0, 0, 0.3), "cut_stone")  # the platform, in two steps
+    b.box((13.6, 13.6, 0.6), (0, 0, 0.9), "grey_ashlar")
+    b.box((10.0, 10.0, 6.0), (0, 0.4, 4.2), "whitewash")  # the hall
+    b.box((10.4, 10.4, 0.4), (0, 0.4, 7.3), "cut_stone")  # its cornice
+    b.cylinder(4.0, 1.6, (0, 0.4, 8.3), "whitewash", segments=12)  # the drum
+    # The gilded band round the dome's foot, in segments: a capped ring would show gold through a
+    # damaged dome's holes. What they show is the dark inside (or the drum's top, if that is gone).
+    for k in range(12):
+        a = math.radians(15 + 30 * k)
+        b.box((2.2, 0.15, 0.25), (4.05 * math.cos(a), 0.4 + 4.05 * math.sin(a), 9.1), "gold_trim", rot=(0, 0, math.degrees(a) + 90))
+    b.cylinder(3.85, 0.04, (0, 0.4, 9.25), "dark_timber", segments=12)
+    b.dome(3.9, (0, 0.4, 9.2), "lead_dome", segments=12, rings=5, lantern=0.5)
+    b.cylinder(0.5, 0.8, (0, 0.4, 13.4), "gold_trim", segments=8)  # the lantern
+    b.cylinder(0.12, 1.6, (0, 0.4, 14.6), "gold_trim", segments=6)  # its finial
+    for x in (-5.8, 5.8):
+        for y in (-5.4, 6.2):
+            b.cylinder(0.9, 9.0, (x, y, 5.7), "grey_ashlar", segments=8)  # corner towers
+            b.cylinder(1.05, 0.4, (x, y, 10.4), "cut_stone", segments=8)
+            b.cylinder(0.95, 2.6, (x, y, 11.9), "lead_dome", top=0.0, segments=8)
+    b.box((3.6, 1.6, 7.6), (0, -4.6, 5.0), "cut_stone")  # the portal, standing proud of the hall
+    b.box((2.0, 0.2, 4.2), (0, -5.45, 3.3), "dark_timber")  # its doors
+    b.box((3.8, 0.1, 0.3), (0, -5.45, 7.6), "gold_trim")
+    for x in (-3.2, 3.2):
+        b.box((1.4, 0.04, 3.0), (x, -4.84, 4.8), PLAYER)  # banners either side of it
+    banner(b, (0, -4.6), 11.0, (1.6, 1.0))
+
+
 def foundry(b):
     # A brick casting hall with two furnace chimneys and a cannon on its carriage outside, 8 x 8 m.
     b.box((7.0, 4.6, 3.4), (0, 1.2, 1.7), "brick")
@@ -1069,6 +1100,7 @@ BUILDINGS = {
     "temple": temple,
     "kulliye": kulliye,
     "foundry": foundry,
+    "wonder": wonder,
     "stone_wall": stone_wall,
     "stone_gate": stone_gate,
     "stone_tower": stone_tower,

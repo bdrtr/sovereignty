@@ -13,7 +13,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::MaterialDesc;
 use gizmo::simple::FixedPhysics;
 
-use crate::data::GameData;
+use crate::data::{Age, GameData};
 
 /// How long the pieces lie before they are gone, seconds (section 10).
 const DEBRIS_SECONDS: f32 = 4.0;
@@ -34,7 +34,8 @@ const BLAST_PUSH: f32 = 20.0;
 const GROUND_HALF_DEPTH: f32 = 1.0;
 /// Half its width, metres: beyond any map (section 12's largest is 260 m across).
 const GROUND_HALF_WIDTH: f32 = 400.0;
-/// The palette swatches the rubble is drawn in: stone for an armoured building, timber for the rest.
+/// The palette swatches the rubble is drawn in: stone for an armoured building or one of the
+/// Empire Age or later, timber for the rest.
 const STONE: &str = "cut_stone";
 const TIMBER: &str = "raw_wood";
 
@@ -57,7 +58,8 @@ pub(super) fn fall(world: &mut World, at: Vec3, kind: &str) {
     ready(world);
     let longer = x.max(z);
     let height = (longer * HEIGHT_PER_METRE).clamp(LEAST_HEIGHT, GREATEST_HEIGHT);
-    let stone = def.armor.melee > 0.0 || def.armor.pierce > 0.0;
+    // Section 10: the ages change the material, thatch to timber to stone.
+    let stone = def.age >= Age::Empire || def.armor.melee > 0.0 || def.armor.pierce > 0.0;
     let swatch = if stone { STONE } else { TIMBER };
     let colour = data.palette.materials.iter().find(|s| s.name == swatch).map_or(Vec4::splat(0.5), |s| super::albedo(s.colour));
     let centre = Vec3::new(at.x, height / 2.0, at.z);

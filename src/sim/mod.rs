@@ -933,6 +933,26 @@ mod tests {
         }
     }
 
+    /// The wonder is raised only in the Sovereignty Age, at its full price: a thousand of each.
+    #[test]
+    fn a_wonder_waits_for_the_sovereignty_age_and_costs_a_thousand_of_each() {
+        let mut world = duel();
+        let rich = crate::data::Cost { food: 5000, wood: 5000, gold: 5000 };
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(rich));
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Empire);
+        let centre = {
+            let (_, e) = town_center(&world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
+        let at = Vec2::new(centre.x, centre.z) + ahead * 26.0;
+        assert!(matches!(construction::place(&mut world, PlayerId(0), "wonder", at), Err(construction::Refused::TooEarly)));
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Sovereignty);
+        construction::place(&mut world, PlayerId(0), "wonder", at).expect("open ground, the age and the price");
+        let left = world.get_resource::<Stocks>().unwrap().0[&PlayerId(0)];
+        assert_eq!(left, Stock::from_cost(crate::data::Cost { food: 4000, wood: 4000, gold: 4000 }));
+    }
+
     /// A wall with a gate in it: the owner's villager walks through the gate; the rival's never
     /// steps into it (it may walk round the wall's end, as it should).
     #[test]

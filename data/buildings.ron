@@ -422,4 +422,23 @@
         sight: 14,
         menu: (page: Imperial, slot: 6),
     ),
+    (
+        id: "wonder",
+        name: "Wonder",
+        tags: ["wonder"],
+        description: "Your nation's crowning work, raised over five minutes at a great price.",
+        age: Sovereignty,
+        // Section 4.
+        cost: (food: 1000, wood: 1000, gold: 1000),
+        hp: 8000,
+        build_time: 300,
+        // The design document gives none: larger than the castle's 14 m (phase 4, 2026-12-03). Nor
+        // armour: none until it says. Each nation raises its own (section 6: the Ottomans' Great
+        // Mosque, the Mongols' palace tent, the Byzantines' domed basilica, England's cathedral),
+        // drawn from its own model. Its +3 sovereignty a second, the wonder victory (section 8)
+        // and the rule that it stands 20 m or more from another player's flag (section 4) come
+        // with the regions, in phase 5.
+        footprint: (16, 16),
+        menu: (page: Imperial, slot: 8),
+    ),
 ]

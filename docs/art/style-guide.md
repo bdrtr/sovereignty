@@ -91,7 +91,7 @@ heaps are too small to see — what shows is the missing roofs and crenellations
 
 When a building is destroyed it does not show a damaged state: its model gives way to Voronoi
 rubble (`src/view/ruin.rs`) — a block of its footprint broken by the engine's fracture, in stone
-grey for an armoured building and timber brown for the rest, settling on the ground and gone in
+grey for an armoured building or one of the Empire Age or later, timber brown for the rest, settling on the ground and gone in
 4 s.
 
 ![The resource nodes: oak, pine, plane tree, gold mine, berry bush, deer](resource-nodes.png)

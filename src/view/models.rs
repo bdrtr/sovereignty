@@ -23,6 +23,7 @@ use gizmo::core::hierarchy::HierarchyExt;
 use gizmo::physics::components::Velocity;
 use gizmo::prelude::*;
 use gizmo::renderer::components::{AnimationPlayer, Material};
+use gizmo::renderer::crowd::CrowdAnimation;
 use gizmo::renderer::gltf_model::GltfModel;
 
 use crate::data::{Age, Resource};
@@ -205,6 +206,9 @@ pub(super) fn attach(world: &mut World, root: Entity, look: &Look, owner: Option
     let body = world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), GltfModel::new(path)));
     if animated {
         world.add_component(body, AnimationPlayer::default());
+        // An army is hundreds of a few kinds of unit playing a few clips: each drawn from its
+        // model's clips baked once, all of a kind in one draw (Gizmo's crowd animation).
+        world.add_component(body, CrowdAnimation);
     }
     world.add_child(root, body);
     world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), animated, heading: 0.0, clip: None, style, damage });

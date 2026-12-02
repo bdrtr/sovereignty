@@ -35,3 +35,22 @@ models built in it): the match's first drawn frame, building 154 models (49 ms),
 frame. Three other frames passed 20 ms in 50 s. The game's own waves are 3 to 9 units (1.5–4 ms) and
 a trained unit is one; nothing to do yet. If waves grow, the engine's model building could be spread
 over a few frames.
+
+## About 600 units, no window (phase 4's crowd)
+
+`cargo run --release -- --bench 600 --headless`: every count of the bench scaled to about 600 units,
+drawn on the GPU at 1600 × 900 into a texture nobody sees (`gizmo::simple::GpuFrames`). Its frames
+are serial — the game, the sync point, recording the draw, waiting for the GPU — so a frame is the
+sum of its parts, longer than a window's, which overlaps the draw with the next update. The wave
+takes the first player's town center at 0:24, after which about 450 units stay. Same machine, the
+draw on the Radeon 780M; runs back to back.
+
+| date | units (most / mean) | fps | frame: mean / 95th / worst | posing skeletons | recording the draw | the GPU | notes |
+|---|---|---|---|---|---|---|---|
+| 2026-12-01 | 586 / 462 | 43 | 23.5 / 32.0 / 54.1 ms | 2.9 ms | 3.7 ms | 8.7 ms | every skeleton posed on the CPU (with the engine's `animation_lod`), each unit its own draw |
+| 2026-12-01 | 586 / 462 | 49–57 | 17.6–20.4 / 23.0–29.7 / 34–41 ms | 0.3 ms | 2.1–2.6 ms | 7.0–8.0 ms | units as crowds (Gizmo's `CrowdAnimation`, `view/models.rs`): each model's clips baked once, its units posed from the bake on the GPU, a kind in one draw; two runs |
+
+Posing is no longer a cost. What is left of the frame is the GPU's full-screen passes (haze, SSAO,
+lighting, TAA, about 1 ms each at this size, as much at 150 units as at 600), the simulation
+(2.1–2.3 ms) and the engine's sync point (3.3–3.9 ms).
+

@@ -296,6 +296,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         haul::stop(world, e);
         if !matches!(command.kind, CommandKind::SetStance { .. }) {
             garrison::forget(world, e);
+            super::siege::forget(world, e);
         }
     }
     match &command.kind {

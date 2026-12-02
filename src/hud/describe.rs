@@ -126,7 +126,13 @@ fn building_facts(data: &GameData, def: &BuildingDef) -> String {
         let kinds: Vec<&str> = def.accepts.iter().map(|r| resource(*r)).collect();
         facts.push(format!("takes {}", kinds.join(", ")));
     }
+    if let Some(shelter) = &def.shelter {
+        facts.push(format!("shelters {}", shelter.capacity));
+    }
     facts.push(format!("{} HP", def.hp));
+    if def.armor.melee != 0.0 || def.armor.pierce != 0.0 {
+        facts.push(format!("armour {}/{}", def.armor.melee, def.armor.pierce));
+    }
     facts.push(format!("builds in {} s", def.build_time));
     facts.join(" · ")
 }
@@ -151,6 +157,23 @@ fn unit_facts(def: &UnitDef) -> Vec<String> {
         if !a.bonuses.is_empty() {
             let bonuses: Vec<String> = a.bonuses.iter().map(|b| format!("+{} against {}", b.amount, b.against)).collect();
             lines.push(bonuses.join(", "));
+        }
+        // What a siege engine does besides.
+        let mut siege = Vec::new();
+        if let Some(b) = a.building_damage {
+            siege.push(format!("{b} on buildings"));
+        }
+        if let Some(r) = a.area {
+            siege.push(format!("strikes {r} m round"));
+        }
+        if let Some(m) = a.min_range {
+            siege.push(format!("nothing nearer than {m} m"));
+        }
+        if let Some(t) = a.setup {
+            siege.push(format!("sets up and packs in {t} s"));
+        }
+        if !siege.is_empty() {
+            lines.push(siege.join(" · "));
         }
     }
     if let Some(h) = &def.heal {
@@ -208,6 +231,13 @@ mod tests {
         assert_eq!(lines[0], "House — 30 wood");
         assert!(lines.len() >= 3, "a description and its facts: {lines:?}");
         assert!(lines.last().unwrap().starts_with("+5 population"), "{lines:?}");
+    }
+
+    #[test]
+    fn a_mangonel_says_what_siege_it_does() {
+        let lines = unit(&data(), "mangonel");
+        assert!(lines.iter().any(|l| l.contains("strikes 1.5 m round") && l.contains("nothing nearer than 4 m") && l.contains("sets up")), "{lines:?}");
+        assert!(building(&data(), "stone_wall").iter().any(|l| l.contains("armour 6/10")));
     }
 
     #[test]

@@ -2,7 +2,9 @@
 //! attack's interval, arrows in flight, damage, death.
 //!
 //! Damage is `max(1, attack + bonus − armour)`: a bonus for each of the target's tags the attack
-//! names, the target's melee or pierce armour by the attack's kind. A melee blow lands at once; a
+//! names, the target's melee or pierce armour by the attack's kind. On a building the attack is its
+//! `building_damage` if it has one (siege), the armour the building's, and every building carries
+//! the tag `building` besides its own. A melee blow lands at once; a
 //! pierce attack fires a [`SimProjectile`] that flies at the attack's speed and lands on its target
 //! (it does not miss; it is lost if the target dies first). Whatever reaches 0 hit points is removed
 //! the same step — a building frees its ground; the corpse is the view's.
@@ -96,6 +98,8 @@ pub struct SimProjectile {
     pub from: SimId,
     /// Metres per step.
     pub step_length: f32,
+    /// What else it strikes where it lands (a siege engine's shot).
+    pub splash: Option<super::siege::Splash>,
 }
 gizmo::core::impl_component!(SimProjectile);
 
@@ -201,11 +205,13 @@ fn think(world: &mut World, unit: Entity) {
     if c.target.is_none() && !sheltering && matches!(c.stance, Stance::Aggressive | Stance::Defensive) {
         c.target = hit_by;
     }
+    // An engine with a least range looks beyond it.
+    let least = attack.min_range.unwrap_or(0.0);
     if c.target.is_none() && !sheltering {
         c.target = match c.stance {
-            Stance::Aggressive => nearest_enemy(world, owner, at, def.sight, true),
-            Stance::Defensive if standing => nearest_enemy(world, owner, at, def.sight, false),
-            Stance::StandGround => nearest_enemy(world, owner, at, reach + def.radius + WEAPON_REACH + DEFAULT_BODY, false),
+            Stance::Aggressive => nearest_enemy_beyond(world, owner, at, least, def.sight, true),
+            Stance::Defensive if standing => nearest_enemy_beyond(world, owner, at, least, def.sight, false),
+            Stance::StandGround => nearest_enemy_beyond(world, owner, at, least, reach + def.radius + WEAPON_REACH + DEFAULT_BODY, false),
             _ => None,
         };
     }
@@ -221,9 +227,23 @@ fn think(world: &mut World, unit: Entity) {
             Some(b) => b.distance_to(target_at, at) <= reach + BUILDING_REACH,
             None => at.distance(target_at) <= reach + def.radius + body(world, target_entity) + WEAPON_REACH,
         };
-        if in_reach {
+        // Nearer than its least range: an ordered target it backs away from, another it lets go.
+        let gap = match &building {
+            Some(b) => b.distance_to(target_at, at),
+            None => at.distance(target_at) - def.radius - body(world, target_entity),
+        };
+        if gap < least {
+            if c.ordered {
+                let away = Vec3::new(at.x - target_at.x, 0.0, at.z - target_at.z).normalize_or(Vec3::X);
+                walk(world, unit, at + away * (least - gap + 1.0));
+            } else {
+                c.target = None;
+            }
+        } else if in_reach {
             stop(world, unit);
-            if c.cooldown == 0 {
+            if !super::siege::ready(world, unit, &attack) {
+                super::siege::set_up(world, unit, &attack);
+            } else if c.cooldown == 0 {
                 strike(world, unit, &def, owner, target, target_entity, at, target_at);
                 c.cooldown = ((attack.interval * HZ as f32).round() as u32).max(1);
             }
@@ -258,21 +278,24 @@ fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, targe
             hurt(world, target_entity, amount, me);
             tracing::trace!(step, unit = me.0, target = target.0, amount, "blow");
         }
-        AttackKind::Pierce => loose(world, owner, me, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0)),
+        AttackKind::Pierce => {
+            let splash = attack.area.map(|radius| super::siege::Splash { radius, attack: attack.clone() });
+            loose(world, owner, me, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0), splash);
+        }
     }
 }
 
 /// An arrow loosed by `from` (`owner`'s) standing at `at`, at `target` standing at `target_at`,
-/// doing `amount` when it lands, flying `speed` metres a second.
+/// doing `amount` when it lands, flying `speed` metres a second, striking round it as `splash` says.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn loose(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, target: SimId, target_at: Vec3, amount: f32, speed: f32) {
+pub(super) fn loose(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, target: SimId, target_at: Vec3, amount: f32, speed: f32, splash: Option<super::siege::Splash>) {
     let start = Vec3::new(at.x, SHOT_HEIGHT, at.z);
     let pid = world.get_resource::<SimIndex>().expect("sim::setup").peek();
     let arrow = world.spawn_bundle((
         Transform::new(start).with_rotation(facing(start, Vec3::new(target_at.x, SHOT_HEIGHT, target_at.z))),
         GlobalTransform::default(),
         PrevPosition(start),
-        SimProjectile { id: pid, owner, target, damage: amount, from, step_length: speed / HZ as f32 },
+        SimProjectile { id: pid, owner, target, damage: amount, from, step_length: speed / HZ as f32, splash },
     ));
     world.get_resource_mut::<SimIndex>().expect("checked").insert(arrow);
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
@@ -281,6 +304,9 @@ pub(super) fn loose(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, t
 
 /// `max(1, attack + bonuses − armour)` of `attack` on `target`.
 pub(super) fn damage(world: &World, attack: &crate::data::Attack, target: Entity) -> f32 {
+    if let Some(b) = world.query::<&SimBuilding>().get(target) {
+        return building_damage(world, attack, &b.kind);
+    }
     let target_unit = world.query::<&SimUnit>().get(target).map(|u| (u.owner, u.kind.clone()));
     let target_def = target_unit.as_ref().and_then(|(_, kind)| world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()));
     let (tags, armour) = target_def.map_or((Vec::new(), 0.0), |d| {
@@ -295,6 +321,21 @@ pub(super) fn damage(world: &World, attack: &crate::data::Attack, target: Entity
     let armour = armour + aura_armour(world, target);
     let bonus: f32 = attack.bonuses.iter().filter(|b| tags.contains(&b.against)).map(|b| b.amount).sum();
     (attack.damage + bonus - armour).max(1.0)
+}
+
+/// `attack` on a building of `kind`: its building damage (or its damage), its bonuses against the
+/// building's tags and `building`, less the building's armour.
+fn building_damage(world: &World, attack: &crate::data::Attack, kind: &str) -> f32 {
+    let def = world.get_resource::<GameData>().and_then(|d| d.buildings.get(kind).cloned());
+    let (armour, tags) = def.map_or((0.0, Vec::new()), |d| {
+        let armour = match attack.kind {
+            AttackKind::Melee => d.armor.melee,
+            AttackKind::Pierce => d.armor.pierce,
+        };
+        (armour, d.tags)
+    });
+    let bonus: f32 = attack.bonuses.iter().filter(|b| b.against == "building" || tags.contains(&b.against)).map(|b| b.amount).sum();
+    (attack.building_damage.unwrap_or(attack.damage) + bonus - armour).max(1.0)
 }
 
 /// The armour friendly auras around `target` (a unit) add: the largest of its own side's within
@@ -316,7 +357,7 @@ fn aura_armour(world: &World, target: Entity) -> f32 {
     best
 }
 
-fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
+pub(super) fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
     if let Some(mut h) = world.query_mut::<&mut Health>().get_mut(target) {
         h.hp -= amount;
     }
@@ -347,6 +388,9 @@ fn fly(world: &mut World) {
         let to = aim - at;
         if to.length() <= p.step_length + ARROW_LANDS {
             hurt(world, target, p.damage, p.from);
+            if let Some(splash) = &p.splash {
+                super::siege::splash(world, p.owner, p.from, aim, target, splash);
+            }
             remove(world, p.id, arrow);
         } else if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(arrow) {
             t.position = at + to.normalize() * p.step_length;
@@ -455,9 +499,23 @@ pub(super) fn index_units(world: &mut World) {
 /// The nearest enemy unit within `radius` (and, with `buildings`, the nearest enemy building when
 /// no unit is), ties by id.
 pub(super) fn nearest_enemy(world: &World, owner: PlayerId, at: Vec3, radius: f32, buildings: bool) -> Option<SimId> {
+    nearest_enemy_beyond(world, owner, at, 0.0, radius, buildings)
+}
+
+/// [`nearest_enemy`] at least `least` metres away (a siege engine's least range).
+pub(super) fn nearest_enemy_beyond(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32, buildings: bool) -> Option<SimId> {
     let index = world.get_resource::<SimIndex>()?;
+    let grid = &world.get_resource::<UnitGrid>()?.0;
     // The nearest of another player's units, ties by id (the grid's key order: id first).
-    let best = world.get_resource::<UnitGrid>()?.0.nearest(at, radius, |(_, o)| o != owner).map(|((id, _), d)| (id, d));
+    let best = if least > 0.0 {
+        grid.within(at, radius)
+            .into_iter()
+            .filter(|((_, o), d)| *o != owner && *d >= least)
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0 .0.cmp(&b.0 .0)))
+            .map(|((id, _), d)| (id, d))
+    } else {
+        grid.nearest(at, radius, |(_, o)| o != owner).map(|((id, _), d)| (id, d))
+    };
     if best.is_some() || !buildings {
         return best.map(|(id, _)| id);
     }
@@ -465,7 +523,7 @@ pub(super) fn nearest_enemy(world: &World, owner: PlayerId, at: Vec3, radius: f3
     index
         .iter()
         .filter_map(|(id, e)| sites.get(e).filter(|(b, _)| b.owner != owner && !indestructible(world, b)).map(|(b, t)| (id, b.distance_to(t.position, at))))
-        .filter(|(_, d)| *d <= radius)
+        .filter(|(_, d)| *d <= radius && *d >= least)
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
         .map(|(id, _)| id)
 }
@@ -527,7 +585,7 @@ mod tests {
 
     #[test]
     fn damage_is_attack_plus_bonus_less_armour_and_at_least_one() {
-        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None, shots: 1 };
+        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None, shots: 1, building_damage: None, area: None, min_range: None, setup: None };
         let militia = unit(&["infantry"], Armor::default(), Some(spear));
         let mut world = World::new();
         let mut data = GameData::load(&crate::data::default_dir()).unwrap();

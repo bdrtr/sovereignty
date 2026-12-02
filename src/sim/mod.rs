@@ -24,6 +24,7 @@ pub mod farm;
 pub mod gather;
 pub mod garrison;
 mod heal;
+mod siege;
 pub mod market;
 mod haul;
 mod health;
@@ -37,6 +38,8 @@ pub mod nation;
 mod nation_tests;
 #[cfg(test)]
 mod garrison_tests;
+#[cfg(test)]
+mod siege_tests;
 pub mod production;
 pub mod tech;
 mod tower;
@@ -205,6 +208,7 @@ pub fn step(world: &mut World) {
     garrison::step(world);
     combat::step(world);
     heal::step(world);
+    siege::step(world);
     victory::step(world);
     movement(world);
 
@@ -267,6 +271,7 @@ pub fn state_hash(world: &World) -> u64 {
     let stores = world.query::<&Store>();
     let garrisons = world.query::<&garrison::Garrison>();
     let entering = world.query::<&garrison::Entering>();
+    let deployed = world.query::<&siege::Deploy>();
     for (id, entity) in index.iter() {
         id.hash(&mut h);
         if let Some((unit, t)) = units.get(entity) {
@@ -286,6 +291,9 @@ pub fn state_hash(world: &World) -> u64 {
             traders.get(entity).copied().hash(&mut h);
             haulers.get(entity).copied().hash(&mut h);
             entering.get(entity).copied().hash(&mut h);
+            if let Some(d) = deployed.get(entity) {
+                d.hash_into(&mut h);
+            }
         }
         if let Some((p, t)) = arrows.get(entity) {
             (p.target, p.damage.to_bits()).hash(&mut h);

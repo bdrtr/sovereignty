@@ -78,6 +78,19 @@ pub struct Attack {
     /// castle's four). One when left out.
     #[serde(default = "one")]
     pub shots: u32,
+    /// What it does to a building instead of `damage` (the ram's 40, the cannon's double).
+    #[serde(default)]
+    pub building_damage: Option<f32>,
+    /// Metres round where its shot lands within which every enemy unit is hurt as well (the
+    /// mangonel's stone, the cannon's shot).
+    #[serde(default)]
+    pub area: Option<f32>,
+    /// It cannot shoot at what is nearer than this, metres (the mangonel's 4).
+    #[serde(default)]
+    pub min_range: Option<f32>,
+    /// Seconds to set up before it shoots, and to pack up again before it moves (the mangonel).
+    #[serde(default)]
+    pub setup: Option<f32>,
 }
 
 /// How many of its owner's units a building takes in, and which.
@@ -245,6 +258,10 @@ pub struct BuildingDef {
     /// A market: it barters, and its caravans trade between markets.
     #[serde(default)]
     pub trades: bool,
+    /// Taken off every blow and shot that strikes it, by the attack's kind (stone: section 4's
+    /// "hard to bring down without siege"). None when left out.
+    #[serde(default)]
+    pub armor: Armor,
     /// What bonuses look for besides its id: `wall`, `tower`… (a nation's walls and towers
     /// stronger).
     #[serde(default)]

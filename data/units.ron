@@ -134,9 +134,9 @@
     // be set: set in phase 4 (2026-12-03), as are the siege engines' blows and shots apart (the
     // ram 3 s, the mangonel and the cannon 6 s) and how fast a stone (14 m/s) and an iron shot
     // (30 m/s) fly. Sight: the table's infantry and cavalry 10 m, the priest and the siege
-    // engines taken as infantry. What siege does to buildings (the ram's 40,
-    // the cannon's double), the mangonel's 4 m least range and the area of its and the cannon's
-    // shot come with phase 4's siege item.
+    // engines taken as infantry. How wide the mangonel's stone (1.5 m) and the cannon's shot (1 m)
+    // strike, and the mangonel's 3 s to set up and to pack, the document does not give: set in
+    // phase 4 (2026-12-03).
     (
         id: "heavy_cavalry",
         name: "Heavy Cavalry",
@@ -175,7 +175,8 @@
         age: Empire,
         cost: (wood: 160, gold: 75),
         hp: 175,
-        attack: (damage: 2, kind: Melee, interval: 3),
+        // "2 (binaya 40)".
+        attack: (damage: 2, kind: Melee, interval: 3, building_damage: 40),
         speed: 1.2,
         radius: 1.2,
         // "−2/180": swords strike it harder than their number, arrows glance off.
@@ -191,7 +192,8 @@
         age: Empire,
         cost: (wood: 200, gold: 200),
         hp: 60,
-        attack: (damage: 40, kind: Pierce, range: 16, interval: 6, projectile_speed: 14),
+        // "40 (alan)", "4–16 m"; set up before it shoots (section 11: "kurulma/toplanma").
+        attack: (damage: 40, kind: Pierce, range: 16, min_range: 4, interval: 6, projectile_speed: 14, area: 1.5, setup: 3),
         speed: 1.0,
         radius: 1.2,
         armor: (pierce: 7),
@@ -206,7 +208,8 @@
         age: Sovereignty,
         cost: (wood: 225, gold: 225),
         hp: 90,
-        attack: (damage: 50, kind: Pierce, range: 14, interval: 6, projectile_speed: 30),
+        // "50 (binaya ×2)"; "sıkışık piyade": its shot strikes round where it lands.
+        attack: (damage: 50, kind: Pierce, range: 14, interval: 6, projectile_speed: 30, building_damage: 100, area: 1),
         speed: 0.9,
         radius: 1.2,
         armor: (melee: 2, pierce: 5),

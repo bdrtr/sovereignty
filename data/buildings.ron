@@ -283,6 +283,9 @@
         description: "The seat of your power: trains your nation's own soldiers and houses ten more of your people. With a university, it opens the Sovereignty Age.",
         age: Empire,
         cost: (wood: 650, gold: 400),
+        // Stone (section 4: "kuşatmasız yıkılması zor"): a sword's blow and an arrow barely mark
+        // it, siege breaks it. The document gives no number: set in phase 4 (2026-12-03).
+        armor: (melee: 6, pierce: 10),
         hp: 4800,
         build_time: 200,
         // Section 10: "Kale 14 × 14 m".
@@ -375,6 +378,9 @@
         description: "A stone wall laid as a line, hard to bring down without siege: drag from where it starts to where it ends.",
         age: Empire,
         cost: (wood: 10, gold: 5),
+        // Stone (section 4: "kuşatmasız yıkılması zor"): a sword's blow and an arrow barely mark
+        // it, siege breaks it. The document gives no number: set in phase 4 (2026-12-03).
+        armor: (melee: 6, pierce: 10),
         hp: 2500,
         build_time: 12,
         footprint: (2, 2),
@@ -388,6 +394,9 @@
         description: "Opens for your units and stays shut to everyone else's: set it in a stone wall.",
         age: Empire,
         cost: (wood: 60, gold: 30),
+        // Stone (section 4: "kuşatmasız yıkılması zor"): a sword's blow and an arrow barely mark
+        // it, siege breaks it. The document gives no number: set in phase 4 (2026-12-03).
+        armor: (melee: 6, pierce: 10),
         hp: 3000,
         build_time: 45,
         // One cell, a wall piece's.
@@ -402,6 +411,9 @@
         description: "Shoots the nearest enemy within 9 m; stands up to siege.",
         age: Empire,
         cost: (wood: 150, gold: 125),
+        // Stone (section 4: "kuşatmasız yıkılması zor"): a sword's blow and an arrow barely mark
+        // it, siege breaks it. The document gives no number: set in phase 4 (2026-12-03).
+        armor: (melee: 6, pierce: 10),
         hp: 2800,
         build_time: 80,
         footprint: (2, 2),

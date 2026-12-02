@@ -48,8 +48,9 @@ pair is 26.1 ΔE. Checked on every load by `src/data/palette.rs`.
 horse coats, and a few nation accents) are richer than the ground. Each nation adds its own swatches
 under `nations:` (the Ottomans: plaster, tile, lead, ochre, painted timber, marble, Iznik turquoise,
 cypress; the Mongols: white felt, red felt, deep blue felt, the painted orange of doors and crown
-rings, rawhide, weathered stakes, black horsehair, rope); a nation swatch may not reuse a shared
-name (checked on load).
+rings, rawhide, weathered stakes, black horsehair, rope; Byzantium: banded brick, limestone,
+sandstone, orange tile, imperial purple, porphyry, marble, olive); a nation swatch may not reuse a
+shared name (checked on load).
 
 **The atlas.** Every model uses one material, `atlas`, sampling a 1024 px texture of flat swatch
 cells (8 × 8 cells of 128 px) built from the material swatches by `tools/blender/atlas.py`
@@ -133,6 +134,22 @@ platform; carts, hearth, drying rack, targets, racks, trade goods, a timber plat
 elm. Roof appliqué is diamonds lying on the cone near the eave: the first squares halfway up read
 as windows. Bands round a wall are open tubes (`Builder.cylinder(caps=False)`): their ends are
 inside the felt. Known fault: the ger door's gold bars read as a ladder up close.
+
+![The Byzantine architecture kit](byzantine-kit.png)
+
+The Byzantine kit (`tools/blender/kit_byzantine.py`: 42 pieces) is brick banded with pale stone at
+the same heights on every storey (plinth, two courses, the course under the eaves), so walls laid
+side by side carry their stripes on unbroken; the capital's ashlar has the stripes the other way
+round, and the land walls and their towers are pale stone with brick courses. Openings are round
+arches in stone frames (a door in marble; the church's three lights under a relieving arch; a blind
+arch); low gable roofs with brick gable ends, barrel vaults with arched ends, a pyramidal tower
+roof; shallow domes on twelve-sided drums with a window in every other face, tiled for small
+churches and leaded for great ones; the wonder's great dome ringed by sixteen windows, a half-dome,
+the apse and the narthex; square and eight-sided towers, the gate with its gilded doors, an early
+watchtower; marble columns with impost capitals and an arcade on them, a porphyry column, a
+*phiale*, a well-head; striped awnings and stalls and the *labarum* in the player colour; olive,
+cypress, vines, amphorae, a cart. Known faults: from the game's camera a gable roof shows mostly its
+front slope; on the sheet the half-dome stands behind the eight-sided tower.
 
 ![The common units and their Ottoman dress, in pairs](ottoman-units.png)
 

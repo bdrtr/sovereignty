@@ -88,5 +88,23 @@
             // Horsehair rope bound round the felt.
             (name: "rope", colour: "#B59F78"),
         ]),
+        (nation: "byzantine", materials: [
+            // The banded walls' brick, browner and deeper than the shared brick.
+            (name: "byzantine_brick", colour: "#A8533A"),
+            // The pale stone courses between the brick, and window and arch frames.
+            (name: "limestone", colour: "#E0D3B8"),
+            // The ashlar of the land walls and the capital's great buildings, warm tan.
+            (name: "sandstone", colour: "#C99B66"),
+            // Orange roof tile, lighter and yellower than the shared roof tile and the brick.
+            (name: "byzantine_tile", colour: "#D27A40"),
+            // Imperial purple cloth: hangings and awnings, more saturated than the shared purple.
+            (name: "imperial_purple", colour: "#7A3290"),
+            // Porphyry, the emperors' red-purple stone: honorific columns and the best columns.
+            (name: "porphyry", colour: "#6E2F3C"),
+            // Proconnesian marble of columns, capitals, doorframes and basins, cooler than plaster.
+            (name: "byzantine_marble", colour: "#E6E4DE"),
+            // The olive's silver-green, greyer than the shared leaf.
+            (name: "olive_leaf", colour: "#76884F"),
+        ]),
     ],
 )

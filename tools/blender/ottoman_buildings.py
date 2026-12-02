@@ -7,6 +7,7 @@ sections 3 and 10; docs/art/moodboards.md). A building's footprint centre is its
 door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one.
 
     blender --background --factory-startup --python tools/blender/ottoman_buildings.py -- [name ...]
+    blender --background --factory-startup --python tools/blender/ottoman_buildings.py -- --sheet out.png name ...
 
 Builds through build_models.py's pipeline (footprint, budget, acceptance checks) into
 assets/models/ottoman/ and assets/source/ottoman/; with no names, all of them. Exits 1 if any fails.
@@ -346,12 +347,146 @@ def market(b):
     pennant(b, (-3.5, -1.0, 0), 5.0)
 
 
+# --- the Empire and Sovereignty ages' (design document, sections 4 and 6) ---------------------------
+
+def castle(b):
+    # A *hisar*: four round towers joined by crenellated curtain walls, a deep gate in the front,
+    # inside a square keep under a lead roof flying the owner's banner, 14 x 14 m.
+    for x in (-5.0, 5.0):
+        for y in (-5.0, 5.0):
+            with b.at((x, y, 0)):
+                kit.tower_round(b)
+    for k in (-2.0, 0.0, 2.0):
+        with b.at((k, 5.2, 0), 180):
+            kit.crenel_wall(b)
+        with b.at((-5.2, k, 0), -90):
+            kit.crenel_wall(b)
+        with b.at((5.2, k, 0), 90):
+            kit.crenel_wall(b)
+    with b.at((0, -5.0, 0)):
+        kit.gate_arch(b)
+    with b.at((0, 1.4, 0)):
+        b.box((4.4, 4.4, 8.5), (0, 0, 4.25), kit.STONE)  # the keep
+        b.box((4.5, 4.5, 0.5), (0, 0, 0.25), kit.OCHRE)
+        for z in (3.0, 6.0):
+            b.box((4.46, 4.46, 0.3), (0, 0, z), kit.OCHRE)  # string courses
+        for x in (-1.2, 1.2):
+            b.box((0.5, 0.06, 0.9), (x, -2.22, 6.9), kit.DARK)  # loopholes
+        with b.at((0, 0, 8.5)):
+            kit.hip_roof(b, 4.4, 4.4, rise=2.6, eave=0.25, swatch=kit.LEAD)
+        b.box((1.6, 0.05, 2.0), (0, -2.24, 4.6), PLAYER)  # banner on the keep
+        with b.at((0, 0, 11.1)):
+            kit.alem(b, 0.0, 0.8)
+    for x in (-5.0, 5.0):
+        with b.at((x, -5.0, 8.2)):  # stepped into the tower's cone, just under its tip
+            kit.banner_pole(b)
+
+
+def foundry(b):
+    # The *Tophane*: a banded stone casting hall under two lead domes, two furnace chimneys behind,
+    # a new-cast gun on its carriage before the door, 8 x 8 m.
+    with b.at((0, 0.9, 0)):
+        walls(b, 7.2, 5.0, front=(kit.wall_window, kit.wall_door, kit.wall_door, kit.wall_window), piece=kit.wall_stone)
+        b.box((7.4, 5.2, 0.4), (0, 0, TOP + 0.2), kit.OCHRE)  # the roof terrace the domes stand on
+        for x in (-1.75, 1.75):
+            with b.at((x, 0, TOP + 0.4)):
+                kit.dome_small(b)
+        for x in (-3.0, 3.0):
+            b.box((0.8, 0.8, 3.2), (x, 2.0, TOP + 1.6), "brick")  # furnace chimneys
+            b.cylinder(0.55, 0.5, (x, 2.0, TOP + 3.45), kit.LEAD, segments=6, top=0.1)
+    with b.at((0.6, -2.8, 0)):  # the gun, its muzzle toward the camera
+        for x in (-0.5, 0.5):
+            b.cylinder(0.45, 0.12, (x, 0.2, 0.45), kit.TIMBER, rot=(0, 90, 0), segments=8)
+        b.box((0.6, 1.6, 0.3), (0, 0.6, 0.45), PLAYER, rot=(-12, 0, 0))
+        b.cylinder(0.2, 2.0, (0, -0.2, 0.8), kit.IRON, rot=(90, 0, 0), segments=8, top=0.15)
+        b.cylinder(0.22, 0.1, (0, -1.1, 0.8), kit.GOLD, rot=(90, 0, 0), segments=8, caps=False)
+    for x in (-2.6, -2.1):  # cast balls stacked by the door
+        b.ball(0.18, (x, -2.6, 0.18), kit.IRON)
+    pennant(b, (-3.4, -3.2, 0), 5.5)
+
+
+def kulliye(b):
+    # The *külliye*'s mosque: a square prayer hall under its dome on an octagonal drum, a portico of
+    # three domed bays before it, a minaret at its back corner, 8 x 8 m.
+    with b.at((0, 1.1, 0)):
+        walls(b, 6.0, 5.0, front=(kit.wall_window, kit.wall_door, kit.wall_window), piece=kit.wall_window, back_piece=kit.wall)
+        b.box((6.2, 5.2, 0.4), (0, 0, TOP + 0.2), kit.OCHRE)
+        with b.at((0, 0, TOP + 0.4)):
+            kit.dome_small(b)
+        for x in (-2.7, 2.7):
+            for y in (-2.2, 2.2):
+                with b.at((x, y, TOP + 0.4), 0, (0.6, 0.6, 0.6)):
+                    kit.corner_turret(b)
+    for x in (-2.0, 0.0, 2.0):
+        with b.at((x, -3.6, 0)):
+            kit.portico_bay(b)
+    with b.at((3.15, 3.15, 0), 0, (0.75, 0.75, 1.0)):
+        _slim_minaret(b, 12.0)
+    with b.at((-1.0, -1.15, TOP + 0.2)):
+        b.box((1.6, 0.05, 1.0), (0, -0.03, -0.9), PLAYER)  # a hanging over the door
+
+
+def _slim_minaret(b, height=15.0):
+    """A lighter minaret, eight-sided — for a mosque that has four, or a small one: base, shaft, one
+    balcony, cap."""
+    b.box((1.3, 1.3, 2.4), (0, 0, 1.2), kit.OCHRE)
+    b.cylinder(0.5, height - 4.6, (0, 0, 2.4 + (height - 4.6) / 2), kit.WHITE, segments=8)
+    z = 2.4 + (height - 4.6) * 0.7
+    b.cylinder(0.85, 0.35, (0, 0, z), kit.OCHRE, segments=8, top=0.55, rot=(180, 0, 0))
+    b.cylinder(0.88, 0.4, (0, 0, z + 0.35), kit.MARBLE, segments=8)
+    b.cylinder(0.55, 2.2, (0, 0, height - 1.1), kit.LEAD, segments=8, top=0.02)
+    kit.alem(b, height, 0.5)
+
+
+def wonder(b):
+    # The Great Mosque (section 6: "büyük kubbe ve dört minare silueti"): on a stepped marble
+    # platform, a square hall under the great dome, half-domes stepping down before and behind it,
+    # little turrets at its corners, a portico along the front, four minarets at the platform's
+    # corners, 16 x 16 m.
+    b.box((15.8, 15.8, 0.4), (0, 0, 0.2), kit.OCHRE)
+    b.box((14.6, 14.6, 0.4), (0, 0, 0.6), kit.MARBLE)
+    with b.at((0, 0.6, 0.8)):
+        # The hall's walls in one block (a mosque's are plain stone round three sides), the door and
+        # windows set on its front.
+        b.box((9.0, 9.0, TOP), (0, 0, TOP / 2), kit.PLASTER)
+        b.box((9.1, 9.1, 0.35), (0, 0, 0.175), kit.OCHRE)
+        for x, piece in ((-2.0, kit.wall_window), (0.0, kit.wall_door), (2.0, kit.wall_window)):
+            with b.at((x, -4.5 + W / 2 - 0.04, 0)):
+                piece(b)
+        b.box((9.4, 9.4, 1.6), (0, 0, TOP + 0.8), kit.PLASTER)  # the hall's upper wall
+        b.box((9.6, 9.6, 0.3), (0, 0, TOP + 1.75), kit.OCHRE)
+        with b.at((0, 0, TOP + 1.9)):
+            kit.dome_large(b)
+        # The half-domes stepping down before and behind it, against its drum and over the hall.
+        for y, turn in ((-2.9, 0), (2.9, 180)):
+            with b.at((0, y, TOP + 1.9), turn, (0.6, 0.6, 0.7)):
+                kit.half_dome(b)
+        for x in (-4.5, 4.5):
+            for y in (-4.5, 4.5):  # little domed turrets at the hall's corners
+                b.cylinder(0.45, 1.0, (x, y, TOP + 2.4), kit.PLASTER, segments=8)
+                b.dome(0.5, (x, y, TOP + 2.9), kit.LEAD, segments=8, rings=2)
+    # The portico along the front: six columns under a flat lead-covered roof.
+    for x in (-3.0, -1.8, -0.6, 0.6, 1.8, 3.0):
+        b.cylinder(0.18, 2.6, (x, -6.6, 0.8 + 1.3), kit.MARBLE, segments=6)
+    b.box((7.0, 2.4, 0.35), (0, -5.8, 0.8 + 2.75), kit.OCHRE)
+    b.box((7.2, 2.6, 0.12), (0, -5.8, 0.8 + 2.98), kit.LEAD)
+    for x in (-6.9, 6.9):
+        for y in (-6.9, 6.9):
+            with b.at((x, y, 0.8)):
+                _slim_minaret(b)
+    with b.at((0, -5.0, 0.8 + TOP)):
+        b.box((2.0, 0.05, 1.3), (0, 0, -0.9), PLAYER)  # the hanging over the great door
+    for x in (-2.5, 2.5):
+        with b.at((x, -7.6, 0.0)):
+            kit.banner_pole(b)
+
+
 BUILDINGS = {
     f.__name__: f
     for f in (
         town_center, town_center_kingdom, house, house_kingdom, barracks, barracks_kingdom,
         lumber_camp, lumber_camp_kingdom, mill, mill_kingdom, mining_camp, mining_camp_kingdom,
-        archery_range, stable, blacksmith, market,
+        archery_range, stable, blacksmith, market, castle, foundry, kulliye, wonder,
     )
 }
 
@@ -378,10 +513,23 @@ def make(name: str):
     return obj
 
 
+def sheet(out, names):
+    """Renders the named buildings side by side through the game camera to `out`."""
+    import sheet as sheets
+    import sov
+
+    scene = sov.reset_scene()
+    sheets.render_sheet(scene, [make(n) for n in names], out, per_row=4)
+
+
 def main():
     import sov
 
-    names = sov.args() or [*BUILDINGS, *(f"{n}_damaged{level}" for n in DAMAGED for level in damage.DAMAGE)]
+    args = sov.args()
+    if args[:1] == ["--sheet"]:
+        sheet(Path(args[1]), args[2:])
+        return
+    names = args or [*BUILDINGS, *(f"{n}_damaged{level}" for n in DAMAGED for level in damage.DAMAGE)]
     prints = build_models.footprints()
     failed = [n for n in names if not build_models.build_one(n, prints, make=make, folder="ottoman", kind="building")]
     print(f"built {len(names) - len(failed)} of {len(names)}" + (f"; failed: {', '.join(failed)}" if failed else ""))

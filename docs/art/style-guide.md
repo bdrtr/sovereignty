@@ -64,8 +64,11 @@ samples.
 
 ![The Ottoman buildings, tribal and kingdom](ottoman-buildings.png)
 
+![The Ottoman Empire and Sovereignty Age buildings: the castle, the Tophane, the külliye, the Great Mosque](ottoman-empire-buildings.png)
+
 **A nation's buildings** are assembled from its kit (`tools/blender/ottoman_buildings.py`): its six
-tribal-age kinds in both ages (`<kind>`, `<kind>_kingdom`), its kingdom-age kinds once, through the
+tribal-age kinds in both ages (`<kind>`, `<kind>_kingdom`), its kingdom-age kinds once, the later
+ages' own (the castle, the Tophane, the külliye, the Great Mosque as its wonder) once, through the
 same pipeline and checks as every model, into `assets/models/<nation>/`. The game draws a
 building as its owner's nation's model when there is one, the shared grey box otherwise. The
 tribal town center is a plastered walled yard with a well; the tribal barracks an open drill ground

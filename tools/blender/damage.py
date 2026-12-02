@@ -42,8 +42,11 @@ def ruin(b, level: int, above: float, rubble=("cut_stone", "raw_wood"), char="da
     for f in rng.sample(upper, min(scorches, len(upper))):
         c, n = f.calc_center_median(), f.normal
         tilt = n.to_track_quat("Z", "Y").to_euler()
-        marks.append(((c.x + n.x * 0.04, c.y + n.y * 0.04, c.z + n.z * 0.04), tuple(math.degrees(a) for a in tilt)))
+        marks.append((f, (c.x + n.x * 0.04, c.y + n.y * 0.04, c.z + n.z * 0.04), tuple(math.degrees(a) for a in tilt)))
     gone = [f for f in bm.faces if f.calc_center_median().z > above and rng.random() < share]
+    # No soot on a face that falls: it would hang in the air where the face was.
+    fallen = set(gone)
+    marks = [(at, rot) for f, at, rot in marks if f not in fallen]
     bmesh.ops.delete(bm, geom=gone, context="FACES")
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="VERTS")

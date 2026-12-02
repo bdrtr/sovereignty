@@ -275,6 +275,11 @@ UNITS = {
     "long_swordsman": ("human", {**HUMAN, "attack": SLASH}),
     "crossbowman": ("human", {**HUMAN, "attack": SHOOT}),
     "cavalry_company": ("mounted", MOUNTED),
+    "halberdier": ("human", {**steady_right_arm(HUMAN), "attack": THRUST}),
+    "guard": ("human", {**HUMAN, "attack": SLASH}),
+    "heavy_crossbowman": ("human", {**HUMAN, "attack": SHOOT}),
+    "elite_light_cavalry": ("mounted", MOUNTED),
+    "armoured_cavalry": ("mounted", MOUNTED),
     # The ox walks as the horse; the cart, rigid with its back, sways with it.
     "ox_cart": ("horse", {**HORSE, "unload": UNLOAD}),
     "heavy_cavalry": ("mounted", MOUNTED),

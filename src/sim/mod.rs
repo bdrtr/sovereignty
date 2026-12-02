@@ -814,6 +814,39 @@ mod tests {
         assert_eq!(queued, ["spearman"], "militia no longer, spearmen now");
     }
 
+    /// The Sovereignty Age's tier: each line's fourth unit is the third's about a quarter better,
+    /// and with the spear line's three upgrades the barracks trains halberdiers where it trained
+    /// militia, the pikemen in the field becoming halberdiers too.
+    #[test]
+    fn the_fourth_tier_crowns_each_line() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        for (below, top) in [("pikeman", "halberdier"), ("long_swordsman", "guard"), ("crossbowman", "heavy_crossbowman"), ("cavalry_company", "elite_light_cavalry"), ("heavy_cavalry", "armoured_cavalry")] {
+            let (b, t) = (&data.units[below], &data.units[top]);
+            let line = data.techs.values().find(|x| x.effects.iter().any(|e| matches!(e, crate::data::Effect::Convert { from, to } if from == below && to == top)));
+            let line = line.unwrap_or_else(|| panic!("no line from {below} to {top}"));
+            assert_eq!((line.age, line.cost.food, line.cost.gold), (crate::data::Age::Sovereignty, 400, 300), "{top}");
+            assert_eq!(t.hp, (b.hp * 1.25).round(), "{top}'s hit points");
+            let (bd, td) = (b.attack.as_ref().unwrap().damage, t.attack.as_ref().unwrap().damage);
+            assert_eq!(td, (bd * 1.25).round(), "{top}'s attack");
+        }
+        let barracks = own_building(&mut world, "barracks", 0.0);
+        let pike = unit::spawn(&mut world, &data.units["pikeman"], PlayerId(0), Vec3::new(1.0, 0.0, 1.0));
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 1000, wood: 1000, gold: 1000 }));
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Sovereignty);
+        for line in ["spearman_line", "pikeman_line", "halberdier_line"] {
+            tech::complete(&mut world, PlayerId(0), line);
+        }
+        let entity = world.get_resource::<SimIndex>().unwrap().entity(pike).unwrap();
+        assert_eq!(world.query::<&SimUnit>().get(entity).unwrap().kind, "halberdier");
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Train { building: barracks, unit: "halberdier".into() } });
+        for _ in 0..((data.units["halberdier"].train_time.unwrap() as u64 + 2) * u64::from(HZ)) {
+            step(&mut world);
+        }
+        let halberdiers = world.query::<&SimUnit>().iter().filter(|u| u.owner == PlayerId(0) && u.kind == "halberdier").count();
+        assert_eq!(halberdiers, 2, "one in the field, one trained");
+    }
+
     /// The blacksmith's technologies reach the battle: Iron Casting makes a militia strike one
     /// harder, the rival's Scale Armour takes one off; Fletching lengthens an archer's reach.
     #[test]

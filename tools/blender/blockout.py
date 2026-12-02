@@ -421,6 +421,58 @@ def cavalry_company(b, d: Dress = COMMON):
         b.box((0.34, 0.4, 0.5), (0, -1.0, 2.05), "steel", rot=(35, 0, 0))  # the horse's crinet
 
 
+# --- the Sovereignty Age's tier of the lines (design document, section 5): the tier below with
+# more steel, and something of its own to tell it apart at a glance.
+
+def halberdier(b, d: Dress = COMMON):
+    human(b, d=d)
+    with b.bone("head"):
+        d.helmet(b, 2.2, (0.24, 0.32, 0.04))
+    with b.bone("chest"):
+        b.box((0.62, 0.36, 0.5), (0, 0, 1.55), "steel")  # a breastplate
+    with b.bone("upper_arm.R"):  # the halberd: shorter than the pike, an axe blade and a spike
+        b.cylinder(0.035, 3.0, (-0.38, -0.05, 1.9), "raw_wood")
+        b.box((0.05, 0.4, 0.32), (-0.38, -0.25, 3.15), "steel")
+        b.cylinder(0.06, 0.35, (-0.38, -0.05, 3.57), "steel", top=0.0)
+
+
+def guard(b, d: Dress = COMMON):
+    long_swordsman(b, d)
+    with b.bone("chest"):
+        for x in (-0.4, 0.4):  # pauldrons
+            b.box((0.24, 0.42, 0.14), (x, 0, 1.82), "steel")
+        b.box((0.4, 0.04, 0.62), (0, -0.2, 1.3), PLAYER)  # a tabard over the plate
+
+
+def heavy_crossbowman(b, d: Dress = COMMON):
+    crossbowman(b, d)
+    with b.bone("chest"):
+        b.box((0.62, 0.36, 0.5), (0, 0, 1.55), "steel")
+    with b.bone("spine"):
+        b.box((0.7, 0.06, 1.0), (0, 0.36, 1.3), PLAYER)  # a pavise slung on the back
+    with b.bone("hand.L"):
+        b.box((0.14, 0.14, 0.14), (0.3, -0.02, 1.1), "iron")  # the crank
+
+
+def elite_light_cavalry(b, d: Dress = COMMON):
+    cavalry_company(b, d)
+    with b.bone("rider.head"):
+        d.plume(b, (0, 0.02, 3.4))
+    with b.bone("rider.spine"):  # a pennon on a short pole at the rider's back
+        b.cylinder(0.025, 1.0, (0, 0.3, 3.4), "raw_wood")
+        b.box((0.04, 0.45, 0.3), (0, 0.52, 3.75), PLAYER)
+
+
+def armoured_cavalry(b, d: Dress = COMMON):
+    heavy_cavalry(b, d)
+    with b.bone("neck"):
+        b.box((0.36, 0.42, 0.95), (0, -0.98, 2.02), "steel", rot=(35, 0, 0))  # crinet
+    with b.bone("head"):
+        b.box((0.3, 0.5, 0.2), (0, -1.38, 2.45), "steel")  # chanfron
+    with b.bone("rider.head"):
+        d.plume(b, (0, 0.02, 3.4))
+
+
 def standard_bearer(b, d: Dress = COMMON):
     human(b, d=d)
     with b.bone("head"):
@@ -553,6 +605,11 @@ UNITS = {
     "long_swordsman": long_swordsman,
     "crossbowman": crossbowman,
     "cavalry_company": cavalry_company,
+    "halberdier": halberdier,
+    "guard": guard,
+    "heavy_crossbowman": heavy_crossbowman,
+    "elite_light_cavalry": elite_light_cavalry,
+    "armoured_cavalry": armoured_cavalry,
     "ox_cart": ox_cart,
 }
 
@@ -569,7 +626,8 @@ def build_unit(name: str, d: Dress = COMMON):
 
 #: The units that take a dress: the ones whose people a nation clothes.
 DRESSED = ("villager", "scout", "militia", "spearman", "pikeman", "swordsman", "long_swordsman",
-           "archer", "crossbowman", "light_cavalry", "cavalry_company", "standard_bearer")
+           "archer", "crossbowman", "light_cavalry", "cavalry_company", "standard_bearer",
+           "halberdier", "guard", "heavy_crossbowman", "elite_light_cavalry")
 
 
 # --- the four tribal-age buildings (design document, section 4: "Kabile" look) ---------------------

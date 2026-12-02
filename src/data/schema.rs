@@ -74,6 +74,10 @@ pub struct Attack {
     /// Metres per second of what a pierce attack fires; needed for pierce, unused for melee.
     #[serde(default)]
     pub projectile_speed: Option<f32>,
+    /// Arrows loosed together at each shot, all at the one target: a building's volley (the
+    /// castle's four). One when left out.
+    #[serde(default = "one")]
+    pub shots: u32,
 }
 
 /// The farthest an aura may reach, metres (what the simulation searches around a unit for one).

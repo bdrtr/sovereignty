@@ -522,7 +522,7 @@ mod tests {
 
     #[test]
     fn damage_is_attack_plus_bonus_less_armour_and_at_least_one() {
-        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None };
+        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None, shots: 1 };
         let militia = unit(&["infantry"], Armor::default(), Some(spear));
         let mut world = World::new();
         let mut data = GameData::load(&crate::data::default_dir()).unwrap();

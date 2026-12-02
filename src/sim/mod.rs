@@ -537,6 +537,22 @@ mod tests {
         building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
     }
 
+    /// A finished building of player 0's of `kind` on the first open ground round its town center,
+    /// nearest first: for a large one (a castle).
+    fn building_at_open(world: &mut World, kind: &str) -> (SimId, Entity) {
+        let def = world.get_resource::<GameData>().unwrap().buildings[kind].clone();
+        let centre = {
+            let (_, e) = town_center(world, PlayerId(0));
+            world.query::<&Transform>().get(e).unwrap().position
+        };
+        (0..48)
+            .find_map(|k| {
+                let (distance, turn) = (16.0 + 4.0 * (k / 12) as f32, k as f32 * std::f32::consts::TAU / 12.0);
+                building::spawn(world, &def, PlayerId(0), centre + Vec3::new(turn.cos(), 0.0, turn.sin()) * distance).ok()
+            })
+            .unwrap_or_else(|| panic!("no open ground for a {kind}"))
+    }
+
     /// A finished building of player 0's of `kind` `distance` metres from its town center along
     /// its facing turned by `turn` radians.
     fn building_at(world: &mut World, kind: &str, distance: f32, turn: f32) -> (SimId, Entity) {
@@ -877,6 +893,27 @@ mod tests {
         assert_eq!(hp(&world, far), Some(data.units["militia"].hp), "the far one is out of range");
     }
 
+    /// A castle looses its four arrows together at one enemy (section 4: "4 ok").
+    #[test]
+    fn a_castle_looses_four_arrows_at_once() {
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let (castle, entity) = building_at_open(&mut world, "castle");
+        let b = world.query::<&SimBuilding>().get(entity).unwrap().clone();
+        let at = world.query::<&Transform>().get(entity).unwrap().position;
+        let edge = b.footprint.x * 0.5;
+        let near = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(edge + 5.0, 0.0, 0.0));
+        let e = world.get_resource::<SimIndex>().unwrap().entity(near).unwrap();
+        combat::set_stance(&mut world, e, Stance::Passive);
+        let hp = |w: &World| w.query::<&Health>().get(e).map(|h| h.hp);
+        for _ in 0..HZ {
+            step(&mut world);
+        }
+        let attack = data.buildings["castle"].attack.clone().unwrap();
+        let one = (attack.damage - data.units["militia"].armor.pierce).max(1.0);
+        assert_eq!(data.units["militia"].hp - hp(&world).unwrap(), one * attack.shots as f32, "{} arrows landed from castle {castle:?}", attack.shots);
+    }
+
     /// A watch tower upgraded in the Kingdom Age becomes an arrow tower where it stands, paid at
     /// the arrow tower's price, its hit points keeping their share.
     #[test]
@@ -994,24 +1031,11 @@ mod tests {
         advance(&mut world);
         step(&mut world);
         assert_eq!(told(&world), Some(NoticeKind::NeedsNamed { age: Age::Sovereignty }), "neither yet");
-        // A castle is large: the first open ground round the town center.
-        let open_ground = |w: &mut World, kind: &str| {
-            let def = w.get_resource::<GameData>().unwrap().buildings[kind].clone();
-            let centre = {
-                let (_, e) = town_center(w, PlayerId(0));
-                w.query::<&Transform>().get(e).unwrap().position
-            };
-            let placed = (0..48).find_map(|k| {
-                let (distance, turn) = (16.0 + 4.0 * (k / 12) as f32, k as f32 * std::f32::consts::TAU / 12.0);
-                building::spawn(w, &def, PlayerId(0), centre + Vec3::new(turn.cos(), 0.0, turn.sin()) * distance).ok()
-            });
-            assert!(placed.is_some(), "no open ground for a {kind}");
-        };
-        open_ground(&mut world, "castle");
+        building_at_open(&mut world, "castle");
         advance(&mut world);
         step(&mut world);
         assert!(!age::advancing_for_tests(&world, PlayerId(0)), "a castle alone is not enough");
-        open_ground(&mut world, "university");
+        building_at_open(&mut world, "university");
         advance(&mut world);
         step(&mut world);
         assert!(age::advancing_for_tests(&world, PlayerId(0)), "both: advancing");

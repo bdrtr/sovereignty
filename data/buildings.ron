@@ -283,6 +283,9 @@
         // Section 10: "Kale 14 × 14 m".
         footprint: (14, 14),
         pop: 10,
+        // Section 4: "4 ok". How hard and how far each flies the document does not say: the arrow
+        // tower's 6 damage at 8 m (phase 4, 2026-12-03), the four of them together.
+        attack: (damage: 6, kind: Pierce, range: 8, interval: 2, projectile_speed: 25, shots: 4),
         // Section 9: the town center's and the castle's sight.
         sight: 12,
         menu: (page: Imperial, slot: 0),

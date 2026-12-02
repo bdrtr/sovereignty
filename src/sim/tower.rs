@@ -1,7 +1,7 @@
-//! Buildings that shoot (design document, section 4: the arrow tower, 6 damage at 8 m). A finished
-//! building whose data gives it an attack looses an arrow at the nearest enemy unit within its
-//! range of its footprint, at its attack's interval; the arrow flies and lands as a unit's does
-//! (`combat::loose`).
+//! Buildings that shoot (design document, section 4: the arrow tower, 6 damage at 8 m; the castle,
+//! four arrows). A finished building whose data gives it an attack looses its volley — `shots`
+//! arrows — at the nearest enemy unit within its range of its footprint, at its attack's interval;
+//! each arrow flies and lands as a unit's does (`combat::loose`).
 
 use gizmo::prelude::*;
 
@@ -51,7 +51,9 @@ fn shoot(world: &mut World, id: SimId, entity: Entity) {
         return;
     }
     let amount = combat::damage(world, &attack, target_entity);
-    combat::loose(world, b.owner, id, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0));
+    for _ in 0..attack.shots.max(1) {
+        combat::loose(world, b.owner, id, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0));
+    }
     // Whoever is shot turns on the tower, as on any attacker (section 5): the arrow says who
     // loosed it.
     set(world, entity, ((attack.interval * HZ as f32).round() as u32).max(1));

@@ -106,8 +106,17 @@ fn building_facts(data: &GameData, def: &BuildingDef) -> String {
         facts.push(format!("+{} population", def.pop));
     }
     if !def.trains.is_empty() {
-        let names: Vec<String> = def.trains.iter().map(|u| data.unit(u).map_or(u.clone(), |d| d.name.clone())).collect();
+        // A nation's own unit is named as such: the others' are not the viewer's to train.
+        let own = |u: &str| data.nations.values().any(|n| n.own_things().any(|t| t == u));
+        let mut names: Vec<String> = def.trains.iter().filter(|u| !own(u)).map(|u| data.unit(u).map_or(u.clone(), |d| d.name.clone())).collect();
+        if def.trains.iter().any(|u| own(u)) {
+            names.push("your nation's own soldier".into());
+        }
         facts.push(format!("trains {}", names.join(", ")));
+    }
+    if let Some(a) = &def.attack {
+        let arrows = if a.shots > 1 { format!("{} arrows", a.shots) } else { "arrows".into() };
+        facts.push(format!("shoots {arrows} of {} at {} m", a.damage, a.range));
     }
     if !def.accepts.is_empty() {
         let kinds: Vec<&str> = def.accepts.iter().map(|r| resource(*r)).collect();

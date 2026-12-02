@@ -1,4 +1,5 @@
-"""The shared skeletons: assets/source/rigs.blend with `rig_human`, `rig_horse` and `rig_mounted`.
+"""The shared skeletons: assets/source/rigs.blend with `rig_human`, `rig_horse` and `rig_mounted`,
+and each siege engine's (`rig_ram`, `rig_mangonel`, `rig_cannon`).
 
     blender --background --factory-startup --python tools/blender/rigs.py
 
@@ -78,8 +79,34 @@ MOUNTED = HORSE + [
     if not name.startswith(_LEGS)
 ]
 
+
+
+def _siege(engine):
+    """A siege engine's skeleton: `frame` on the `root`, an `axle.<name>` across each of its axles
+    (pointing along +X, so a wheel rolls about the bone's own Y), and its `arm` from where it
+    turns. The joints are the model's (blockout.SIEGE_JOINTS); the names are every engine's."""
+    joints = blockout.SIEGE_JOINTS[engine]
+    bones = [("root", None, (0, 0, 0), (0, 0.4, 0)), ("frame", "root", (0, 0, 0.5), (0, 0, 1.0))]
+    for axle, (y, z) in joints["axles"].items():
+        bones.append((f"axle.{axle}", "frame", (-0.9, y, z), (0.9, y, z)))
+    pivot, end = joints["arm"]
+    bones.append(("arm", "frame", pivot, end))
+    if engine == "ram":  # the log, level on its two ropes: pointing as the ropes do, so the same
+        # turn of its own undoes theirs
+        bones.append(("arm.tip", "arm", end, (end[0], end[1], end[2] - 0.3)))
+    return bones
+
+
+#: engine -> its skeleton.
+SIEGE = {engine: _siege(engine) for engine in blockout.SIEGE_JOINTS}
+
 #: rig kind (export_glb.py's --rig) -> (armature name, bones).
-RIGS = {"human": (sov.HUMAN_RIG, HUMAN), "horse": (sov.HORSE_RIG, HORSE), "mounted": (sov.MOUNTED_RIG, MOUNTED)}
+RIGS = {
+    "human": (sov.HUMAN_RIG, HUMAN),
+    "horse": (sov.HORSE_RIG, HORSE),
+    "mounted": (sov.MOUNTED_RIG, MOUNTED),
+    **{engine: (f"rig_{engine}", bones) for engine, bones in SIEGE.items()},
+}
 
 
 def deforms(bone: str) -> bool:
@@ -124,8 +151,15 @@ def main():
     cavalry = blockout.build_unit("light_cavalry")
     cavalry.location = mounted.location
     cavalry.display_type = "WIRE"
+    engines = []
+    for k, engine in enumerate(SIEGE):
+        rig = armature(RIGS[engine][0], SIEGE[engine], 12.0 + 4.0 * k)
+        model = blockout.build_unit(engine)
+        model.location = rig.location
+        model.display_type = "WIRE"
+        engines.append(rig)
     sov.save(OUT)
-    for rig in (human, horse, mounted):
+    for rig in (human, horse, mounted, *engines):
         print(f"{rig.name}: {len(rig.data.bones)} bones — {', '.join(b.name for b in rig.data.bones)}")
 
 

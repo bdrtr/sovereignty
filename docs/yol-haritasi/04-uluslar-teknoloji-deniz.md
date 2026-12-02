@@ -35,7 +35,7 @@
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Bizans mimari kiti + palet atlası
 - [ ] `[TASARIM]` Çağ III–IV Osmanlı binaları; Kale, Topane, Külliye, Büyük Cami (harika)
-- [ ] `[TASARIM]` Kuşatma araçları: Koçbaşı, Mancınık, Top
+- [x] `[TASARIM]` Kuşatma araçları: Koçbaşı, Mancınık, Top — her ulusun ortak modelleri (`blockout.py`, 400–670 üçgen): Koçbaşı boyalı deri çatılı, kütük iki iple asılı, demir başlı; Mancınık burgulu halat demeti, A çatkı, yastıklı vuruş kirişi, çıkrık, kalkan; Top bronz halkalı namlu, demir şeritli tekerlekler, boyalı yanaklar, yere dayanan kuyruk. Her biri kendi iskeletinde (`rig_ram`, `rig_mangonel`, `rig_cannon`), kemik adları ortak: klipler `idle`, `walk` (tekerlekler döner), `death` (yana devrilir), `attack` saldırı aralığı uzunluğunda (Koçbaşı kütüğü geri çekip vurur, düz kalır; Mancınık kolu kirişe fırlatır, çıkrıkla geri sarar; Top geri teper, namlu kalkar, yerine itilir). Film şeritleri `docs/art/{ram,mangonel,cannon}-animations.png`; siluet sayfaları artık sayfalanıyor (6×3)
 
 ---
 

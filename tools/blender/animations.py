@@ -258,6 +258,74 @@ UNLOAD = (72, {
     "tail": turn(2, (0, 0), (24, 14), (36, -14), (48, 14), (60, -10), (72, 0)),
 }, lift((0, 0.0), (18, -0.06), (54, -0.06), (72, 0.0)))
 
+# --- siege engines (rigs.SIEGE) ---------------------------------------------------------------------
+
+
+def roll(*frames):
+    """A wheel turning forward a whole turn over `frames` (its first and last), in quarter turns:
+    each key a quarter turn from the last, so the turn between keys is never ambiguous."""
+    start, end = frames
+    return turn(1, *((start + (end - start) * q // 4, 90.0 * q) for q in range(5)))
+
+
+def back(*keys):
+    """Body offsets straight back (+Y): (frame, metres)."""
+    return [(f, (0.0, dy, 0.0)) for f, dy in keys]
+
+
+#: Every engine's: standing, its frame settling a little; rolling, a wheel's turn a stride (a 0.4 m
+#: wheel goes 2.5 m a turn: two seconds at a siege engine's pace), the frame pitching over the
+#: ground; destroyed, it lurches and goes over on its left side, a wheel gone.
+SIEGE = {
+    "idle": (48, {"frame": bend((0, 0), (24, 0.5), (48, 0))}, []),
+    "walk": (48, {
+        "axle.front": roll(0, 48),
+        "axle.back": roll(0, 48),
+        "frame": bend((0, 0), (12, 1.2), (24, 0), (36, -1.2), (48, 0)),
+    }, []),
+    "death": (36, {
+        "root": turn(1, (0, 0), (8, -5), (26, 24), (30, 21), (36, 22)),
+        "frame": bend((0, 0), (26, 6), (36, 5)),
+        "arm": turn(0, (0, 0), (26, -12), (36, -10)),
+    }, []),
+}
+
+#: The ram: the log drawn back on its ropes and let swing into what is in front of it, once a strike
+#: (3 s, its attack's interval). It hangs on two ropes, so it stays level: `arm.tip` turns it back
+#: by what the ropes turn.
+RAM_SWING = ((0, 0), (30, -24), (42, -26), (50, 20), (56, 15), (72, 0))
+RAM = {
+    **SIEGE,
+    "attack": (72, {
+        "arm": swing(*RAM_SWING),
+        "arm.tip": swing(*((f, -a) for f, a in RAM_SWING)),
+        "frame": bend((0, 0), (50, 0), (53, -1.5), (60, 0), (72, 0)),
+    }, []),
+}
+
+#: The mangonel: the arm flung up against the padded beam, the shot gone, then wound back down by
+#: the windlass, once a shot (6 s).
+MANGONEL = {
+    **SIEGE,
+    "attack": (144, {
+        "arm": turn(0, (0, 0), (6, 0), (12, 78), (16, 72), (40, 72), (130, 0), (144, 0)),
+        "frame": bend((0, 0), (12, 0), (15, -2.5), (24, 0), (144, 0)),
+    }, []),
+}
+
+#: The cannon: fired, it kicks back and its muzzle up, and is run forward again, once a shot (6 s).
+#: One axle: the clips on the bones it has.
+CANNON = {
+    name: (frames, {b: k for b, k in bones.items() if b != "axle.back"}, body)
+    for name, (frames, bones, body) in {
+        **SIEGE,
+        "attack": (144, {
+            "arm": turn(0, (0, 0), (4, 0), (8, 7), (30, 2), (60, 0), (144, 0)),
+            "axle.front": turn(1, (0, 0), (4, 0), (10, -50), (40, -50), (70, 0), (144, 0)),
+        }, back((0, 0.0), (4, 0.0), (10, 0.45), (40, 0.45), (70, 0.0), (144, 0.0))),
+    }.items()
+}
+
 #: unit -> (skeleton, clips).
 UNITS = {
     "villager": ("human", {**HUMAN, **VILLAGER}),
@@ -285,6 +353,9 @@ UNITS = {
     "heavy_cavalry": ("mounted", MOUNTED),
     # The staff stands in the right hand, the arm kept steady; a healer has no attack clip.
     "priest": ("human", steady_right_arm(HUMAN)),
+    "ram": ("ram", RAM),
+    "mangonel": ("mangonel", MANGONEL),
+    "cannon": ("cannon", CANNON),
 }
 
 
@@ -381,11 +452,15 @@ def filmstrip(unit, out: Path, columns=6):
 
     _, clips = UNITS[unit]
     # One skeleton carries the actions; every copy in the sheet holds a pose of one of them.
-    _, source = unit_on_rig(unit, (0, 0, -100))
+    body, source = unit_on_rig(unit, (0, 0, -100))
     actions = {a.name: a for a in animate(source, clips)}
     # Seen from the side, poses run along +Y (to the right of the picture) and clips down the page.
+    # Each pose a body's length apart, and a little more: a figure's, a rider's, an engine's.
+    ys = [v.co.y for v in body.data.vertices]
+    length = max(ys) - min(ys)
     mounted = UNITS[unit][0] == "mounted"
     gap_y, gap_z = (4.4, 4.2) if mounted else (2.8, 3.9)
+    gap_y = max(gap_y, length + 1.0)
     for r, (name, (frames, _, _)) in enumerate(clips.items()):
         z = (len(clips) - 1 - r) * gap_z
         label = bpy.data.curves.new(f"label_{name}", "FONT")

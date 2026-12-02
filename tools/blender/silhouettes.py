@@ -26,11 +26,22 @@ SPACING = 4.6
 TURN_DEG = 55.0
 
 
-def layout(scene):
+#: Units in a row, rows on a page, and the rows' spacing, metres: what the game camera holds at
+#: 26 m. More units than a page takes go on further pages (`silhouettes-26m-2.png` …).
+PER_ROW = 6
+ROWS = 3
+ROW_SPACING = 5.8
+
+
+def pages() -> list[list[str]]:
     names = list(blockout.UNITS)
-    rows = [names[:7], names[7:]]
+    return [names[i:i + PER_ROW * ROWS] for i in range(0, len(names), PER_ROW * ROWS)]
+
+
+def layout(scene, names):
+    rows = [names[i:i + PER_ROW] for i in range(0, len(names), PER_ROW)]
     for r, row in enumerate(rows):
-        y = 2.6 - r * 6.0
+        y = (len(rows) - 1) / 2 * ROW_SPACING - r * ROW_SPACING + 0.6
         for i, name in enumerate(row):
             obj = blockout.build_unit(name)
             obj.location = ((i - (len(row) - 1) / 2) * SPACING, y, 0)
@@ -63,16 +74,22 @@ def main():
     world = bpy.data.worlds.new("white")
     world.color = (1, 1, 1)
     scene.world = world
-    layout(scene)
     OUT.mkdir(parents=True, exist_ok=True)
-    render(scene, OUT / "silhouettes-26m.png", sov.CAMERA_MOBILE_HEIGHT, colour=False)
-    render(scene, OUT / "silhouettes-45m.png", sov.CAMERA_MAX_HEIGHT, colour=False)
-    blue = sov.srgb_hex_to_linear(sov.palette()["Blue"])
-    bpy.data.materials[sov.PLAYER_MATERIAL].diffuse_color = (*blue, 1)
-    world.color = (0.55, 0.6, 0.45)
-    render(scene, OUT / "blockouts-colour.png", sov.CAMERA_MOBILE_HEIGHT, colour=True)
-    for name in blockout.UNITS:
-        print(f"  {name:16} {sov.triangles(bpy.data.objects[name]):4} triangles")
+    for k, names in enumerate(pages()):
+        for obj in list(scene.collection.objects):
+            if obj.type in ("MESH", "FONT"):
+                bpy.data.objects.remove(obj)
+        layout(scene, names)
+        page = "" if k == 0 else f"-{k + 1}"
+        world.color = (1, 1, 1)
+        render(scene, OUT / f"silhouettes-26m{page}.png", sov.CAMERA_MOBILE_HEIGHT, colour=False)
+        render(scene, OUT / f"silhouettes-45m{page}.png", sov.CAMERA_MAX_HEIGHT, colour=False)
+        blue = sov.srgb_hex_to_linear(sov.palette()["Blue"])
+        bpy.data.materials[sov.PLAYER_MATERIAL].diffuse_color = (*blue, 1)
+        world.color = (0.55, 0.6, 0.45)
+        render(scene, OUT / f"blockouts-colour{page}.png", sov.CAMERA_MOBILE_HEIGHT, colour=True)
+        for name in names:
+            print(f"  {name:20} {sov.triangles(bpy.data.objects[name]):4} triangles")
 
 
 if __name__ == "__main__":

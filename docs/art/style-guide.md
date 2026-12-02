@@ -184,7 +184,9 @@ flat black shading. `tools/blender/silhouettes.py` renders the reference sheets:
 ![Silhouettes at 26 m](silhouettes-26m.png)
 
 At 45 m (fully zoomed out) every common unit is still told apart by spear, banner, bow, lance,
-shield, robe or siege frame: [silhouettes-45m.png](silhouettes-45m.png). Rules learned while making
+shield, robe or siege frame: [silhouettes-45m.png](silhouettes-45m.png). Six to a row and three rows
+to a page, as many as the 26 m camera holds; the rest on further pages
+([silhouettes-26m-2.png](silhouettes-26m-2.png), …). Rules learned while making
 them: give each unit one long or wide feature the others lack; put shields as broad plates, not
 edge-on discs; cavalry is read side-on, so judge it turned.
 
@@ -203,6 +205,12 @@ with the game's animation code.
 - `rig_mounted`: the horse's bones and a seated rider's — the human skeleton without legs, each bone
   named `rider.<bone>`, `rider.root` under `saddle`. One skeleton, so horse and rider are one glTF
   skin and their clips move both.
+- `rig_ram`, `rig_mangonel`, `rig_cannon`: each siege engine its own skeleton with the same bones —
+  `root`, `frame`, `axle.front` and `axle.back` (the cannon has the front one only) along the
+  axles, so a wheel rolls about its bone, and `arm` from where it turns: the ram's ropes (with
+  `arm.tip`, the log, turned back by what the ropes turn so it stays level), the mangonel's
+  throwing arm, the cannon's barrel. Where each joint is lies beside the parts in
+  `blockout.SIEGE_JOINTS`; one set of clips drives all three.
 
 Weapons are held in the right hand (−X), shields and bows in the left (+X).
 
@@ -230,6 +238,7 @@ real models keep the clips and gain their elbows and knees):
 | swordsman | `idle`, `walk`, `death`, `attack` — a cut: the sword raised back over the shoulder, brought down and across, the body turning into it |
 | standard bearer | `idle`, `walk` (the banner arm held steady), `death` |
 | caravan | the horse's `idle`, `walk`, `death`, without a rider; the load rides on its back |
+| ram, mangonel, cannon | `idle` — the frame settling; `walk` — the wheels a turn every two seconds (a 0.4 m wheel at a siege engine's pace), the frame pitching; `death` — it lurches and goes over on its side; `attack`, one a strike, as long as its attack's interval: the ram's log drawn back and swung (3 s), the mangonel's arm flung against the padded beam and wound back (6 s), the cannon kicking back, muzzle up, and run forward again (6 s) |
 
 A spear is rigid with the arm and reaches above the shoulder, so the arm swings *back* for the point
 to come forward: on the grey box the striking arm points behind the body. The real models hold the
@@ -243,6 +252,9 @@ weapon in the hand (`prop.R`) and bend the elbow instead.
 ![The swordsman's clips — seen from its shield side, the shield hides most of the cut](swordsman-animations.png)
 ![The standard bearer's clips](standard-bearer-animations.png)
 ![The caravan's clips](caravan-animations.png)
+![The ram's clips](ram-animations.png)
+![The mangonel's clips](mangonel-animations.png)
+![The cannon's clips](cannon-animations.png)
 
 ## Interface
 

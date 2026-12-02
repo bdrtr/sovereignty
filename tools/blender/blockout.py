@@ -538,33 +538,6 @@ def heavy_cavalry(b, d: Dress = COMMON):
         b.cylinder(0.045, 3.6, (-0.38, -1.3, 2.45), "raw_wood", rot=(80, 0, 0))
 
 
-def ram(b):
-    for x in (-0.85, 0.85):
-        for y in (-1.1, 1.1):
-            wheel(b, 0.4, (x, y, 0.4))
-    b.box((1.6, 3.0, 0.15), (0, 0, 0.75), "raw_wood")
-    for x in (-0.6, 0.6):  # roof, two pitched planks
-        b.box((1.1, 3.2, 0.1), (x * 0.75, 0, 1.6), PLAYER, rot=(0, -40 if x < 0 else 40, 0))  # painted hides
-    b.cylinder(0.2, 3.6, (0, -0.6, 1.1), "dark_timber", rot=(90, 0, 0), segments=8)  # the log
-    b.box((0.45, 0.2, 0.45), (0, -2.45, 1.1), "iron")  # its head
-    b.box((0.08, 0.6, 0.5), (0, 1.55, 1.9), PLAYER)  # pennant
-
-
-def mangonel(b):
-    for x in (-0.8, 0.8):
-        for y in (-0.9, 0.9):
-            wheel(b, 0.38, (x, y, 0.38))
-    b.box((1.4, 2.4, 0.2), (0, 0, 0.6), PLAYER)  # painted frame
-    b.box((1.5, 0.08, 0.9), (0, -1.25, 1.1), PLAYER)  # mantlet
-    for x in (-0.5, 0.5):
-        b.box((0.15, 0.15, 1.3), (x, -0.2, 1.3), "raw_wood")
-    # The throwing arm leaves the uprights' top at (y, z) = (-0.2, 1.9), back and up at 35 degrees.
-    dy, dz = math.cos(math.radians(35)), math.sin(math.radians(35))
-    b.box((0.14, 3.2, 0.14), (0, -0.2 + 1.6 * dy, 1.9 + 1.6 * dz), "dark_timber", rot=(35, 0, 0))  # arm
-    b.box((0.45, 0.45, 0.3), (0, -0.2 + 3.2 * dy, 1.9 + 3.2 * dz), "iron")  # bucket
-    b.box((0.5, 0.06, 0.4), (0.7, -1.0, 1.0), PLAYER)
-
-
 def priest(b, d: Dress = COMMON):
     # A figure in a robe to the ankle in the owner's colour, a gilded stole, a staff in the right hand.
     human(b, tunic=PLAYER, d=d)
@@ -577,13 +550,121 @@ def priest(b, d: Dress = COMMON):
         b.ball(0.1, (-0.38, 0, 2.6), "gold_trim")
 
 
+# --- the siege engines (design document, sections 5 and 11): every nation's. Each is skinned to
+# its own skeleton (rigs.SIEGE) with the same bones — `frame`, `axle.front` and `axle.back` (the
+# cannon has one axle), `arm` (the log, the throwing arm, the barrel) — so one set of clips drives
+# them all; where each bone turns is given here, beside the parts that turn about it.
+
+#: engine -> {"axles": {axle: (y, z)}, "arm": (pivot, end)}: where its joints are. The ram's log
+#: hangs on `arm.tip` at the ropes' end, turned back as the ropes swing so it stays level.
+SIEGE_JOINTS = {
+    # A wheel of ten sides stands on an edge: its axle is radius × cos 18° up.
+    "ram": {"axles": {"front": (-1.1, 0.4), "back": (1.1, 0.4)}, "arm": ((0, -0.4, 1.98), (0, -0.4, 1.17))},
+    "mangonel": {
+        "axles": {"front": (-0.9, 0.38), "back": (0.9, 0.38)},
+        "arm": ((0, -0.2, 1.95), (0, -0.2 + 3.0 * math.cos(math.radians(35)), 1.95 + 3.0 * math.sin(math.radians(35)))),
+    },
+    "cannon": {"axles": {"front": (-0.75, 0.595)}, "arm": ((0, -0.62, 1.08), (0, -2.2, 1.08))},
+}
+
+
+def spoked_wheel(b: Builder, radius, at, side, tyre=False):
+    """A wheel of `radius` at `at`, its spokes on its outer face (`side` = −1 left of the
+    engine, +1 right), with an iron tyre if asked."""
+    b.cylinder(radius, 0.14, at, "raw_wood", rot=(0, 90, 0), segments=10)
+    for a in (45, -45):
+        b.box((0.05, radius * 1.7, 0.08), (at[0] + side * 0.08, at[1], at[2]), "dark_timber", rot=(a, 0, 0))
+    b.cylinder(0.09, 0.26, at, "iron", rot=(0, 90, 0), segments=6)  # hub
+    if tyre:
+        b.cylinder(radius + 0.025, 0.1, at, "iron", rot=(0, 90, 0), segments=10, caps=False)
+
+
+def _wheels(b: Builder, engine, x, radius, tyre=False):
+    for axle, (y, z) in SIEGE_JOINTS[engine]["axles"].items():
+        with b.bone(f"axle.{axle}"):
+            for side in (-1, 1):
+                spoked_wheel(b, radius, (side * x, y, z), side, tyre)
+
+
+def ram(b):
+    # A covered ram: a timber frame on four wheels under a pitched roof of painted hides, the log
+    # hung from the ridge by two ropes, its iron head out in front.
+    _wheels(b, "ram", 0.88, 0.42)
+    with b.bone("frame"):
+        for x in (-0.78, 0.78):
+            b.box((0.16, 3.0, 0.22), (x, 0, 0.75), "dark_timber")  # side beams
+        for y in (-1.1, 1.1):
+            b.box((1.6, 0.16, 0.16), (0, y, 0.6), "dark_timber")  # axle trees
+        for x in (-0.72, 0.72):
+            for y in (-1.3, 1.3):
+                b.box((0.14, 0.14, 1.2), (x, y, 1.45), "raw_wood")  # posts
+            b.box((0.14, 2.9, 0.14), (x, 0, 2.05), "raw_wood")  # eaves beams
+        b.box((0.14, 3.0, 0.14), (0, 0, 2.05), "raw_wood")  # the beam the log hangs from
+        b.box((0.16, 3.3, 0.16), (0, 0, 2.62), "dark_timber")  # ridge
+        for x in (-1, 1):  # the roof's hides, from eaves to ridge
+            b.box((1.1, 3.4, 0.07), (x * 0.38, 0, 2.36), PLAYER, rot=(0, x * 38, 0))
+            b.box((0.05, 2.8, 0.55), (x * 0.82, 0, 1.62), PLAYER)  # side skirts of hide
+        b.box((1.5, 0.06, 0.35), (0, -1.66, 2.05), PLAYER)  # painted front board
+        b.cylinder(0.025, 1.0, (0.55, 1.5, 3.0), "raw_wood")  # pennant
+        b.box((0.04, 0.45, 0.3), (0.55, 1.73, 3.32), PLAYER)
+    with b.bone("arm"):
+        for y in (-1.2, 0.4):
+            b.box((0.04, 0.04, 0.66), (0, y, 1.65), "felt")  # the ropes
+    with b.bone("arm.tip"):
+        b.cylinder(0.19, 3.8, (0, -0.4, 1.17), "dark_timber", rot=(90, 0, 0), segments=8)  # the log
+        b.cylinder(0.25, 0.5, (0, -2.5, 1.17), "iron", rot=(90, 0, 0), segments=8, top=0.13)  # its head
+        for y in (-1.7, 0.9):
+            b.cylinder(0.21, 0.12, (0, y, 1.17), "iron", rot=(90, 0, 0), segments=8, caps=False)  # bands
+
+
+def mangonel(b):
+    # A torsion engine: a low frame on four wheels, A-frames holding a twisted skein of rope through
+    # which the arm passes, cocked back; a padded beam it strikes, a windlass behind, a mantlet in
+    # front.
+    _wheels(b, "mangonel", 0.82, 0.4)
+    pivot = SIEGE_JOINTS["mangonel"]["arm"][0]
+    with b.bone("frame"):
+        for x in (-0.65, 0.65):
+            b.box((0.16, 2.6, 0.2), (x, 0, 0.68), "dark_timber")  # side beams
+            for dy, tilt in ((-0.3, -18), (0.3, 18)):  # the A-frame, its legs meeting at the skein
+                b.box((0.14, 0.14, 1.45), (x, pivot[1] + dy * 0.85, 1.32), "raw_wood", rot=(tilt, 0, 0))
+        for y in (-0.9, 0.9):
+            b.box((1.5, 0.16, 0.16), (0, y, 0.55), "dark_timber")  # axle trees
+        b.box((1.2, 1.5, 0.08), (0, 0.45, 0.8), PLAYER)  # the painted bed
+        b.cylinder(0.24, 1.2, pivot, "felt", rot=(0, 90, 0), segments=8)  # the skein
+        for x in (-0.5, 0.5):
+            b.box((0.12, 0.12, 1.95), (x, -0.62, 1.75), "raw_wood")  # the posts of the beam it strikes
+        b.box((1.2, 0.22, 0.24), (0, -0.62, 2.72), PLAYER)  # that beam, padded, where the arm stops
+        b.cylinder(0.12, 1.1, (0, 1.05, 0.98), "dark_timber", rot=(0, 90, 0), segments=6)  # windlass
+        for x in (-0.6, 0.6):
+            b.box((0.05, 0.05, 0.5), (x, 1.05, 1.15), "raw_wood")  # its handles
+        b.box((1.5, 0.08, 0.95), (0, -1.35, 1.15), PLAYER)  # mantlet
+    a = math.radians(35)
+    with b.bone("arm"):
+        dy, dz = math.cos(a), math.sin(a)
+        b.box((0.14, 3.0, 0.14), (0, pivot[1] + 1.5 * dy, pivot[2] + 1.5 * dz), "dark_timber", rot=(35, 0, 0))
+        end = (0, pivot[1] + 3.0 * dy, pivot[2] + 3.0 * dz)
+        b.box((0.5, 0.5, 0.18), end, "raw_wood", rot=(35, 0, 0))  # the cup
+        b.ball(0.2, (end[0], end[1] - 0.1 * dz, end[2] + 0.12), "grey_ashlar")  # its stone
+
+
 def cannon(b):
-    for x in (-0.55, 0.55):
-        wheel(b, 0.55, (x, 0.1, 0.55))
-    b.box((0.5, 1.8, 0.3), (0, 0.6, 0.5), PLAYER, rot=(-12, 0, 0))  # painted trail
-    b.box((1.0, 0.5, 0.35), (0, -0.1, 0.75), PLAYER)  # carriage cheeks
-    b.cylinder(0.2, 2.2, (0, -0.4, 0.95), "iron", rot=(80, 0, 0), segments=8, top=0.15)
-    b.box((0.06, 0.5, 0.35), (0.62, 0.1, 1.2), PLAYER)
+    # A cast gun on a field carriage: two spoked wheels with iron tyres, painted cheeks and a trail
+    # resting on the ground behind, the barrel ringed in bronze, its muzzle forward.
+    _wheels(b, "cannon", 0.6, 0.6, tyre=True)
+    with b.bone("frame"):
+        b.box((1.24, 0.16, 0.16), (0, -0.75, 0.6), "dark_timber")  # axle tree
+        for x in (-0.24, 0.24):
+            b.box((0.1, 1.25, 0.45), (x, -0.62, 0.86), PLAYER)  # cheeks
+        b.box((0.42, 1.9, 0.22), (0, 0.1, 0.4), PLAYER, rot=(-16, 0, 0))  # the trail
+        b.box((0.46, 0.1, 0.24), (0, 1.02, 0.12), "iron")  # its spade, on the ground
+    pivot = SIEGE_JOINTS["cannon"]["arm"][0]
+    with b.bone("arm"):
+        b.cylinder(0.21, 2.3, (0, -1.25, pivot[2]), "iron", rot=(90, 0, 0), segments=10, top=0.16)  # barrel
+        for y, r in ((-2.32, 0.2), (-0.55, 0.23), (-0.05, 0.24)):
+            b.cylinder(r, 0.1, (0, y, pivot[2]), "gold_trim", rot=(90, 0, 0), segments=10, caps=False)  # rings
+        b.ball(0.11, (0, 0.18, pivot[2]), "iron")  # the cascabel
+        b.cylinder(0.06, 0.62, pivot, "iron", rot=(0, 90, 0), segments=6)  # trunnions
 
 
 UNITS = {

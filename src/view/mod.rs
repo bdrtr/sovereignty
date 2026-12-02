@@ -16,6 +16,7 @@ mod models;
 mod placeholder;
 mod logistics;
 mod roads;
+mod ruin;
 mod scene;
 
 use std::collections::BTreeMap;
@@ -134,6 +135,11 @@ pub fn sync(world: &mut World, dt: f32) {
     for (id, view) in stale {
         world.get_resource_mut::<ViewIndex>().expect("inserted above").views.remove(&id);
         let Some(e) = world.live(view) else { continue };
+        // A destroyed building falls apart where it stood.
+        let fell = world.query::<(&ruin::BuildingKind, &Transform)>().get(view).map(|(k, t)| (k.0.clone(), t.position));
+        if let Some((kind, at)) = fell {
+            ruin::fall(world, at, &kind);
+        }
         if world.query::<&UnitView>().get(view).is_some() && !sheltered.contains(&id) {
             fall(world, view, now + CORPSE_SECONDS * u64::from(HZ));
         } else {
@@ -181,6 +187,7 @@ pub fn sync(world: &mut World, dt: f32) {
             }
         }
     }
+    ruin::step(world, dt);
     models::restyle(world);
     models::cargo(world);
     roads::update(world);
@@ -270,6 +277,7 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
     let modelled = match what {
         Shown::Unit(unit) => models::attach(world, root, &models::Look::unit(world, unit), ring, true),
         Shown::Building(b) => {
+            world.add_component(world.live(root).expect("just spawned"), ruin::BuildingKind(b.kind.clone()));
             let look = models::Look::building(world, sim, b);
             models::attach(world, root, &look, ring, false)
         }

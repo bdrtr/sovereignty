@@ -1094,6 +1094,9 @@ PROPS = {
 
 def kind_of(name: str) -> str:
     """The acceptance budget a blockout is checked against: unit, building or prop."""
+    import damage
+
+    name = damage.damaged(name)[0]
     if name in UNITS:
         return "unit"
     if name in BUILDINGS:
@@ -1103,8 +1106,24 @@ def kind_of(name: str) -> str:
     raise SystemExit(f"blockout.py: no blockout named '{name}'")
 
 
+#: The buildings with damaged states (damage.py): all but the flat farm and the knee-high fence.
+DAMAGED = tuple(n for n in BUILDINGS if n not in ("farm", "wooden_fence"))
+#: Of a blockout's height, the share above which its faces are its upper ones.
+UPPER = 0.45
+
+
 def build(name: str):
-    """Any blockout by name: a unit, a building or a prop."""
+    """Any blockout by name: a unit, a building or a prop, or a building's damaged state
+    (`castle_damaged2`)."""
+    import damage
+
+    base, level = damage.damaged(name)
     builder = Builder()
-    {**UNITS, **BUILDINGS, **PROPS}[name](builder)
-    return builder.to_object(name)
+    {**UNITS, **BUILDINGS, **PROPS}[base](builder)
+    if level:
+        top = max(v.co.z for v in builder.bm.verts)
+        damage.ruin(builder, level, top * UPPER)
+    obj = builder.to_object(name)
+    if level:
+        damage.recentre(obj)
+    return obj

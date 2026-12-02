@@ -77,12 +77,22 @@ the gateway it first covered. Known fault: stone-banded walls read as steps from
 ![Damaged states: whole, below 66%, below 33%](ottoman-damage.png)
 
 **Damaged states** (design document, section 10): below 66% of its hit points a building is drawn as
-`<model>_damaged1`, below 33% as `_damaged2`, when it has them (the town center and the house so
-far), and whole while it is going up. They are made from the whole model by `ruin()` in
-`ottoman_buildings.py`: a share of the faces above the ground storey removed (the same ones every
-build), soot laid on the larger upper faces, heaps of rubble and charred timber inside its bounds.
-A roof of a few large faces loses little at the first state, so the soot is what reads from afar;
-the large tribal town center's first state still looks nearly whole.
+`<model>_damaged1`, below 33% as `_damaged2`, and whole while it is going up. Every Ottoman
+building has them, and every blockout but the farm and the fence (`blockout.DAMAGED`;
+`build_models.py -- castle_damaged2` builds one). They are made from the whole model by
+`damage.ruin()`: a share of the upper faces removed (above the ground storey for a kit building,
+above 45% of its height for a blockout; the same ones every build), soot laid on the larger upper
+faces, heaps of rubble and charred timber inside its bounds — on a piece under 3 m across (a gate,
+a tower) smaller, and soot only on what faces up. A damaged blockout is recentred on its bounds as
+a kit building is, so one that lost an off-centre chimney shifts a few decimetres as it changes
+state. A roof of a few large faces loses little at the first state, so the soot is what reads from
+afar; the large tribal town center's first state still looks nearly whole, and on a castle the
+heaps are too small to see — what shows is the missing roofs and crenellations.
+
+When a building is destroyed it does not show a damaged state: its model gives way to Voronoi
+rubble (`src/view/ruin.rs`) — a block of its footprint broken by the engine's fracture, in stone
+grey for an armoured building and timber brown for the rest, settling on the ground and gone in
+4 s.
 
 ![The resource nodes: oak, pine, plane tree, gold mine, berry bush, deer](resource-nodes.png)
 

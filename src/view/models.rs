@@ -167,8 +167,8 @@ pub(super) struct ModelKind(String);
 gizmo::core::impl_component!(ModelKind);
 gizmo::core::impl_component!(ModelBody);
 
-/// What a model is chosen by: the kind, and for a building its owner's age and nation and its
-/// damage state.
+/// What a model is chosen by: the kind; for a unit its owner's nation (its dress); for a building
+/// its owner's age and nation and its damage state.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Look {
     pub kind: String,
@@ -180,9 +180,14 @@ pub(super) struct Look {
 }
 
 impl Look {
-    /// A unit's or a resource node's: its kind, and the id that picks one of the kind's models.
+    /// A resource node's: its kind, and the id that picks one of the kind's models.
     pub fn plain(kind: &str, id: SimId) -> Self {
         Self { kind: kind.to_string(), age: Age::Tribal, nation: None, damage: 0, variant: id.0 }
+    }
+
+    /// A unit's: its kind in its owner's nation's dress, when the nation has one for it.
+    pub fn unit(world: &World, u: &crate::sim::SimUnit) -> Self {
+        Self { nation: nation_of(world, u.owner), ..Self::plain(&u.kind, u.id) }
     }
 
     /// Building `entity`'s (a simulation entity), as it stands now.
@@ -235,7 +240,7 @@ pub(super) fn restyle(world: &mut World) {
                 if m.animated {
                     // A unit upgraded along its line (a militia now a spearman).
                     let u = units.get(sim)?;
-                    return (!same(&u.kind)).then(|| (root, *m, Look::plain(&u.kind, u.id)));
+                    return (!same(&u.kind)).then(|| (root, *m, Look::unit(world, u)));
                 }
                 let b = buildings.get(sim)?;
                 let look = Look::building(world, sim, b);
@@ -454,6 +459,42 @@ fn wrap(a: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::sim::{self, Ages, PlayerId, Scenario};
+
+    /// A unit is drawn in its owner's nation's dress when the nation has one for its kind, in the
+    /// shared one otherwise.
+    #[test]
+    fn a_unit_wears_its_owners_nation() {
+        let dir = std::env::temp_dir().join(format!("sovereignty-dress-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("blockout")).unwrap();
+        std::fs::create_dir_all(dir.join("ottoman")).unwrap();
+        std::fs::write(dir.join("blockout/villager.glb"), b"").unwrap();
+        std::fs::write(dir.join("ottoman/villager.glb"), b"").unwrap();
+        let data = crate::data::GameData::load(&crate::data::default_dir()).unwrap();
+        let mut world = World::new();
+        let nations = ["ottoman".to_string(), "mongol".to_string()];
+        sim::setup(&mut world, data, &Scenario::test_duel().with_nations(&nations)).unwrap();
+        world.insert_resource(Models::load(&dir));
+        crate::view::sync(&mut world, 0.05);
+        let files = |owner: PlayerId| {
+            let views = world.query::<(&super::super::SimView, &ModelBody)>();
+            let units = world.query::<&crate::sim::SimUnit>();
+            let models = world.query::<&GltfModel>();
+            let mut files: Vec<String> = views
+                .iter()
+                .filter(|(v, _)| units.get(v.sim).is_some_and(|u| u.owner == owner && u.kind == "villager"))
+                .filter_map(|(_, m)| models.get(m.body).map(|g| g.path.clone()))
+                .collect();
+            files.dedup();
+            files
+        };
+        let ottoman = files(PlayerId(0));
+        let mongol = files(PlayerId(1));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(ottoman.len(), 1, "{ottoman:?}");
+        assert!(ottoman[0].ends_with("ottoman/villager.glb"), "{ottoman:?}");
+        assert_eq!(mongol.len(), 1, "{mongol:?}");
+        assert!(mongol[0].ends_with("blockout/villager.glb"), "{mongol:?}");
+    }
 
     /// A building is drawn as the latest age's model its owner has reached, and changes into the
     /// next one when its owner advances.

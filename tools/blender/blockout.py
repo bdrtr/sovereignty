@@ -18,7 +18,9 @@ follows one bone whole. Parts built outside any `bone` belong to no bone. Inside
 import contextlib
 import math
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).parent))
 import bmesh  # noqa: E402
@@ -206,11 +208,58 @@ def player_material():
     return bpy.data.materials.get(sov.PLAYER_MATERIAL) or sov.material(sov.PLAYER_MATERIAL, (1.0, 1.0, 1.0), roughness=0.7)
 
 
+# --- dress: what a nation puts on the common bodies -------------------------------------------------
+
+def _cone_cap(b: Builder, z, size, swatch):
+    radius, height, top = size
+    b.cylinder(radius, height, (0, 0, z), swatch, top=top)
+
+
+def _plate_shield(b: Builder, loc, size):
+    b.box(size, loc, PLAYER)
+
+
+def _plume(b: Builder, loc):
+    b.box((0.06, 0.4, 0.3), loc, PLAYER)
+
+
+def _nothing(*_args):
+    pass
+
+
+@dataclass(frozen=True)
+class Dress:
+    """What a nation's units wear over the shared bodies (design document: nation variants of the
+    common units — headgear, shield, cloth). Each is called inside the bone it rides on, at the
+    place the common model puts it, so a nation changes the look and never the skeleton.
+
+    `cap(b, z, size, swatch)`: soft headgear (a worker's hood, an archer's); `helmet(b, z, size)`:
+    a soldier's, on foot or mounted (`size` = the common cone's radius, height, top radius);
+    `bare(b, z)`: on a head the common model leaves bare; `shield(b, loc, size)`: a shield on the
+    left arm, `size` the common plate's; `plume(b, loc)`; `robe(b, z)`: cloth below the tunic of a
+    figure standing on its feet, built in the `hips` bone; `belt`: the swatch of belts and sashes."""
+    cap: Callable = _cone_cap
+    helmet: Callable = lambda b, z, size: _cone_cap(b, z, size, "steel")  # noqa: E731
+    bare: Callable = _nothing
+    shield: Callable = _plate_shield
+    plume: Callable = _plume
+    robe: Callable = _nothing
+    belt: str = "dark_timber"
+    #: The atlas the dressed model samples: a nation's own swatches are only in its atlas.
+    nation: str | None = None
+
+
+#: Everyone's dress until a nation has its own (`units_<nation>.py`).
+COMMON = Dress()
+
+
 # --- bodies ---------------------------------------------------------------------------------------
 
-def human(b: Builder, tunic=PLAYER, legs="dark_timber", head="skin", z=0.0, seated=False):
+def human(b: Builder, tunic=PLAYER, legs="dark_timber", head="skin", z=0.0, seated=False, d: Dress = COMMON):
     """A 2.3 m figure (1.3x real scale), joints as rigs.HUMAN. Seated riders lose their legs."""
     if not seated:
+        with b.bone("hips"):
+            d.robe(b, z)
         for x, side in ((-0.11, "R"), (0.11, "L")):
             with b.bone(f"thigh.{side}"):
                 b.box((0.16, 0.16, 1.0), (x, 0, z + 0.5), legs)
@@ -241,17 +290,22 @@ def horse(b: Builder, coat="horse_bay"):
         b.box((0.1, 0.12, 0.7), (0, 1.05, 1.45), "dark_timber", rot=(25, 0, 0))
 
 
-def rider(b: Builder, tunic=PLAYER, helmet=None):
-    """A seated figure on a horse's back; on the mounted skeleton its bones are `rider.*`."""
+def rider(b: Builder, tunic=PLAYER, helmet=None, d: Dress = COMMON):
+    """A seated figure on a horse's back; on the mounted skeleton its bones are `rider.*`. With
+    `helmet` (a swatch), a helmet of the dress; without, the dress's bare head."""
     with b.prefixed("rider."):
-        human(b, tunic=tunic, z=sov.RIDER_LIFT, seated=True)
+        human(b, tunic=tunic, z=sov.RIDER_LIFT, seated=True, d=d)
         with b.bone("hips"):  # the legs astride, thigh and shin each one box
             for x in (-0.3, 0.3):
                 b.box((0.15, 0.4, 0.15), (x, -0.15, 2.0), "dark_timber")
                 b.box((0.15, 0.15, 0.6), (x, -0.3, 1.75), "dark_timber")
-        if helmet:
-            with b.bone("head"):
-                b.cylinder(0.22, 0.3, (0, 0, 3.15), helmet, top=0.05)
+        with b.bone("head"):
+            if helmet == "steel":
+                d.helmet(b, 3.15, (0.22, 0.3, 0.05))
+            elif helmet:
+                _cone_cap(b, 3.15, (0.22, 0.3, 0.05), helmet)
+            else:
+                d.bare(b, 3.15)
 
 
 
@@ -261,27 +315,30 @@ def wheel(b: Builder, radius, loc, swatch="raw_wood"):
 
 # --- the 13 common units --------------------------------------------------------------------------
 
-def villager(b):
-    human(b, tunic=PLAYER, legs="plaster")
+def villager(b, d: Dress = COMMON):
+    human(b, tunic=PLAYER, legs="plaster", d=d)
     with b.bone("head"):
-        b.cylinder(0.24, 0.25, (0, 0, 2.2), PLAYER, top=0.06)  # hood
+        d.cap(b, 2.2, (0.24, 0.25, 0.06), PLAYER)  # hood
     with b.bone("hips"):
-        b.box((0.48, 0.28, 0.12), (0, 0, 1.0), "dark_timber")  # belt
+        b.box((0.48, 0.28, 0.12), (0, 0, 1.0), d.belt)  # belt
     with b.bone("upper_arm.R"):  # the axe is held in the right arm, rigid with it
         b.box((0.05, 0.05, 1.0), (-0.38, 0.05, 1.35), "raw_wood", rot=(0, -20, 0))  # axe haft
         b.box((0.05, 0.28, 0.2), (-0.55, 0.05, 1.8), "steel")  # axe head
 
 
-def scout(b):
+def scout(b, d: Dress = COMMON):
     horse(b, coat="horse_grey")
-    rider(b, tunic=PLAYER)
+    rider(b, tunic=PLAYER, d=d)
     with b.bone("rider.spine"):  # worn on the rider's back and at the side
         b.box((0.5, 0.06, 0.8), (0, 0.22, 2.4), PLAYER)  # cloak
         b.cylinder(0.06, 0.35, (-0.35, -0.1, 2.5), "gold_trim", rot=(90, 0, 0), top=0.02)  # horn
 
 
-def militia(b):
-    human(b)
+def militia(b, d: Dress = COMMON, bare=True):
+    human(b, d=d)
+    if bare:
+        with b.bone("head"):
+            d.bare(b, 2.2)
     with b.bone("upper_arm.R"):  # the spear, rigid with the right arm
         b.cylinder(0.03, 3.2, (-0.38, -0.05, 1.7), "raw_wood")
         b.cylinder(0.07, 0.3, (-0.38, -0.05, 3.45), "steel", top=0.0)
@@ -320,16 +377,16 @@ def ox_cart(b):
 
 # --- the upgrade lines: each tier the one below, better armed --------------------------------------
 
-def spearman(b):
-    militia(b)
+def spearman(b, d: Dress = COMMON):
+    militia(b, d, bare=False)
     with b.bone("head"):
-        b.cylinder(0.22, 0.3, (0, 0, 2.2), "steel", top=0.06)  # an iron cap
+        d.helmet(b, 2.2, (0.22, 0.3, 0.06))  # an iron cap
 
 
-def pikeman(b):
-    human(b)
+def pikeman(b, d: Dress = COMMON):
+    human(b, d=d)
     with b.bone("head"):
-        b.cylinder(0.24, 0.32, (0, 0, 2.2), "steel", top=0.04)
+        d.helmet(b, 2.2, (0.24, 0.32, 0.04))
     with b.bone("chest"):
         b.box((0.62, 0.36, 0.5), (0, 0, 1.55), "steel")  # a breastplate
     with b.bone("upper_arm.R"):  # a pike, a metre longer than the spear
@@ -337,18 +394,18 @@ def pikeman(b):
         b.cylinder(0.08, 0.35, (-0.38, -0.05, 4.45), "steel", top=0.0)
 
 
-def long_swordsman(b):
-    swordsman(b)
+def long_swordsman(b, d: Dress = COMMON):
+    swordsman(b, d)
     with b.bone("head"):
-        b.box((0.06, 0.4, 0.3), (0, 0.02, 2.45), PLAYER)  # a plume
+        d.plume(b, (0, 0.02, 2.45))
     with b.bone("chest"):
         b.box((0.62, 0.36, 0.5), (0, 0, 1.55), "steel")
 
 
-def crossbowman(b):
-    human(b, tunic=PLAYER)
+def crossbowman(b, d: Dress = COMMON):
+    human(b, tunic=PLAYER, d=d)
     with b.bone("head"):
-        b.cylinder(0.22, 0.28, (0, 0, 2.2), "steel", top=0.06)
+        d.helmet(b, 2.2, (0.22, 0.28, 0.06))
     with b.bone("hand.L"):  # the crossbow held out in front, its bow across
         b.box((0.08, 0.7, 0.08), (0.3, -0.35, 1.1), "dark_timber")
         b.box((0.7, 0.06, 0.06), (0.3, -0.65, 1.1), "steel")
@@ -356,35 +413,37 @@ def crossbowman(b):
         b.cylinder(0.1, 0.6, (0.12, 0.2, 1.5), "dark_timber", rot=(-15, 0, 0))  # bolt case
 
 
-def cavalry_company(b):
-    light_cavalry(b)
+def cavalry_company(b, d: Dress = COMMON):
+    light_cavalry(b, d)
     with b.bone("rider.chest"):
         b.box((0.62, 0.36, 0.5), (0, 0, 1.55 + sov.RIDER_LIFT), "steel")  # mail
     with b.bone("neck"):
         b.box((0.34, 0.4, 0.5), (0, -1.0, 2.05), "steel", rot=(35, 0, 0))  # the horse's crinet
 
 
-def standard_bearer(b):
-    human(b)
+def standard_bearer(b, d: Dress = COMMON):
+    human(b, d=d)
+    with b.bone("head"):
+        d.bare(b, 2.2)
     with b.bone("upper_arm.R"):  # the banner pole, rigid with the right arm
         b.cylinder(0.035, 3.8, (-0.38, 0, 1.9), "raw_wood")
         b.box((0.9, 0.04, 0.6), (-0.85, 0, 3.4), PLAYER)
 
 
-def swordsman(b):
-    human(b, tunic=PLAYER, legs="iron")
+def swordsman(b, d: Dress = COMMON):
+    human(b, tunic=PLAYER, legs="iron", d=d)
     with b.bone("head"):
-        b.cylinder(0.22, 0.32, (0, 0, 2.2), "steel", top=0.08)  # helmet
+        d.helmet(b, 2.2, (0.22, 0.32, 0.08))  # helmet
     with b.bone("upper_arm.L"):
-        b.box((0.08, 0.75, 0.95), (0.42, -0.05, 1.3), PLAYER)  # shield, a broad plate on the left arm
+        d.shield(b, (0.42, -0.05, 1.3), (0.08, 0.75, 0.95))  # shield, a broad plate on the left arm
     with b.bone("upper_arm.R"):
         b.box((0.07, 0.03, 0.95), (-0.42, -0.1, 1.45), "steel", rot=(15, 0, 0))  # sword
 
 
-def archer(b):
-    human(b, tunic=PLAYER)
+def archer(b, d: Dress = COMMON):
+    human(b, tunic=PLAYER, d=d)
     with b.bone("head"):
-        b.cylinder(0.23, 0.28, (0, 0, 2.2), "felt", top=0.05)  # hood
+        d.cap(b, 2.2, (0.23, 0.28, 0.05), "felt")  # hood
     # The bow follows the left hand, not the arm: the hand turns against the arm as it rises, so the
     # bow stays upright when it is drawn.
     with b.bone("hand.L"):
@@ -397,9 +456,9 @@ def archer(b):
         b.cylinder(0.1, 0.7, (0.12, 0.2, 1.55), "dark_timber", rot=(-15, 0, 0))  # quiver
 
 
-def light_cavalry(b):
+def light_cavalry(b, d: Dress = COMMON):
     horse(b)
-    rider(b, helmet="steel")
+    rider(b, helmet="steel", d=d)
     with b.bone("spine"):
         b.box((0.7, 0.9, 0.08), (0, 0.05, 1.95), PLAYER)  # saddle cloth
     with b.bone("rider.upper_arm.R"):  # the spear, rigid with the rider's right arm
@@ -490,10 +549,19 @@ UNITS = {
 }
 
 
-def build_unit(name: str):
-    builder = Builder()
-    UNITS[name](builder)
+def build_unit(name: str, d: Dress = COMMON):
+    """Unit `name` in dress `d`, sampling its nation's atlas (the shared one in the common dress)."""
+    builder = Builder(d.nation)
+    if d is COMMON:
+        UNITS[name](builder)
+    else:
+        UNITS[name](builder, d)
     return builder.to_object(name)
+
+
+#: The units that take a dress: the ones whose people a nation clothes.
+DRESSED = ("villager", "scout", "militia", "spearman", "pikeman", "swordsman", "long_swordsman",
+           "archer", "crossbowman", "light_cavalry", "cavalry_company", "standard_bearer")
 
 
 # --- the four tribal-age buildings (design document, section 4: "Kabile" look) ---------------------

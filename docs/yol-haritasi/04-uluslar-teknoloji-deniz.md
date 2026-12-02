@@ -17,7 +17,7 @@
 
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Moğol mimari kiti + palet atlası — `tools/blender/kit_mongol.py`, 42 parça (dört boy ger, kurulan ger iskeleti, Han'ın iki katlı altın taçlı çadırı, arabada ger ve paketli ger, tuğlar ve dokuz tuğ, ağıl, kazık palanka ve kapısı, gözetleme kulesi, kamp eşyaları); paletin `mongol` bölümünde 8 renk, `atlas_mongol.png`; `docs/art/mongol-kit.png`
-- [ ] `[TASARIM]` Ortak birliklere ulus varyantları: başlık, kalkan, kumaş (Osmanlı ile başla)
+- [x] `[TASARIM]` Ortak birliklere ulus varyantları: başlık, kalkan, kumaş (Osmanlı ile başla) — `blockout.Dress`: ortak birlik tarifleri bir giysi alır; Osmanlı'nınki (`tools/blender/units_ottoman.py`) 12 birlikte: sarıklı külah, sarık, sarıklı çiçak miğfer, yuvarlak kalkan, kaftan eteği ve kuşak, sorguç (`docs/art/ottoman-units.png`). Oyun birliği sahibinin ulusunun giysisiyle çizer (`Look::unit`). Diğer üç ulusun giysisi kendi kitleriyle gelir
 
 ---
 

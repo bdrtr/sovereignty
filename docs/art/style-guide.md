@@ -121,6 +121,19 @@ elm. Roof appliqué is diamonds lying on the cone near the eave: the first squar
 as windows. Bands round a wall are open tubes (`Builder.cylinder(caps=False)`): their ends are
 inside the felt. Known fault: the ger door's gold bars read as a ladder up close.
 
+![The common units and their Ottoman dress, in pairs](ottoman-units.png)
+
+**A nation's dress** (`blockout.Dress`) puts its headgear, shields and cloth on the common units'
+bodies, skeletons and clips: the common unit recipes take a dress, and `COMMON` is the grey
+boxes' own. The Ottomans' (`tools/blender/units_ottoman.py`, twelve units into
+`assets/models/ottoman/`): the felt *külah* wound with a white *sarık* for workers and archers, a
+turban on heads the common model leaves bare, the *çiçak* — a pointed steel helmet with a turban
+round its brim, a nasal and a mail drop — for soldiers, the round domed *kalkan* with a gilded rim
+and boss, a kaftan's skirt in the owner's colour with an ochre sash, and the *sorguç* in place of
+the plume. The game draws a unit in its owner's nation's dress when the nation has one for its
+kind. Known faults: the worker's *külah* is small enough to read as a knob from afar; the
+standard bearer still carries the common square banner.
+
 **Player colour on models.** The second and only other material, `player_colour`, is white in the
 file and tinted with the owner's colour by the game: banners, shields, cloaks, tunics, horse
 blankets, painted siege timbers. At least 20% of a unit's surface carries it (measured by

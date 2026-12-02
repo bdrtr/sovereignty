@@ -45,6 +45,10 @@ pub(super) fn nation(data: &GameData, id: &str) -> Vec<String> {
     for u in &def.starting_units {
         lines.push(format!("Starts with one more {}", name_of(data, u)));
     }
+    if let Some(u) = &def.unique_unit {
+        let at = data.buildings.values().find(|b| b.trains.contains(u)).map_or(String::new(), |b| format!(", from the {}", b.name));
+        lines.push(format!("Own soldier: {}{at}", name_of(data, u)));
+    }
     lines.extend(def.bonuses.iter().map(|e| effect(data, e)));
     for b in &def.age_bonuses {
         lines.extend(b.effects.iter().map(|e| format!("From the {}: {}", age(b.age), effect(data, e))));
@@ -181,6 +185,7 @@ mod tests {
         assert!(mongols.contains(&"Starts with one more Scout".to_string()), "{mongols:?}");
         assert!(mongols.contains(&"Cavalry: speed +15%".to_string()), "{mongols:?}");
         assert!(mongols.contains(&"Ox Cart from the Tribal Age".to_string()), "{mongols:?}");
+        assert!(mongols.contains(&"Own soldier: Mangudai, from the Castle".to_string()), "{mongols:?}");
         let england = nation(&data, "england");
         assert!(england.contains(&"Extra at the start: 100 food".to_string()), "{england:?}");
         assert!(england.contains(&"Farm: cost -25%".to_string()), "{england:?}");

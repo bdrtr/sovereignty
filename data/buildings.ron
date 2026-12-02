@@ -283,6 +283,8 @@
         // Section 10: "Kale 14 × 14 m".
         footprint: (14, 14),
         pop: 10,
+        // Each nation's own soldier: a player is offered their nation's alone.
+        trains: ["janissary", "mangudai", "cataphract", "longbowman"],
         // Section 4: "4 ok". How hard and how far each flies the document does not say: the arrow
         // tower's 6 damage at 8 m (phase 4, 2026-12-03), the four of them together.
         attack: (damage: 6, kind: Pierce, range: 8, interval: 2, projectile_speed: 25, shots: 4),

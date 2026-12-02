@@ -5,13 +5,18 @@
 // - the Foundry (Topane) buildable in Age III, gunpowder technologies 33% cheaper: phase 4, the
 //   Foundry and the gunpowder technologies (a `Multiply(tag: "gunpowder", stat: Cost, by: 0.67)`
 //   once they carry the tag);
-// - Janissary, Şahi cannon, Külliye (in place of the temple): phase 4, "unique units";
+// - the Janissary's shot through half the armour, the Şahi cannon, the Külliye (in place of the
+//   temple): phase 4, "unique units";
+// - "Kışlada birlik üretimi %20 hızlı" is read as infantry training faster, so the castle's
+//   janissaries train faster too: a bonus by building waits for an effect that can name one;
 // - Menzilhane: stone roads also built at a track's speed (no build-speed stat yet);
 // - navy (galley and galleon 15% cheaper) and Industrial Age bonuses: later phases.
 (
     id: "ottoman",
     name: "Ottomans",
     description: "Siege, gunpowder and strong infantry.",
+    // Trained at the castle (section 6).
+    unique_unit: "janissary",
     // "Başlangıç: +50 Altın."
     starting_bonus: (gold: 50),
     bonuses: [

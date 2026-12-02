@@ -189,3 +189,28 @@ fn every_nation_starts_and_plays_a_match() {
         assert_eq!(play(), play(), "{pair:?} plays the same twice");
     }
 }
+
+/// The castle trains its owner's nation's own soldier and no other nation's: an Ottoman castle
+/// the janissary, a Mongol one the mangudai.
+#[test]
+fn a_castle_trains_its_nations_own_soldier_alone() {
+    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut world = World::new();
+    let nations = ["ottoman".to_string(), "mongol".to_string()];
+    setup(&mut world, data.clone(), &Scenario::test_duel().with_nations(&nations)).unwrap();
+    for (p, own, other) in [(MINE, "janissary", "mangudai"), (THEIRS, "mangudai", "janissary")] {
+        world.get_resource_mut::<Ages>().unwrap().0.insert(p, Age::Empire);
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(p, Stock::from_cost(Cost { food: 2000, wood: 2000, gold: 2000 }));
+        let base = Scenario::test_duel().players[p.0 as usize].base;
+        let castle = (0..36)
+            .find_map(|k| {
+                let turn = k as f32 * std::f32::consts::TAU / 12.0;
+                let at = base + Vec2::new(turn.cos(), turn.sin()) * (18.0 + 4.0 * (k / 12) as f32);
+                building::spawn(&mut world, &data.buildings["castle"], p, Vec3::new(at.x, 0.0, at.y)).ok()
+            })
+            .expect("open ground for a castle")
+            .0;
+        assert!(production::train(&mut world, p, castle, own).is_ok(), "player {} trains the {own}", p.0);
+        assert!(production::train(&mut world, p, castle, other).is_err(), "player {} may not train the {other}", p.0);
+    }
+}

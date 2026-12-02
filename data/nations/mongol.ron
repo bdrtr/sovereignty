@@ -8,13 +8,15 @@
 // - hunted animals give 50% more food: no stat for what a node yields to one player yet;
 // - house, barracks, stable, archery range and Ordu packed and set up again in 20 s, at 20% less
 //   hit points: phase 4, "Moğol taşınabilir binalar";
-// - Mangudai, Keşik guard, Ordu: phase 4, "unique units";
+// - the Mangudai's shooting on the move, the Keşik guard, the Ordu: phase 4, "unique units";
 // - Yam: units on a road 10% faster still (no road-speed stat yet);
 // - navy (ships 10% less hit points, transport 33% cheaper) and Industrial Age bonuses: later.
 (
     id: "mongol",
     name: "Mongols",
     description: "Speed, raids and a base on the move.",
+    // Trained at the castle (section 6).
+    unique_unit: "mangudai",
     starting_units: ["scout"],
     bonuses: [
         // "Tüm süvari %15 hızlı."

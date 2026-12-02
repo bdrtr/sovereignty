@@ -130,6 +130,72 @@
         // Section 5 leaves it to be set when the unit enters the game: set in phase 2 (2026-11-30).
         train_time: 40,
     ),
+    // --- The nations' own soldiers (section 6), trained at the castle by their nation alone. Each
+    // is in its nation's file as `unique_unit`. What sets them apart beyond their numbers —
+    // the janissary ignoring half the armour, the mangudai shooting on the move, the cataphract
+    // taking half the spearmen's bonus — comes with phase 4's "unique units"; their training
+    // times the document leaves to be set: set in phase 4 (2026-12-03).
+    (
+        id: "janissary",
+        name: "Janissary",
+        description: "Ottoman gunpowder infantry: a heavy, slow shot at 7 m.",
+        age: Empire,
+        cost: (food: 60, gold: 55),
+        hp: 50,
+        // "Atışı yavaştır (3,5 sn)". The ball's speed the document does not give: faster than an
+        // arrow, 40 m/s (phase 4, 2026-12-03).
+        attack: (damage: 16, kind: Pierce, range: 7, interval: 3.5, projectile_speed: 40),
+        speed: 2.0,
+        radius: 0.45,
+        armor: (melee: 1),
+        sight: 10,
+        tags: ["infantry", "gunpowder"],
+        train_time: 25,
+    ),
+    (
+        id: "mangudai",
+        name: "Mangudai",
+        description: "Mongol horse archer: fast, and good against siege.",
+        age: Empire,
+        cost: (wood: 55, gold: 65),
+        hp: 60,
+        attack: (damage: 6, kind: Pierce, range: 7, bonuses: [(against: "siege", amount: 3)], interval: 2, projectile_speed: 25),
+        speed: 3.6,
+        radius: 1.0,
+        sight: 11,
+        tags: ["cavalry", "archer"],
+        train_time: 30,
+    ),
+    (
+        id: "cataphract",
+        name: "Cataphract",
+        description: "Byzantine armoured horseman: crushes infantry.",
+        age: Empire,
+        cost: (food: 70, gold: 80),
+        hp: 130,
+        attack: (damage: 10, kind: Melee, bonuses: [(against: "infantry", amount: 8)], interval: 2),
+        speed: 2.8,
+        radius: 1.0,
+        armor: (melee: 2, pierce: 3),
+        sight: 10,
+        tags: ["cavalry"],
+        train_time: 30,
+    ),
+    (
+        id: "longbowman",
+        name: "Longbowman",
+        description: "English archer with the longest reach: 11 m.",
+        age: Empire,
+        cost: (wood: 35, gold: 40),
+        hp: 35,
+        attack: (damage: 6, kind: Pierce, range: 11, interval: 2, projectile_speed: 25),
+        speed: 2.0,
+        radius: 0.4,
+        armor: (pierce: 1),
+        sight: 11,
+        tags: ["archer"],
+        train_time: 30,
+    ),
     // --- Upgrade lines (section 5): each tier about 25% more hit points and attack, rounded; a
     // line is upgraded at the building that trains it. The document gives the tiers' upgrade
     // costs, not the units'; each costs and trains as the tier below (set in phase 2, 2026-11-30).

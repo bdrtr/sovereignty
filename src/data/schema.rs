@@ -80,6 +80,15 @@ pub struct Attack {
     pub shots: u32,
 }
 
+/// How many of its owner's units a building takes in, and which.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shelter {
+    pub capacity: u32,
+    /// Unit tags it takes: a unit with any of them may enter.
+    pub takes: Vec<String>,
+}
+
 /// The farthest an aura may reach, metres (what the simulation searches around a unit for one).
 pub const MAX_AURA_RADIUS: f32 = 12.0;
 
@@ -206,6 +215,10 @@ pub struct BuildingDef {
     /// A gate: its owner's units walk through it, everyone else's are stopped.
     #[serde(default)]
     pub gate: bool,
+    /// Room for its owner's units to shelter inside (the town center's villagers, the castle's
+    /// soldiers).
+    #[serde(default)]
+    pub shelter: Option<Shelter>,
     /// A road: units on its cells move this many times as fast (section 2: a track 1.25, a stone
     /// road 1.5); laid as a line along the shortest way round what is in it.
     #[serde(default)]

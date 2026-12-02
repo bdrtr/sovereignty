@@ -368,7 +368,7 @@ const DOOR_SPACING: f32 = 0.6;
 /// centre when it has none) — the `trained`-th one a step along that side from the one before, in
 /// fives, so a squad does not stand on one point (agents on one point have no direction to part
 /// along).
-fn door(world: &World, building: Entity, rally: Option<Rally>, trained: u32) -> Vec3 {
+pub(super) fn door(world: &World, building: Entity, rally: Option<Rally>, trained: u32) -> Vec3 {
     let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else {
         return Vec3::ZERO;
     };

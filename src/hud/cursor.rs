@@ -64,7 +64,23 @@ fn action(world: &World) -> Option<&'static str> {
     if owner != viewer {
         return Some("attack");
     }
-    (workers > 0 && world.query::<&Construction>().get(sim).is_some()).then_some("build")
+    if world.query::<&Construction>().get(sim).is_some() {
+        return (workers > 0).then_some("build");
+    }
+    shelters(world, viewer, sim).then_some("garrison")
+}
+
+/// Whether the building `sim` takes one of the viewer's selected units in.
+fn shelters(world: &World, viewer: crate::sim::PlayerId, sim: gizmo::prelude::Entity) -> bool {
+    let Some(b) = world.query::<&SimBuilding>().get(sim).cloned() else { return false };
+    let (Some(data), Some(selection)) = (world.get_resource::<GameData>(), world.get_resource::<Selection>()) else { return false };
+    let views = world.query::<&SimView>();
+    let units = world.query::<&SimUnit>();
+    selection
+        .entities()
+        .iter()
+        .filter_map(|&e| views.get(e).and_then(|v| units.get(v.sim)))
+        .any(|u| u.owner == viewer && crate::sim::garrison::takes(&data, &b.kind, &u.kind))
 }
 
 /// How many of the viewer's units are selected, and how many of them are workers.

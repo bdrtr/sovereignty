@@ -42,8 +42,21 @@ const SEPARATION_WEIGHT: f32 = 1.5;
 
 /// Puts a unit on the ground at `at` (y is ignored). The world must have been through [`super::setup`].
 pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3) -> SimId {
-    let at = Vec3::new(at.x, 0.0, at.z);
     let id = world.get_resource::<SimIndex>().expect("sim::setup inserts the SimIndex").peek();
+    let entity = body(world, def, owner, at, id);
+    world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
+}
+
+/// Puts back on the ground at `at` a unit that left it under `id` (out of shelter), fresh but for
+/// what the caller restores.
+pub(super) fn respawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3, id: SimId) -> Entity {
+    let entity = body(world, def, owner, at, id);
+    world.get_resource_mut::<SimIndex>().expect("sim::setup inserts the SimIndex").restore(id, entity);
+    entity
+}
+
+fn body(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3, id: SimId) -> Entity {
+    let at = Vec3::new(at.x, 0.0, at.z);
     // Replans spread by the unit's own id, not its entity's: entity ids depend on what else the
     // process spawned (views, effects), and the simulation must not. Standing, it steps aside for
     // a unit walking through and comes back: a block that has formed up does not wall in the ones
@@ -73,5 +86,5 @@ pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3)
     if let Some(c) = combat::new_combat(def, at) {
         world.add_component(entity, c);
     }
-    world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
+    entity
 }

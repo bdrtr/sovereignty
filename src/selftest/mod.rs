@@ -308,7 +308,49 @@ fn player_control(dir: &Path) -> bool {
         tracing::error!(closer, "the company did not walk toward the click");
         ok = false;
     }
+    ok &= shelter_by_right_click(&mut run);
     tracing::info!(selected = selected.len(), moves, closer, "player control");
+    ok
+}
+
+/// With the company still selected, a right click on the player's town center: one Garrison
+/// command, and every villager among them inside a few seconds later.
+fn shelter_by_right_click(run: &mut HeadlessFrames) -> bool {
+    let Some(viewer) = run.world.get_resource::<Viewer>().map(|v| v.player) else { return false };
+    let found = {
+        let world = &run.world;
+        let buildings = world.query::<(Entity, &sim::SimBuilding, &Transform)>();
+        let tc = buildings.iter().find(|(_, b, _)| b.owner == viewer && b.kind == "town_center").map(|(e, _, t)| (e, t.position));
+        tc
+    };
+    let Some((tc, at)) = found else {
+        tracing::error!("the player has no town center");
+        return false;
+    };
+    let villagers = run.world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == viewer && u.kind == "villager").count() as u32;
+    let Some(aim) = gizmo::pointer::world_to_screen(&run.world, at) else {
+        tracing::error!("the town center is not in view");
+        return false;
+    };
+    run.input.set_mouse_position(aim.x, aim.y);
+    run.input.on_mouse_button_pressed(mouse::RIGHT);
+    run.frame(FRAME_DT, app::frame);
+    run.input.on_mouse_button_released(mouse::RIGHT);
+    for _ in 0..(12.0 / FRAME_DT) as u32 {
+        run.frame(FRAME_DT, app::frame);
+    }
+    let orders = run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Garrison { .. })).count());
+    let inside = sim::garrison::filled(&run.world, tc).map_or(0, |(n, _)| n);
+    let mut ok = true;
+    if orders != 1 {
+        tracing::error!(orders, "the right click on the town center did not become exactly one Garrison command");
+        ok = false;
+    }
+    if inside != villagers || villagers == 0 {
+        tracing::error!(inside, villagers, "the villagers did not shelter in the town center");
+        ok = false;
+    }
+    tracing::info!(inside, "sheltered by a right click");
     ok
 }
 

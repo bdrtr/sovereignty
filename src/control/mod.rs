@@ -117,13 +117,22 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
                 // On one of the player's markets: the caravans trade with it, the rest walk there.
                 return Some(CommandKind::Trade { units, market: id });
             }
-            let store = world.query::<&SimBuilding>().get(sim).is_some_and(|b| !b.accepts.is_empty()) && world.query::<&Construction>().get(sim).is_none();
-            if store {
+            let kinds = unit_kinds(world, &units);
+            let data = world.get_resource::<GameData>();
+            let building = world.query::<&SimBuilding>().get(sim).filter(|_| world.query::<&Construction>().get(sim).is_none()).cloned();
+            let carriers = data.as_ref().is_some_and(|d| kinds.iter().any(|k| d.unit(k).is_some_and(|u| u.haul.is_some())));
+            let shelters = building.as_ref().zip(data.as_ref()).is_some_and(|(b, d)| kinds.iter().any(|k| crate::sim::garrison::takes(d, &b.kind, k)));
+            if shelters && !carriers {
+                // On one of the player's shelters (a town center, a castle): those it takes go in,
+                // the rest stay as they were. Carriers among them make it a drop-off instead.
+                return Some(CommandKind::Garrison { units, building: id });
+            }
+            if building.is_some_and(|b| !b.accepts.is_empty()) {
                 // On one of the player's drop-offs: the carriers haul from it to the main stock,
                 // the rest walk there.
                 return Some(CommandKind::Haul { units, from: id, to: None });
             }
-            // On one of the player's own units or buildings: walk to it, until garrisoning exists.
+            // On one of the player's own units or buildings: walk to it.
             let at = world.query::<&Transform>().get(sim)?.position;
             Some(CommandKind::Move { units, to: Vec2::new(at.x, at.z) })
         }
@@ -132,6 +141,13 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
             None
         }
     }
+}
+
+/// The kinds of `units`, those still on the map.
+fn unit_kinds(world: &World, units: &[SimId]) -> Vec<String> {
+    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let sims = world.query::<&SimUnit>();
+    units.iter().filter_map(|&u| index.entity(u).and_then(|e| sims.get(e).map(|u| u.kind.clone()))).collect()
 }
 
 /// The field growing on `farm`, if it is a farm with one.

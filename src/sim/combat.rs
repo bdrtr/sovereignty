@@ -193,13 +193,15 @@ fn think(world: &mut World, unit: Entity) {
     if c.target.is_none() && standing {
         c.post = at;
     }
-    // Looking for one: whoever hit it, then whatever its stance lets it see.
+    // Looking for one: whoever hit it, then whatever its stance lets it see — unless it is on its
+    // way into shelter, which it makes for whatever comes.
     let reach = attack.range;
+    let sheltering = world.query::<&super::garrison::Entering>().get(unit).is_some();
     let hit_by = c.hit_by.take().filter(|&h| target_of(world, h, owner).is_some());
-    if c.target.is_none() && matches!(c.stance, Stance::Aggressive | Stance::Defensive) {
+    if c.target.is_none() && !sheltering && matches!(c.stance, Stance::Aggressive | Stance::Defensive) {
         c.target = hit_by;
     }
-    if c.target.is_none() {
+    if c.target.is_none() && !sheltering {
         c.target = match c.stance {
             Stance::Aggressive => nearest_enemy(world, owner, at, def.sight, true),
             Stance::Defensive if standing => nearest_enemy(world, owner, at, def.sight, false),
@@ -373,6 +375,8 @@ fn bury(world: &mut World) -> usize {
             super::farm::remove_field(world, id);
             plunder(world, entity, &b);
             tracing::debug!(step, id = id.0, building = %b.kind, owner = b.owner.0, "building destroyed");
+            // Whoever sheltered inside comes out into the rubble.
+            super::garrison::release(world, entity);
         } else if let Some(u) = world.query::<&SimUnit>().get(entity).cloned() {
             tracing::debug!(step, id = id.0, unit = %u.kind, owner = u.owner.0, "unit killed");
         }

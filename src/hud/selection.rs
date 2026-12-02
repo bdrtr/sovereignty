@@ -153,6 +153,12 @@ fn one_thing(world: &World, data: &GameData, e: Entity) -> Shown {
             Some(held) => format!("{status} · {held}"),
             None => status,
         };
+        // A shelter: how many are inside, of how many.
+        let status = match crate::sim::garrison::filled(world, e) {
+            Some((inside, room)) if status.is_empty() => format!("Sheltering {inside} of {room}"),
+            Some((inside, room)) => format!("{status} · sheltering {inside} of {room}"),
+            None => status,
+        };
         return Shown { portrait: Some(b.kind.clone()), name, health, status, slots };
     }
     if let Some(n) = world.query::<&SimResource>().get(e) {

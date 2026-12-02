@@ -49,6 +49,13 @@ impl SimIndex {
         id
     }
 
+    /// Records `entity` under `id` again: one that left the map and came back (a unit out of
+    /// shelter) keeps its id.
+    pub(super) fn restore(&mut self, id: SimId, entity: Entity) {
+        debug_assert!(id.0 < self.next, "only an id given before");
+        self.by_id.insert(id, entity);
+    }
+
     /// Forgets `id` (its entity was despawned).
     pub(super) fn remove(&mut self, id: SimId) {
         self.by_id.remove(&id);

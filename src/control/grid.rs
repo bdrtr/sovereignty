@@ -52,6 +52,8 @@ pub enum Action {
     Repeat,
     /// Queue a farm reseed at the selected mill (Shift: five).
     Reseed,
+    /// Let everyone sheltering in the selected buildings out.
+    Ungarrison,
     Stance(Stance),
     Stop,
 }
@@ -248,11 +250,21 @@ pub fn grid(world: &World) -> Grid {
                 g[0][3] = priced(0, 3, Action::Upgrade, UPGRADE_ICON, format!("Upgrade to {}", to.name), price(&to.id), &stock);
             }
         }
+        // A shelter's way out, in the middle row's last slot (L), while anyone is inside.
+        let inside: u32 = sel
+            .trainers
+            .iter()
+            .filter_map(|(b, _, _)| world.get_resource::<crate::sim::SimIndex>()?.entity(*b))
+            .filter_map(|e| crate::sim::garrison::filled(world, e))
+            .map(|(n, _)| n)
+            .sum();
+        if inside > 0 {
+            g[1][3] = slot(1, 3, Action::Ungarrison, "ungarrison", format!("Let out {inside}"), false);
+        }
         let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
+        let free: Vec<(usize, usize)> = free.into_iter().filter(|&(r, c)| g[r][c].is_none()).collect();
         for ((id, def), (row, col)) in open.into_iter().zip(free) {
-            if g[row][col].is_none() {
-                g[row][col] = priced(row, col, Action::Research(id.clone()), id, def.name.clone(), price(id), &stock);
-            }
+            g[row][col] = priced(row, col, Action::Research(id.clone()), id, def.name.clone(), price(id), &stock);
         }
     } else if !sel.mills.is_empty() {
         if let Some(id) = data.buildings.iter().find(|(_, d)| d.field.is_some()).map(|(id, _)| id) {
@@ -309,6 +321,7 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
             .into_iter()
             .collect(),
         Action::Upgrade => sel.trainers.iter().map(|(b, _, _)| CommandKind::Upgrade { building: *b }).collect(),
+        Action::Ungarrison => sel.trainers.iter().map(|(b, _, _)| CommandKind::Ungarrison { building: *b }).collect(),
         Action::Advance => sel.trainers.iter().find(|(_, kind, _)| kind == "town_center").map(|(b, _, _)| CommandKind::Advance { building: *b }).into_iter().collect(),
         Action::Reseed => match sel.mills.first() {
             Some(&mill) => vec![CommandKind::Reseed { mill, count: if shift { SHIFT_BATCH as u32 } else { 1 } }],

@@ -22,6 +22,7 @@ pub mod depot;
 pub mod economy;
 pub mod farm;
 pub mod gather;
+pub mod garrison;
 pub mod market;
 mod haul;
 mod health;
@@ -33,6 +34,8 @@ pub mod modifiers;
 pub mod nation;
 #[cfg(test)]
 mod nation_tests;
+#[cfg(test)]
+mod garrison_tests;
 pub mod production;
 pub mod tech;
 mod tower;
@@ -198,6 +201,7 @@ pub fn step(world: &mut World) {
     trade::step(world);
     haul::step(world);
     waves::step(world);
+    garrison::step(world);
     combat::step(world);
     victory::step(world);
     movement(world);
@@ -259,6 +263,8 @@ pub fn state_hash(world: &World) -> u64 {
     let traders = world.query::<&Trader>();
     let haulers = world.query::<&Hauler>();
     let stores = world.query::<&Store>();
+    let garrisons = world.query::<&garrison::Garrison>();
+    let entering = world.query::<&garrison::Entering>();
     for (id, entity) in index.iter() {
         id.hash(&mut h);
         if let Some((unit, t)) = units.get(entity) {
@@ -277,6 +283,7 @@ pub fn state_hash(world: &World) -> u64 {
             }
             traders.get(entity).copied().hash(&mut h);
             haulers.get(entity).copied().hash(&mut h);
+            entering.get(entity).copied().hash(&mut h);
         }
         if let Some((p, t)) = arrows.get(entity) {
             (p.target, p.damage.to_bits()).hash(&mut h);
@@ -294,6 +301,9 @@ pub fn state_hash(world: &World) -> u64 {
             sites.get(entity).copied().hash(&mut h);
             volleys.get(entity).copied().hash(&mut h);
             stores.get(entity).copied().hash(&mut h);
+            if let Some(g) = garrisons.get(entity) {
+                g.hash_into(&mut h);
+            }
             if let Some(q) = queues.get(entity) {
                 format!("{:?}", q).hash(&mut h);
             }

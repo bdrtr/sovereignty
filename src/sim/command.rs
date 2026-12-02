@@ -12,6 +12,7 @@ use super::farm;
 use super::gather;
 use super::market;
 use super::trade;
+use super::garrison;
 use super::haul;
 use super::march;
 use super::notice::{self, NoticeKind};
@@ -67,6 +68,11 @@ pub enum CommandKind {
     /// The carriers among `units` haul from the store `from` to `to` (or the nearest drop-off
     /// writing to the main stock), back and forth; the others walk to `from`.
     Haul { units: Vec<SimId>, from: SimId, to: Option<SimId> },
+    /// The units `building` (one of the player's, with shelter) takes walk into it; the others are
+    /// left as they were.
+    Garrison { units: Vec<SimId>, building: SimId },
+    /// Everyone sheltering in `building` comes out at its door.
+    Ungarrison { building: SimId },
 }
 
 /// Who, at which step, what.
@@ -214,6 +220,18 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
             return;
         }
+        CommandKind::Ungarrison { building } => {
+            let target = world.get_resource::<SimIndex>().and_then(|i| i.entity(*building));
+            match target.filter(|&e| world.query::<&super::building::SimBuilding>().get(e).is_some_and(|b| b.owner == command.player)) {
+                Some(e) => {
+                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, "garrison released");
+                    garrison::release(world, e);
+                }
+                None if target.is_some() => tracing::warn!(step = command.step, player = command.player.0, building = building.0, "release ordered at another player's building; skipped"),
+                None => tracing::debug!(step = command.step, player = command.player.0, building = building.0, "release ordered at a building no longer standing"),
+            }
+            return;
+        }
         CommandKind::Reseed { mill, count } => {
             match farm::queue(world, command.player, *mill, *count) {
                 Ok(()) => tracing::debug!(step = command.step, player = command.player.0, mill = mill.0, count, "reseeds queued"),
@@ -240,6 +258,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     | CommandKind::BuildLine { units, .. }
     | CommandKind::Trade { units, .. }
     | CommandKind::Haul { units, .. }
+    | CommandKind::Garrison { units, .. }
     | CommandKind::Construct { units, .. }
     | CommandKind::Attack { units, .. }
     | CommandKind::SetStance { units, .. }) = &command.kind
@@ -271,9 +290,13 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     tracing::debug!(step = command.step, player = command.player.0, units = own.len(), kind = ?command.kind, "command");
 
     // Any order a caravan is given ends its trading run (a Trade order starts a new one).
+    // So does any going into shelter (a Garrison order sets a new one off).
     for &e in &own {
         trade::stop(world, e);
         haul::stop(world, e);
+        if !matches!(command.kind, CommandKind::SetStance { .. }) {
+            garrison::forget(world, e);
+        }
     }
     match &command.kind {
         CommandKind::Trade { market, .. } => {
@@ -403,7 +426,8 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 combat::set_stance(world, e, *stance);
             }
         }
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } => {}
+        CommandKind::Garrison { building, .. } => garrison::order(world, command.player, &own, *building),
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::Ungarrison { .. } => {}
     }
 }
 

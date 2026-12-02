@@ -117,7 +117,8 @@ pub fn population(world: &World, player: PlayerId) -> Population {
         .iter()
         .filter(|u| u.owner == player)
         .filter_map(|u| data.unit(&u.kind).map(|d| d.pop))
-        .sum();
+        .sum::<u32>()
+        + super::garrison::population(world, player, &data);
     // A building gives its room once it stands.
     let provided: u32 = world
         .query::<(&SimBuilding, Option<&Construction>)>()

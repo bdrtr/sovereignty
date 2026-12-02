@@ -129,10 +129,12 @@ pub fn sync(world: &mut World, dt: f32) {
         let alive: std::collections::BTreeSet<SimId> = shown.iter().map(|(_, id, _, _)| *id).collect();
         index.views.iter().filter(|(id, _)| !alive.contains(id)).map(|(&id, &e)| (id, e)).collect()
     };
+    // A unit that went into shelter is gone from the field, not dead: it leaves no body.
+    let sheltered = if stale.is_empty() { Default::default() } else { crate::sim::garrison::sheltered(world) };
     for (id, view) in stale {
         world.get_resource_mut::<ViewIndex>().expect("inserted above").views.remove(&id);
         let Some(e) = world.live(view) else { continue };
-        if world.query::<&UnitView>().get(view).is_some() {
+        if world.query::<&UnitView>().get(view).is_some() && !sheltered.contains(&id) {
             fall(world, view, now + CORPSE_SECONDS * u64::from(HZ));
         } else {
             world.despawn_recursive(e);
@@ -154,6 +156,10 @@ pub fn sync(world: &mut World, dt: f32) {
                 Shown::Unit(_) => {
                     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
                         t.position = at;
+                    }
+                    // In and out of shelter between two frames: the same id, a new body.
+                    if let Some(mut v) = world.query_mut::<&mut SimView>().get_mut(view).filter(|v| v.sim != sim) {
+                        v.sim = sim;
                     }
                     show_health(world, sim, view);
                 }

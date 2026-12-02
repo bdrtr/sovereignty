@@ -106,10 +106,11 @@ class Builder:
         verts = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._frame @ self._matrix(loc, rot, size))["verts"]
         self._finish(verts, swatch)
 
-    def cylinder(self, radius, depth, loc, swatch, rot=(0, 0, 0), segments=6, top=None):
-        """A prism or a frustum (`top` radius); `depth` along its local Z."""
+    def cylinder(self, radius, depth, loc, swatch, rot=(0, 0, 0), segments=6, top=None, caps=True):
+        """A prism or a frustum (`top` radius); `depth` along its local Z. Without `caps`, an open
+        tube: a band round something whose ends nobody sees."""
         verts = bmesh.ops.create_cone(
-            self.bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius if top is None else top,
+            self.bm, cap_ends=caps, segments=segments, radius1=radius, radius2=radius if top is None else top,
             depth=depth, matrix=self._frame @ self._matrix(loc, rot),
         )["verts"]
         self._finish(verts, swatch)

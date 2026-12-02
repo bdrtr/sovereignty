@@ -47,7 +47,9 @@ pair is 26.1 ΔE. Checked on every load by `src/data/palette.rs`.
 **Materials** (wood, thatch, plaster, stone, tile, brick, lead, felt, iron, steel, gold, skin, two
 horse coats, and a few nation accents) are richer than the ground. Each nation adds its own swatches
 under `nations:` (the Ottomans: plaster, tile, lead, ochre, painted timber, marble, Iznik turquoise,
-cypress); a nation swatch may not reuse a shared name (checked on load).
+cypress; the Mongols: white felt, red felt, deep blue felt, the painted orange of doors and crown
+rings, rawhide, weathered stakes, black horsehair, rope); a nation swatch may not reuse a shared
+name (checked on load).
 
 **The atlas.** Every model uses one material, `atlas`, sampling a 1024 px texture of flat swatch
 cells (8 × 8 cells of 128 px) built from the material swatches by `tools/blender/atlas.py`
@@ -105,6 +107,19 @@ walls, the projecting timber upper floor, hipped roofs, drums and domes, the min
 porticoes, defences, fountain, tomb, cypress and the player-colour awnings, stalls and pennants).
 `blender --background --factory-startup --python tools/blender/kit_ottoman.py` checks every piece
 against the prop budget, saves `assets/source/kits/ottoman.blend` and renders the sheet above.
+
+![The Mongol architecture kit](mongol-kit.png)
+
+The Mongol kit (`tools/blender/kit_mongol.py`: 42 pieces) never turns to stone: gers of four sizes
+(white, red, blue with white appliqué, the chief's in blue with red) and the khan's great tent in
+two tiers under a gilded crown — the wonder, held to the building budget, the rest to the prop
+one; a ger going up (lattice, roof poles, crown ring) for foundations; the ger carried whole on a
+wagon and the ger packed on a cart, for the buildings that move; black and white *tug* standards
+and the ring of nine; corrals, a palisade of sharpened stakes with its gate, corner post and watch
+platform; carts, hearth, drying rack, targets, racks, trade goods, a timber platform and a steppe
+elm. Roof appliqué is diamonds lying on the cone near the eave: the first squares halfway up read
+as windows. Bands round a wall are open tubes (`Builder.cylinder(caps=False)`): their ends are
+inside the felt. Known fault: the ger door's gold bars read as a ladder up close.
 
 **Player colour on models.** The second and only other material, `player_colour`, is white in the
 file and tinted with the owner's colour by the game: banners, shields, cloaks, tunics, horse

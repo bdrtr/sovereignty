@@ -70,5 +70,23 @@
             // Cypress, darker and bluer than the shared leaf.
             (name: "cypress", colour: "#2E4A33"),
         ]),
+        (nation: "mongol", materials: [
+            // The gers' white felt, cooler and lighter than the shared felt.
+            (name: "mongol_felt", colour: "#E3DACA"),
+            // Red felt of the richer gers' covers and the painted trim.
+            (name: "mongol_red", colour: "#B2452E"),
+            // Deep blue felt of the imperial gers' roofs and the trim bands, darker than the sky blue.
+            (name: "mongol_blue", colour: "#33618F"),
+            // The painted orange of ger doors, roof poles and the crown ring.
+            (name: "ger_door", colour: "#C8702A"),
+            // Rawhide and leather: bundles, quivers, saddles, the carts' covers.
+            (name: "rawhide", colour: "#9A6A3A"),
+            // Weathered stakes and corral rails, greyer than the shared raw wood.
+            (name: "stake_wood", colour: "#7B644B"),
+            // The black horsehair of the war standard (the white one is whitewash).
+            (name: "horsehair", colour: "#2A2522"),
+            // Horsehair rope bound round the felt.
+            (name: "rope", colour: "#B59F78"),
+        ]),
     ],
 )

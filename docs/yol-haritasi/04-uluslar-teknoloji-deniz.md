@@ -16,7 +16,7 @@
 - [x] `[OYUN]` Ulus seçim ekranı (geçici) — `hud::nation_choice`: pencere önce bu panelle açılır; solda oyuncunun, sağda rakibin ulusu, her ulusun altında tarzı (`description`, veride) ve bonusları etkilerinden okunarak; Start test düellosunu bu uluslarla başlatır. `--nations mongol,england` ekranı atlar. `--test`'in 11. kontrolü fareyle seçip başlatır; `cargo test` dört ulusu birbirine karşı birer dakika oynatır
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Moğol mimari kiti + palet atlası
+- [x] `[TASARIM]` Moğol mimari kiti + palet atlası — `tools/blender/kit_mongol.py`, 42 parça (dört boy ger, kurulan ger iskeleti, Han'ın iki katlı altın taçlı çadırı, arabada ger ve paketli ger, tuğlar ve dokuz tuğ, ağıl, kazık palanka ve kapısı, gözetleme kulesi, kamp eşyaları); paletin `mongol` bölümünde 8 renk, `atlas_mongol.png`; `docs/art/mongol-kit.png`
 - [ ] `[TASARIM]` Ortak birliklere ulus varyantları: başlık, kalkan, kumaş (Osmanlı ile başla)
 
 ---

@@ -177,9 +177,17 @@ pub(super) fn step(world: &mut World) -> usize {
 pub(super) fn attack_of(world: &World, owner: PlayerId, def: &UnitDef) -> Option<crate::data::Attack> {
     let mut attack = def.attack.clone()?;
     if let Some(m) = world.get_resource::<super::Modifiers>() {
+        use crate::data::Stat;
         let tags = super::modifiers::tags_of(&def.id, &def.tags);
-        attack.damage += m.bonus(owner, &tags, crate::data::Stat::Attack);
-        attack.range += m.bonus(owner, &tags, crate::data::Stat::Range);
+        let harder = m.factor(owner, &tags, Stat::Attack);
+        attack.damage = (attack.damage + m.bonus(owner, &tags, Stat::Attack)) * harder;
+        attack.building_damage = attack.building_damage.map(|b| b * harder);
+        attack.range += m.bonus(owner, &tags, Stat::Range);
+        attack.interval /= m.factor(owner, &tags, Stat::AttackSpeed);
+        let at_buildings = m.factor(owner, &tags, Stat::BuildingAttack);
+        if at_buildings != 1.0 {
+            attack.building_damage = Some(attack.building_damage.unwrap_or(attack.damage) * at_buildings);
+        }
     }
     Some(attack)
 }

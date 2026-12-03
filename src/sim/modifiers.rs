@@ -125,7 +125,7 @@ pub(super) fn apply(world: &mut World, player: PlayerId, effect: &Effect) {
     // What stands on the field already.
     match effect {
         Effect::Multiply { stat: Stat::Speed, .. } => refresh_speeds(world, player),
-        Effect::Multiply { stat: Stat::Hp, .. } => refresh_hp(world, player),
+        Effect::Multiply { stat: Stat::Hp, .. } | Effect::Add { stat: Stat::Hp, .. } => refresh_hp(world, player),
         Effect::Add { tag, stat: Stat::Amount, amount } => enrich_nodes(world, tag, *amount),
         Effect::Convert { from, to } => convert_units(world, player, from, to),
         _ => {}
@@ -206,7 +206,8 @@ pub(super) fn max_hp(world: &World, player: PlayerId, kind: &str) -> Option<f32>
         (None, Some(b)) => (b.hp, tags_of(&b.id, &b.tags)),
         (None, None) => return None,
     };
-    Some(hp * world.get_resource::<Modifiers>().map_or(1.0, |m| m.factor(player, &tags, Stat::Hp)))
+    let m = world.get_resource::<Modifiers>();
+    Some((hp + m.as_ref().map_or(0.0, |m| m.bonus(player, &tags, Stat::Hp))) * m.map_or(1.0, |m| m.factor(player, &tags, Stat::Hp)))
 }
 
 /// What `id` — a unit, a building or a technology — costs `player`: its data's, times its cost

@@ -292,10 +292,10 @@ impl GameData {
                         return Err(invalid(file, format!("\"{who}\" unlocks \"{id}\", which is no unit, building or technology")));
                     }
                 }
-                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity, by, .. } if *by <= 0.0 => {
-                    return Err(invalid(file, format!("\"{who}\": a cost, hit point or capacity factor must be above zero")));
+                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack, by, .. } if *by <= 0.0 => {
+                    return Err(invalid(file, format!("\"{who}\": a cost, hit point, capacity or attack factor must be above zero")));
                 }
-                Effect::Add { stat: stat @ (Stat::Cost | Stat::Hp | Stat::Capacity), .. } => {
+                Effect::Add { stat: stat @ (Stat::Cost | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack), .. } => {
                     return Err(invalid(file, format!("\"{who}\": {stat:?} is a factor — Multiply it, not Add")));
                 }
                 Effect::Multiply { .. } | Effect::Add { .. } => {}

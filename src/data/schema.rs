@@ -456,8 +456,15 @@ pub enum Stat {
     /// What a resource node of the tag's kind (an id in `data/resources.ron`) holds: a farm's
     /// field when it grows; every gold mine on the map when the technology is done.
     Amount,
-    /// The attack's damage of the units carrying the tag, whatever its kind.
+    /// The attack's damage of the units carrying the tag, whatever its kind: added, or a factor
+    /// (gunpowder's 20% more), the factor taken after what is added.
     Attack,
+    /// How fast the units carrying the tag strike or shoot, a factor: their attack's interval is
+    /// divided by it (the thumb ring's 15% faster).
+    AttackSpeed,
+    /// What the units carrying the tag do to buildings, a factor on top of their attack (siege
+    /// engineering's 20% more).
+    BuildingAttack,
     /// The attack's range of the units carrying the tag, metres.
     Range,
     /// The melee and the pierce armour of the units carrying the tag.
@@ -469,7 +476,8 @@ pub enum Stat {
     Capacity,
     /// What a unit, building or technology carrying the tag costs, a factor (a discount: 0.75).
     Cost,
-    /// The most hit points of the units and buildings carrying the tag, a factor.
+    /// The most hit points of the units and buildings carrying the tag: added (the bloodline's
+    /// 20), or a factor, the factor taken after what is added.
     Hp,
     /// How fast the workers carrying the tag gather from hunted animals.
     HuntGatherRate,

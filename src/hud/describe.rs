@@ -97,6 +97,8 @@ fn stat_name(stat: Stat) -> &'static str {
         Stat::HuntGatherRate => "hunting",
         Stat::Amount => "holds",
         Stat::Attack => "attack",
+        Stat::AttackSpeed => "attack speed",
+        Stat::BuildingAttack => "damage to buildings",
         Stat::Range => "range",
         Stat::MeleeArmor => "melee armour",
         Stat::PierceArmor => "pierce armour",

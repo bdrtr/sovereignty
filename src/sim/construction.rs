@@ -136,7 +136,12 @@ pub(super) fn step(world: &mut World) {
         }
     }
     for (id, entity) in sites {
-        let Some(&builders) = at_site.get(&id) else { continue };
+        // A packed building setting itself up works as one worker would, and alone.
+        let sets_up = world.query::<&super::packing::SettingUp>().get(entity).is_some();
+        let builders = if sets_up { 1 } else { at_site.get(&id).copied().unwrap_or(0) };
+        if builders == 0 {
+            continue;
+        }
         let Some(before) = world.query::<&Construction>().get(entity).copied() else { continue };
         let done = (before.work_done + speedup(builders, exponent)).min(before.work_total);
         let gained = (done - before.work_done) as f32 / before.work_total as f32;
@@ -144,7 +149,7 @@ pub(super) fn step(world: &mut World) {
             c.work_done = done;
         }
         let rules_hp = world.get_resource::<GameData>().map_or(0.0, |d| d.rules.foundation_hp);
-        if let Some(mut health) = world.query_mut::<&mut Health>().get_mut(entity) {
+        if let Some(mut health) = world.query_mut::<&mut Health>().get_mut(entity).filter(|_| !sets_up) {
             health.hp = (health.hp + health.max * (1.0 - rules_hp) * gained).min(health.max);
         }
         if done == before.work_total {
@@ -160,6 +165,7 @@ pub fn speedup(builders: u32, exponent: f32) -> u64 {
 
 fn finish(world: &mut World, id: SimId, entity: Entity) {
     world.remove_component::<Construction>(entity);
+    world.remove_component::<super::packing::SettingUp>(entity);
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     let (kind, owner) = world.query::<&SimBuilding>().get(entity).map_or((String::new(), 0), |b| (b.kind.clone(), b.owner.0));
     tracing::debug!(step, building = %kind, owner, id = id.0, "building finished");

@@ -13,6 +13,7 @@ use super::gather;
 use super::market;
 use super::trade;
 use super::garrison;
+use super::packing;
 use super::haul;
 use super::march;
 use super::notice::{self, NoticeKind};
@@ -73,6 +74,10 @@ pub enum CommandKind {
     Garrison { units: Vec<SimId>, building: SimId },
     /// Everyone sheltering in `building` comes out at its door.
     Ungarrison { building: SimId },
+    /// Pack `building` up (a building the player's nation packs, the Mongols').
+    Pack { building: SimId },
+    /// Send `unit`, a packed building, to be set up at world `(x, z)` `at`.
+    SetUp { unit: SimId, at: Vec2 },
 }
 
 /// Who, at which step, what.
@@ -218,6 +223,22 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 Ok(gold) => tracing::debug!(step = command.step, player = command.player.0, ?resource, buy, gold, "barter"),
                 Err(market::Refused::CannotAfford(short)) => notice::tell(world, command.player, NoticeKind::CannotAfford(short)),
                 Err(refused) => tracing::debug!(step = command.step, player = command.player.0, ?refused, "barter refused"),
+            }
+            return;
+        }
+        CommandKind::Pack { building } => {
+            match packing::pack(world, command.player, *building) {
+                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, "packing up"),
+                Err(packing::Refused::NotBuilt) => notice::tell(world, command.player, NoticeKind::NotBuilt),
+                Err(packing::Refused::NotPackable) => tracing::warn!(step = command.step, player = command.player.0, building = building.0, "packing ordered at a building the player does not pack; skipped"),
+                Err(refused) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?refused, "not packed"),
+            }
+            return;
+        }
+        CommandKind::SetUp { unit, at } => {
+            match packing::send(world, command.player, *unit, *at) {
+                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, unit = unit.0, x = at.x, z = at.y, "packed building sent"),
+                Err(refused) => tracing::debug!(step = command.step, player = command.player.0, unit = unit.0, ?refused, "packed building not sent"),
             }
             return;
         }
@@ -429,7 +450,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
         }
         CommandKind::Garrison { building, .. } => garrison::order(world, command.player, &own, *building),
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::Ungarrison { .. } => {}
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::Ungarrison { .. } | CommandKind::Pack { .. } | CommandKind::SetUp { .. } => {}
     }
 }
 

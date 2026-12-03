@@ -10,6 +10,8 @@
 //! - **The town center:** U advances to the next age (the grid offers it while there is one).
 //! - **A market:** V B buy a lot of food or wood, N M sell one, at the viewer's prices.
 //! - **A mill:** R queues a farm reseed (Shift: five), paid now at a farm's price.
+//! - **A building the viewer's nation packs (the Mongols'):** J packs it up; a packed building R
+//!   to set it up where it is put down, F stop.
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
@@ -54,6 +56,10 @@ pub enum Action {
     Reseed,
     /// Let everyone sheltering in the selected buildings out.
     Ungarrison,
+    /// Pack the selected buildings up.
+    Pack,
+    /// Place the selected packed building (its kind) to be set up there.
+    SetUp(String),
     Stance(Stance),
     Stop,
 }
@@ -92,6 +98,10 @@ struct Selected {
     units: Vec<SimId>,
     /// Finished buildings that keep the reseed queue (mills).
     mills: Vec<SimId>,
+    /// Finished buildings the viewer's nation packs, and whether each is packing already.
+    packable: Vec<(SimId, bool)>,
+    /// Packed buildings: id, the building's kind.
+    packed: Vec<(SimId, String)>,
 }
 
 fn selected(world: &World) -> Selected {
@@ -105,10 +115,17 @@ fn selected(world: &World) -> Selected {
     let buildings = world.query::<(&SimBuilding, &ProductionQueue)>();
     let plain = world.query::<&SimBuilding>();
     let sites = world.query::<&Construction>();
+    let packs = crate::sim::nation::packs(world, viewer).map(|p| p.buildings).unwrap_or_default();
+    let packed = world.query::<&crate::sim::packing::Packed>();
     for v in selection.entities().iter().filter_map(|&e| views.get(e)) {
+        if plain.get(v.sim).is_some_and(|b| b.owner == viewer && packs.contains(&b.kind) && sites.get(v.sim).is_none()) {
+            out.packable.push((v.id, crate::sim::packing::packing(world, v.sim)));
+        }
         if units.get(v.sim).is_some_and(|u| u.owner == viewer) {
             out.units.push(v.id);
-            if workers.get(v.sim).is_some() {
+            if let Some(p) = packed.get(v.sim) {
+                out.packed.push((v.id, p.building.clone()));
+            } else if workers.get(v.sim).is_some() {
                 out.workers.push(v.id);
             } else if let Some(c) = fighters.get(v.sim) {
                 out.soldiers.push((v.id, c.stance));
@@ -190,8 +207,14 @@ pub fn grid(world: &World) -> Grid {
             let (icon, label) = stance_icon(*stance);
             g[2][col] = slot(2, col, Action::Stance(*stance), icon, label.into(), on);
         }
+    } else if let Some((_, kind)) = sel.packed.first() {
+        let name = data.buildings.get(kind).map_or(kind.as_str(), |b| b.name.as_str());
+        g[0][0] = slot(0, 0, Action::SetUp(kind.clone()), "build", format!("Set up the {name}"), false);
+        g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
     } else if let Some((_, kind, _)) = sel.trainers.first() {
         let trains = data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty());
+        // Packing up, it trains nothing.
+        let packing = sel.packable.iter().any(|(_, p)| *p);
         // Its units the viewer's age and nation allow, along the top row.
         let viewer_player = world.get_resource::<Viewer>().map(|v| v.player);
         // Along the viewer's upgrade lines: a barracks shows spearmen once militia are upgraded.
@@ -204,7 +227,7 @@ pub fn grid(world: &World) -> Grid {
                 _ => u.clone(),
             }).collect())
             .unwrap_or_default();
-        let trainable = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(u, _)| offered(u));
+        let trainable = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(u, _)| offered(u) && !packing);
         // Four along the top; a building that trains more (the Mongols' war camp) goes on in the
         // middle row round its repeat slot (F, H).
         const TRAIN_SLOTS: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 2)];
@@ -269,12 +292,16 @@ pub fn grid(world: &World) -> Grid {
             .sum();
         if inside > 0 {
             g[1][3] = slot(1, 3, Action::Ungarrison, "ungarrison", format!("Let out {inside}"), false);
+        } else {
+            g[1][3] = pack_slot(&sel);
         }
         let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
         let free: Vec<(usize, usize)> = free.into_iter().filter(|&(r, c)| g[r][c].is_none()).collect();
         for ((id, def), (row, col)) in open.into_iter().zip(free) {
             g[row][col] = priced(row, col, Action::Research(id.clone()), id, def.name.clone(), price(id), &stock);
         }
+    } else if !sel.packable.is_empty() {
+        g[1][3] = pack_slot(&sel);
     } else if !sel.mills.is_empty() {
         if let Some(id) = data.buildings.iter().find(|(_, d)| d.field.is_some()).map(|(id, _)| id) {
             let queued = world.get_resource::<Viewer>().and_then(|v| world.get_resource::<Reseeds>().map(|r| r.of(v.player))).unwrap_or(0);
@@ -282,6 +309,13 @@ pub fn grid(world: &World) -> Grid {
         }
     }
     g
+}
+
+/// Packing the selected buildings up (J), lit while they are at it.
+fn pack_slot(sel: &Selected) -> Option<Slot> {
+    let (_, packing) = sel.packable.first()?;
+    let label = if *packing { "Packing up" } else { "Pack up" };
+    slot(1, 3, Action::Pack, "carry", label.into(), *packing)
 }
 
 fn stance_icon(stance: Stance) -> (&'static str, &'static str) {
@@ -331,6 +365,11 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
             .collect(),
         Action::Upgrade => sel.trainers.iter().map(|(b, _, _)| CommandKind::Upgrade { building: *b }).collect(),
         Action::Ungarrison => sel.trainers.iter().map(|(b, _, _)| CommandKind::Ungarrison { building: *b }).collect(),
+        Action::Pack => sel.packable.iter().filter(|(_, packing)| !packing).map(|(b, _)| CommandKind::Pack { building: *b }).collect(),
+        Action::SetUp(building) => {
+            start_placing(world, building);
+            Vec::new()
+        }
         Action::Advance => sel.trainers.iter().find(|(_, kind, _)| kind == "town_center").map(|(b, _, _)| CommandKind::Advance { building: *b }).into_iter().collect(),
         Action::Reseed => match sel.mills.first() {
             Some(&mill) => vec![CommandKind::Reseed { mill, count: if shift { SHIFT_BATCH as u32 } else { 1 } }],

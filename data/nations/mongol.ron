@@ -6,8 +6,6 @@
 //
 // Not here yet, each waiting for what it acts on:
 // - hunted animals give 50% more food: no stat for what a node yields to one player yet;
-// - house, barracks, stable, archery range and Ordu packed and set up again in 20 s, at 20% less
-//   hit points: phase 4, "Moğol taşınabilir binalar";
 // - Yam: units on a road 10% faster still (no road-speed stat yet);
 // - navy (ships 10% less hit points, transport 33% cheaper) and Industrial Age bonuses: later.
 (
@@ -20,6 +18,14 @@
     super_unit: "keshik",
     // Section 6: its own building.
     unique_building: "ordu",
+    // "Ev, Kışla, Ahır, Okçu Meydanı ve Ordugâh paketlenip 20 saniyede başka yere kurulabilir".
+    // How long packing up takes the document does not give: 5 s (phase 4, 2026-12-03).
+    packs: (
+        buildings: ["house", "barracks", "stable", "archery_range", "ordu"],
+        unit: "ger_cart",
+        pack_time: 5,
+        setup_time: 20,
+    ),
     starting_units: ["scout"],
     bonuses: [
         // "Tüm süvari %15 hızlı."
@@ -28,5 +34,11 @@
         Multiply(tag: "villager", stat: HuntGatherRate, by: 1.3),
         // Yam: "Kâğnı Çağ I'de açılır."
         Unlock(id: "ox_cart", age: Tribal),
+        // "...bunun bedeli %20 daha az can": the buildings that pack.
+        Multiply(tag: "house", stat: Hp, by: 0.8),
+        Multiply(tag: "barracks", stat: Hp, by: 0.8),
+        Multiply(tag: "stable", stat: Hp, by: 0.8),
+        Multiply(tag: "archery_range", stat: Hp, by: 0.8),
+        Multiply(tag: "ordu", stat: Hp, by: 0.8),
     ],
 )

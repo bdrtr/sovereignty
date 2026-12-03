@@ -451,7 +451,7 @@ fn going_up(world: &World, player: PlayerId, building: SimId) -> bool {
 fn trainer(world: &World, player: PlayerId, building: SimId) -> Option<Entity> {
     let e = world.get_resource::<SimIndex>()?.entity(building)?;
     let owned = world.query::<&SimBuilding>().get(e).is_some_and(|b| b.owner == player);
-    let finished = world.query::<&Construction>().get(e).is_none();
+    let finished = world.query::<&Construction>().get(e).is_none() && !super::packing::packing(world, e);
     let trains = world.query::<&ProductionQueue>().get(e).is_some();
     (owned && finished && trains).then_some(e)
 }

@@ -330,6 +330,17 @@ impl GameData {
                     return Err(invalid(file, format!("\"{own}\" is already the nation \"{other}\"'s own")));
                 }
             }
+            if let Some(packs) = &n.packs {
+                if let Some(b) = packs.buildings.iter().find(|b| !self.buildings.contains_key(*b)) {
+                    return Err(invalid(file, format!("packs \"{b}\", which is not in buildings.ron")));
+                }
+                if !self.units.contains_key(&packs.unit) {
+                    return Err(invalid(file, format!("packs into \"{}\", which is not in units.ron", packs.unit)));
+                }
+                if packs.pack_time <= 0.0 || packs.setup_time <= 0.0 {
+                    return Err(invalid(file, "packing and setting up take above zero seconds"));
+                }
+            }
             for (common, own) in &n.replaces {
                 if !self.buildings.contains_key(common) {
                     return Err(invalid(file, format!("replaces \"{common}\", which is not in buildings.ron")));
@@ -469,6 +480,7 @@ mod tests {
             super_unit: None,
             unique_building: None,
             replaces: BTreeMap::new(),
+            packs: None,
         };
         let check = |nations: Vec<NationDef>| {
             let mut d = data.clone();

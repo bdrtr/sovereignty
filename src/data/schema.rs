@@ -573,6 +573,22 @@ pub struct NationDef {
     /// Buildings of everyone's its players have one of their own instead: `{"temple": "kulliye"}`.
     #[serde(default)]
     pub replaces: BTreeMap<String, String>,
+    /// Buildings its players pack up, carry and set up elsewhere (the Mongols').
+    #[serde(default)]
+    pub packs: Option<Packing>,
+}
+
+/// Which buildings a nation packs up and how: packed, a building travels as `unit` (id in
+/// `units.ron`), bearing the share of hit points it had, and sets itself up where it is sent.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Packing {
+    pub buildings: Vec<String>,
+    pub unit: String,
+    /// Seconds to pack up, standing useless meanwhile.
+    pub pack_time: f32,
+    /// Seconds to set up again where it is put down, with no worker.
+    pub setup_time: f32,
 }
 
 /// A nation's effects that hold from an age on.

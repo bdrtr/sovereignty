@@ -207,7 +207,27 @@ fn build(world: &World, placed: &PlacementConfirmed) -> Option<CommandKind> {
     let building = world.get_resource::<GameData>()?.buildings.keys().nth(placed.kind as usize)?.clone();
     let at = world.get_resource::<PlacementGrid>()?.centre_of(placed.cells);
     let units = selected_workers(world);
-    (!units.is_empty()).then(|| CommandKind::Build { units, building, at: Vec2::new(at.x, at.z) })
+    if units.is_empty() {
+        // A packed building of that kind selected: set it up there.
+        let unit = selected_packed(world, &building)?;
+        return Some(CommandKind::SetUp { unit, at: Vec2::new(at.x, at.z) });
+    }
+    Some(CommandKind::Build { units, building, at: Vec2::new(at.x, at.z) })
+}
+
+/// The first of the viewer's selected packed buildings of kind `building`.
+fn selected_packed(world: &World, building: &str) -> Option<SimId> {
+    let viewer = world.get_resource::<Viewer>()?.player;
+    let selection = world.get_resource::<Selection>()?;
+    let views = world.query::<&SimView>();
+    let packed = world.query::<(&SimUnit, &crate::sim::packing::Packed)>();
+    let found = selection
+        .entities()
+        .iter()
+        .filter_map(|&e| views.get(e))
+        .find(|v| packed.get(v.sim).is_some_and(|(u, p)| u.owner == viewer && p.building == building))
+        .map(|v| v.id);
+    found
 }
 
 /// The line laid: a `BuildLine` command for the selected workers, a piece on each cell.

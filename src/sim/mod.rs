@@ -34,6 +34,7 @@ pub mod map;
 mod march;
 pub mod modifiers;
 pub mod nation;
+pub mod packing;
 #[cfg(test)]
 mod nation_tests;
 #[cfg(test)]
@@ -46,6 +47,8 @@ mod unique_tests;
 mod super_tests;
 #[cfg(test)]
 mod own_buildings_tests;
+#[cfg(test)]
+mod packing_tests;
 pub mod production;
 pub mod tech;
 mod tower;
@@ -205,6 +208,7 @@ pub fn step(world: &mut World) {
     // Which drop-offs write to the main stock, and which roads join to a town center, this step.
     roads::index(world);
     worker::step(world);
+    packing::step(world);
     construction::step(world);
     production::step(world);
     market::step(world);
@@ -278,6 +282,9 @@ pub fn state_hash(world: &World) -> u64 {
     let garrisons = world.query::<&garrison::Garrison>();
     let entering = world.query::<&garrison::Entering>();
     let deployed = world.query::<&siege::Deploy>();
+    let packing = world.query::<&packing::Packing>();
+    let packed = world.query::<&packing::Packed>();
+    let setting_up = world.query::<&packing::SettingUp>();
     for (id, entity) in index.iter() {
         id.hash(&mut h);
         if let Some((unit, t)) = units.get(entity) {
@@ -300,6 +307,10 @@ pub fn state_hash(world: &World) -> u64 {
             if let Some(d) = deployed.get(entity) {
                 d.hash_into(&mut h);
             }
+            if let Some(p) = packed.get(entity) {
+                p.building.hash(&mut h);
+                p.to.map(|to| (to.x.to_bits(), to.y.to_bits())).hash(&mut h);
+            }
         }
         if let Some((p, t)) = arrows.get(entity) {
             (p.target, p.damage.to_bits()).hash(&mut h);
@@ -316,6 +327,8 @@ pub fn state_hash(world: &World) -> u64 {
             health.get(entity).map(|hp| hp.hp.to_bits()).hash(&mut h);
             sites.get(entity).copied().hash(&mut h);
             volleys.get(entity).copied().hash(&mut h);
+            packing.get(entity).copied().hash(&mut h);
+            setting_up.get(entity).is_some().hash(&mut h);
             stores.get(entity).copied().hash(&mut h);
             if let Some(g) = garrisons.get(entity) {
                 g.hash_into(&mut h);

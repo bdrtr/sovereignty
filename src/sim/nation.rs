@@ -17,6 +17,11 @@ fn of(world: &World, player: PlayerId) -> Option<NationDef> {
     world.get_resource::<GameData>()?.nations.get(&id).cloned()
 }
 
+/// How `player`'s nation packs its buildings up, if it does (the Mongols).
+pub fn packs(world: &World, player: PlayerId) -> Option<crate::data::Packing> {
+    of(world, player)?.packs
+}
+
 /// What a player of `nation` starts with: the match's stock and the nation's bonus.
 pub(super) fn starting_stock(start: Cost, nation: &NationDef) -> Cost {
     let more = nation.starting_bonus;

@@ -42,7 +42,7 @@ pair is 26.1 ΔE. Checked on every load by `src/data/palette.rs`.
 | White | `#FFFFFF` |
 
 **Terrain** stays at or below 0.35 HSV saturation, so the eye finds units and buildings first
-(checked on load): grass, dry grass, dirt, rock, sand, shallow water.
+(checked on load): grass, dry grass, dirt, rock, sand, shallow water, deep water.
 
 **Materials** (wood, thatch, plaster, stone, tile, brick, lead, felt, iron, steel, gold, skin, two
 horse coats, and a few nation accents) are richer than the ground. Each nation adds its own swatches

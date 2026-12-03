@@ -7,7 +7,7 @@ use crate::sim::map::MapSpec;
 /// The terrain swatch the flat test map is painted with.
 const GROUND_SWATCH: &str = "grass";
 
-/// The static scene around a match: ground, sun and camera.
+/// The static scene around a match: ground, sea, sun and camera.
 pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: &RtsCamera) {
     let half = map.half_extent();
     let ground = match palette.terrain.iter().find(|s| s.name == GROUND_SWATCH) {
@@ -24,6 +24,7 @@ pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: 
         MaterialDesc::new().with_pbr(ground, 0.95, 0.0),
         MeshRenderer::new(),
     ));
+    super::water::spawn(world, map, palette);
     // A warm afternoon sun.
     world.spawn_bundle((
         Transform::new(Vec3::ZERO).with_rotation(Quat::from_rotation_y(0.6) * Quat::from_rotation_x(-0.95)),

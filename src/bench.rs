@@ -26,7 +26,7 @@ pub fn run(units: Option<usize>, headless: bool) -> Result<(), Box<dyn std::erro
     let scale = units.map_or(1.0, |u| u as f32 / UNITS as f32);
     let dir = bench_data(scale)?;
     let files = app::load_data_from(&dir)?;
-    let result = if headless { run_headless(files) } else { app::run_window(files, Some(crate::sim::Scenario::test_duel()), Some(app::FrameStats::new(WARMUP_S, MEASURE_S))) };
+    let result = if headless { run_headless(files) } else { app::run_window(files, app::Start::Now(crate::sim::Scenario::test_duel()), Some(app::FrameStats::new(WARMUP_S, MEASURE_S))) };
     let _ = std::fs::remove_dir_all(&dir);
     result
 }
@@ -37,12 +37,14 @@ const FRAME_DT: f32 = 1.0 / 60.0;
 /// The bench with no window: drawn on the GPU into a texture nobody sees (`gizmo::simple::GpuFrames`),
 /// each frame timed by the wall clock, the draw broken into its parts.
 fn run_headless(files: app::DataFiles) -> Result<(), Box<dyn std::error::Error>> {
-    let scenario = crate::sim::Scenario::test_duel();
-    scenario.validate(files.get())?;
+    let start = app::Start::Now(crate::sim::Scenario::test_duel());
+    if let app::Start::Now(scenario) = &start {
+        scenario.validate(files.get())?;
+    }
     let mut files = Some(files);
     let mut run = gizmo::simple::GpuFrames::new(1600, 900, |scene, _| {
         let files = files.take().expect("the scene is built once");
-        app::build_scene(scene, files, Some(&scenario), Some(app::FrameStats::headless(WARMUP_S, MEASURE_S)));
+        app::build_scene(scene, files, &start, Some(app::FrameStats::headless(WARMUP_S, MEASURE_S)));
     })?
     .add_plugin(gizmo::ui::UiPlugin);
     // The draw's laps, the GPU's among them (where the device has timestamps), land in it.

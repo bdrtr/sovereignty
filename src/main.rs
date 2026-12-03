@@ -2,7 +2,8 @@
 //! `sovereignty --bench [units] [--headless]` opens it with about 150 units fighting (or about
 //! `units`) and reports the frame rate; `--headless` plays it without a window, the game's own work
 //! alone. `sovereignty --nations mongol,england` skips choosing the nations: the player plays the
-//! first, the opponent the second.
+//! first, the opponent the second. `sovereignty --map coast` plays on the coast test map instead
+//! of the duel's (`duel`).
 //!
 //! Logging goes through the engine's console subscriber: `GIZMO_LOG` (or `RUST_LOG`) picks the
 //! level — `error`, `warn` (the default), `info`, `debug`, `trace`, `off`.
@@ -18,7 +19,14 @@ fn main() {
         Some(i) => sovereignty::bench::run(args.get(i + 1).and_then(|n| n.parse().ok()), args.iter().any(|a| a == "--headless")),
         None => {
             let nations = args.iter().position(|a| a == "--nations").and_then(|i| args.get(i + 1)).map(|n| n.split(',').map(str::to_string).collect());
-            sovereignty::app::run_windowed(nations)
+            let map = args.iter().position(|a| a == "--map").map(|i| args.get(i + 1).map_or("", String::as_str));
+            match map.map_or(Some(sovereignty::sim::Scenario::test_duel()), sovereignty::sim::Scenario::named) {
+                Some(scenario) => sovereignty::app::run_windowed(scenario, nations),
+                None => {
+                    let names: Vec<&str> = sovereignty::sim::Scenario::MAPS.iter().map(|(n, _)| *n).collect();
+                    Err(format!("no map \"{}\"; the maps are {}", map.unwrap_or_default(), names.join(", ")).into())
+                }
+            }
         }
     };
     if let Err(e) = run {

@@ -45,6 +45,9 @@ impl std::fmt::Display for SetupError {
 
 impl std::error::Error for SetupError {}
 
+/// Makes a named map's scenario.
+pub type MakeScenario = fn() -> Scenario;
+
 /// Everything needed to begin a match.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scenario {
@@ -71,6 +74,26 @@ impl Scenario {
                 PlayerStart { player: PlayerId(1), base: Vec2::new(corner, -corner), nation: Self::NATION.into() },
             ],
         }
+    }
+
+    /// The 1v1 coast test map (section 9's "Kıyı"): the sea along the east edge, the two bases
+    /// mirrored along the coast, some 50 m inland, each with as much shore before it.
+    pub fn coast_duel() -> Self {
+        Scenario {
+            map: MapSpec::COAST,
+            players: vec![
+                PlayerStart { player: PlayerId(0), base: Vec2::new(-16.0, 48.0), nation: Self::NATION.into() },
+                PlayerStart { player: PlayerId(1), base: Vec2::new(-16.0, -48.0), nation: Self::NATION.into() },
+            ],
+        }
+    }
+
+    /// The names a match can be asked for by (`--map`), with its scenario.
+    pub const MAPS: [(&'static str, MakeScenario); 2] = [("duel", Scenario::test_duel), ("coast", Scenario::coast_duel)];
+
+    /// The scenario named `name` among [`MAPS`](Self::MAPS).
+    pub fn named(name: &str) -> Option<Self> {
+        Self::MAPS.iter().find(|(n, _)| *n == name).map(|(_, make)| make())
     }
 
     /// The same, the players playing `nations` in turn (the first player the first).

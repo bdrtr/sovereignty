@@ -22,6 +22,8 @@
         (name: "rock", colour: "#8C8A84"),
         (name: "sand", colour: "#C2B48E"),
         (name: "shallow_water", colour: "#64888F"),
+        // The coast map's open sea, darker than the shallows (phase 4, 2026-12-03).
+        (name: "deep_water", colour: "#405862"),
     ],
     // Buildings and units: richer than the ground. Nation swatches extend this in phase 2–3.
     materials: [

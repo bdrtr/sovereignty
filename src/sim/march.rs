@@ -6,7 +6,7 @@
 //! the slowest one's pace, their routes read off one flow field (`gizmo::rts::formation`,
 //! `NavAgent::set_target_in_group`).
 
-use gizmo::ai::NavAgent;
+use gizmo::ai::{NavAgent, NavGrid};
 use gizmo::prelude::*;
 use gizmo::rts::formation::{self, Member};
 
@@ -17,6 +17,29 @@ use crate::data::{AttackKind, GameData, UnitDef};
 /// Room between two bodies in the block, metres.
 const GAP: f32 = 0.6;
 
+/// `goal`, or where the ground `units` cross comes nearest it when it lies on ground they do not
+/// (the first unit's: an order goes to land units or to boats).
+fn own_ground(world: &World, units: &[Entity], goal: Vec3) -> Vec3 {
+    let Some(nav) = world.get_resource::<NavGrid>() else { return goal };
+    let Some(who) = units.first().and_then(|&e| world.query::<&NavAgent>().get(e).map(|a| a.mover())) else { return goal };
+    if !nav.has_water() || who.travel.crosses(nav.surface_at_world(goal)) {
+        return goal;
+    }
+    let cell = nav.world_to_grid(goal);
+    let Some(first) = nav.nearest_walkable_as(cell, nav.width.max(nav.height), who) else { return goal };
+    // The search goes ring by ring (square ones): the nearest in a straight line may lie up to √2
+    // as many rings out, so look over that square for it.
+    let reach = (first.x - cell.x).abs().max((first.z - cell.z).abs());
+    let r = (reach as f32 * std::f32::consts::SQRT_2).ceil() as i32;
+    let d2 = |c: gizmo::ai::pathfinding::GridPos| (c.x - cell.x).pow(2) + (c.z - cell.z).pow(2);
+    let nearest = (-r..=r)
+        .flat_map(|dx| (-r..=r).map(move |dz| gizmo::ai::pathfinding::GridPos::new(cell.x + dx, cell.y, cell.z + dz)))
+        .filter(|c| nav.walkable_as(*c, who))
+        .min_by_key(|c| (d2(*c), c.x, c.z))
+        .unwrap_or(first);
+    nav.grid_to_world(nearest)
+}
+
 /// Where a kind marches in a block: 0 in front.
 fn rank(def: &UnitDef) -> u8 {
     match def.attack.as_ref().map(|a| a.kind) {
@@ -26,9 +49,11 @@ fn rank(def: &UnitDef) -> u8 {
     }
 }
 
-/// Sends `units` (alive, the orderer's own, in the order's order) to `to` on the ground.
+/// Sends `units` (alive, the orderer's own, in the order's order) to `to` on the ground — or, sent
+/// onto ground they do not cross (soldiers onto the sea), to the nearest of their own ground to it:
+/// the shore.
 pub(super) fn order(world: &mut World, units: &[Entity], to: Vec2) {
-    let goal = Vec3::new(to.x, 0.0, to.y);
+    let goal = own_ground(world, units, Vec3::new(to.x, 0.0, to.y));
     if units.len() < 2 {
         for &e in units {
             if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {

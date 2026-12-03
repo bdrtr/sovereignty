@@ -35,6 +35,7 @@
 //!     starts and runs with those two nations.
 
 mod autopilot;
+mod coast;
 mod economist;
 
 use std::path::{Path, PathBuf};
@@ -71,9 +72,10 @@ pub fn run() -> bool {
     let ten_minutes = ten_minutes(&dir);
     let fifteen = economy_match(&dir);
     let nations = nation_choice(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations;
+    let coast = coast::coast(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations && coast;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {}, coast map {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -85,6 +87,7 @@ pub fn run() -> bool {
         verdict(ten_minutes),
         verdict(fifteen),
         verdict(nations),
+        verdict(coast),
         verdict(passed)
     );
     passed
@@ -1004,7 +1007,7 @@ fn nation_choice(dir: &Path) -> bool {
     };
     let mut world = World::new();
     world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    app::choose_nations(&mut world, files, gizmo::renderer::text::FontId::UNRESOLVED);
+    app::choose_nations(&mut world, files, gizmo::renderer::text::FontId::UNRESOLVED, sim::Scenario::test_duel());
     let mut run = HeadlessFrames::new(world).add_plugin(UiPlugin);
     // Laid out first, so the buttons have their places.
     run.frame(FRAME_DT, app::frame);

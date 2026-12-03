@@ -18,6 +18,7 @@ mod logistics;
 mod roads;
 mod ruin;
 mod scene;
+mod water;
 
 use std::collections::BTreeMap;
 

@@ -8,7 +8,6 @@
 // - hunted animals give 50% more food: no stat for what a node yields to one player yet;
 // - house, barracks, stable, archery range and Ordu packed and set up again in 20 s, at 20% less
 //   hit points: phase 4, "Moğol taşınabilir binalar";
-// - the Ordu: phase 4, the nations' own buildings;
 // - Yam: units on a road 10% faster still (no road-speed stat yet);
 // - navy (ships 10% less hit points, transport 33% cheaper) and Industrial Age bonuses: later.
 (
@@ -19,6 +18,8 @@
     unique_unit: "mangudai",
     // Section 6: the super unit, Sovereignty Age.
     super_unit: "keshik",
+    // Section 6: its own building.
+    unique_building: "ordu",
     starting_units: ["scout"],
     bonuses: [
         // "Tüm süvari %15 hızlı."

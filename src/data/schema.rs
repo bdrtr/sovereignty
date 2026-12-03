@@ -222,6 +222,10 @@ pub struct Heal {
     /// Unit tags it does not heal (siege engines are repaired, not healed).
     #[serde(default)]
     pub not: Vec<String>,
+    /// It heals only units out of combat: with nothing to fight and unhurt for this many seconds
+    /// (the külliye's).
+    #[serde(default)]
+    pub out_of_combat: Option<f32>,
 }
 
 fn one() -> u32 {
@@ -309,6 +313,9 @@ pub struct BuildingDef {
     /// paying that building's cost over its building time; its hit points keep their share.
     #[serde(default)]
     pub upgrades_to: Option<String>,
+    /// It heals its owner's units round it (the külliye): range from its footprint's edge.
+    #[serde(default)]
+    pub heal: Option<Heal>,
 }
 
 /// A villager build menu (the command grid's pages).

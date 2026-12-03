@@ -49,6 +49,10 @@ pub(super) fn nation(data: &GameData, id: &str) -> Vec<String> {
     if let Some(u) = &def.unique_unit {
         lines.push(format!("Own soldier: {}{}", name_of(data, u), from(u)));
     }
+    if let Some(b) = def.unique_building.as_ref().and_then(|b| data.buildings.get(b)) {
+        let instead = def.replaces.iter().find(|(_, own)| **own == b.id).and_then(|(common, _)| data.buildings.get(common)).map_or(String::new(), |c| format!(" instead of the {}", c.name));
+        lines.push(format!("Own building: {}{instead}, from the {}", b.name, age(b.age)));
+    }
     if let Some(u) = &def.super_unit {
         lines.push(format!("Super unit: {}{}, in the {}", name_of(data, u), from(u), data.unit(u).map_or(String::new(), |d| age(d.age))));
     }

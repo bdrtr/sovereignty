@@ -277,6 +277,62 @@
         gate: true,
         menu: (page: Military, slot: 8),
     ),
+    // --- The nations' own buildings (section 6), each its nation's `unique_building`, beside the
+    // common ones (the külliye, which stands in for the temple, is with the Empire Age's). Each is
+    // in slot 9 of the military page: no player is offered two of them. Hit points, build times,
+    // footprints and how hard and far their arrows fly the document does not give: set in phase 4
+    // (2026-12-03), the arrows the arrow tower's 6 at 8 m.
+    (
+        id: "ordu",
+        name: "Ordugâh",
+        description: "The Mongols' war camp: trains what the barracks, archery range and stable train, from one place.",
+        age: Kingdom,
+        // "Ordugâh (II, 350 O)".
+        cost: (wood: 350),
+        hp: 1800,
+        build_time: 60,
+        footprint: (10, 10),
+        // "Kışla, Ahır ve Okçu Meydanı'nın birlikleri tek binadan çıkar", along the owner's upgrade
+        // lines as there. Packed and set up elsewhere: "Moğol taşınabilir binalar".
+        trains: ["militia", "standard_bearer", "swordsman", "archer", "light_cavalry", "heavy_cavalry"],
+        sight: 8,
+        menu: (page: Military, slot: 9),
+    ),
+    (
+        id: "thema_fort",
+        name: "Thema Fort",
+        description: "A Byzantine small fort: shoots three arrows and trains militia.",
+        age: Kingdom,
+        // "Tema Kalesi (II, 300 O, 100 A): küçük kale; 3 ok atar, Milis/Mızraklı üretir". Its "+10%
+        // tax in its region" comes with regions (phase 5).
+        cost: (wood: 300, gold: 100),
+        hp: 2000,
+        build_time: 60,
+        footprint: (8, 8),
+        // The militia line: militia, spearmen once upgraded.
+        trains: ["militia"],
+        attack: (damage: 6, kind: Pierce, range: 8, interval: 2, projectile_speed: 25, shots: 3),
+        sight: 10,
+        tags: ["fort"],
+        menu: (page: Military, slot: 9),
+    ),
+    (
+        id: "motte",
+        name: "Motte",
+        description: "An English wooden keep on an earth mound: shoots two arrows from the first age and sees far.",
+        age: Tribal,
+        // "Tepe Kalesi (I, 200 O): toprak tepe üstünde ahşap kale; Kabile Çağı'nda Merkez'den başka
+        // ok atan tek savunma yapısı (2 ok), +4 m görüş".
+        cost: (wood: 200),
+        hp: 1200,
+        build_time: 45,
+        footprint: (6, 6),
+        attack: (damage: 6, kind: Pierce, range: 8, interval: 2, projectile_speed: 25, shots: 2),
+        // "+4 m görüş": the watch tower's 14, and 4.
+        sight: 18,
+        tags: ["fort"],
+        menu: (page: Military, slot: 9),
+    ),
     (
         id: "castle",
         name: "Castle",
@@ -336,7 +392,7 @@
         description: "The Ottomans' temple: trains healers, heals your units nearby and raises the region's tax.",
         age: Empire,
         // Section 6: "Tapınak'ın yerine", no price of its own: the temple's (phase 4, 2026-12-03).
-        // Its healing and tax come with the nations' own buildings (weeks 5–6).
+        // Its "+15% tax in its region" comes with regions (phase 5).
         cost: (wood: 175, gold: 75),
         hp: 2000,
         build_time: 60,
@@ -344,6 +400,10 @@
         // "Şifacı üretir": the priest, called a healer in the Ottomans' tongue.
         trains: ["priest"],
         menu: (page: Imperial, slot: 2),
+        // "15 m içindeki dost birlikler savaş dışında 2 can/sn iyileşir". Out of combat: nothing to
+        // fight and unhurt for 5 s, which the document does not give (phase 4, 2026-12-03). Siege
+        // engines are repaired, not healed, as by the priest.
+        heal: (rate: 2, range: 15, not: ["siege"], out_of_combat: 5),
     ),
     (
         id: "foundry",

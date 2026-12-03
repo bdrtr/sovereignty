@@ -198,12 +198,20 @@ impl GameData {
                 if b.footprint.is_none() {
                     return Err(invalid(file, format!("\"{}\" is in a build menu but has no footprint to place", b.id)));
                 }
-                // A nation's own building may stand in the slot of the one it replaces: no player is
-                // offered both.
-                let stands_in = |o: &BuildingDef| self.nations.values().any(|n| n.replaces.get(&b.id) == Some(&o.id) || n.replaces.get(&o.id) == Some(&b.id));
+                // A nation's own building may stand in the slot of the one it replaces, and two
+                // nations' own buildings in one slot: no player is offered both.
+                let own_of = |id: &str| self.nations.values().find(|n| n.own_things().any(|t| t == id)).map(|n| n.id.clone());
+                let stands_in = |o: &BuildingDef| {
+                    let replaced = self.nations.values().any(|n| n.replaces.get(&b.id) == Some(&o.id) || n.replaces.get(&o.id) == Some(&b.id));
+                    let two_nations = matches!((own_of(&b.id), own_of(&o.id)), (Some(x), Some(y)) if x != y);
+                    replaced || two_nations
+                };
                 if let Some(other) = self.buildings.values().find(|o| o.id != b.id && o.menu == Some(place) && !stands_in(o)) {
                     return Err(invalid(file, format!("\"{}\" and \"{}\" share a menu slot", b.id, other.id)));
                 }
+            }
+            if b.heal.as_ref().is_some_and(|h| h.rate <= 0.0 || h.range <= 0.0 || h.out_of_combat.is_some_and(|s| s < 0.0)) {
+                return Err(invalid(file, format!("\"{}\": a healing building heals above zero, within above zero", b.id)));
             }
             if b.ground_speed.is_some_and(|s| !(0.1..=10.0).contains(&s)) || (b.ground_speed.is_some() && !(b.line && b.walkable)) {
                 return Err(invalid(file, format!("\"{}\": a road is laid as a line, walked over, at a speed of 0.1 to 10", b.id)));

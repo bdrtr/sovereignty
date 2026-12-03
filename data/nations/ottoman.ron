@@ -4,7 +4,7 @@
 // Not here yet, each waiting for what it acts on:
 // - gunpowder technologies 33% cheaper: phase 4, the gunpowder technologies (a
 //   `Multiply(tag: "gunpowder", stat: Cost, by: 0.67)` once they carry the tag);
-// - the Külliye's healing and tax: phase 4, the nations' own buildings;
+// - the Külliye's 15% more tax in its region: phase 5, regions;
 // - "Kışlada birlik üretimi %20 hızlı" is read as infantry training faster, so the castle's
 //   janissaries train faster too: a bonus by building waits for an effect that can name one;
 // - Menzilhane: stone roads also built at a track's speed (no build-speed stat yet);

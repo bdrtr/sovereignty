@@ -205,10 +205,13 @@ pub fn grid(world: &World) -> Grid {
             }).collect())
             .unwrap_or_default();
         let trainable = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(u, _)| offered(u));
-        for (col, (unit, def)) in trainable.take(4).enumerate() {
-            g[0][col] = priced(0, col, Action::Train(unit.clone()), unit, def.name.clone(), price(unit), &stock);
+        // Four along the top; a building that trains more (the Mongols' war camp) goes on in the
+        // middle row round its repeat slot (F, H).
+        const TRAIN_SLOTS: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 2)];
+        for ((unit, def), (row, col)) in trainable.zip(TRAIN_SLOTS) {
+            g[row][col] = priced(row, col, Action::Train(unit.clone()), unit, def.name.clone(), price(unit), &stock);
             // A super unit the viewer has as many of as they may: shown, dimmed, its limit said.
-            if let (Some(slot), Some(limit)) = (g[0][col].as_mut(), crate::sim::production::at_limit(world, me, unit)) {
+            if let (Some(slot), Some(limit)) = (g[row][col].as_mut(), crate::sim::production::at_limit(world, me, unit)) {
                 slot.available = false;
                 slot.label = format!("{} (at most {limit})", def.name);
             }

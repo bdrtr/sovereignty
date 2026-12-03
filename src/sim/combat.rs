@@ -83,6 +83,11 @@ pub struct Combat {
 }
 gizmo::core::impl_component!(Combat);
 
+/// The step a unit was last hurt at (a component): out of combat is unhurt for a while.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct LastHurt(pub u64);
+gizmo::core::impl_component!(LastHurt);
+
 /// Who struck a building last (a component).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct StruckBy(pub SimId);
@@ -393,9 +398,13 @@ pub(super) fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
         killed = h.hp > 0.0 && h.hp - amount <= 0.0;
         h.hp -= amount;
     }
-    // A unit killed: a killer that heals on a kill (the keshik) heals, once for each.
-    if killed && world.query::<&SimUnit>().get(target).is_some() {
-        reward(world, by);
+    if world.query::<&SimUnit>().get(target).is_some() {
+        let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+        world.add_component(target, LastHurt(step));
+        // A unit killed: a killer that heals on a kill (the keshik) heals, once for each.
+        if killed {
+            reward(world, by);
+        }
     }
     // A building remembers who struck it last: a store destroyed is plundered by them.
     if world.query::<&SimBuilding>().get(target).is_some() {

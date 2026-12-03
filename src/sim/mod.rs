@@ -44,6 +44,8 @@ mod siege_tests;
 mod unique_tests;
 #[cfg(test)]
 mod super_tests;
+#[cfg(test)]
+mod own_buildings_tests;
 pub mod production;
 pub mod tech;
 mod tower;

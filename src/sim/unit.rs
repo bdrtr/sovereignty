@@ -68,6 +68,8 @@ fn body(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3, id: SimId) 
         .yielding();
     agent.pass_key = Some(super::building::gate_key(owner));
     agent.road_affinity = def.road_affinity.unwrap_or(1.0);
+    // A ship sails the water its draught allows; everything else walks.
+    agent.travel = def.travel();
     let entity = world.spawn_bundle((
         Transform::new(at),
         GlobalTransform::default(),

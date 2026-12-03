@@ -87,21 +87,19 @@ fn the_sea_buildings_stand_on_the_shore_and_nowhere_else() {
 
 #[test]
 fn the_coastal_tower_strikes_ships_harder() {
-    // A militiaman, and one as a ship would be — the same but for the tag — until the ships come.
-    let mut world = coast_with(|d| {
-        let mut ship = d.units["militia"].clone();
-        ship.id = "test_ship".into();
-        ship.tags.push("ship".into());
-        d.units.insert(ship.id.clone(), ship);
-    });
+    let mut world = coast();
     let data = world.get_resource::<GameData>().unwrap().clone();
     let attack = data.buildings["coastal_tower"].attack.clone().unwrap();
+    let sea = MapSpec::COAST.sea.unwrap();
     let soldier = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), Vec3::new(0.0, 0.0, 0.0));
-    let boat = unit::spawn(&mut world, &data.units["test_ship"], PlayerId(1), Vec3::new(4.0, 0.0, 0.0));
+    let boat = unit::spawn(&mut world, &data.units["galley"], PlayerId(1), Vec3::new(sea.shore_at(0.0) + 5.0, 0.0, 0.0));
     let index = world.get_resource::<SimIndex>().unwrap();
     let (soldier, boat) = (index.entity(soldier).unwrap(), index.entity(boat).unwrap());
     drop(index);
     let tags = modifiers::building_tags(&data.buildings["coastal_tower"]);
     assert_eq!(attack.range, 10.0);
-    assert_eq!(combat::damage(&world, &attack, &tags, boat), combat::damage(&world, &attack, &tags, soldier) + 4.0);
+    // Its 6 and the +4 less the galley's pierce armour 6, against the militiaman's armour.
+    let armour = |e: Entity| data.units[&world.query::<&SimUnit>().get(e).unwrap().kind].armor.pierce;
+    assert_eq!(combat::damage(&world, &attack, &tags, boat), (6.0 + 4.0 - armour(boat)).max(1.0));
+    assert_eq!(combat::damage(&world, &attack, &tags, soldier), (6.0 - armour(soldier)).max(1.0));
 }

@@ -21,8 +21,13 @@ pub const INFANTRY_HALF_EXTENTS: Vec3 = Vec3::new(0.35, 1.15, 0.35);
 /// A rider and horse, longer than tall.
 const CAVALRY_HALF_EXTENTS: Vec3 = Vec3::new(0.45, 1.3, 1.0);
 
+/// A hull, long and low, until the ships are drawn.
+const SHIP_HALF_EXTENTS: Vec3 = Vec3::new(0.9, 0.8, 2.2);
+
 pub fn half_extents(tags: &[String]) -> Vec3 {
-    if tags.iter().any(|t| t == "cavalry") {
+    if tags.iter().any(|t| t == "ship") {
+        SHIP_HALF_EXTENTS
+    } else if tags.iter().any(|t| t == "cavalry") {
         CAVALRY_HALF_EXTENTS
     } else {
         INFANTRY_HALF_EXTENTS

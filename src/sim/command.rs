@@ -21,7 +21,7 @@ use super::worker::{self, Worker};
 use super::ids::{SimId, SimIndex};
 use super::resource::SimResource;
 use super::unit::SimUnit;
-use crate::data::{GameData, Resource};
+use crate::data::Resource;
 use super::PlayerId;
 
 /// What a command does.
@@ -63,8 +63,8 @@ pub enum CommandKind {
     Upgrade { building: SimId },
     /// Buy (or sell) a lot of `resource` at `market` for gold.
     Barter { market: SimId, resource: Resource, buy: bool },
-    /// The caravans among `units` trade between their nearest market and `market`; the others
-    /// walk to it.
+    /// The traders among `units` trade between their nearest building of the kind they trade at
+    /// (a caravan's market, a trade ship's harbour) and `market`; the others go to it.
     Trade { units: Vec<SimId>, market: SimId },
     /// The carriers among `units` haul from the store `from` to `to` (or the nearest drop-off
     /// writing to the main stock), back and forth; the others walk to `from`.
@@ -324,13 +324,9 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     match &command.kind {
         CommandKind::Trade { market, .. } => {
             let market_at = world.get_resource::<SimIndex>().and_then(|i| i.entity(*market)).and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
-            let caravan = |w: &World, e: Entity| {
-                let kind = w.query::<&SimUnit>().get(e).map(|u| u.kind.clone());
-                kind.is_some_and(|k| w.get_resource::<GameData>().is_some_and(|d| d.unit(&k).is_some_and(|u| u.tags.iter().any(|t| t == "caravan"))))
-            };
             for &e in &own {
                 combat::disengage(world, e);
-                if caravan(world, e) {
+                if trade::trades_at(world, e).is_some() {
                     trade::start(world, command.player, e, *market);
                 } else if let (Some(to), Some(mut agent)) = (market_at, world.query_mut::<&mut NavAgent>().get_mut(e)) {
                     agent.set_target(to);

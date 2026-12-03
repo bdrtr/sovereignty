@@ -112,13 +112,16 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
                 // On one of the player's farms: work its field.
                 return Some(CommandKind::Gather { units, node: field });
             }
-            let trades = world.query::<&SimBuilding>().get(sim).is_some_and(|b| world.get_resource::<GameData>().is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.trades)));
-            if trades {
-                // On one of the player's markets: the caravans trade with it, the rest walk there.
-                return Some(CommandKind::Trade { units, market: id });
-            }
             let kinds = unit_kinds(world, &units);
             let data = world.get_resource::<GameData>();
+            let trades = world.query::<&SimBuilding>().get(sim).is_some_and(|b| {
+                data.as_ref().is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.trades) || kinds.iter().any(|k| d.unit(k).is_some_and(|u| u.trades_at.as_ref() == Some(&b.kind))))
+            });
+            if trades {
+                // On one of the player's markets, or a harbour with trade ships among them: the
+                // traders trade with it, the rest go there.
+                return Some(CommandKind::Trade { units, market: id });
+            }
             let building = world.query::<&SimBuilding>().get(sim).filter(|_| world.query::<&Construction>().get(sim).is_none()).cloned();
             let carriers = data.as_ref().is_some_and(|d| kinds.iter().any(|k| d.unit(k).is_some_and(|u| u.haul.is_some())));
             let shelters = building.as_ref().zip(data.as_ref()).is_some_and(|(b, d)| kinds.iter().any(|k| crate::sim::garrison::takes(d, &b.kind, k)));

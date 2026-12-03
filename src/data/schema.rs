@@ -209,6 +209,38 @@ pub struct UnitDef {
     /// Hit points it gains for each unit it kills (the keshik's 10), up to its full health.
     #[serde(default)]
     pub heal_on_kill: Option<f32>,
+    /// A ship, and the water it needs (section 7: shallows and rivers for some, deep water for
+    /// others); left out for what goes on land.
+    #[serde(default)]
+    pub water: Option<Draught>,
+    /// It trades between two of its owner's buildings of this id (a caravan between markets, a
+    /// trade ship between harbours), bringing gold home for the distance.
+    #[serde(default)]
+    pub trades_at: Option<String>,
+    /// What it brings home from a run, times a caravan's (the trade ship's 1.3: section 7's "30%
+    /// more gold than a caravan"). Left out: 1.
+    #[serde(default)]
+    pub trade_gold: Option<f32>,
+}
+
+impl UnitDef {
+    /// What it can cross: land, or the water its draught allows.
+    pub fn travel(&self) -> gizmo::ai::Travel {
+        match self.water {
+            None => gizmo::ai::Travel::Land,
+            Some(Draught::Shallow) => gizmo::ai::Travel::ShallowDraught,
+            Some(Draught::Deep) => gizmo::ai::Travel::DeepDraught,
+        }
+    }
+}
+
+/// The water a ship sails.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Draught {
+    /// The shallows along a shore and rivers as well as the open sea.
+    Shallow,
+    /// The open sea only.
+    Deep,
 }
 
 /// How a healer heals: the nearest hurt unit of its own side within `range`, while it stands.

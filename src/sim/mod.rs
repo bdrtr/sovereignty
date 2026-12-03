@@ -59,6 +59,8 @@ mod aim_tests;
 mod nation_tech_tests;
 #[cfg(test)]
 mod coast_tests;
+#[cfg(test)]
+mod fleet_tests;
 pub mod production;
 pub mod tech;
 mod tower;

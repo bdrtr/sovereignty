@@ -382,7 +382,7 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
         }
         return;
     }
-    let door = door(world, entity, queue.rally, queue.trained);
+    let door = if def.water.is_some() { quay(world, entity, &def, queue.rally, queue.trained) } else { door(world, entity, queue.rally, queue.trained) };
     let unit_id = unit::spawn(world, &def, owner, door);
     if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
         q.items.pop_front();
@@ -417,6 +417,26 @@ pub(super) fn door(world: &World, building: Entity, rally: Option<Rally>, traine
     let out = Vec2::new((door.x - centre.x) / b.footprint.x.max(0.1), (door.z - centre.z) / b.footprint.y.max(0.1));
     let along = if out.x.abs() > out.y.abs() { Vec3::Z } else { Vec3::X };
     door + along * ((trained % 5) as f32 - 2.0) * DOOR_SPACING
+}
+
+/// Where a new ship comes out: the building's side on the water — toward its rally point, else
+/// toward the nearest water it sails — on water it sails, the `trained`-th a step along from the
+/// one before as at a [`door`].
+fn quay(world: &World, building: Entity, def: &crate::data::UnitDef, rally: Option<Rally>, trained: u32) -> Vec3 {
+    let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else {
+        return Vec3::ZERO;
+    };
+    let who = gizmo::ai::Mover::new(def.travel(), None);
+    let toward = match rally {
+        Some(Rally::Ground(p)) => super::march::nearest_open(world, who, Vec3::new(p.x, 0.0, p.y)),
+        _ => super::march::nearest_open(world, who, centre),
+    };
+    let side = b.stand_spot(centre, toward);
+    let out = Vec2::new((side.x - centre.x) / b.footprint.x.max(0.1), (side.z - centre.z) / b.footprint.y.max(0.1));
+    let along = if out.x.abs() > out.y.abs() { Vec3::Z } else { Vec3::X };
+    // A hull's width apart.
+    let spot = side + along * ((trained % 5) as f32 - 2.0) * (2.0 * def.radius + DOOR_SPACING);
+    super::march::nearest_open(world, who, spot)
 }
 
 fn send_to_rally(world: &mut World, unit: SimId, rally: Rally) {

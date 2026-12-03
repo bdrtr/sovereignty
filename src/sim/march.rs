@@ -6,7 +6,7 @@
 //! the slowest one's pace, their routes read off one flow field (`gizmo::rts::formation`,
 //! `NavAgent::set_target_in_group`).
 
-use gizmo::ai::{NavAgent, NavGrid};
+use gizmo::ai::{Mover, NavAgent, NavGrid, Travel};
 use gizmo::prelude::*;
 use gizmo::rts::formation::{self, Member};
 
@@ -17,15 +17,25 @@ use crate::data::{AttackKind, GameData, UnitDef};
 /// Room between two bodies in the block, metres.
 const GAP: f32 = 0.6;
 
-/// `goal`, or where the ground `units` cross comes nearest it when it lies on ground they do not
-/// (the first unit's: an order goes to land units or to boats).
-fn own_ground(world: &World, units: &[Entity], goal: Vec3) -> Vec3 {
+/// `goal`, or where the ground `who` crosses comes nearest it when it lies on ground it does not:
+/// the shore for a soldier sent out to sea, the water's edge for a ship sent inland.
+pub(super) fn own_ground(world: &World, who: Mover, goal: Vec3) -> Vec3 {
     let Some(nav) = world.get_resource::<NavGrid>() else { return goal };
-    let Some(who) = units.first().and_then(|&e| world.query::<&NavAgent>().get(e).map(|a| a.mover())) else { return goal };
     if !nav.has_water() || who.travel.crosses(nav.surface_at_world(goal)) {
         return goal;
     }
+    nearest_open(world, who, goal)
+}
+
+/// The centre of the cell nearest `at` in a straight line that `who` may stand on (its ground, no
+/// building on it); `at` itself if there is none on the map.
+pub(super) fn nearest_open(world: &World, who: Mover, at: Vec3) -> Vec3 {
+    let goal = at;
+    let Some(nav) = world.get_resource::<NavGrid>() else { return goal };
     let cell = nav.world_to_grid(goal);
+    if nav.walkable_as(cell, who) {
+        return goal;
+    }
     let Some(first) = nav.nearest_walkable_as(cell, nav.width.max(nav.height), who) else { return goal };
     // The search goes ring by ring (square ones): the nearest in a straight line may lie up to √2
     // as many rings out, so look over that square for it.
@@ -51,9 +61,31 @@ fn rank(def: &UnitDef) -> u8 {
 
 /// Sends `units` (alive, the orderer's own, in the order's order) to `to` on the ground — or, sent
 /// onto ground they do not cross (soldiers onto the sea), to the nearest of their own ground to it:
-/// the shore.
+/// the shore. Those on land and the ships of each draught march apart, each to its own ground.
 pub(super) fn order(world: &mut World, units: &[Entity], to: Vec2) {
-    let goal = own_ground(world, units, Vec3::new(to.x, 0.0, to.y));
+    let travel = |w: &World, e: Entity| w.query::<&NavAgent>().get(e).map(|a| a.travel);
+    let mut kinds: Vec<Option<Travel>> = units.iter().map(|&e| travel(world, e)).collect();
+    kinds.dedup();
+    if kinds.len() > 1 {
+        let mut seen = Vec::new();
+        for &e in units {
+            let t = travel(world, e);
+            if !seen.contains(&t) {
+                seen.push(t);
+                let group: Vec<Entity> = units.iter().copied().filter(|&u| travel(world, u) == t).collect();
+                march(world, &group, to);
+            }
+        }
+        return;
+    }
+    march(world, units, to);
+}
+
+/// [`order`] for units that all cross the same ground.
+fn march(world: &mut World, units: &[Entity], to: Vec2) {
+    let who = units.first().and_then(|&e| world.query::<&NavAgent>().get(e).map(|a| a.mover()));
+    let goal = Vec3::new(to.x, 0.0, to.y);
+    let goal = who.map_or(goal, |who| own_ground(world, who, goal));
     if units.len() < 2 {
         for &e in units {
             if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {

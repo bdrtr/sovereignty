@@ -507,11 +507,11 @@
     // on the shore, at least half its ground on the water and a quarter on land (`shore`). Their
     // footprints and sight the document does not give: set in phase 4 (2026-12-03), the harbour a
     // barracks' 8 m, the dockyard larger for the warships, the tower twice a tower's. What each
-    // trains and researches comes with the ships and the naval technologies.
+    // researches comes with the naval technologies.
     (
         id: "harbour",
         name: "Harbour",
-        description: "Built on the shore, half on the water: a local store for every resource, and the fishermen's.",
+        description: "Built on the shore, half on the water: builds boats and trade ships, and stores every resource.",
         // "Liman (I, 150 O, 1.800 can, 40 sn)".
         age: Tribal,
         cost: (wood: 150),
@@ -522,13 +522,15 @@
         // "Balık bırakma, yerel depo": a store with no limit the document gives (the granary's
         // 600 is its own).
         accepts: [Food, Wood, Gold],
+        // "Balıkçı Teknesi, Nakliye ve Ticaret Gemisi".
+        trains: ["fishing_boat", "transport", "trade_ship"],
         sight: 8,
         menu: (page: Economy, slot: 10),
     ),
     (
         id: "dockyard",
         name: "Dockyard",
-        description: "Built on the shore, half on the water: where warships will be built.",
+        description: "Built on the shore, half on the water: builds the warships.",
         // "Tersane (II, 200 O 50 A, 2.200 can, 60 sn)".
         age: Kingdom,
         cost: (wood: 200, gold: 50),
@@ -536,6 +538,8 @@
         build_time: 60,
         footprint: (10, 10),
         shore: true,
+        // "Savaş gemileri".
+        trains: ["galley", "fire_ship", "siege_ship", "galleon"],
         sight: 8,
         menu: (page: Military, slot: 10),
     ),

@@ -135,6 +135,9 @@ impl GameData {
             if u.bonus_taken.iter().any(|b| !(0.0..=1.0).contains(&b.share)) {
                 return Err(invalid(file, format!("\"{}\": a bonus_taken share is 0 to 1", u.id)));
             }
+            if u.trade_gold.is_some_and(|g| g <= 0.0) || (u.trade_gold.is_some() && u.trades_at.is_none()) {
+                return Err(invalid(file, format!("\"{}\": trade_gold is above zero, and only a trader's", u.id)));
+            }
         }
         Ok(())
     }
@@ -242,6 +245,13 @@ impl GameData {
             if let Some(unit) = b.trains.iter().find(|u| self.units.get(*u).is_some_and(|d| !d.train_time.is_some_and(|s| s > 0.0))) {
                 return Err(invalid(file, format!("\"{}\" trains \"{unit}\", which has no train_time above zero in units.ron", b.id)));
             }
+            // A ship comes out on the water: only a building that stands on it trains one.
+            if let Some(unit) = b.trains.iter().find(|u| self.units.get(*u).is_some_and(|d| d.water.is_some()) && !b.shore) {
+                return Err(invalid(file, format!("\"{}\" trains the ship \"{unit}\" but does not stand on the shore", b.id)));
+            }
+        }
+        if let Some(u) = self.units.values().find(|u| u.trades_at.as_ref().is_some_and(|b| !self.buildings.contains_key(b))) {
+            return Err(invalid(file, format!("\"{}\" trades at \"{}\", which is not in buildings.ron", u.id, u.trades_at.as_deref().unwrap_or_default())));
         }
         Ok(())
     }
@@ -544,5 +554,24 @@ mod tests {
         let err = GameData::load(&dir).unwrap_err();
         std::fs::remove_dir_all(&dir).ok();
         assert!(err.to_string().contains("trains \"militia\""), "{err}");
+    }
+
+    #[test]
+    fn a_ship_is_trained_only_on_the_shore() {
+        let dir = std::env::temp_dir().join(format!("sovereignty-data-test-ship-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["palette.ron", "resources.ron"] {
+            std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
+        }
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30)").unwrap();
+        std::fs::write(dir.join("units.ron"), r#"[(id: "boat", name: "Boat", age: Tribal, cost: (), hp: 1, speed: 1, radius: 1, sight: 1, water: Shallow, train_time: 1)]"#).unwrap();
+        let building = |shore: bool| format!(r#"[(id: "yard", name: "Yard", age: Tribal, cost: (), hp: 1, build_time: 1, footprint: (4, 4), shore: {shore}, trains: ["boat"])]"#);
+        std::fs::write(dir.join("buildings.ron"), building(false)).unwrap();
+        let err = GameData::load(&dir).unwrap_err();
+        std::fs::write(dir.join("buildings.ron"), building(true)).unwrap();
+        let ok = GameData::load(&dir);
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(err.to_string().contains("does not stand on the shore"), "{err}");
+        assert!(ok.is_ok(), "{:?}", ok.err());
     }
 }

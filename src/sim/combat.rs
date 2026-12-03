@@ -238,8 +238,11 @@ fn think(world: &mut World, unit: Entity) {
     let standing = world.query::<&NavAgent>().get(unit).is_none_or(|a| a.target.is_none());
     c.cooldown = c.cooldown.saturating_sub(1);
 
-    // A target that died, or changed hands, is dropped.
-    if c.target.is_some_and(|t| target_of(world, t, owner).is_none()) {
+    // A target that died, or changed hands, is dropped; so is one on the other side of the shore
+    // (soldiers and ships fight their own kind; a ship strikes no building).
+    let afloat = afloat(world, unit);
+    let across = |t: SimId| target_of(world, t, owner).is_some_and(|(e, _, building)| if building.is_some() { afloat } else { self::afloat(world, e) != afloat });
+    if c.target.is_some_and(|t| target_of(world, t, owner).is_none() || across(t)) {
         c.target = None;
         c.ordered = false;
     }
@@ -250,7 +253,7 @@ fn think(world: &mut World, unit: Entity) {
     // way into shelter, which it makes for whatever comes.
     let reach = attack.range;
     let sheltering = world.query::<&super::garrison::Entering>().get(unit).is_some();
-    let hit_by = c.hit_by.take().filter(|&h| target_of(world, h, owner).is_some());
+    let hit_by = c.hit_by.take().filter(|&h| target_of(world, h, owner).is_some() && !across(h));
     if c.target.is_none() && !sheltering && matches!(c.stance, Stance::Aggressive | Stance::Defensive) {
         c.target = hit_by;
     }
@@ -258,9 +261,9 @@ fn think(world: &mut World, unit: Entity) {
     let least = attack.min_range.unwrap_or(0.0);
     if c.target.is_none() && !sheltering {
         c.target = match c.stance {
-            Stance::Aggressive => nearest_enemy_beyond(world, owner, at, least, def.sight, true),
-            Stance::Defensive if standing => nearest_enemy_beyond(world, owner, at, least, def.sight, false),
-            Stance::StandGround => nearest_enemy_beyond(world, owner, at, least, reach + def.radius + WEAPON_REACH + DEFAULT_BODY, false),
+            Stance::Aggressive => nearest_enemy_beyond(world, owner, at, least, def.sight, !afloat, Some(afloat)),
+            Stance::Defensive if standing => nearest_enemy_beyond(world, owner, at, least, def.sight, false, Some(afloat)),
+            Stance::StandGround => nearest_enemy_beyond(world, owner, at, least, reach + def.radius + WEAPON_REACH + DEFAULT_BODY, false, Some(afloat)),
             _ => None,
         };
     }
@@ -274,7 +277,7 @@ fn think(world: &mut World, unit: Entity) {
     // range and keeps going.
     if attack.on_the_move && !standing && c.target.is_none() && c.stance != Stance::Passive && !sheltering && c.cooldown == 0 {
         let search = reach + def.radius + WEAPON_REACH + DEFAULT_BODY;
-        if let Some(foe) = nearest_enemy_beyond(world, owner, at, least, search, false) {
+        if let Some(foe) = nearest_enemy_beyond(world, owner, at, least, search, false, Some(afloat)) {
             if let Some((foe_entity, foe_at, _)) = target_of(world, foe, owner) {
                 if at.distance(foe_at) <= reach + def.radius + body(world, foe_entity) + WEAPON_REACH {
                     strike(world, unit, &def, owner, foe, foe_entity, at, foe_at);
@@ -671,22 +674,29 @@ pub(super) fn index_units(world: &mut World) {
 /// The nearest enemy unit within `radius` (and, with `buildings`, the nearest enemy building when
 /// no unit is), ties by id.
 pub(super) fn nearest_enemy(world: &World, owner: PlayerId, at: Vec3, radius: f32, buildings: bool) -> Option<SimId> {
-    nearest_enemy_beyond(world, owner, at, 0.0, radius, buildings)
+    nearest_enemy_beyond(world, owner, at, 0.0, radius, buildings, None)
 }
 
-/// [`nearest_enemy`] at least `least` metres away (a siege engine's least range).
-pub(super) fn nearest_enemy_beyond(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32, buildings: bool) -> Option<SimId> {
+/// Whether `unit` is a ship, on the water.
+pub(super) fn afloat(world: &World, unit: Entity) -> bool {
+    world.query::<&NavAgent>().get(unit).is_some_and(|a| a.travel != gizmo::ai::Travel::Land)
+}
+
+/// [`nearest_enemy`] at least `least` metres away (a siege engine's least range), and of the units
+/// only ships when `afloat` is `Some(true)`, only those on land when `Some(false)`.
+pub(super) fn nearest_enemy_beyond(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32, buildings: bool, on: Option<bool>) -> Option<SimId> {
     let index = world.get_resource::<SimIndex>()?;
     let grid = &world.get_resource::<UnitGrid>()?.0;
+    let ground = |id: SimId| on.is_none_or(|on| index.entity(id).is_some_and(|e| afloat(world, e) == on));
     // The nearest of another player's units, ties by id (the grid's key order: id first).
     let best = if least > 0.0 {
         grid.within(at, radius)
             .into_iter()
-            .filter(|((_, o), d)| *o != owner && *d >= least)
+            .filter(|((id, o), d)| *o != owner && *d >= least && ground(*id))
             .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0 .0.cmp(&b.0 .0)))
             .map(|((id, _), d)| (id, d))
     } else {
-        grid.nearest(at, radius, |(_, o)| o != owner).map(|((id, _), d)| (id, d))
+        grid.nearest(at, radius, |(id, o)| o != owner && ground(id)).map(|((id, _), d)| (id, d))
     };
     if best.is_some() || !buildings {
         return best.map(|(id, _)| id);
@@ -755,6 +765,9 @@ mod tests {
             bonus_taken: Vec::new(),
             limit: None,
             heal_on_kill: None,
+            water: None,
+            trades_at: None,
+            trade_gold: None,
         }
     }
 

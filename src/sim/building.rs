@@ -68,7 +68,8 @@ impl SimBuilding {
 pub enum Blocked {
     /// Its data has no footprint.
     NoFootprint,
-    /// A building, a tree or the map's edge is in the way.
+    /// A building, a tree or the map's edge is in the way, or the ground is not what it needs:
+    /// water under a land building, a shore building not half on the water.
     Taken,
 }
 
@@ -81,7 +82,7 @@ pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: V
     let (cells, centre) = {
         let grid = world.get_resource::<PlacementGrid>().expect("sim::setup inserts the PlacementGrid");
         let cells = grid.footprint_at(at, size);
-        if !grid.is_free(cells) {
+        if !grid.fits(cells, def.footing()) {
             return Err(Blocked::Taken);
         }
         (cells, grid.centre_of(cells))

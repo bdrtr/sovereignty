@@ -430,7 +430,7 @@ fn start_placing(world: &mut World, building: &str) {
         } else if def.line {
             Placing::line(kind)
         } else {
-            Placing::new(kind, ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32))
+            Placing::new(kind, ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32)).on(def.footing())
         }
     };
     tracing::debug!(building, "placing");

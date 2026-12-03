@@ -7,7 +7,8 @@
 //! ship). Its shore wanders in and out along the coast. Which ground a cell is — land, shallows or
 //! deep water — is decided once, at its centre, with nothing but adding and multiplying, so every
 //! machine lays out the same map; pathfinding reads it ([`MapSpec::nav_grid`]: only boats cross
-//! water) and so does placement ([`MapSpec::placement_grid`]: nothing is built on water).
+//! water) and so does placement ([`MapSpec::placement_grid`]: only sea buildings stand on water,
+//! half on it).
 
 use gizmo::ai::{NavGrid, Surface};
 use gizmo::prelude::*;
@@ -101,12 +102,13 @@ impl MapSpec {
     }
 
     /// The placement grid over the whole map: where buildings and blocking resource nodes take
-    /// room, water already taken. It shares its cells with [`nav_grid`](Self::nav_grid).
+    /// room, its water marked — built on by sea buildings alone, half on it. It shares its cells
+    /// with [`nav_grid`](Self::nav_grid).
     pub fn placement_grid(&self) -> gizmo::rts::PlacementGrid {
         let mut grid = gizmo::rts::PlacementGrid::centred(CELL_SIZE, self.cells() as u32, self.cells() as u32);
         for (at, _) in self.water() {
             let (x, z) = grid.cell_at(Vec3::new(at.x, 0.0, at.y));
-            grid.set(gizmo::rts::CellRect { x, z, width: 1, depth: 1 }, true);
+            grid.set_water(gizmo::rts::CellRect { x, z, width: 1, depth: 1 }, true);
         }
         grid
     }

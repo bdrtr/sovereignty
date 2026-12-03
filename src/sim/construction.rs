@@ -41,7 +41,7 @@ pub enum Refused {
     Unknown,
     /// Its data gives it no footprint.
     NoFootprint,
-    /// A building, a tree or the map's edge is in the way.
+    /// A building, a tree or the map's edge is in the way, or the ground is not what it needs.
     Taken,
     /// The player's stock does not cover its cost by this much.
     CannotAfford(super::economy::Shortfall),

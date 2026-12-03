@@ -503,4 +503,58 @@
         footprint: (16, 16),
         menu: (page: Imperial, slot: 8),
     ),
+    // --- The sea (section 7's sea buildings): "kıyıya kurulur; yarısı suda olmalı" — each stands
+    // on the shore, at least half its ground on the water and a quarter on land (`shore`). Their
+    // footprints and sight the document does not give: set in phase 4 (2026-12-03), the harbour a
+    // barracks' 8 m, the dockyard larger for the warships, the tower twice a tower's. What each
+    // trains and researches comes with the ships and the naval technologies.
+    (
+        id: "harbour",
+        name: "Harbour",
+        description: "Built on the shore, half on the water: a local store for every resource, and the fishermen's.",
+        // "Liman (I, 150 O, 1.800 can, 40 sn)".
+        age: Tribal,
+        cost: (wood: 150),
+        hp: 1800,
+        build_time: 40,
+        footprint: (8, 8),
+        shore: true,
+        // "Balık bırakma, yerel depo": a store with no limit the document gives (the granary's
+        // 600 is its own).
+        accepts: [Food, Wood, Gold],
+        sight: 8,
+        menu: (page: Economy, slot: 10),
+    ),
+    (
+        id: "dockyard",
+        name: "Dockyard",
+        description: "Built on the shore, half on the water: where warships will be built.",
+        // "Tersane (II, 200 O 50 A, 2.200 can, 60 sn)".
+        age: Kingdom,
+        cost: (wood: 200, gold: 50),
+        hp: 2200,
+        build_time: 60,
+        footprint: (10, 10),
+        shore: true,
+        sight: 8,
+        menu: (page: Military, slot: 10),
+    ),
+    (
+        id: "coastal_tower",
+        name: "Coastal Tower",
+        tags: ["tower"],
+        description: "Built on the shore, half on the water: shoots the nearest enemy within 10 m, ships the harder.",
+        // "Kıyı Kulesi (III, 150 O 100 A, 2.000 can, 70 sn): suya 10 m menzil, gemilere +4 hasar".
+        // Its reach is read as over land and water alike. How hard and how often it shoots the
+        // document does not say: the arrow tower's 6 every 2 s, its arrow at 25 m/s.
+        age: Empire,
+        cost: (wood: 150, gold: 100),
+        hp: 2000,
+        build_time: 70,
+        footprint: (4, 4),
+        shore: true,
+        attack: (damage: 6, kind: Pierce, range: 10, interval: 2, projectile_speed: 25, bonuses: [(against: "ship", amount: 4)]),
+        sight: 14,
+        menu: (page: Imperial, slot: 9),
+    ),
 ]

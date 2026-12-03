@@ -316,6 +316,21 @@ pub struct BuildingDef {
     /// It heals its owner's units round it (the külliye): range from its footprint's edge.
     #[serde(default)]
     pub heal: Option<Heal>,
+    /// It stands on the shore, half out over the water (section 7's sea buildings: "kıyıya kurulur;
+    /// yarısı suda olmalı"); every other building stands on dry land.
+    #[serde(default)]
+    pub shore: bool,
+}
+
+impl BuildingDef {
+    /// The ground it needs under its footprint: the shore for a sea building, else dry land.
+    pub fn footing(&self) -> gizmo::rts::Footing {
+        if self.shore {
+            gizmo::rts::Footing::Shore
+        } else {
+            gizmo::rts::Footing::Land
+        }
+    }
 }
 
 /// A villager build menu (the command grid's pages).

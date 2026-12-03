@@ -104,3 +104,27 @@ brushed X.
 - **The style is painted, not low-poly.** The models are flat low-poly; the icons came out as a
   painted illustration of them. On the panels (dark wood, parchment) the two sit well together; if
   the finished models read as a different world, the icons are made again from renders of them.
+
+## Banner motifs
+
+The four nations' motifs, drawn as vector shapes by `tools/ui/motifs.py` rather than generated, so
+each is a clean one-colour mask — white on clear — that whatever shows it tints: gold on a banner
+in the owner's colour, or white on the panel. `assets/ui/motifs/<nation>.svg` is the drawing,
+`<nation>.png` 128 px and `<nation>@64.png` 64 px.
+
+![The four motifs in gold on a blue and a red player's banner, and each at 64 px on the panel](motifs.png)
+
+| nation | motif |
+|---|---|
+| `ottoman` | a crescent opening right, a five-pointed star in its mouth |
+| `mongol` | the *tug*: a spear blade over a disc and cross-guard, the horsetail falling in strands to a ragged end |
+| `byzantine` | the Palaiologan tetragrammic cross: a cross of equal flared arms between four firesteels, the left two turned about |
+| `england` | a lion passant guardant: walking left, face to us, the near forepaw raised, the tail curled to a tuft |
+
+```
+python3 tools/ui/motifs.py
+```
+
+Known faults: the lion's eyes and mouth are lost below 128 px; the firesteels are drawn as the
+Byzantines drew them, B-shaped, so they read as letters. Nothing shows the motifs yet — the banners
+on the models and the nation screen are where they belong.

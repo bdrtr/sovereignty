@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="#ffffff">
+  <mask id="m"><rect width="128" height="128" fill="#000"/>
+    <circle cx="54" cy="64" r="42" fill="#fff"/>
+    <circle cx="67" cy="64" r="34" fill="#000"/></mask>
+  <rect width="128" height="128" mask="url(#m)"/>
+  <polygon points="78.00,64.00 89.34,59.89 89.75,47.83 97.16,57.34 108.75,54.01 102.00,64.00 108.75,73.99 97.16,70.66 89.75,80.17 89.34,68.11"/>
+</svg>

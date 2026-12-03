@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="#ffffff">
+  <path d="M64,4 C70,14 72,22 64,34 C56,22 58,14 64,4 Z"/>
+  <path d="M50,14 C50,24 56,30 64,30 C72,30 78,24 78,14 C74,22 70,25 64,25 C58,25 54,22 50,14 Z"/>
+  <rect x="61" y="32" width="6" height="12"/>
+  <circle cx="64" cy="38" r="6"/>
+  <rect x="48" y="43" width="32" height="5" rx="2"/>
+  <mask id="m"><rect width="128" height="128" fill="#000"/>
+    <path d="M56,48 C46,70 34,96 22,114 L32,110 L36,121 L46,111 L54,122 L62,112 L70,122 L78,111 L88,121 L94,110 L106,114 C94,96 82,70 72,48 Z" fill="#fff"/>
+    <path d="M64,44 Q56.3,80 42.0,118" fill="none" stroke="#000" stroke-width="2.6"/><path d="M64,44 Q60.1,80 53.0,118" fill="none" stroke="#000" stroke-width="2.6"/><path d="M64,44 Q64.0,80 64.0,118" fill="none" stroke="#000" stroke-width="2.6"/><path d="M64,44 Q67.8,80 75.0,118" fill="none" stroke="#000" stroke-width="2.6"/><path d="M64,44 Q71.7,80 86.0,118" fill="none" stroke="#000" stroke-width="2.6"/></mask>
+  <rect width="128" height="128" mask="url(#m)"/>
+</svg>

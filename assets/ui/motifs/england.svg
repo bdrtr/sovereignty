@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="#ffffff">
+  <path d="M28,60 C30,48 46,44 58,50 C70,56 82,60 94,56 C104,52 112,58 110,68 C108,78 98,82 90,78 C80,74 68,72 58,78 C46,84 30,78 28,60 Z"/>
+  <path d="M34,70 L44,72 L42,100 L46,106 L44,112 L26,112 L28,106 L34,104 Z"/>
+  <path d="M50,66 L58,74 L42,86 L36,84 L26,90 L20,86 L24,80 L32,78 Z"/>
+  <path d="M84,72 L96,74 L88,92 L94,104 L92,112 L76,112 L78,106 L86,104 L80,92 Z"/>
+  <path d="M100,70 L110,66 L112,94 L118,104 L116,112 L100,112 L102,106 L108,104 L102,90 Z"/>
+  <path d="M106,58 C118,54 122,44 116,34 C112,28 114,20 120,18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M120,20 L110,12 L118,12 L118,4 L124,12 L127,6 L126,22 Z"/>
+  <path d="M24,40 L22,26 L30,32 L32,18 L40,28 L46,16 L50,30 L58,24 L56,36 L64,38 L56,46 L62,54 L50,52 L48,62 L40,56 L32,64 L30,54 L20,56 L24,48 L14,44 Z"/>
+  <mask id="face"><rect width="128" height="128" fill="#fff"/>
+    <circle cx="35" cy="38" r="2.4" fill="#000"/><circle cx="45" cy="38" r="2.4" fill="#000"/>
+    <path d="M36,47 L40,50 L44,47" fill="none" stroke="#000" stroke-width="2"/></mask>
+  <circle cx="40" cy="42" r="11" mask="url(#face)"/>
+</svg>

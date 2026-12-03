@@ -51,7 +51,7 @@
 - [ ] `[OYUN]` Ulus teknolojileri (her ulusa 2, toplam 8): Devşirme, Nerge, Tema Sistemi, Yay Kanunu + yukarıda tanımlanan 4'ü
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` İngiltere mimari kiti + palet atlası
+- [x] `[TASARIM]` İngiltere mimari kiti + palet atlası — `data/palette.ron`'da İngiltere'nin 8 rengi (açık gri kesme taş, kayrak, koyu meşe, okr dolgu, çakmaktaşı, çim, altın saz, mavi vitray) ve `atlas_england.png`; `tools/blender/kit_england.py` 41 parça: yarı ahşap duvarlar, cumbalı üst kat, kalın saz çatı, çakmaktaşı duvar, tepe kalesi (toprak tepe, ahşap kule, şarampole), sur, kayrak külahlı yuvarlak kuleler, kare kule, iki kuleli kapı, Gotik katedral parçaları (sivri pencere, payanda, sivri tepelik, gül pencere, nef bölmesi, batı cephesi, kule ve kayrak sivri kule), sahne eşyaları. Hepsi parça bütçesinde. Bilinen kusurlar stil kılavuzunda (saz çatı oyun kamerasından çoğunlukla ön yamacıyla görünür)
 - [ ] `[TASARIM]` 4 özel birlik ve 4 süper birlik modeli + animasyonları
 - [ ] `[TASARIM]` 4 ulusun sancak motifleri (hilal, tuğ, Bizans, aslan)
 

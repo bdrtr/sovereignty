@@ -151,6 +151,22 @@ watchtower; marble columns with impost capitals and an arcade on them, a porphyr
 cypress, vines, amphorae, a cart. Known faults: from the game's camera a gable roof shows mostly its
 front slope; on the sheet the half-dome stands behind the eight-sided tower.
 
+![The English architecture kit](england-kit.png)
+
+The English kit (`tools/blender/kit_england.py`: 41 pieces, `atlas_england.png`) has two faces,
+early and late. Early: half-timbered bays — near-black oak sills, posts, rails and raking braces over
+ochre daub — with a leaded window, a plank door and a jettied upper storey; steep thick thatch with a
+ridge roll, a dormer, a lean-to on posts; flint walling with ashlar quoins; the motte (a turfed mound
+10 m across) under a plank keep with a hoarding and a shingle roof, a palisade, a watchtower on four
+legs. Late: pale grey ashlar on a darker plinth — curtain wall behind square crenels, round drum
+towers with battered feet and slate cones (the silhouette), a square keep, the gatehouse between two
+drums with its portcullis; the Gothic cathedral's pointed lancets of blue glass, stepped buttresses,
+pinnacles, a nave bay, the west front with its receding portal and rose window, the square tower and
+the tall slate spire (the other half of the silhouette); slate roofs with ashlar gables, a chimney;
+a market cross, a well, a heraldic banner in the player colour, oak, elm, hedge, haystack, barrels,
+a hay cart. Known faults: as the Byzantine gables, a thatch shows mostly its front slope from the
+game's camera; the lean-to alone reads as a table until it stands against a wall.
+
 ![The common units and their Ottoman dress, in pairs](ottoman-units.png)
 
 **A nation's dress** (`blockout.Dress`) puts its headgear, shields and cloth on the common units'

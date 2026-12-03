@@ -106,5 +106,23 @@
             // The olive's silver-green, greyer than the shared leaf.
             (name: "olive_leaf", colour: "#76884F"),
         ]),
+        (nation: "england", materials: [
+            // Pale grey ashlar of the castles and the cathedral, lighter than the shared grey.
+            (name: "english_ashlar", colour: "#CFCEC5"),
+            // Blue-grey slate of the later roofs and the spire.
+            (name: "slate", colour: "#5F7380"),
+            // The near-black oak of the half-timbered frames, darker than the shared dark timber.
+            (name: "oak_frame", colour: "#3D3027"),
+            // Ochre-cream daub between the timbers, warmer than the shared plaster.
+            (name: "daub", colour: "#DCC594"),
+            // Grey flint of the field walls and churches, knapped.
+            (name: "flint", colour: "#77736B"),
+            // The turf of the motte and the earthworks.
+            (name: "turf", colour: "#6B7D45"),
+            // Golden new thatch, lighter than the shared, weathered thatch.
+            (name: "english_thatch", colour: "#DDB35A"),
+            // The cathedral's stained glass, a deep blue.
+            (name: "stained_glass", colour: "#34508C"),
+        ]),
     ],
 )

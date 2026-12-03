@@ -50,7 +50,8 @@ fn shoot(world: &mut World, id: SimId, entity: Entity) {
     if b.distance_to(at, target_at) > attack.range {
         return;
     }
-    let amount = combat::damage(world, &attack, target_entity);
+    let tags = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).map(|d| d.tags.clone())).unwrap_or_default();
+    let amount = combat::damage(world, &attack, &tags, target_entity);
     for _ in 0..attack.shots.max(1) {
         combat::loose(world, b.owner, id, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0), None);
     }

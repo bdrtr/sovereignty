@@ -40,6 +40,8 @@ mod nation_tests;
 mod garrison_tests;
 #[cfg(test)]
 mod siege_tests;
+#[cfg(test)]
+mod unique_tests;
 pub mod production;
 pub mod tech;
 mod tower;
@@ -855,7 +857,7 @@ mod tests {
         let data = world.get_resource::<GameData>().unwrap().clone();
         let theirs = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), Vec3::new(1.0, 0.0, 0.0));
         let target = world.get_resource::<SimIndex>().unwrap().entity(theirs).unwrap();
-        let blow = |w: &World| combat::damage(w, &combat::attack_of(w, PlayerId(0), &data.units["militia"]).unwrap(), target);
+        let blow = |w: &World| combat::damage(w, &combat::attack_of(w, PlayerId(0), &data.units["militia"]).unwrap(), &[], target);
         let base = blow(&world);
         tech::complete(&mut world, PlayerId(0), "iron_casting");
         assert_eq!(blow(&world), base + 1.0, "Iron Casting");
@@ -881,8 +883,8 @@ mod tests {
         let attack = data.units["militia"].attack.clone().unwrap();
         let entity = |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
         let full = (attack.damage - data.units["militia"].armor.melee).max(1.0);
-        assert_eq!(combat::damage(&world, &attack, entity(&world, far)), full, "out of the banner's reach");
-        assert_eq!(combat::damage(&world, &attack, entity(&world, near)), (full - 1.0).max(1.0), "one more armour under it");
+        assert_eq!(combat::damage(&world, &attack, &[], entity(&world, far)), full, "out of the banner's reach");
+        assert_eq!(combat::damage(&world, &attack, &[], entity(&world, near)), (full - 1.0).max(1.0), "one more armour under it");
     }
 
     /// A priest standing by heals a hurt militia a hit point a second, up to its full hit points;

@@ -2,7 +2,9 @@
 //! attack's interval, arrows in flight, damage, death.
 //!
 //! Damage is `max(1, attack + bonus − armour)`: a bonus for each of the target's tags the attack
-//! names, the target's melee or pierce armour by the attack's kind. On a building the attack is its
+//! names (less what the target takes of it from such an attacker: the cataphract half the
+//! spearmen's), the target's melee or pierce armour by the attack's kind (less the share the attack
+//! goes through: the janissary's half). On a building the attack is its
 //! `building_damage` if it has one (siege), the armour the building's, and every building carries
 //! the tag `building` besides its own. A melee blow lands at once; a
 //! pierce attack fires a [`SimProjectile`] that flies at the attack's speed and lands on its target
@@ -221,6 +223,20 @@ fn think(world: &mut World, unit: Entity) {
         walk(world, unit, c.post);
     }
 
+    // One that shoots on the move, sent somewhere with nothing to fight, looses at what comes in
+    // range and keeps going.
+    if attack.on_the_move && !standing && c.target.is_none() && c.stance != Stance::Passive && !sheltering && c.cooldown == 0 {
+        let search = reach + def.radius + WEAPON_REACH + DEFAULT_BODY;
+        if let Some(foe) = nearest_enemy_beyond(world, owner, at, least, search, false) {
+            if let Some((foe_entity, foe_at, _)) = target_of(world, foe, owner) {
+                if at.distance(foe_at) <= reach + def.radius + body(world, foe_entity) + WEAPON_REACH {
+                    strike(world, unit, &def, owner, foe, foe_entity, at, foe_at);
+                    c.cooldown = ((attack.interval * HZ as f32).round() as u32).max(1);
+                }
+            }
+        }
+    }
+
     if let Some(target) = c.target {
         let Some((target_entity, target_at, building)) = target_of(world, target, owner) else { return };
         let in_reach = match &building {
@@ -270,7 +286,7 @@ fn think(world: &mut World, unit: Entity) {
 #[allow(clippy::too_many_arguments)]
 fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, target: SimId, target_entity: Entity, at: Vec3, target_at: Vec3) {
     let Some(attack) = &def.attack else { return };
-    let amount = damage(world, attack, target_entity);
+    let amount = damage(world, attack, &def.tags, target_entity);
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     let Some(me) = world.query::<&SimUnit>().get(unit).map(|u| u.id) else { return };
     match attack.kind {
@@ -279,7 +295,7 @@ fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, targe
             tracing::trace!(step, unit = me.0, target = target.0, amount, "blow");
         }
         AttackKind::Pierce => {
-            let splash = attack.area.map(|radius| super::siege::Splash { radius, attack: attack.clone() });
+            let splash = attack.area.map(|radius| super::siege::Splash { radius, attack: attack.clone(), by: def.tags.clone() });
             loose(world, owner, me, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0), splash);
         }
     }
@@ -302,13 +318,15 @@ pub(super) fn loose(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, t
     tracing::trace!(step, from = from.0, target = target.0, amount, "arrow loosed");
 }
 
-/// `max(1, attack + bonuses − armour)` of `attack` on `target`.
-pub(super) fn damage(world: &World, attack: &crate::data::Attack, target: Entity) -> f32 {
+/// `max(1, attack + bonuses − armour)` of `attack`, by an attacker tagged `by`, on `target`.
+pub(super) fn damage(world: &World, attack: &crate::data::Attack, by: &[String], target: Entity) -> f32 {
     if let Some(b) = world.query::<&SimBuilding>().get(target) {
         return building_damage(world, attack, &b.kind);
     }
     let target_unit = world.query::<&SimUnit>().get(target).map(|u| (u.owner, u.kind.clone()));
     let target_def = target_unit.as_ref().and_then(|(_, kind)| world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()));
+    // What it takes of a bonus from such an attacker.
+    let taken: f32 = target_def.as_ref().map_or(1.0, |d| d.bonus_taken.iter().filter(|t| by.contains(&t.from)).map(|t| t.share).product());
     let (tags, armour) = target_def.map_or((Vec::new(), 0.0), |d| {
         let (armour, stat) = match attack.kind {
             AttackKind::Melee => (d.armor.melee, crate::data::Stat::MeleeArmor),
@@ -318,9 +336,15 @@ pub(super) fn damage(world: &World, attack: &crate::data::Attack, target: Entity
         let researched = target_unit.as_ref().and_then(|(owner, _)| world.get_resource::<super::Modifiers>().map(|m| m.bonus(*owner, &super::modifiers::tags_of(&d.id, &d.tags), stat))).unwrap_or(0.0);
         (d.tags, armour + researched)
     });
-    let armour = armour + aura_armour(world, target);
-    let bonus: f32 = attack.bonuses.iter().filter(|b| tags.contains(&b.against)).map(|b| b.amount).sum();
+    let armour = (armour + aura_armour(world, target)) * through(attack);
+    let bonus: f32 = attack.bonuses.iter().filter(|b| tags.contains(&b.against)).map(|b| b.amount).sum::<f32>() * taken;
     (attack.damage + bonus - armour).max(1.0)
+}
+
+/// What of the target's armour `attack` meets: all of it, or what is left past the share it goes
+/// through.
+fn through(attack: &crate::data::Attack) -> f32 {
+    1.0 - attack.armour_ignored.unwrap_or(0.0)
 }
 
 /// `attack` on a building of `kind`: its building damage (or its damage), its bonuses against the
@@ -335,7 +359,7 @@ fn building_damage(world: &World, attack: &crate::data::Attack, kind: &str) -> f
         (armour, d.tags)
     });
     let bonus: f32 = attack.bonuses.iter().filter(|b| b.against == "building" || tags.contains(&b.against)).map(|b| b.amount).sum();
-    (attack.building_damage.unwrap_or(attack.damage) + bonus - armour).max(1.0)
+    (attack.building_damage.unwrap_or(attack.damage) + bonus - armour * through(attack)).max(1.0)
 }
 
 /// The armour friendly auras around `target` (a unit) add: the largest of its own side's within
@@ -580,12 +604,13 @@ mod tests {
             road_affinity: None,
             load_time: None,
             unload_time: None,
+            bonus_taken: Vec::new(),
         }
     }
 
     #[test]
     fn damage_is_attack_plus_bonus_less_armour_and_at_least_one() {
-        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None, shots: 1, building_damage: None, area: None, min_range: None, setup: None };
+        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None, shots: 1, building_damage: None, area: None, min_range: None, setup: None, armour_ignored: None, on_the_move: false };
         let militia = unit(&["infantry"], Armor::default(), Some(spear));
         let mut world = World::new();
         let mut data = GameData::load(&crate::data::default_dir()).unwrap();
@@ -595,7 +620,7 @@ mod tests {
         let horse = world.spawn_bundle((SimUnit { id: SimId(1), owner: PlayerId(1), kind: "horse".into() },));
         let wall = world.spawn_bundle((SimUnit { id: SimId(2), owner: PlayerId(1), kind: "wall".into() },));
         let attack = militia.attack.clone().unwrap();
-        assert_eq!(damage(&world, &attack, horse), 4.0 + 12.0 - 1.0);
-        assert_eq!(damage(&world, &attack, wall), 1.0);
+        assert_eq!(damage(&world, &attack, &[], horse), 4.0 + 12.0 - 1.0);
+        assert_eq!(damage(&world, &attack, &[], wall), 1.0);
     }
 }

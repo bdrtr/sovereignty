@@ -59,6 +59,16 @@ pub struct Bonus {
     pub amount: f32,
 }
 
+/// A unit's share of the bonus damage it takes from attackers carrying a tag ("the cataphract
+/// takes half the spearmen's bonus").
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BonusTaken {
+    pub from: String,
+    /// 0 to 1: what is left of the bonus.
+    pub share: f32,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Attack {
@@ -91,6 +101,13 @@ pub struct Attack {
     /// Seconds to set up before it shoots, and to pack up again before it moves (the mangonel).
     #[serde(default)]
     pub setup: Option<f32>,
+    /// The share of the target's armour it goes through, 0 to 1 (the janissary's half).
+    #[serde(default)]
+    pub armour_ignored: Option<f32>,
+    /// It shoots on the move (the mangudai): sent somewhere, it looses at whatever enemy comes in
+    /// range without stopping or turning aside.
+    #[serde(default)]
+    pub on_the_move: bool,
 }
 
 /// How many of its owner's units a building takes in, and which.
@@ -174,6 +191,9 @@ pub struct UnitDef {
     /// It heals its own side's units (the priest).
     #[serde(default)]
     pub heal: Option<Heal>,
+    /// Bonus damage it takes only in part, by the attacker's tags.
+    #[serde(default)]
+    pub bonus_taken: Vec<BonusTaken>,
 }
 
 /// How a healer heals: the nearest hurt unit of its own side within `range`, while it stands.

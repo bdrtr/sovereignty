@@ -44,13 +44,13 @@ fn stone_shrugs_off_swords_and_arrows_and_gives_to_siege() {
     let (_, palisade) = building::spawn(&mut world, &d.buildings["wooden_wall"], THEM, Vec3::new(6.0, 0.0, 0.0)).expect("open ground");
     let attack = |kind: &str| d.units[kind].attack.clone().unwrap();
     let armour = d.buildings["stone_wall"].armor;
-    assert_eq!(combat::damage(&world, &attack("swordsman"), wall), 1.0f32.max(attack("swordsman").damage - armour.melee));
-    assert_eq!(combat::damage(&world, &attack("archer"), wall), 1.0, "an arrow barely marks it");
-    assert_eq!(combat::damage(&world, &attack("ram"), wall), 40.0 - armour.melee, "the ram's 40 on a building");
-    assert_eq!(combat::damage(&world, &attack("ram"), palisade), 40.0, "wood has no armour");
-    assert_eq!(combat::damage(&world, &attack("cannon"), palisade), 100.0, "the cannon's double on a building");
+    assert_eq!(combat::damage(&world, &attack("swordsman"), &[], wall), 1.0f32.max(attack("swordsman").damage - armour.melee));
+    assert_eq!(combat::damage(&world, &attack("archer"), &[], wall), 1.0, "an arrow barely marks it");
+    assert_eq!(combat::damage(&world, &attack("ram"), &[], wall), 40.0 - armour.melee, "the ram's 40 on a building");
+    assert_eq!(combat::damage(&world, &attack("ram"), &[], palisade), 40.0, "wood has no armour");
+    assert_eq!(combat::damage(&world, &attack("cannon"), &[], palisade), 100.0, "the cannon's double on a building");
     let (_, rider) = put(&mut world, "light_cavalry", THEM, 20.0, 0.0);
-    assert_eq!(combat::damage(&world, &attack("ram"), rider), (2.0 - d.units["light_cavalry"].armor.melee).max(1.0), "the ram's 2 on a unit");
+    assert_eq!(combat::damage(&world, &attack("ram"), &[], rider), (2.0 - d.units["light_cavalry"].armor.melee).max(1.0), "the ram's 2 on a unit");
 }
 
 #[test]

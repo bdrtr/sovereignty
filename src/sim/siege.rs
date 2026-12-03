@@ -20,6 +20,8 @@ use crate::data::{Attack, GameData, MAX_AURA_RADIUS};
 pub struct Splash {
     pub radius: f32,
     pub attack: Attack,
+    /// The tags of who shot it.
+    pub by: Vec<String>,
 }
 
 /// How far a siege engine that sets up is set up (a component on such engines once they have
@@ -125,7 +127,7 @@ pub(super) fn splash(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, 
             .collect()
     };
     for e in struck {
-        let amount = combat::damage(world, &splash.attack, e);
+        let amount = combat::damage(world, &splash.attack, &splash.by, e);
         combat::hurt(world, e, amount, from);
     }
 }

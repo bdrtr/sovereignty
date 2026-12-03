@@ -41,7 +41,7 @@
 
 ## Hafta 5–6: Uluslar ve teknolojiler
 
-- [ ] `[OYUN]` Özel birlikler: Yeniçeri, Mangudai, Katafrakt, Uzun Yaycı
+- [x] `[OYUN]` Özel birlikler: Yeniçeri, Mangudai, Katafrakt, Uzun Yaycı — sayıları Kale maddesinde veriye girmişti; belgenin özel kuralları şimdi: Yeniçeri hedefin zırhının yarısını yok sayar (`armour_ignored: 0.5`, binada da), Mangudai hareket ederken ateş eder (`on_the_move`: yürüme emriyle giderken menzile giren en yakın düşmana durmadan, yolundan sapmadan atar), Katafrakt mızraklılardan aldığı bonus hasarın yarısını alır (`bonus_taken: [(from: "spearman", share: 0.5)]`; hasar formülü artık saldıranın etiketlerini de bilir). Uzun Yaycı'nın belgede sayılarından (11 m) başka kuralı yok. İpuçları kuralları söyler. Dört test (`sim::unique_tests`), biri kural kapalıyken Mangudai'nin ateş etmediğini doğrular. Görünüş: yürürken atan Mangudai `walk` klibinde kalır; at üstünde atış klibi modeller maddesinde
 - [ ] `[OYUN]` Süper birlikler ve sınırları: Şahi Topu, Keşik Muhafızı, Rum Ateşi Sifonu, Kraliyet Şövalyesi
 - [ ] `[OYUN]` Özel binalar: Külliye, Ordugâh (taşınabilir), Tema Kalesi, Tepe Kalesi
 - [ ] `[OYUN]` Moğol taşınabilir binalar: paketle, taşı, 20 sn'de kur

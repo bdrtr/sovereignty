@@ -184,8 +184,10 @@ fn think(world: &mut World, unit: Entity) {
     let Some(mut c) = world.query::<&Combat>().get(unit).cloned() else { return };
     let Some((owner, kind)) = world.query::<&SimUnit>().get(unit).map(|u| (u.owner, u.kind.clone())) else { return };
     let Some(mut def) = world.get_resource::<GameData>().and_then(|d| d.unit(&kind).cloned()) else { return };
-    let Some(attack) = attack_of(world, owner, &def) else { return };
-    // Struck with as it is now, researched attack included.
+    let Some(mut attack) = attack_of(world, owner, &def) else { return };
+    // A friendly aura's share on top (the royal knight's), where it stands now.
+    attack.damage *= 1.0 + aura(world, unit, |a| a.attack);
+    // Struck with as it is now, researched attack and auras included.
     def.attack = Some(attack.clone());
     let at = position(world, unit);
     let standing = world.query::<&NavAgent>().get(unit).is_none_or(|a| a.target.is_none());
@@ -293,6 +295,9 @@ fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, targe
         AttackKind::Melee => {
             hurt(world, target_entity, amount, me);
             tracing::trace!(step, unit = me.0, target = target.0, amount, "blow");
+            if attack.cone.is_some() {
+                super::siege::cone(world, owner, me, at, target_at, target_entity, attack, &def.tags);
+            }
         }
         AttackKind::Pierce => {
             let splash = attack.area.map(|radius| super::siege::Splash { radius, attack: attack.clone(), by: def.tags.clone() });
@@ -336,7 +341,7 @@ pub(super) fn damage(world: &World, attack: &crate::data::Attack, by: &[String],
         let researched = target_unit.as_ref().and_then(|(owner, _)| world.get_resource::<super::Modifiers>().map(|m| m.bonus(*owner, &super::modifiers::tags_of(&d.id, &d.tags), stat))).unwrap_or(0.0);
         (d.tags, armour + researched)
     });
-    let armour = (armour + aura_armour(world, target)) * through(attack);
+    let armour = (armour + aura(world, target, |a| a.armor)) * through(attack);
     let bonus: f32 = attack.bonuses.iter().filter(|b| tags.contains(&b.against)).map(|b| b.amount).sum::<f32>() * taken;
     (attack.damage + bonus - armour).max(1.0)
 }
@@ -362,9 +367,10 @@ fn building_damage(world: &World, attack: &crate::data::Attack, kind: &str) -> f
     (attack.building_damage.unwrap_or(attack.damage) + bonus - armour * through(attack)).max(1.0)
 }
 
-/// The armour friendly auras around `target` (a unit) add: the largest of its own side's within
-/// their radius, itself included (a standard bearer's banner covers it too), not added up.
-fn aura_armour(world: &World, target: Entity) -> f32 {
+/// What friendly auras around `target` (a unit) give it of what `gives` picks (armour, an attack
+/// share): the largest of its own side's within their radius, itself included (a standard bearer's
+/// banner covers it too), not added up.
+fn aura(world: &World, target: Entity, gives: impl Fn(&crate::data::Aura) -> f32) -> f32 {
     let Some((owner, at)) = world.query::<(&SimUnit, &Transform)>().get(target).map(|(u, t)| (u.owner, t.position)) else { return 0.0 };
     let (Some(grid), Some(index), Some(data)) = (world.get_resource::<UnitGrid>(), world.get_resource::<SimIndex>(), world.get_resource::<GameData>()) else { return 0.0 };
     let units = world.query::<&SimUnit>();
@@ -375,15 +381,21 @@ fn aura_armour(world: &World, target: Entity) -> f32 {
         .filter(|((_, side), _)| *side == owner)
         .filter_map(|((id, _), d)| {
             let aura = data.unit(&units.get(index.entity(id)?)?.kind)?.aura?;
-            (d <= aura.radius).then_some(aura.armor)
+            (d <= aura.radius).then_some(gives(&aura))
         })
         .fold(0.0, f32::max);
     best
 }
 
 pub(super) fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
+    let mut killed = false;
     if let Some(mut h) = world.query_mut::<&mut Health>().get_mut(target) {
+        killed = h.hp > 0.0 && h.hp - amount <= 0.0;
         h.hp -= amount;
+    }
+    // A unit killed: a killer that heals on a kill (the keshik) heals, once for each.
+    if killed && world.query::<&SimUnit>().get(target).is_some() {
+        reward(world, by);
     }
     // A building remembers who struck it last: a store destroyed is plundered by them.
     if world.query::<&SimBuilding>().get(target).is_some() {
@@ -391,6 +403,18 @@ pub(super) fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
     }
     if let Some(mut c) = world.query_mut::<&mut Combat>().get_mut(target) {
         c.hit_by = Some(by);
+    }
+}
+
+/// `killer` (a unit, if it still stands) heals what its kind heals on a kill, up to full health.
+fn reward(world: &mut World, killer: SimId) {
+    let Some(entity) = world.get_resource::<SimIndex>().and_then(|i| i.entity(killer)) else { return };
+    let Some(kind) = world.query::<&SimUnit>().get(entity).map(|u| u.kind.clone()) else { return };
+    let Some(heal) = world.get_resource::<GameData>().and_then(|d| d.unit(&kind).and_then(|u| u.heal_on_kill)) else { return };
+    if let Some(mut h) = world.query_mut::<&mut Health>().get_mut(entity) {
+        if h.hp > 0.0 {
+            h.hp = (h.hp + heal).min(h.max);
+        }
     }
 }
 
@@ -605,12 +629,14 @@ mod tests {
             load_time: None,
             unload_time: None,
             bonus_taken: Vec::new(),
+            limit: None,
+            heal_on_kill: None,
         }
     }
 
     #[test]
     fn damage_is_attack_plus_bonus_less_armour_and_at_least_one() {
-        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None, shots: 1, building_damage: None, area: None, min_range: None, setup: None, armour_ignored: None, on_the_move: false };
+        let spear = Attack { damage: 4.0, kind: AttackKind::Melee, range: 0.0, bonuses: vec![Bonus { against: "cavalry".into(), amount: 12.0 }], interval: 2.0, projectile_speed: None, shots: 1, building_damage: None, area: None, min_range: None, setup: None, armour_ignored: None, on_the_move: false, cone: None };
         let militia = unit(&["infantry"], Armor::default(), Some(spear));
         let mut world = World::new();
         let mut data = GameData::load(&crate::data::default_dir()).unwrap();

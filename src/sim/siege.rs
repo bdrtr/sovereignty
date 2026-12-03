@@ -1,5 +1,6 @@
 //! Siege (design document, sections 4, 5 and 11): what a siege engine does besides an ordinary
-//! shot. Its stone or iron shot strikes round where it lands ([`splash`]); the mangonel cannot
+//! shot. Its stone or iron shot strikes round where it lands ([`splash`]), a siphon's flame every
+//! enemy in a cone before it ([`cone`]); the mangonel cannot
 //! shoot at what is nearer than its least range, and must set up before it shoots and pack up
 //! again before it moves ([`Deploy`]). What it does to a building is its attack's
 //! `building_damage`, against the building's armour (`combat::damage`).
@@ -128,6 +129,40 @@ pub(super) fn splash(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, 
     };
     for e in struck {
         let amount = combat::damage(world, &splash.attack, &splash.by, e);
+        combat::hurt(world, e, amount, from);
+    }
+}
+
+/// A flame of `owner`'s unit `from`, standing at `at` and turned toward `toward` where its target
+/// `target` was struck already: every other enemy unit whose body comes within the attack's reach
+/// (its range and the two bodies, as a blow's) inside a cone of its `cone` degrees takes it too.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn cone(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, toward: Vec3, target: Entity, attack: &Attack, by: &[String]) {
+    let Some(degrees) = attack.cone else { return };
+    let ahead = Vec3::new(toward.x - at.x, 0.0, toward.z - at.z).normalize_or(Vec3::Z);
+    let half = (degrees * 0.5).to_radians().cos();
+    let struck: Vec<Entity> = {
+        let (Some(grid), Some(index), Some(data)) = (world.get_resource::<UnitGrid>(), world.get_resource::<SimIndex>(), world.get_resource::<GameData>()) else { return };
+        let units = world.query::<&SimUnit>();
+        let own = index.entity(from).and_then(|e| units.get(e)).and_then(|u| data.unit(&u.kind)).map_or(0.0, |u| u.radius);
+        grid.0
+            .within(at, attack.range + own + MAX_AURA_RADIUS)
+            .into_iter()
+            .filter(|((_, side), _)| *side != owner)
+            .filter_map(|((id, _), d)| {
+                let e = index.entity(id)?;
+                let body = data.unit(&units.get(e)?.kind).map_or(0.0, |u| u.radius);
+                let p = world.query::<&Transform>().get(e)?.position;
+                let towards = Vec3::new(p.x - at.x, 0.0, p.z - at.z);
+                let inside = towards.length() < 1e-3 || towards.normalize().dot(ahead) >= half;
+                (e != target && d <= attack.range + own + body && inside).then_some((id, e))
+            })
+            .collect::<std::collections::BTreeMap<SimId, Entity>>()
+            .into_values()
+            .collect()
+    };
+    for e in struck {
+        let amount = combat::damage(world, attack, by, e);
         combat::hurt(world, e, amount, from);
     }
 }

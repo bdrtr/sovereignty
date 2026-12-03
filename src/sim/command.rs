@@ -140,6 +140,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                         production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
+                        production::Refused::AtLimit(limit) => Some(NoticeKind::AtLimit { limit }),
                         production::Refused::NotABuilding | production::Refused::DoesNotTrain | production::Refused::TooEarly | production::Refused::Research(_) | production::Refused::Advance(_) => None,
                     };
                     if let Some(kind) = kind {

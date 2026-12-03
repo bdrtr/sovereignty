@@ -28,6 +28,8 @@ pub enum NoticeKind {
     NotBuilt,
     /// Something is in the way where the building was to go.
     PlaceTaken,
+    /// The player has `limit` of that unit already, the most they may (a super unit).
+    AtLimit { limit: u32 },
     /// A unit is trained but the population cap has no room: it waits at the door.
     NeedsHouse,
     /// Advancing needs finished buildings of `count` different kinds of `age` first.

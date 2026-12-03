@@ -291,8 +291,9 @@
         // Section 10: "Kale 14 × 14 m".
         footprint: (14, 14),
         pop: 10,
-        // Each nation's own soldier: a player is offered their nation's alone.
-        trains: ["janissary", "mangudai", "cataphract", "longbowman"],
+        // Each nation's own soldier and super unit: a player is offered their nation's alone. The
+        // Byzantine siphon is the siege workshop's.
+        trains: ["janissary", "mangudai", "cataphract", "longbowman", "shahi_cannon", "keshik", "royal_knight"],
         // Section 4: "20 birlik sığınır": soldiers and villagers, not carts, caravans or siege.
         shelter: (capacity: 20, takes: ["villager", "infantry", "archer", "cavalry"]),
         // Section 4: "4 ok". How hard and how far each flies the document does not say: the arrow
@@ -368,7 +369,8 @@
         build_time: 60,
         // The design document gives none: the barracks' ground (phase 4, 2026-12-03).
         footprint: (8, 8),
-        trains: ["ram", "mangonel"],
+        // The Greek fire siphon is Byzantium's alone ("Kuşatma Atölyesi").
+        trains: ["ram", "mangonel", "greek_fire_siphon"],
         menu: (page: Imperial, slot: 7),
     ),
     (

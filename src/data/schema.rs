@@ -108,6 +108,10 @@ pub struct Attack {
     /// range without stopping or turning aside.
     #[serde(default)]
     pub on_the_move: bool,
+    /// Degrees across a cone toward its target, out to its range, in which every enemy unit takes
+    /// the blow too (the Greek fire siphon's flame). Melee only.
+    #[serde(default)]
+    pub cone: Option<f32>,
 }
 
 /// How many of its owner's units a building takes in, and which.
@@ -130,7 +134,12 @@ pub struct Aura {
     pub radius: f32,
     /// Added to the melee and pierce armour of friendly units within it (not added up: several
     /// bearers give what one gives).
+    #[serde(default)]
     pub armor: f32,
+    /// The share added to the attack of friendly units within it (the royal knight's 0.1), not
+    /// added up either.
+    #[serde(default)]
+    pub attack: f32,
 }
 
 /// A unit type.
@@ -194,6 +203,12 @@ pub struct UnitDef {
     /// Bonus damage it takes only in part, by the attacker's tags.
     #[serde(default)]
     pub bonus_taken: Vec<BonusTaken>,
+    /// At most this many for each player, standing, sheltering or in training (a super unit).
+    #[serde(default)]
+    pub limit: Option<u32>,
+    /// Hit points it gains for each unit it kills (the keshik's 10), up to its full health.
+    #[serde(default)]
+    pub heal_on_kill: Option<f32>,
 }
 
 /// How a healer heals: the nearest hurt unit of its own side within `range`, while it stands.

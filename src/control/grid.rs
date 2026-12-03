@@ -72,8 +72,9 @@ pub struct Slot {
     pub on: bool,
     /// What it costs, for something built or trained.
     pub cost: Option<Cost>,
-    /// The viewer's stock covers the cost (true for what costs nothing).
-    pub affordable: bool,
+    /// The viewer may do it now: their stock covers the cost (true for what costs nothing) and,
+    /// for a unit with a limit, they have fewer than it.
+    pub available: bool,
 }
 
 /// The grid for the current selection: rows of four, `None` an empty slot.
@@ -124,7 +125,7 @@ fn selected(world: &World) -> Selected {
 }
 
 fn slot(row: usize, col: usize, action: Action, icon: &str, label: String, on: bool) -> Option<Slot> {
-    Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on, cost: None, affordable: true })
+    Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on, cost: None, available: true })
 }
 
 /// A slot for something that costs `cost`, against the viewer's `stock`.
@@ -138,8 +139,8 @@ pub fn age_icon(age: crate::data::Age) -> String {
 pub const UPGRADE_ICON: &str = "upgrade";
 
 fn priced(row: usize, col: usize, action: Action, icon: &str, label: String, cost: Cost, stock: &Stock) -> Option<Slot> {
-    let affordable = stock.covers(&Stock::from_cost(cost));
-    Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on: false, cost: Some(cost), affordable })
+    let available = stock.covers(&Stock::from_cost(cost));
+    Some(Slot { action, icon: icon.to_string(), key: KEYS[row][col], label, on: false, cost: Some(cost), available })
 }
 
 /// The grid for what the viewer has selected (villagers first, then soldiers, then buildings).
@@ -206,6 +207,11 @@ pub fn grid(world: &World) -> Grid {
         let trainable = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(u, _)| offered(u));
         for (col, (unit, def)) in trainable.take(4).enumerate() {
             g[0][col] = priced(0, col, Action::Train(unit.clone()), unit, def.name.clone(), price(unit), &stock);
+            // A super unit the viewer has as many of as they may: shown, dimmed, its limit said.
+            if let (Some(slot), Some(limit)) = (g[0][col].as_mut(), crate::sim::production::at_limit(world, me, unit)) {
+                slot.available = false;
+                slot.label = format!("{} (at most {limit})", def.name);
+            }
         }
         if trains {
             let on = sel.trainers.iter().all(|(_, _, r)| *r);

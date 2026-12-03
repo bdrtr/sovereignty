@@ -3,7 +3,7 @@
 //
 // Not here yet, each waiting for what it acts on:
 // - towers of stone from Age II: phase 4, the stone tower;
-// - the Royal Knight, the Motte: phase 4, "unique units";
+// - the Motte: phase 4, the nations' own buildings;
 // - navy (warships +1 range, dockyard 20% faster), mining tradition (wagon rail 25% cheaper) and
 //   Industrial Age bonuses: later.
 (
@@ -12,6 +12,8 @@
     description: "Long range and strong farming.",
     // Trained at the castle (section 6).
     unique_unit: "longbowman",
+    // Section 6: the super unit, Sovereignty Age.
+    super_unit: "royal_knight",
     // "Başlangıç: +100 Yiyecek."
     starting_bonus: (food: 100),
     bonuses: [

@@ -45,9 +45,12 @@ pub(super) fn nation(data: &GameData, id: &str) -> Vec<String> {
     for u in &def.starting_units {
         lines.push(format!("Starts with one more {}", name_of(data, u)));
     }
+    let from = |u: &String| data.buildings.values().find(|b| b.trains.contains(u)).map_or(String::new(), |b| format!(", from the {}", b.name));
     if let Some(u) = &def.unique_unit {
-        let at = data.buildings.values().find(|b| b.trains.contains(u)).map_or(String::new(), |b| format!(", from the {}", b.name));
-        lines.push(format!("Own soldier: {}{at}", name_of(data, u)));
+        lines.push(format!("Own soldier: {}{}", name_of(data, u), from(u)));
+    }
+    if let Some(u) = &def.super_unit {
+        lines.push(format!("Super unit: {}{}, in the {}", name_of(data, u), from(u), data.unit(u).map_or(String::new(), |d| age(d.age))));
     }
     lines.extend(def.bonuses.iter().map(|e| effect(data, e)));
     for b in &def.age_bonuses {

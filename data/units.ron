@@ -285,6 +285,88 @@
         tags: ["archer"],
         train_time: 30,
     ),
+    // --- The nations' super units (section 6), Sovereignty Age, each its nation's `super_unit`:
+    // at most so many for each player (`limit`), standing, sheltering or in training. Their
+    // training times the document leaves to be set: set in phase 4 (2026-12-03).
+    (
+        id: "shahi_cannon",
+        name: "Şahi Cannon",
+        description: "The Ottomans' great gun: a 120 shot at 18 m that breaks walls alone. At most two.",
+        age: Sovereignty,
+        cost: (wood: 600, gold: 600),
+        hp: 300,
+        // "120 alan hasarı · menzil 18 m". How wide the shot strikes, how often and how fast it
+        // flies the document does not give: twice the cannon's 1 m, every 8 s, at the cannon's
+        // 30 m/s (phase 4, 2026-12-03). The 120 is on a building too: no double, as the document
+        // gives none.
+        attack: (damage: 120, kind: Pierce, range: 18, interval: 8, projectile_speed: 30, area: 2),
+        speed: 0.6,
+        radius: 1.5,
+        // Not given: the cannon's (phase 4, 2026-12-03).
+        armor: (melee: 2, pierce: 5),
+        sight: 12,
+        tags: ["siege", "gunpowder"],
+        train_time: 80,
+        limit: 2,
+    ),
+    (
+        id: "keshik",
+        name: "Keshik Guard",
+        description: "The khan's guard: heavy horsemen that heal 10 for every kill. At most three.",
+        age: Sovereignty,
+        cost: (food: 150, gold: 150),
+        hp: 220,
+        attack: (damage: 14, kind: Melee, interval: 2),
+        speed: 3.4,
+        radius: 1.0,
+        armor: (melee: 3, pierce: 3),
+        sight: 10,
+        tags: ["cavalry"],
+        train_time: 45,
+        limit: 3,
+        // "Öldürdüğü her birlikte 10 can kazanır."
+        heal_on_kill: 10,
+    ),
+    (
+        id: "greek_fire_siphon",
+        name: "Greek Fire Siphon",
+        description: "Byzantine fire: burns 25 a second in a cone 5 m ahead, buildings and crowds above all. At most three.",
+        age: Sovereignty,
+        cost: (wood: 300, gold: 300),
+        hp: 200,
+        // "menzil 5 m · önündeki koni alana saniyede 25 yanma hasarı": 25 every second, on its
+        // target and every enemy unit in the cone. How wide the cone is the document does not give:
+        // 60° (phase 4, 2026-12-03). Fire is checked against melee armour, a building's included.
+        attack: (damage: 25, kind: Melee, range: 5, interval: 1, cone: 60),
+        // Speed and armour are not given: the ram's speed, the mangonel's armour (phase 4,
+        // 2026-12-03).
+        speed: 1.2,
+        radius: 1.2,
+        armor: (pierce: 7),
+        sight: 9,
+        tags: ["siege"],
+        train_time: 50,
+        limit: 3,
+    ),
+    (
+        id: "royal_knight",
+        name: "Royal Knight",
+        description: "England's knight: heavy armour, and friends within 10 m strike 10% harder. At most three.",
+        age: Sovereignty,
+        cost: (food: 120, gold: 150),
+        hp: 240,
+        attack: (damage: 18, kind: Melee, interval: 2),
+        speed: 3.0,
+        radius: 1.0,
+        armor: (melee: 4, pierce: 4),
+        sight: 10,
+        tags: ["cavalry"],
+        train_time: 45,
+        limit: 3,
+        // "10 m içindeki dostlara +%10 saldırı": as the standard bearer's banner, it covers the
+        // knight too.
+        aura: (radius: 10, attack: 0.1),
+    ),
     // --- Upgrade lines (section 5): each tier about 25% more hit points and attack, rounded; a
     // line is upgraded at the building that trains it. The document gives the tiers' upgrade
     // costs, not the units'; each costs and trains as the tier below (set in phase 2, 2026-11-30).

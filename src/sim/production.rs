@@ -97,10 +97,39 @@ pub enum Refused {
     CannotAfford(Shortfall),
     /// The unit belongs to an age the player is not in yet.
     TooEarly,
+    /// The player has as many of the unit as they may (a super unit's limit), counting those in
+    /// training.
+    AtLimit(u32),
     /// The technology cannot be researched now, and why.
     Research(super::tech::Refused),
     /// The player cannot advance now, and why.
     Advance(super::age::Refused),
+}
+
+/// `unit`'s limit if `player` has that many already — standing, sheltering or in training.
+pub fn at_limit(world: &World, player: PlayerId, unit: &str) -> Option<u32> {
+    let limit = world.get_resource::<GameData>()?.unit(unit)?.limit?;
+    (fielded(world, player, unit) >= limit).then_some(limit)
+}
+
+/// How many `unit`s `player` has: standing, sheltering, or paid for in a queue.
+pub fn fielded(world: &World, player: PlayerId, unit: &str) -> u32 {
+    let standing = world.query::<&super::unit::SimUnit>().iter().filter(|u| u.owner == player && u.kind == unit).count();
+    let sheltering = world
+        .query::<(&SimBuilding, &super::garrison::Garrison)>()
+        .iter()
+        .filter(|(b, _)| b.owner == player)
+        .flat_map(|(_, g)| g.0.iter())
+        .filter(|s| s.kind == unit)
+        .count();
+    let training = world
+        .query::<(&SimBuilding, &ProductionQueue)>()
+        .iter()
+        .filter(|(b, _)| b.owner == player)
+        .flat_map(|(_, q)| q.items.iter())
+        .filter(|j| matches!(j, Job::Unit(u) if u == unit))
+        .count();
+    (standing + sheltering + training) as u32
 }
 
 /// The training time of `unit`, steps; `None` if it has none.
@@ -212,6 +241,9 @@ pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: 
             Some(age) if age > super::age::of(world, player) => return Err(Refused::TooEarly),
             Some(_) => {}
         }
+        if let Some(limit) = at_limit(world, player, unit) {
+            return Err(Refused::AtLimit(limit));
+        }
         (Stock::from_cost(super::modifiers::price(world, player, unit)), data.rules.queue_limit as usize)
     };
     if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
@@ -285,12 +317,14 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
     let Some(front) = queue.items.front().cloned() else {
         // Repeat mode with nothing queued: queue the last unit again once the stock pays for it —
         // or, if none was ever queued (repeat turned on before the first could be paid for), the
-        // building's first unit.
+        // building's first unit the owner may train (a castle's first is one nation's alone) —
+        // unless the owner has as many as they may.
         let first = || {
             let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone())?;
-            world.get_resource::<GameData>()?.buildings.get(&kind)?.trains.first().cloned()
+            world.get_resource::<GameData>()?.buildings.get(&kind)?.trains.iter().find(|u| super::nation::open_now(world, owner, u)).cloned()
         };
-        if let (true, Some(last)) = (queue.repeat, queue.last.clone().or_else(first)) {
+        let last = queue.last.clone().or_else(first).filter(|u| at_limit(world, owner, u).is_none());
+        if let (true, Some(last)) = (queue.repeat, last) {
             let cost = world.get_resource::<GameData>().is_some_and(|d| d.unit(&last).is_some()).then(|| Stock::from_cost(super::modifiers::price(world, owner, &last)));
             if cost.is_some_and(|cost| super::economy::charge(world, owner, &cost).is_ok()) {
                 if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {

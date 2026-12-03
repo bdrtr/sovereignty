@@ -4,7 +4,6 @@
 // Not here yet, each waiting for what it acts on:
 // - gunpowder technologies 33% cheaper: phase 4, the gunpowder technologies (a
 //   `Multiply(tag: "gunpowder", stat: Cost, by: 0.67)` once they carry the tag);
-// - the Janissary's shot through half the armour, the Şahi cannon: phase 4, "unique units";
 // - the Külliye's healing and tax: phase 4, the nations' own buildings;
 // - "Kışlada birlik üretimi %20 hızlı" is read as infantry training faster, so the castle's
 //   janissaries train faster too: a bonus by building waits for an effect that can name one;
@@ -16,6 +15,8 @@
     description: "Siege, gunpowder and strong infantry.",
     // Trained at the castle (section 6).
     unique_unit: "janissary",
+    // Section 6: the super unit, Sovereignty Age.
+    super_unit: "shahi_cannon",
     // "Külliye (Tapınak'ın yerine)".
     unique_building: "kulliye",
     replaces: {"temple": "kulliye"},

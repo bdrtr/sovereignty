@@ -69,7 +69,7 @@ impl Panel {
             let b_at = at + Vec2::new(PAD + col as f32 * (BUTTON + GAP), PAD + row as f32 * (BUTTON + GAP));
             place(world, *button, b_at, Vec2::splat(BUTTON), true);
             set_icon(world, *button, slot.as_ref().map(|s| s.icon.as_str()));
-            let shade = if slot.as_ref().is_none_or(|s| s.affordable) { Vec4::ONE } else { DIM };
+            let shade = if slot.as_ref().is_none_or(|s| s.available) { Vec4::ONE } else { DIM };
             if let Some(mut sprite) = world.query_mut::<&mut Sprite>().get_mut(*button) {
                 if sprite.color != shade {
                     sprite.color = shade;

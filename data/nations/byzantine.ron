@@ -3,8 +3,7 @@
 //
 // Not here yet, each waiting for what it acts on:
 // - 20% more gold from region tax: phase 5, regions;
-// - the Cataphract's halved spearman bonus, the Greek fire siphon, the Thema fort: phase 4,
-//   "unique units";
+// - the Thema fort: phase 4, the nations' own buildings;
 // - the station's 25% more capacity: the station comes with the railway (the granary's is here);
 // - navy (fire ship +25% damage, harbour fish +20%, trade ship +20% gold) and Industrial Age
 //   bonuses: later.
@@ -14,6 +13,8 @@
     description: "Defence, trade and cheap counter units.",
     // Trained at the castle (section 6).
     unique_unit: "cataphract",
+    // Section 6: the super unit, Sovereignty Age.
+    super_unit: "greek_fire_siphon",
     // "Başlangıç: +50 Odun."
     starting_bonus: (wood: 50),
     bonuses: [

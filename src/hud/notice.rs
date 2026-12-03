@@ -51,6 +51,7 @@ fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) ->
     match kind {
         NoticeKind::CannotAfford(short) => format!("Not enough {}", lacking(short)),
         NoticeKind::QueueFull => "The queue is full".into(),
+        NoticeKind::AtLimit { limit } => format!("You may have no more than {} of these", number(limit)),
         NoticeKind::NotBuilt => "Not built yet".into(),
         NoticeKind::PlaceTaken => "Something is in the way".into(),
         NoticeKind::NeedsHouse => "Population limit reached: build a house".into(),

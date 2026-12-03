@@ -109,7 +109,7 @@ impl GameData {
             if u.heal.as_ref().is_some_and(|h| h.rate <= 0.0 || h.range <= 0.0 || h.range > MAX_AURA_RADIUS) {
                 return Err(invalid(file, format!("\"{}\": a healer heals above zero, within above zero and at most {MAX_AURA_RADIUS} m", u.id)));
             }
-            if u.aura.is_some_and(|a| a.radius <= 0.0 || a.radius > MAX_AURA_RADIUS) {
+            if u.aura.is_some_and(|a| a.radius <= 0.0 || a.radius > MAX_AURA_RADIUS || a.armor < 0.0 || a.attack < 0.0) {
                 return Err(invalid(file, format!("\"{}\": an aura reaches above zero and at most {MAX_AURA_RADIUS} m", u.id)));
             }
             if let Some(attack) = &u.attack {
@@ -122,9 +122,15 @@ impl GameData {
                 if attack.interval <= 0.0 || attack.damage < 0.0 {
                     return Err(invalid(file, format!("\"{}\": an attack needs an interval above zero and no negative damage", u.id)));
                 }
+                if attack.cone.is_some_and(|c| attack.kind != AttackKind::Melee || c <= 0.0 || c > 360.0) {
+                    return Err(invalid(file, format!("\"{}\": a cone is a melee attack's, above 0 and at most 360 degrees", u.id)));
+                }
                 if attack.armour_ignored.is_some_and(|s| !(0.0..=1.0).contains(&s)) {
                     return Err(invalid(file, format!("\"{}\": armour_ignored is a share, 0 to 1", u.id)));
                 }
+            }
+            if u.limit == Some(0) || u.heal_on_kill.is_some_and(|h| h <= 0.0) {
+                return Err(invalid(file, format!("\"{}\": a limit is at least one and a heal on a kill above zero", u.id)));
             }
             if u.bonus_taken.iter().any(|b| !(0.0..=1.0).contains(&b.share)) {
                 return Err(invalid(file, format!("\"{}\": a bonus_taken share is 0 to 1", u.id)));

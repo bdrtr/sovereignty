@@ -7,9 +7,12 @@
 //! goes through: the janissary's half). On a building the attack is its
 //! `building_damage` if it has one (siege), the armour the building's, and every building carries
 //! the tag `building` besides its own. A melee blow lands at once; a
-//! pierce attack fires a [`SimProjectile`] that flies at the attack's speed and lands on its target
-//! (it does not miss; it is lost if the target dies first). Whatever reaches 0 hit points is removed
-//! the same step — a building frees its ground; the corpse is the view's.
+//! pierce attack fires a [`SimProjectile`] that flies at the attack's speed to where its target
+//! stood when it was loosed and strikes it only if it is still there (its body over that point): a
+//! target that walked on is missed, and the shot falls, a siege shot still striking round where it
+//! falls ([`Aim`]: ballistics aims where the target will be; the thumb ring's archers' arrows follow
+//! it and never miss, and are lost if it dies first). Whatever reaches 0 hit points is removed the
+//! same step — a building frees its ground; the corpse is the view's.
 //!
 //! Who a unit fights on its own depends on its [`Stance`] (design document, section 5: aggressive,
 //! defensive — the default — stand ground, passive); a unit that is hit with nothing to fight turns
@@ -26,7 +29,8 @@ use super::health::Health;
 use super::ids::{SimId, SimIndex};
 use super::unit::{PrevPosition, SimUnit};
 use super::PlayerId;
-use crate::data::{AttackKind, GameData, UnitDef};
+use crate::data::{AttackKind, GameData, Stat, UnitDef};
+use gizmo::physics::Velocity;
 use crate::grid::CELL_SIZE;
 
 /// How far a defensive unit chases from where it stood before it turns back, metres (design
@@ -107,6 +111,32 @@ pub struct SimProjectile {
     pub step_length: f32,
     /// What else it strikes where it lands (a siege engine's shot).
     pub splash: Option<super::siege::Splash>,
+    /// The point on the ground it flies to, fixed when it was loosed; `None` for an arrow that
+    /// follows its target ([`Aim::Locked`]).
+    pub aim: Option<Vec3>,
+}
+
+/// How a shot is aimed (design document, section 7: ballistics, the thumb ring).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Aim {
+    /// At where the target stands: a target that walks on is missed.
+    WhereItStands,
+    /// At where the target will be when the shot gets there, as it moves now (ballistics).
+    Ahead,
+    /// Following the target: it never misses (the thumb ring's archers).
+    Locked,
+}
+
+/// How the shots of `owner`'s things carrying `tags` are aimed, by their technologies.
+pub(super) fn aim_of(world: &World, owner: PlayerId, tags: &[String]) -> Aim {
+    let Some(m) = world.get_resource::<super::Modifiers>() else { return Aim::WhereItStands };
+    if m.bonus(owner, tags, Stat::Homing) > 0.0 {
+        Aim::Locked
+    } else if m.bonus(owner, tags, Stat::Leads) > 0.0 {
+        Aim::Ahead
+    } else {
+        Aim::WhereItStands
+    }
 }
 gizmo::core::impl_component!(SimProjectile);
 
@@ -321,22 +351,50 @@ fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, targe
         }
         AttackKind::Pierce => {
             let splash = attack.area.map(|radius| super::siege::Splash { radius, attack: attack.clone(), by: def.tags.clone() });
-            loose(world, owner, me, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0), splash);
+            let aim = aim_of(world, owner, &super::modifiers::unit_tags(def));
+            loose(world, owner, me, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0), splash, aim);
         }
     }
 }
 
 /// An arrow loosed by `from` (`owner`'s) standing at `at`, at `target` standing at `target_at`,
-/// doing `amount` when it lands, flying `speed` metres a second, striking round it as `splash` says.
+/// doing `amount` when it lands, flying `speed` metres a second, striking round it as `splash` says,
+/// aimed as `aim` says.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn loose(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, target: SimId, target_at: Vec3, amount: f32, speed: f32, splash: Option<super::siege::Splash>) {
+pub(super) fn loose(
+    world: &mut World,
+    owner: PlayerId,
+    from: SimId,
+    at: Vec3,
+    target: SimId,
+    target_at: Vec3,
+    amount: f32,
+    speed: f32,
+    splash: Option<super::siege::Splash>,
+    aim: Aim,
+) {
     let start = Vec3::new(at.x, SHOT_HEIGHT, at.z);
+    let ground = |p: Vec3| Vec3::new(p.x, 0.0, p.z);
+    let aim = match aim {
+        Aim::Locked => None,
+        Aim::WhereItStands => Some(ground(target_at)),
+        Aim::Ahead => {
+            // Where it will be after the flight to where it will be: twice round is near enough.
+            let moving = world.get_resource::<SimIndex>().and_then(|i| i.entity(target)).and_then(|e| world.query::<&Velocity>().get(e).map(|v| v.linear));
+            let moving = moving.map_or(Vec3::ZERO, |v| Vec3::new(v.x, 0.0, v.z));
+            let mut ahead = ground(target_at);
+            for _ in 0..2 {
+                ahead = ground(target_at) + moving * (ground(at).distance(ahead) / speed.max(0.1));
+            }
+            Some(ahead)
+        }
+    };
     let pid = world.get_resource::<SimIndex>().expect("sim::setup").peek();
     let arrow = world.spawn_bundle((
         Transform::new(start).with_rotation(facing(start, Vec3::new(target_at.x, SHOT_HEIGHT, target_at.z))),
         GlobalTransform::default(),
         PrevPosition(start),
-        SimProjectile { id: pid, owner, target, damage: amount, from, step_length: speed / HZ as f32, splash },
+        SimProjectile { id: pid, owner, target, damage: amount, from, step_length: speed / HZ as f32, splash, aim },
     ));
     world.get_resource_mut::<SimIndex>().expect("checked").insert(arrow);
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
@@ -458,7 +516,8 @@ fn reward(world: &mut World, killer: SimId) {
     }
 }
 
-/// Arrows fly toward their target's chest and land when they reach it.
+/// Arrows fly to where they were aimed — or, locked on, toward their target's chest — and land when
+/// they get there: on their target if its body is over that point, else on the ground.
 fn fly(world: &mut World) {
     let arrows: Vec<(Entity, SimProjectile)> = {
         let Some(index) = world.get_resource::<SimIndex>() else { return };
@@ -467,17 +526,27 @@ fn fly(world: &mut World) {
     };
     for (arrow, p) in arrows {
         let target = world.get_resource::<SimIndex>().and_then(|i| i.entity(p.target));
-        let aim = target.and_then(|t| world.query::<&Transform>().get(t).map(|tr| Vec3::new(tr.position.x, SHOT_HEIGHT, tr.position.z)));
-        let Some((target, aim)) = target.zip(aim) else {
+        let aim = match p.aim {
+            Some(ground) => Some(Vec3::new(ground.x, SHOT_HEIGHT, ground.z)),
+            None => target.and_then(|t| world.query::<&Transform>().get(t).map(|tr| Vec3::new(tr.position.x, SHOT_HEIGHT, tr.position.z))),
+        };
+        let Some(aim) = aim else {
+            // Locked on a target that is gone.
             remove(world, p.id, arrow);
             continue;
         };
         let at = position(world, arrow);
         let to = aim - at;
         if to.length() <= p.step_length + ARROW_LANDS {
-            hurt(world, target, p.damage, p.from);
+            let struck = target.filter(|&t| p.aim.is_none() || lands_on(world, t, aim));
+            if let Some(t) = struck {
+                hurt(world, t, p.damage, p.from);
+            } else {
+                let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+                tracing::trace!(step, from = p.from.0, target = p.target.0, "shot missed");
+            }
             if let Some(splash) = &p.splash {
-                super::siege::splash(world, p.owner, p.from, aim, target, splash);
+                super::siege::splash(world, p.owner, p.from, aim, struck, splash);
             }
             remove(world, p.id, arrow);
         } else if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(arrow) {
@@ -485,6 +554,21 @@ fn fly(world: &mut World) {
             t.rotation = facing(at, aim);
         }
     }
+}
+
+/// Whether a shot falling at `at` strikes `target`: a building always (it stands where it was aimed
+/// at), a unit when its body is over that point.
+fn lands_on(world: &World, target: Entity, at: Vec3) -> bool {
+    if world.query::<&SimBuilding>().get(target).is_some() {
+        return true;
+    }
+    let Some(t) = world.query::<&Transform>().get(target).map(|t| t.position) else { return false };
+    let body = world
+        .query::<&SimUnit>()
+        .get(target)
+        .and_then(|u| world.get_resource::<GameData>()?.unit(&u.kind).map(|d| d.radius))
+        .unwrap_or(0.0);
+    Vec3::new(t.x - at.x, 0.0, t.z - at.z).length() <= body + ARROW_LANDS
 }
 
 /// Removes everything at 0 hit points or below. Returns how many.

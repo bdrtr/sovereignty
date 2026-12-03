@@ -60,8 +60,9 @@ fn shoot(world: &mut World, id: SimId, entity: Entity) {
         return;
     }
     let amount = combat::damage(world, &attack, &def.tags, target_entity);
+    let aim = combat::aim_of(world, b.owner, &super::modifiers::building_tags(&def));
     for _ in 0..attack.shots.max(1) {
-        combat::loose(world, b.owner, id, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0), None);
+        combat::loose(world, b.owner, id, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0), None, aim);
     }
     // Whoever is shot turns on the tower, as on any attacker (section 5): the arrow says who
     // loosed it.

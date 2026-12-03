@@ -330,12 +330,12 @@
     (
         id: "thumb_ring",
         name: "Thumb Ring",
-        description: "Archers shoot 15% faster.",
+        description: "Archers shoot 15% faster, and their arrows never miss.",
         age: Empire,
         building: "archery_range",
         cost: (food: 200, gold: 150),
         time: 60,
-        effects: [Multiply(tag: "archer", stat: AttackSpeed, by: 1.15)],
+        effects: [Multiply(tag: "archer", stat: AttackSpeed, by: 1.15), Add(tag: "archer", stat: Homing, amount: 1)],
     ),
     // "Top ve barutlu birlikler": every unit tagged gunpowder, the cannons among them.
     (
@@ -373,9 +373,7 @@
         effects: [Add(tag: "siege", stat: Range, amount: 1), Multiply(tag: "siege", stat: BuildingAttack, by: 1.2)],
     ),
     // --- Defence (section 7's defence table), research times as the military's. Not here yet:
-    // the Divan (Sovereignty from regions: phase 5), the Holy Banner (flag points: phase 5), and
-    // Ballistics — "oklar ve mermiler hareketli hedefi önceden kestirir" — while no shot misses in
-    // this game (sim::combat): the owner's to decide whether shots may miss.
+    // the Divan (Sovereignty from regions: phase 5) and the Holy Banner (flag points: phase 5).
     // Buildings' sight reaches nothing yet: the fog of war (phase 5) reads it.
     (
         id: "watch_lantern",
@@ -396,6 +394,16 @@
         cost: (wood: 300, gold: 200),
         time: 60,
         effects: [Multiply(tag: "building", stat: Hp, by: 1.1), Multiply(tag: "building", stat: BuildSpeed, by: 1.2)],
+    ),
+    (
+        id: "ballistics",
+        name: "Ballistics",
+        description: "Arrows and shots aim where a moving target will be.",
+        age: Empire,
+        building: "university",
+        cost: (wood: 300, gold: 175),
+        time: 60,
+        effects: [Add(tag: "unit", stat: Leads, amount: 1), Add(tag: "building", stat: Leads, amount: 1)],
     ),
     (
         id: "murder_holes",

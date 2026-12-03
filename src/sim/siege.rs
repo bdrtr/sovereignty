@@ -109,7 +109,7 @@ pub(super) fn step(world: &mut World) {
 
 /// A shot of `owner`'s that landed at `at` on `target`: every other enemy unit within its
 /// splash's radius of `at` (body included) takes the attack too.
-pub(super) fn splash(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, target: Entity, splash: &Splash) {
+pub(super) fn splash(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, target: Option<Entity>, splash: &Splash) {
     let struck: Vec<Entity> = {
         let (Some(grid), Some(index), Some(data)) = (world.get_resource::<UnitGrid>(), world.get_resource::<SimIndex>(), world.get_resource::<GameData>()) else { return };
         let units = world.query::<&SimUnit>();
@@ -121,7 +121,7 @@ pub(super) fn splash(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, 
             .filter_map(|((id, _), d)| {
                 let e = index.entity(id)?;
                 let body = data.unit(&units.get(e)?.kind).map_or(0.0, |u| u.radius);
-                (e != target && d <= splash.radius + body).then_some((id, e))
+                (Some(e) != target && d <= splash.radius + body).then_some((id, e))
             })
             .collect::<std::collections::BTreeMap<SimId, Entity>>()
             .into_values()

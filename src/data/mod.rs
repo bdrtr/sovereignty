@@ -298,7 +298,7 @@ impl GameData {
                 Effect::Add { stat: stat @ (Stat::Cost | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken), .. } => {
                     return Err(invalid(file, format!("\"{who}\": {stat:?} is a factor — Multiply it, not Add")));
                 }
-                Effect::Multiply { stat: stat @ (Stat::Sight | Stat::Shots | Stat::PierceAttack | Stat::MeleeRecoil), .. } => {
+                Effect::Multiply { stat: stat @ (Stat::Sight | Stat::Shots | Stat::PierceAttack | Stat::MeleeRecoil | Stat::Leads | Stat::Homing), .. } => {
                     return Err(invalid(file, format!("\"{who}\": {stat:?} is added to — Add it, not Multiply")));
                 }
                 Effect::Multiply { .. } | Effect::Add { .. } => {}

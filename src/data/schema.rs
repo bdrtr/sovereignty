@@ -499,6 +499,12 @@ pub enum Stat {
     MeleeRecoil,
     /// What siege does to the buildings carrying the tag, a factor (a strengthened castle's 0.8).
     SiegeDamageTaken,
+    /// Whether the shots of the units and buildings carrying the tag aim where a moving target will
+    /// be rather than where it stands, added: above 0 they do (ballistics).
+    Leads,
+    /// Whether the arrows of the units carrying the tag follow their target and never miss, added:
+    /// above 0 they do (the archers' thumb ring).
+    Homing,
 }
 
 /// What a technology or a nation's bonus does.

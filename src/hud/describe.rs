@@ -113,6 +113,8 @@ fn stat_name(stat: Stat) -> &'static str {
         Stat::HealRate => "healing",
         Stat::MeleeRecoil => "melee attackers hurt",
         Stat::SiegeDamageTaken => "damage taken from siege",
+        Stat::Leads => "shots aimed ahead",
+        Stat::Homing => "arrows that never miss",
     }
 }
 

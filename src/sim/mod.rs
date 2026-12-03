@@ -53,6 +53,8 @@ mod packing_tests;
 mod military_tech_tests;
 #[cfg(test)]
 mod defence_tech_tests;
+#[cfg(test)]
+mod aim_tests;
 pub mod production;
 pub mod tech;
 mod tower;
@@ -317,7 +319,7 @@ pub fn state_hash(world: &World) -> u64 {
             }
         }
         if let Some((p, t)) = arrows.get(entity) {
-            (p.target, p.damage.to_bits()).hash(&mut h);
+            (p.target, p.damage.to_bits(), p.aim.map(|a| (a.x.to_bits(), a.z.to_bits()))).hash(&mut h);
             for c in t.position.to_array() {
                 c.to_bits().hash(&mut h);
             }

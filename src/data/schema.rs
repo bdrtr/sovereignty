@@ -481,6 +481,24 @@ pub enum Stat {
     Hp,
     /// How fast the workers carrying the tag gather from hunted animals.
     HuntGatherRate,
+    /// How far the units and buildings carrying the tag see, metres added (the watchman's
+    /// lantern's 3).
+    Sight,
+    /// How fast the buildings carrying the tag go up, a factor (architecture's 20%).
+    BuildSpeed,
+    /// Arrows the shooting buildings carrying the tag loose at once, added (murder holes' one).
+    Shots,
+    /// The pierce attack's damage of the units and buildings carrying the tag, added (chemistry's
+    /// one).
+    PierceAttack,
+    /// How fast the units and buildings carrying the tag heal, a factor (the healers' mastery's
+    /// two).
+    HealRate,
+    /// What each melee blow on a building carrying the tag does back to the one who struck it,
+    /// added (hot oil on the walls).
+    MeleeRecoil,
+    /// What siege does to the buildings carrying the tag, a factor (a strengthened castle's 0.8).
+    SiegeDamageTaken,
 }
 
 /// What a technology or a nation's bonus does.

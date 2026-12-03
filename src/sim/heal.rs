@@ -31,7 +31,10 @@ pub(super) fn step(world: &mut World) {
             continue;
         }
         let Some(patient) = patient(world, &data, id, healer) else { continue };
-        let Some(rate) = world.query::<&SimUnit>().get(healer).and_then(|u| data.unit(&u.kind)?.heal.as_ref().map(|h| h.rate)) else { continue };
+        let Some(rate) = world.query::<&SimUnit>().get(healer).and_then(|u| {
+            let def = data.unit(&u.kind)?;
+            Some(def.heal.as_ref()?.rate * faster(world, u.owner, &super::modifiers::unit_tags(def)))
+        }) else { continue };
         if let Some(mut h) = world.query_mut::<&mut Health>().get_mut(patient) {
             h.hp = (h.hp + rate / HZ as f32).min(h.max);
         }
@@ -97,7 +100,7 @@ fn buildings(world: &mut World, data: &GameData) {
                 });
                 if hurt && near && healable && out_of_combat {
                     let best = mends.entry(id).or_insert((u, 0.0));
-                    best.1 = best.1.max(heal.rate);
+                    best.1 = best.1.max(heal.rate * faster(world, b.owner, &super::modifiers::building_tags(&data.buildings[&b.kind])));
                 }
             }
         }
@@ -107,4 +110,9 @@ fn buildings(world: &mut World, data: &GameData) {
             h.hp = (h.hp + rate / HZ as f32).min(h.max);
         }
     }
+}
+
+/// How much faster than its data `owner`'s healer tagged `tags` heals (the healers' mastery).
+fn faster(world: &World, owner: super::PlayerId, tags: &[String]) -> f32 {
+    world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(owner, tags, crate::data::Stat::HealRate))
 }

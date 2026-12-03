@@ -178,9 +178,10 @@ pub(super) fn attack_of(world: &World, owner: PlayerId, def: &UnitDef) -> Option
     let mut attack = def.attack.clone()?;
     if let Some(m) = world.get_resource::<super::Modifiers>() {
         use crate::data::Stat;
-        let tags = super::modifiers::tags_of(&def.id, &def.tags);
+        let tags = super::modifiers::unit_tags(def);
         let harder = m.factor(owner, &tags, Stat::Attack);
-        attack.damage = (attack.damage + m.bonus(owner, &tags, Stat::Attack)) * harder;
+        let pierce = if attack.kind == AttackKind::Pierce { m.bonus(owner, &tags, Stat::PierceAttack) } else { 0.0 };
+        attack.damage = (attack.damage + m.bonus(owner, &tags, Stat::Attack) + pierce) * harder;
         attack.building_damage = attack.building_damage.map(|b| b * harder);
         attack.range += m.bonus(owner, &tags, Stat::Range);
         attack.interval /= m.factor(owner, &tags, Stat::AttackSpeed);
@@ -200,8 +201,9 @@ fn think(world: &mut World, unit: Entity) {
     let Some(mut attack) = attack_of(world, owner, &def) else { return };
     // A friendly aura's share on top (the royal knight's), where it stands now.
     attack.damage *= 1.0 + aura(world, unit, |a| a.attack);
-    // Struck with as it is now, researched attack and auras included.
+    // Struck with as it is now, researched attack and auras included; seeing as far as it does.
     def.attack = Some(attack.clone());
+    def.sight = super::modifiers::sight(world, owner, &kind).unwrap_or(def.sight);
     let at = position(world, unit);
     let standing = world.query::<&NavAgent>().get(unit).is_none_or(|a| a.target.is_none());
     c.cooldown = c.cooldown.saturating_sub(1);
@@ -308,6 +310,11 @@ fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, targe
         AttackKind::Melee => {
             hurt(world, target_entity, amount, me);
             tracing::trace!(step, unit = me.0, target = target.0, amount, "blow");
+            // A building that pours hot oil on those striking it (the walls' owner's).
+            if let Some(back) = recoil(world, target_entity) {
+                hurt(world, unit, back, target);
+                tracing::trace!(step, unit = me.0, target = target.0, back, "struck back");
+            }
             if attack.cone.is_some() {
                 super::siege::cone(world, owner, me, at, target_at, target_entity, attack, &def.tags);
             }
@@ -339,7 +346,14 @@ pub(super) fn loose(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, t
 /// `max(1, attack + bonuses − armour)` of `attack`, by an attacker tagged `by`, on `target`.
 pub(super) fn damage(world: &World, attack: &crate::data::Attack, by: &[String], target: Entity) -> f32 {
     if let Some(b) = world.query::<&SimBuilding>().get(target) {
-        return building_damage(world, attack, &b.kind);
+        let amount = building_damage(world, attack, &b.kind);
+        // Siege against a building its owner has strengthened (the castle's masonry).
+        if !by.iter().any(|t| t == "siege") {
+            return amount;
+        }
+        let def = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).cloned());
+        let less = def.zip(world.get_resource::<super::Modifiers>()).map_or(1.0, |(d, m)| m.factor(b.owner, &super::modifiers::building_tags(&d), crate::data::Stat::SiegeDamageTaken));
+        return (amount * less).max(1.0);
     }
     let target_unit = world.query::<&SimUnit>().get(target).map(|u| (u.owner, u.kind.clone()));
     let target_def = target_unit.as_ref().and_then(|(_, kind)| world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()));
@@ -351,7 +365,7 @@ pub(super) fn damage(world: &World, attack: &crate::data::Attack, by: &[String],
             AttackKind::Pierce => (d.armor.pierce, crate::data::Stat::PierceArmor),
         };
         // Its owner's armour technologies (Scale Armour, Horse Armour, Leather Vest).
-        let researched = target_unit.as_ref().and_then(|(owner, _)| world.get_resource::<super::Modifiers>().map(|m| m.bonus(*owner, &super::modifiers::tags_of(&d.id, &d.tags), stat))).unwrap_or(0.0);
+        let researched = target_unit.as_ref().and_then(|(owner, _)| world.get_resource::<super::Modifiers>().map(|m| m.bonus(*owner, &super::modifiers::unit_tags(&d), stat))).unwrap_or(0.0);
         (d.tags, armour + researched)
     });
     let armour = (armour + aura(world, target, |a| a.armor)) * through(attack);
@@ -378,6 +392,15 @@ fn building_damage(world: &World, attack: &crate::data::Attack, kind: &str) -> f
     });
     let bonus: f32 = attack.bonuses.iter().filter(|b| b.against == "building" || tags.contains(&b.against)).map(|b| b.amount).sum();
     (attack.building_damage.unwrap_or(attack.damage) + bonus - armour * through(attack)).max(1.0)
+}
+
+/// What a melee blow on `target` does back to the one who struck it, if its owner pours hot oil
+/// from it.
+fn recoil(world: &World, target: Entity) -> Option<f32> {
+    let b = world.query::<&SimBuilding>().get(target)?.clone();
+    let def = world.get_resource::<GameData>()?.buildings.get(&b.kind)?.clone();
+    let back = world.get_resource::<super::Modifiers>()?.bonus(b.owner, &super::modifiers::building_tags(&def), crate::data::Stat::MeleeRecoil);
+    (back > 0.0).then_some(back)
 }
 
 /// What friendly auras around `target` (a unit) give it of what `gives` picks (armour, an attack

@@ -346,6 +346,8 @@
         building: "foundry",
         cost: (food: 300, gold: 300),
         time: 80,
+        // Chemistry: "barut teknolojilerinin ön şartı".
+        requires: ["chemistry"],
         effects: [Multiply(tag: "gunpowder", stat: Attack, by: 1.2)],
     ),
     (
@@ -356,6 +358,8 @@
         building: "foundry",
         cost: (food: 250, gold: 250),
         time: 80,
+        // Chemistry: "barut teknolojilerinin ön şartı".
+        requires: ["chemistry"],
         effects: [Multiply(tag: "gunpowder", stat: AttackSpeed, by: 1.25)],
     ),
     (
@@ -367,6 +371,83 @@
         cost: (food: 500, wood: 300),
         time: 80,
         effects: [Add(tag: "siege", stat: Range, amount: 1), Multiply(tag: "siege", stat: BuildingAttack, by: 1.2)],
+    ),
+    // --- Defence (section 7's defence table), research times as the military's. Not here yet:
+    // the Divan (Sovereignty from regions: phase 5), the Holy Banner (flag points: phase 5), and
+    // Ballistics — "oklar ve mermiler hareketli hedefi önceden kestirir" — while no shot misses in
+    // this game (sim::combat): the owner's to decide whether shots may miss.
+    // Buildings' sight reaches nothing yet: the fog of war (phase 5) reads it.
+    (
+        id: "watch_lantern",
+        name: "Watch Lantern",
+        description: "The town center and towers see 3 m farther.",
+        age: Kingdom,
+        building: "town_center",
+        cost: (food: 100, wood: 50),
+        time: 40,
+        effects: [Add(tag: "town_center", stat: Sight, amount: 3), Add(tag: "tower", stat: Sight, amount: 3)],
+    ),
+    (
+        id: "architecture",
+        name: "Architecture",
+        description: "Buildings: 10% more hit points, and they go up 20% faster.",
+        age: Empire,
+        building: "university",
+        cost: (wood: 300, gold: 200),
+        time: 60,
+        effects: [Multiply(tag: "building", stat: Hp, by: 1.1), Multiply(tag: "building", stat: BuildSpeed, by: 1.2)],
+    ),
+    (
+        id: "murder_holes",
+        name: "Murder Holes",
+        description: "Towers and castles loose one more arrow.",
+        age: Empire,
+        building: "university",
+        cost: (food: 200, gold: 100),
+        time: 60,
+        effects: [Add(tag: "tower", stat: Shots, amount: 1), Add(tag: "castle", stat: Shots, amount: 1)],
+    ),
+    // "Sura yakın dövüşle saldıranlar hasar alır": how much the document does not say; 4 for each
+    // blow, a militia's own blow, set in phase 4 (2026-12-03). Gates are walls.
+    (
+        id: "hot_oil",
+        name: "Hot Oil",
+        description: "Whoever strikes your walls in melee takes 4 for each blow.",
+        age: Empire,
+        building: "university",
+        cost: (food: 200, gold: 150),
+        time: 60,
+        effects: [Add(tag: "wall", stat: MeleeRecoil, amount: 4)],
+    ),
+    (
+        id: "chemistry",
+        name: "Chemistry",
+        description: "Every pierce attack, units' and buildings', does 1 more. Needed for the gunpowder technologies.",
+        age: Empire,
+        building: "university",
+        cost: (food: 300, gold: 200),
+        time: 60,
+        effects: [Add(tag: "unit", stat: PierceAttack, amount: 1), Add(tag: "building", stat: PierceAttack, amount: 1)],
+    ),
+    (
+        id: "healing_mastery",
+        name: "Healing Mastery",
+        description: "Priests, and the külliye, heal twice as fast.",
+        age: Empire,
+        building: "temple",
+        cost: (food: 150, gold: 150),
+        time: 60,
+        effects: [Multiply(tag: "priest", stat: HealRate, by: 2), Multiply(tag: "temple", stat: HealRate, by: 2)],
+    ),
+    (
+        id: "fortified_bastions",
+        name: "Fortified Bastions",
+        description: "Castles: 25% more hit points, and siege does them 20% less.",
+        age: Sovereignty,
+        building: "castle",
+        cost: (wood: 400, gold: 300),
+        time: 80,
+        effects: [Multiply(tag: "castle", stat: Hp, by: 1.25), Multiply(tag: "castle", stat: SiegeDamageTaken, by: 0.8)],
     ),
     // --- Upgrade lines (section 5), researched where the line is trained. Costs: I→II 100 F +
     // 75 G (the spear line only), II→III 200 F + 150 G. No times given: 40 s and 60 s, set in

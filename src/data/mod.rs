@@ -292,11 +292,14 @@ impl GameData {
                         return Err(invalid(file, format!("\"{who}\" unlocks \"{id}\", which is no unit, building or technology")));
                     }
                 }
-                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack, by, .. } if *by <= 0.0 => {
+                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken, by, .. } if *by <= 0.0 => {
                     return Err(invalid(file, format!("\"{who}\": a cost, hit point, capacity or attack factor must be above zero")));
                 }
-                Effect::Add { stat: stat @ (Stat::Cost | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack), .. } => {
+                Effect::Add { stat: stat @ (Stat::Cost | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken), .. } => {
                     return Err(invalid(file, format!("\"{who}\": {stat:?} is a factor — Multiply it, not Add")));
+                }
+                Effect::Multiply { stat: stat @ (Stat::Sight | Stat::Shots | Stat::PierceAttack | Stat::MeleeRecoil), .. } => {
+                    return Err(invalid(file, format!("\"{who}\": {stat:?} is added to — Add it, not Multiply")));
                 }
                 Effect::Multiply { .. } | Effect::Add { .. } => {}
             }

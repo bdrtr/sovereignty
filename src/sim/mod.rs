@@ -51,6 +51,8 @@ mod own_buildings_tests;
 mod packing_tests;
 #[cfg(test)]
 mod military_tech_tests;
+#[cfg(test)]
+mod defence_tech_tests;
 pub mod production;
 pub mod tech;
 mod tower;

@@ -9,7 +9,9 @@
 //! holds more.
 //!
 //! A tag matches what carries it among its `tags` and what has it as its id ([`tags_of`]), so a
-//! bonus names a whole kind (`cavalry`) or one thing (`farm`).
+//! bonus names a whole kind (`cavalry`) or one thing (`farm`); every unit also answers to `unit`
+//! and every building to `building` ([`unit_tags`], [`building_tags`]: architecture's sturdier
+//! buildings).
 
 use std::collections::BTreeMap;
 
@@ -103,6 +105,25 @@ pub fn tags_of(id: &str, tags: &[String]) -> Vec<String> {
     all
 }
 
+/// What a unit answers to: its id, its tags, and `unit`.
+pub fn unit_tags(def: &crate::data::UnitDef) -> Vec<String> {
+    let mut all = tags_of(&def.id, &def.tags);
+    all.push(ANY_UNIT.into());
+    all
+}
+
+/// What a building answers to: its id, its tags, and `building`.
+pub fn building_tags(def: &crate::data::BuildingDef) -> Vec<String> {
+    let mut all = tags_of(&def.id, &def.tags);
+    all.push(ANY_BUILDING.into());
+    all
+}
+
+/// The tag every unit answers to.
+pub const ANY_UNIT: &str = "unit";
+/// The tag every building answers to.
+pub const ANY_BUILDING: &str = "building";
+
 /// `effect` holds for `player` from now on (a technology researched, a nation's bonus).
 pub(super) fn apply(world: &mut World, player: PlayerId, effect: &Effect) {
     let mut m = world.remove_resource::<Modifiers>().unwrap_or_default();
@@ -193,8 +214,19 @@ fn enrich_nodes(world: &mut World, kind: &str, amount: f32) {
 pub(super) fn unit_speed(world: &World, player: PlayerId, kind: &str) -> Option<f32> {
     let data = world.get_resource::<GameData>()?;
     let def = data.unit(kind)?;
-    let factor = world.get_resource::<Modifiers>().map_or(1.0, |m| m.factor(player, &tags_of(&def.id, &def.tags), Stat::Speed));
+    let factor = world.get_resource::<Modifiers>().map_or(1.0, |m| m.factor(player, &unit_tags(def), Stat::Speed));
     Some(def.speed * factor)
+}
+
+/// How far a unit or building of kind `kind` of `player`'s sees: its data's and what is added.
+pub fn sight(world: &World, player: PlayerId, kind: &str) -> Option<f32> {
+    let data = world.get_resource::<GameData>()?;
+    let (sight, tags) = match (data.unit(kind), data.buildings.get(kind)) {
+        (Some(u), _) => (u.sight, unit_tags(u)),
+        (None, Some(b)) => (b.sight?, building_tags(b)),
+        (None, None) => return None,
+    };
+    Some(sight + world.get_resource::<Modifiers>().map_or(0.0, |m| m.bonus(player, &tags, Stat::Sight)))
 }
 
 /// The most hit points a unit or building of kind `kind` of `player`'s has: its data's, times its
@@ -202,8 +234,8 @@ pub(super) fn unit_speed(world: &World, player: PlayerId, kind: &str) -> Option<
 pub(super) fn max_hp(world: &World, player: PlayerId, kind: &str) -> Option<f32> {
     let data = world.get_resource::<GameData>()?;
     let (hp, tags) = match (data.unit(kind), data.buildings.get(kind)) {
-        (Some(u), _) => (u.hp, tags_of(&u.id, &u.tags)),
-        (None, Some(b)) => (b.hp, tags_of(&b.id, &b.tags)),
+        (Some(u), _) => (u.hp, unit_tags(u)),
+        (None, Some(b)) => (b.hp, building_tags(b)),
         (None, None) => return None,
     };
     let m = world.get_resource::<Modifiers>();
@@ -215,9 +247,9 @@ pub(super) fn max_hp(world: &World, player: PlayerId, kind: &str) -> Option<f32>
 pub fn price(world: &World, player: PlayerId, id: &str) -> Cost {
     let Some(data) = world.get_resource::<GameData>() else { return Cost::default() };
     let (cost, tags) = if let Some(u) = data.unit(id) {
-        (u.cost, tags_of(id, &u.tags))
+        (u.cost, unit_tags(u))
     } else if let Some(b) = data.buildings.get(id) {
-        (b.cost, tags_of(id, &b.tags))
+        (b.cost, building_tags(b))
     } else if let Some(t) = data.techs.get(id) {
         (t.cost, tags_of(id, &t.tags))
     } else {

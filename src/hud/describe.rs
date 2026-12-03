@@ -106,6 +106,13 @@ fn stat_name(stat: Stat) -> &'static str {
         Stat::Capacity => "capacity",
         Stat::Cost => "cost",
         Stat::Hp => "hit points",
+        Stat::Sight => "sight",
+        Stat::BuildSpeed => "building speed",
+        Stat::Shots => "arrows",
+        Stat::PierceAttack => "pierce attack",
+        Stat::HealRate => "healing",
+        Stat::MeleeRecoil => "melee attackers hurt",
+        Stat::SiegeDamageTaken => "damage taken from siege",
     }
 }
 

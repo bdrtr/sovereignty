@@ -17,6 +17,12 @@ fn of(world: &World, player: PlayerId) -> Option<NationDef> {
     world.get_resource::<GameData>()?.nations.get(&id).cloned()
 }
 
+/// What `player`'s nation has instead of `common`, if anything (the Ottomans' külliye for the
+/// temple).
+pub fn stands_in(world: &World, player: PlayerId, common: &str) -> Option<String> {
+    of(world, player)?.replaces.get(common).cloned()
+}
+
 /// How `player`'s nation packs its buildings up, if it does (the Mongols).
 pub fn packs(world: &World, player: PlayerId) -> Option<crate::data::Packing> {
     of(world, player)?.packs

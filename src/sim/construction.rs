@@ -143,7 +143,9 @@ pub(super) fn step(world: &mut World) {
             continue;
         }
         let Some(before) = world.query::<&Construction>().get(entity).copied() else { continue };
-        let done = (before.work_done + speedup(builders, exponent)).min(before.work_total);
+        let faster = build_speed(world, entity);
+        let work = (speedup(builders, exponent) as f64 * f64::from(faster)).round() as u64;
+        let done = (before.work_done + work).min(before.work_total);
         let gained = (done - before.work_done) as f32 / before.work_total as f32;
         if let Some(mut c) = world.query_mut::<&mut Construction>().get_mut(entity) {
             c.work_done = done;
@@ -156,6 +158,13 @@ pub(super) fn step(world: &mut World) {
             finish(world, id, entity);
         }
     }
+}
+
+/// How much faster than its data says `site` goes up, by its owner's technologies (architecture).
+fn build_speed(world: &World, site: Entity) -> f32 {
+    let Some(b) = world.query::<&SimBuilding>().get(site).cloned() else { return 1.0 };
+    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).cloned()) else { return 1.0 };
+    world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(b.owner, &super::modifiers::building_tags(&def), crate::data::Stat::BuildSpeed))
 }
 
 /// The work a step of `builders` workers together does, micro worker-steps.

@@ -36,7 +36,16 @@ pub(super) fn step(world: &mut World) {
 
 fn shoot(world: &mut World, id: SimId, entity: Entity) {
     let Some((b, at)) = world.query::<(&SimBuilding, &Transform)>().get(entity).map(|(b, t)| (b.clone(), t.position)) else { return };
-    let Some(attack) = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).and_then(|d| d.attack.clone())) else { return };
+    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).cloned()) else { return };
+    let Some(mut attack) = def.attack.clone() else { return };
+    // Its owner's technologies: more arrows at once (murder holes), harder pierce (chemistry).
+    if let Some(m) = world.get_resource::<super::Modifiers>() {
+        let tags = super::modifiers::building_tags(&def);
+        attack.shots += m.bonus(b.owner, &tags, crate::data::Stat::Shots).round().max(0.0) as u32;
+        if attack.kind == crate::data::AttackKind::Pierce {
+            attack.damage += m.bonus(b.owner, &tags, crate::data::Stat::PierceAttack);
+        }
+    }
     let cooldown = world.query::<&Volley>().get(entity).map_or(0, |v| v.cooldown);
     if cooldown > 0 {
         set(world, entity, cooldown - 1);
@@ -50,8 +59,7 @@ fn shoot(world: &mut World, id: SimId, entity: Entity) {
     if b.distance_to(at, target_at) > attack.range {
         return;
     }
-    let tags = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).map(|d| d.tags.clone())).unwrap_or_default();
-    let amount = combat::damage(world, &attack, &tags, target_entity);
+    let amount = combat::damage(world, &attack, &def.tags, target_entity);
     for _ in 0..attack.shots.max(1) {
         combat::loose(world, b.owner, id, at, target, target_at, amount, attack.projectile_speed.unwrap_or(1.0), None);
     }

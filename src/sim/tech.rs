@@ -41,7 +41,8 @@ pub enum Refused {
 
 /// Whether `player` may queue `tech` at a building of kind `building` now.
 pub(super) fn may_research(world: &World, player: PlayerId, building: &str, tech: &TechDef) -> Result<(), Refused> {
-    if tech.building != building {
+    // Or at the player's own building standing in for it (the Ottomans' külliye for the temple).
+    if tech.building != building && super::nation::stands_in(world, player, &tech.building) != Some(building.to_string()) {
         return Err(Refused::NotHere);
     }
     let researched = world.get_resource::<Researched>();

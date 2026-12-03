@@ -112,11 +112,12 @@ pub struct Population {
 
 pub fn population(world: &World, player: PlayerId) -> Population {
     let Some(data) = world.get_resource::<GameData>() else { return Population { used: 0, cap: 0 } };
+    let modifiers = world.get_resource::<super::Modifiers>();
     let used = world
         .query::<&SimUnit>()
         .iter()
         .filter(|u| u.owner == player)
-        .filter_map(|u| data.unit(&u.kind).map(|d| d.pop))
+        .filter_map(|u| data.unit(&u.kind).map(|d| super::modifiers::pop_of(modifiers.as_deref(), player, d)))
         .sum::<u32>()
         + super::garrison::population(world, player, &data);
     // A building gives its room once it stands.

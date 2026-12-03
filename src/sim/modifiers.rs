@@ -271,8 +271,16 @@ pub(super) fn gather_rate(world: &World, owner: PlayerId, tags: &[String], node:
         Resource::Gold => Some(Stat::GoldGatherRate),
         Resource::Food => None,
     };
-    let factor = stat.and_then(|s| world.get_resource::<Modifiers>().map(|m| m.factor(owner, tags, s))).unwrap_or(1.0);
+    let Some(m) = world.get_resource::<Modifiers>() else { return node.rate };
+    let factor = stat.map_or(1.0, |s| m.factor(owner, tags, s)) * m.factor(owner, tags, Stat::GatherRate);
     (node.rate as f64 * f64::from(factor)).round() as u64
+}
+
+/// The population a unit of `owner`'s of kind `def` takes: its own, times their factor (none for
+/// the janissary once Devşirme is researched).
+pub fn pop_of(modifiers: Option<&Modifiers>, owner: PlayerId, def: &crate::data::UnitDef) -> u32 {
+    let factor = modifiers.map_or(1.0, |m| m.factor(owner, &unit_tags(def), Stat::Population));
+    (def.pop as f32 * factor).round().max(0.0) as u32
 }
 
 /// What a worker of `owner`'s carrying `tags` carries beyond its kind's load, micro-units.

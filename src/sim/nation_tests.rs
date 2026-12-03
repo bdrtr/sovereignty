@@ -31,6 +31,7 @@ fn testland() -> NationDef {
         super_unit: None,
         unique_building: Some("blacksmith".into()),
         replaces: [("mill".to_string(), "blacksmith".to_string())].into(),
+        techs: Vec::new(),
         packs: None,
     }
 }

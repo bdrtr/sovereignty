@@ -10,6 +10,8 @@
     name: "England",
     description: "Long range and strong farming.",
     // Trained at the castle (section 6).
+    // Its own technologies, at the castle (section 6).
+    techs: ["statute_of_archery", "magna_carta"],
     unique_unit: "longbowman",
     // Section 6: the super unit, Sovereignty Age.
     super_unit: "royal_knight",

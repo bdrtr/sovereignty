@@ -457,6 +457,72 @@
         time: 80,
         effects: [Multiply(tag: "castle", stat: Hp, by: 1.25), Multiply(tag: "castle", stat: SiegeDamageTaken, by: 0.8)],
     ),
+    // --- The nations' own (section 6's table of nation technologies, approved 2026-12-03), at the
+    // castle, each offered only to its nation's players (`techs` in data/nations/). No times
+    // given: the castle's 60 s in the Empire Age and 80 s in the Sovereignty Age, as the military's.
+    // Not here yet: the Mongols' Nerge (the whole map seen for 30 s) waits for the fog of war, and
+    // the Byzantines' Thema System (villagers fight where a Thema fort stands) for regions: both
+    // phase 5.
+    (
+        id: "devshirme",
+        name: "Devşirme",
+        description: "Janissaries take no population.",
+        age: Empire,
+        building: "castle",
+        cost: (food: 400, gold: 300),
+        time: 60,
+        effects: [Multiply(tag: "janissary", stat: Population, by: 0)],
+    ),
+    (
+        id: "imperial_gunners",
+        name: "Imperial Gunners",
+        description: "Siege engines and cannons train 33% faster and reach 1 m farther.",
+        age: Sovereignty,
+        building: "castle",
+        cost: (food: 600, gold: 500),
+        time: 80,
+        effects: [Multiply(tag: "siege", stat: TrainSpeed, by: 1.33), Add(tag: "siege", stat: Range, amount: 1)],
+    ),
+    (
+        id: "tumen",
+        name: "Tümen",
+        description: "Cavalry: +1 attack and 10% more hit points.",
+        age: Empire,
+        building: "castle",
+        cost: (food: 350, gold: 250),
+        time: 60,
+        effects: [Add(tag: "cavalry", stat: Attack, amount: 1), Multiply(tag: "cavalry", stat: Hp, by: 1.1)],
+    ),
+    (
+        id: "theodosian_walls",
+        name: "Theodosian Walls",
+        description: "Walls and towers take 25% less from siege.",
+        age: Sovereignty,
+        building: "castle",
+        cost: (wood: 500, gold: 500),
+        time: 80,
+        effects: [Multiply(tag: "wall", stat: SiegeDamageTaken, by: 0.75), Multiply(tag: "tower", stat: SiegeDamageTaken, by: 0.75)],
+    ),
+    (
+        id: "statute_of_archery",
+        name: "Statute of Archery",
+        description: "Longbowmen cost 20% less.",
+        age: Empire,
+        building: "castle",
+        cost: (food: 300, gold: 200),
+        time: 60,
+        effects: [Multiply(tag: "longbowman", stat: Cost, by: 0.8)],
+    ),
+    (
+        id: "magna_carta",
+        name: "Magna Carta",
+        description: "Villagers gather everything 10% faster.",
+        age: Sovereignty,
+        building: "castle",
+        cost: (food: 600, gold: 400),
+        time: 80,
+        effects: [Multiply(tag: "villager", stat: GatherRate, by: 1.1)],
+    ),
     // --- Upgrade lines (section 5), researched where the line is trained. Costs: I→II 100 F +
     // 75 G (the spear line only), II→III 200 F + 150 G. No times given: 40 s and 60 s, set in
     // phase 2 (2026-11-30).

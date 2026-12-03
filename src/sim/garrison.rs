@@ -73,7 +73,7 @@ pub fn population(world: &World, player: PlayerId, data: &GameData) -> u32 {
         .iter()
         .filter(|(b, _)| b.owner == player)
         .flat_map(|(_, g)| g.0.iter())
-        .filter_map(|s| data.unit(&s.kind).map(|d| d.pop))
+        .filter_map(|s| data.unit(&s.kind).map(|d| super::modifiers::pop_of(world.get_resource::<super::Modifiers>().as_deref(), player, d)))
         .sum()
 }
 

@@ -12,6 +12,8 @@
     name: "Byzantines",
     description: "Defence, trade and cheap counter units.",
     // Trained at the castle (section 6).
+    // Its own technologies, at the castle (section 6).
+    techs: ["theodosian_walls"],
     unique_unit: "cataphract",
     // Section 6: the super unit, Sovereignty Age.
     super_unit: "greek_fire_siphon",

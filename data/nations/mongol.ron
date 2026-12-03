@@ -7,12 +7,15 @@
 // Not here yet, each waiting for what it acts on:
 // - hunted animals give 50% more food: no stat for what a node yields to one player yet;
 // - Yam: units on a road 10% faster still (no road-speed stat yet);
+// - Nerge, its Sovereignty Age technology (the whole map seen for 30 s): phase 5, the fog of war;
 // - navy (ships 10% less hit points, transport 33% cheaper) and Industrial Age bonuses: later.
 (
     id: "mongol",
     name: "Mongols",
     description: "Speed, raids and a base on the move.",
     // Trained at the castle (section 6).
+    // Its own technologies, at the castle (section 6).
+    techs: ["tumen"],
     unique_unit: "mangudai",
     // Section 6: the super unit, Sovereignty Age.
     super_unit: "keshik",

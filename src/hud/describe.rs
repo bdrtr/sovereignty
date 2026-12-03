@@ -56,6 +56,9 @@ pub(super) fn nation(data: &GameData, id: &str) -> Vec<String> {
     if let Some(u) = &def.super_unit {
         lines.push(format!("Super unit: {}{}, in the {}", name_of(data, u), from(u), data.unit(u).map_or(String::new(), |d| age(d.age))));
     }
+    for t in def.techs.iter().filter_map(|t| data.techs.get(t)) {
+        lines.push(format!("Own technology: {}, in the {}", t.name, age(t.age)));
+    }
     lines.extend(def.bonuses.iter().map(|e| effect(data, e)));
     for b in &def.age_bonuses {
         lines.extend(b.effects.iter().map(|e| format!("From the {}: {}", age(b.age), effect(data, e))));
@@ -113,6 +116,8 @@ fn stat_name(stat: Stat) -> &'static str {
         Stat::HealRate => "healing",
         Stat::MeleeRecoil => "melee attackers hurt",
         Stat::SiegeDamageTaken => "damage taken from siege",
+        Stat::GatherRate => "gathering",
+        Stat::Population => "population taken",
         Stat::Leads => "shots aimed ahead",
         Stat::Homing => "arrows that never miss",
     }

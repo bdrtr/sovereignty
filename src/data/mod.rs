@@ -327,7 +327,7 @@ impl GameData {
             }
             for own in n.own_things() {
                 if !self.is_offered_thing(own) {
-                    return Err(invalid(file, format!("its own \"{own}\" is no unit or building in the data")));
+                    return Err(invalid(file, format!("its own \"{own}\" is no unit, building or technology in the data")));
                 }
                 if let Some(other) = owner.insert(own, &n.id) {
                     return Err(invalid(file, format!("\"{own}\" is already the nation \"{other}\"'s own")));
@@ -358,9 +358,9 @@ impl GameData {
 }
 
 impl NationDef {
-    /// What is this nation's alone: its unique unit, super unit and unique building.
+    /// What is this nation's alone: its unique unit, super unit, unique building and technologies.
     pub fn own_things(&self) -> impl Iterator<Item = &str> {
-        [&self.unique_unit, &self.super_unit, &self.unique_building].into_iter().filter_map(|t| t.as_deref())
+        [&self.unique_unit, &self.super_unit, &self.unique_building].into_iter().filter_map(|t| t.as_deref()).chain(self.techs.iter().map(String::as_str))
     }
 }
 
@@ -482,6 +482,7 @@ mod tests {
             unique_unit: None,
             super_unit: None,
             unique_building: None,
+            techs: Vec::new(),
             replaces: BTreeMap::new(),
             packs: None,
         };

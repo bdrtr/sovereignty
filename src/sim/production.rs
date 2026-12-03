@@ -371,7 +371,8 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
     let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&front).cloned()) else { return };
     // Trained: out it comes, if the population cap has room.
     let pop = population(world, owner);
-    if pop.used + def.pop > pop.cap {
+    let takes = super::modifiers::pop_of(world.get_resource::<super::Modifiers>().as_deref(), owner, &def);
+    if pop.used + takes > pop.cap {
         if !queue.housed {
             tracing::debug!(building = id.0, owner = owner.0, unit = %front, used = pop.used, cap = pop.cap, "trained, waiting for room");
             super::notice::tell(world, owner, super::notice::NoticeKind::NeedsHouse);

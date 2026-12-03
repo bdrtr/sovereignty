@@ -14,6 +14,8 @@
     name: "Ottomans",
     description: "Siege, gunpowder and strong infantry.",
     // Trained at the castle (section 6).
+    // Its own technologies, at the castle (section 6).
+    techs: ["devshirme", "imperial_gunners"],
     unique_unit: "janissary",
     // Section 6: the super unit, Sovereignty Age.
     super_unit: "shahi_cannon",

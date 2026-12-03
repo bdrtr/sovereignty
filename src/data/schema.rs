@@ -453,6 +453,9 @@ pub enum Stat {
     WoodGatherRate,
     GoldGatherRate,
     FarmGatherRate,
+    /// How fast the workers carrying the tag gather anything, a factor on top of the one for the
+    /// kind of work (Magna Carta).
+    GatherRate,
     /// What a resource node of the tag's kind (an id in `data/resources.ron`) holds: a farm's
     /// field when it grows; every gold mine on the map when the technology is done.
     Amount,
@@ -505,6 +508,9 @@ pub enum Stat {
     /// Whether the arrows of the units carrying the tag follow their target and never miss, added:
     /// above 0 they do (the archers' thumb ring).
     Homing,
+    /// The population the units carrying the tag take, a factor rounded to a whole number
+    /// (Devşirme's 0: janissaries take none).
+    Population,
 }
 
 /// What a technology or a nation's bonus does.
@@ -602,6 +608,9 @@ pub struct NationDef {
     pub super_unit: Option<String>,
     #[serde(default)]
     pub unique_building: Option<String>,
+    /// Its own technologies, researched by its players alone (section 6: two at the castle).
+    #[serde(default)]
+    pub techs: Vec<String>,
     /// Buildings of everyone's its players have one of their own instead: `{"temple": "kulliye"}`.
     #[serde(default)]
     pub replaces: BTreeMap<String, String>,

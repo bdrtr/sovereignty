@@ -55,6 +55,8 @@ mod military_tech_tests;
 mod defence_tech_tests;
 #[cfg(test)]
 mod aim_tests;
+#[cfg(test)]
+mod nation_tech_tests;
 pub mod production;
 pub mod tech;
 mod tower;

@@ -2,6 +2,10 @@
 //! or the node is empty, carries the load to the nearest finished building that accepts it, and
 //! goes back (design document, section 2).
 //!
+//! Fish lie on the water and are worked by boats alone, which carry their catch to a building on
+//! the shore (a harbour); a villager works the land's nodes and drops off at any building that
+//! takes the load.
+//!
 //! When a node runs out the worker finds the next one itself: the nearest of the same kind within
 //! [`NEXT_NODE_RADIUS`] of the old one, else the one of that kind nearest its drop-off. Every
 //! "nearest" breaks ties by id, so the choice is the same on every machine.
@@ -21,9 +25,18 @@ use crate::data::Resource;
 /// (design document, section 2: "8 m içindeki aynı tür kaynağa geçer").
 pub const NEXT_NODE_RADIUS: f32 = 8.0;
 
-/// Sends a worker to gather `node`, walking there. Done by the `Gather` command.
+/// Whether `unit`, a worker, can work `node`: a boat the water's, anyone else the land's.
+pub(super) fn can_work(world: &World, unit: Entity, node: SimId) -> bool {
+    let afloat = world.get_resource::<SimIndex>().and_then(|i| i.entity(node)).and_then(|e| world.query::<&SimResource>().get(e).map(|n| n.afloat));
+    afloat.is_some_and(|a| a == super::combat::afloat(world, unit))
+}
+
+/// Sends a worker to gather `node`, walking there, if it [can work](can_work) it. Done by the
+/// `Gather` command.
 pub(super) fn assign(world: &mut World, unit: Entity, node: SimId) {
-    go_to_node(world, unit, node);
+    if can_work(world, unit, node) {
+        go_to_node(world, unit, node);
+    }
 }
 
 /// Walks a worker to `node` and remembers what it is going for: if the node is gone before the
@@ -87,11 +100,14 @@ pub(super) fn to_drop(world: &mut World, unit: Entity, node: Option<SimId>) {
         return resume(world, unit, node);
     };
     let at = position(world, unit);
-    let Some((_, centre, building)) = nearest_drop_off(world, owner, resource, at) else {
+    let afloat = super::combat::afloat(world, unit);
+    let Some((_, centre, building)) = nearest_drop_off(world, owner, resource, at, afloat) else {
         tracing::debug!(owner = owner.0, ?resource, "no building accepts this load; the worker waits");
         return set_task(world, unit, Task::Idle);
     };
-    if building.distance_to(centre, at) <= STAND_OFF + AT_SPOT {
+    // A boat stops on the water before the pier, a cell farther out.
+    let slack = if afloat { crate::grid::CELL_SIZE } else { 0.0 };
+    if building.distance_to(centre, at) <= STAND_OFF + AT_SPOT + slack {
         // Into the main stock, or the building's store; a full store keeps the worker waiting.
         let Some(entity) = world.get_resource::<SimIndex>().and_then(|i| i.entity(building.id)) else { return };
         if !super::depot::deliver(world, owner, entity, resource, load) {
@@ -131,7 +147,7 @@ fn next_node(world: &mut World, unit: Entity) {
     let near = nearest_to(was).filter(|(_, at)| at.distance(was) <= NEXT_NODE_RADIUS);
     let next = near.or_else(|| {
         let resource = world.query::<&Worker>().get(unit)?.carrying.map(|(r, _)| r);
-        let home = resource.and_then(|r| nearest_drop_off(world, owner, r, was)).map(|(_, c, _)| c).unwrap_or(was);
+        let home = resource.and_then(|r| nearest_drop_off(world, owner, r, was, super::combat::afloat(world, unit))).map(|(_, c, _)| c).unwrap_or(was);
         nearest_to(home)
     });
     match next {
@@ -143,22 +159,24 @@ fn next_node(world: &mut World, unit: Entity) {
 fn head_for_drop_off(world: &mut World, unit: Entity) {
     let Some((owner, resource, _)) = load_of(world, unit) else { return };
     let from = position(world, unit);
-    if let Some((_, centre, building)) = nearest_drop_off(world, owner, resource, from) {
+    if let Some((_, centre, building)) = nearest_drop_off(world, owner, resource, from, super::combat::afloat(world, unit)) {
         walk(world, unit, building.stand_spot(centre, from));
     }
 }
 
 /// The owner's nearest finished building that accepts `resource`, by footprint edge distance, ties
-/// by id. A building still going up takes nothing.
-fn nearest_drop_off(world: &World, owner: PlayerId, resource: Resource, from: Vec3) -> Option<(SimId, Vec3, SimBuilding)> {
+/// by id — for a boat (`afloat`), only one on the shore. A building still going up takes nothing.
+fn nearest_drop_off(world: &World, owner: PlayerId, resource: Resource, from: Vec3, afloat: bool) -> Option<(SimId, Vec3, SimBuilding)> {
     let index = world.get_resource::<SimIndex>()?;
+    let data = world.get_resource::<crate::data::GameData>()?;
+    let reached = |b: &SimBuilding| !afloat || data.buildings.get(&b.kind).is_some_and(|d| d.shore);
     let buildings = world.query::<(&SimBuilding, &Transform)>();
     let sites = world.query::<&Construction>();
     index
         .iter()
         .filter(|(_, e)| sites.get(*e).is_none())
         .filter_map(|(id, e)| buildings.get(e).map(|(b, t)| (id, t.position, b.clone())))
-        .filter(|(_, _, b)| b.owner == owner && b.accepts.contains(&resource))
+        .filter(|(_, _, b)| b.owner == owner && b.accepts.contains(&resource) && reached(b))
         .min_by(|a, b| a.2.distance_to(a.1, from).total_cmp(&b.2.distance_to(b.1, from)).then(a.0.cmp(&b.0)))
 }
 

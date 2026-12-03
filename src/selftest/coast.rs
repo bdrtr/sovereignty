@@ -23,11 +23,16 @@ const SHORE_REACH: f32 = 8.0;
 /// walk to its site.
 const HARBOUR_S: f32 = 60.0;
 
-/// Where everything stands, by id: units, buildings, resource nodes.
+/// Where everything of the land stands, by id: units, buildings, resource nodes — not the fish,
+/// which lie on the water.
 fn standing(world: &World) -> Vec<(SimId, Vec3, bool)> {
     let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
-    let (transforms, units) = (world.query::<&Transform>(), world.query::<&sim::SimUnit>());
-    index.iter().filter_map(|(id, e)| transforms.get(e).map(|t| (id, t.position, units.get(e).is_some()))).collect()
+    let (transforms, units, nodes) = (world.query::<&Transform>(), world.query::<&sim::SimUnit>(), world.query::<&sim::SimResource>());
+    index
+        .iter()
+        .filter(|(_, e)| nodes.get(*e).is_none_or(|n| !n.afloat))
+        .filter_map(|(id, e)| transforms.get(e).map(|t| (id, t.position, units.get(e).is_some())))
+        .collect()
 }
 
 fn on_water(nav: &NavGrid, at: Vec3) -> bool {
@@ -86,8 +91,15 @@ pub(super) fn coast(dir: &Path) -> bool {
         buildings.iter().filter(|(_, t)| on_water(&nav, t.position)).count()
     };
 
-    // A harbour on the shore where they stand, built by the villagers among them.
-    let site = Vec2::new(sea.shore_at(ends[0].z), ends[0].z);
+    // A harbour on the shore before the base, between its fish, built by the villagers among them:
+    // where the shore slants, a metre or two out from it, to have half its ground on the water.
+    let site = {
+        let grid = run.world.get_resource::<gizmo::rts::PlacementGrid>().expect("the match set up");
+        (0..6)
+            .map(|k| Vec2::new(sea.shore_at(base.y) + k as f32, base.y))
+            .find(|p| grid.fits(grid.footprint_at(Vec3::new(p.x, 0.0, p.y), (4, 4)), gizmo::rts::Footing::Shore))
+            .unwrap_or(Vec2::new(sea.shore_at(base.y), base.y))
+    };
     let step = run.world.get_resource::<sim::SimClock>().map_or(0, |c| c.step);
     if let Some(mut queue) = run.world.get_resource_mut::<CommandQueue>() {
         queue.push(Command { player: PlayerId(0), step: step + 1, kind: CommandKind::Build { units: mine.clone(), building: "harbour".into(), at: site } });
@@ -100,7 +112,9 @@ pub(super) fn coast(dir: &Path) -> bool {
         let buildings = run.world.query::<(&sim::SimBuilding, &Transform, Option<&sim::Construction>)>();
         buildings.iter().find(|(b, _, _)| b.kind == "harbour").map(|(_, t, site)| (t.position, site.is_none()))
     };
-    let harbour_ok = harbour.is_some_and(|(at, done)| done && on_water(&nav, at + Vec3::X * 2.0) && !on_water(&nav, at - Vec3::X * 2.0));
+    // Its water half out on the water and its land half on land, three metres out each way (a
+    // cell's width short of its 4 m: the shore may run through the cell beside the centre).
+    let harbour_ok = harbour.is_some_and(|(at, done)| done && on_water(&nav, at + Vec3::X * 3.0) && !on_water(&nav, at - Vec3::X * 3.0));
 
     let ok = wet_start == 0 && wet_steps == 0 && houses_on_water == 0 && ends.len() == mine.len() && farthest <= SHORE_REACH && harbour_ok;
     if ok {

@@ -28,6 +28,8 @@ pub struct SimResource {
     /// The farm it grows on, and that farm's owner — the only player who works it. `None` for a
     /// node of the map, anyone's.
     pub farm: Option<(SimId, PlayerId)>,
+    /// It lies on the water (fish): only ships work it, and only it.
+    pub afloat: bool,
 }
 
 impl SimResource {
@@ -65,6 +67,7 @@ pub(super) fn spawn(world: &mut World, def: &ResourceDef, at: Vec3) -> SimId {
             radius: def.radius,
             blocks: def.blocks,
             farm: None,
+            afloat: def.water.is_some(),
         },
     ));
     if let Some(cell) = cell(world, at) {
@@ -89,6 +92,7 @@ pub(super) fn spawn_field(world: &mut World, def: &ResourceDef, farm: SimId, own
             radius: def.radius,
             blocks: false,
             farm: Some((farm, owner)),
+            afloat: false,
         },
     ));
     world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)

@@ -119,7 +119,10 @@ pub(super) fn set_task(world: &mut World, unit: Entity, task: Task) {
     }
 }
 
+/// Sends the worker to `to` — a boat to the open water nearest it.
 pub(super) fn walk(world: &mut World, unit: Entity, to: Vec3) {
+    let Some(who) = world.query::<&NavAgent>().get(unit).map(|a| a.mover()) else { return };
+    let to = if who.travel == gizmo::ai::Travel::Land { to } else { super::march::nearest_open(world, who, to) };
     if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(unit) {
         agent.set_target(to);
     }

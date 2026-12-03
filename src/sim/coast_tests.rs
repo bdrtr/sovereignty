@@ -28,10 +28,13 @@ fn everything_of_both_starts_stands_on_land() {
     let map = MapSpec::COAST;
     let index = world.get_resource::<SimIndex>().unwrap();
     let transforms = world.query::<&Transform>();
+    let nodes = world.query::<&SimResource>();
     let mut count = 0;
     for (id, e) in index.iter() {
         let at = transforms.get(e).unwrap().position;
-        assert_eq!(map.surface_at(at.x, at.z), Surface::Land, "{id:?} at {at}");
+        // Fish lie on the water; everything else of the starts on land.
+        let afloat = nodes.get(e).is_some_and(|n| n.afloat);
+        assert_eq!(map.surface_at(at.x, at.z) != Surface::Land, afloat, "{id:?} at {at}");
         count += 1;
     }
     assert!(count > 60, "two whole starts: {count}");

@@ -411,6 +411,23 @@ pub struct ResourceDef {
     /// Grows on a farm when it is finished, never on the map; worked only by the farm's owner.
     #[serde(default)]
     pub field: bool,
+    /// It lies on the water — the shallows, or the open sea — and only ships work it (fish).
+    #[serde(default)]
+    pub water: Option<Draught>,
+}
+
+/// Resource nodes laid on a map's sea (section 9: fish).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeaNodes {
+    /// Id in `data/resources.ron`: one that lies on the water.
+    pub kind: String,
+    /// How many before each player's base, along its stretch of coast.
+    #[serde(default)]
+    pub per_player: u32,
+    /// How many spread along the whole coast.
+    #[serde(default)]
+    pub across: u32,
 }
 
 /// How many of a resource node start around a base, and how far from its centre.
@@ -442,6 +459,9 @@ pub struct MatchRules {
     pub start_units: Vec<String>,
     /// The resource nodes laid around every base.
     pub start_nodes: Vec<StartNodes>,
+    /// The resource nodes laid on the sea, on a map that has one.
+    #[serde(default)]
+    pub sea_nodes: Vec<SeaNodes>,
     /// How much each more worker at a foundation helps: `n` workers build `n^build_speedup` times
     /// as fast as one. Between 0 (no help) and 1 (every worker counts in full).
     pub build_speedup: f32,

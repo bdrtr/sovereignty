@@ -61,6 +61,8 @@ mod nation_tech_tests;
 mod coast_tests;
 #[cfg(test)]
 mod fleet_tests;
+#[cfg(test)]
+mod fish_tests;
 pub mod production;
 pub mod tech;
 mod tower;
@@ -175,6 +177,13 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
         for (i, kind) in start_units.into_iter().enumerate() {
             let def = data.unit(kind).expect("checked by GameData::load");
             unit::spawn(world, def, start.player, Scenario::start_position(start.base, i));
+        }
+    }
+    // The sea's nodes (fish), on a map that has one.
+    for nodes in &rules.sea_nodes {
+        let def = data.resources.get(&nodes.kind).expect("checked by GameData::load");
+        for at in scenario.sea_positions(nodes, def.water.expect("checked by GameData::load")) {
+            resource::spawn(world, def, at);
         }
     }
     world.insert_resource(stocks);
@@ -1229,7 +1238,7 @@ mod tests {
         }
         assert!(world.get_resource::<Researched>().unwrap().has(PlayerId(0), "double_axe"));
         let tree = data.resources["tree"].clone();
-        let node = SimResource { id: SimId(0), kind: tree.id.clone(), resource: tree.resource, remaining: 1, rate: economy::per_step(tree.rate), radius: 1.0, blocks: true, farm: None };
+        let node = SimResource { id: SimId(0), kind: tree.id.clone(), resource: tree.resource, remaining: 1, rate: economy::per_step(tree.rate), radius: 1.0, blocks: true, farm: None, afloat: false };
         let tags = data.units["villager"].tags.clone();
         let rate = modifiers::gather_rate(&world, PlayerId(0), &tags, &node);
         assert_eq!(rate, (node.rate as f64 * 1.15).round() as u64, "15% faster");

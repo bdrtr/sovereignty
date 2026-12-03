@@ -17,6 +17,13 @@
         // One gold mine of 2,500, behind the town center (section 9).
         (kind: "gold_mine", count: 1, distance: (14, 16), bearing: (180, 10)),
     ],
+    // Section 9: "Kıyı haritalarında her oyuncunun Liman yerinin yakınında 2 balık sığlığı (her
+    // biri 800 Y) ve açık denizde 4 büyük balık sürüsü (her biri 1.200 Y)": two shallows before each
+    // base, four shoals along the whole coast.
+    sea_nodes: [
+        (kind: "fish_shallows", per_player: 2),
+        (kind: "fish_shoal", across: 4),
+    ],
     // Section 4: "each more villager shortens the time with less effect (2 villagers ×1.7, 4
     // villagers ×2.8)". n villagers build n^0.75 times as fast as one: 2 → ×1.68, 4 → ×2.83.
     // The curve between and beyond those two points was set in phase 1 (2026-11-29).

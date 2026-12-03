@@ -1359,6 +1359,36 @@ def gold_mine(b):
         b.ball(r, (x, y, z), "gold_trim")
 
 
+def _fish_school(b, spots, foam):
+    """Fish backs breaking the water — silver, long and flat, each turned its own way — and
+    patches of foam round them, all lying on the surface (z = 0)."""
+    for (x, y, turn) in spots:
+        with b.at((x, y, 0), turn, (0.22, 0.6, 0.12)):
+            b.ball(1.0, (0, 0, 1.0), "steel")
+        with b.at((x, y, 0), turn):
+            b.prism([(-0.02, 0.2), (0.02, 0.2), (0.0, 0.42)], 0.25, (0, 0.05, 0), "iron")  # a dorsal fin
+    for (x, y, r) in foam:
+        b.cylinder(r, 0.03, (x, y, 0.015), "whitewash", segments=7)
+
+
+def fish_shallows(b):
+    # A school in the shallows, some 3 m across.
+    _fish_school(
+        b,
+        ((0.0, 0.0, 20), (0.8, 0.5, -35), (-0.7, 0.6, 70), (-0.5, -0.8, 10), (0.7, -0.6, 110)),
+        ((0.3, 0.9, 0.35), (-1.1, -0.2, 0.3), (1.1, -0.1, 0.25), (0.0, -1.2, 0.3)),
+    )
+
+
+def fish_shoal(b):
+    # A great shoal out in the deep water, some 4 m across, the sea churning white over it.
+    _fish_school(
+        b,
+        ((0.0, 0.0, 15), (1.0, 0.6, -30), (-0.9, 0.8, 60), (-0.6, -1.0, 5), (0.9, -0.8, 100), (1.6, -0.1, 45), (-1.6, -0.2, -60), (0.2, 1.5, 80), (0.3, -1.6, -20)),
+        ((0.5, 0.6, 0.45), (-1.2, 0.1, 0.4), (1.3, 0.9, 0.35), (-0.4, -1.4, 0.4), (1.2, -1.3, 0.3), (-1.4, 1.3, 0.3), (0.0, 1.9, 0.3)),
+    )
+
+
 def farm_field(b):
     # Rows of ripe grain on a farm: five low ridges across the plot.
     for k in range(5):
@@ -1391,6 +1421,8 @@ PROPS = {
     "deer": deer,
     "gold_mine": gold_mine,
     "farm_field": farm_field,
+    "fish_shallows": fish_shallows,
+    "fish_shoal": fish_shoal,
     "cargo_wood": cargo_wood,
     "cargo_food": cargo_food,
     "cargo_gold": cargo_gold,

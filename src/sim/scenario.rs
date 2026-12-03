@@ -57,6 +57,9 @@ pub struct Scenario {
 
 /// Spacing of the starting line-up, metres — a cell apart, wider than units push each other.
 pub const START_SPACING: f32 = 2.0;
+/// How far apart along the coast a base's fish lie, metres: room between them for a harbour on the
+/// shore before the base (8 m) and boats to come alongside it.
+pub const SEA_NODE_SPACING: f32 = 12.0;
 /// How far in front of the base's centre, toward the map's centre, the units line up, metres.
 const LINE_UP_DISTANCE: f32 = 8.0;
 
@@ -139,6 +142,22 @@ impl Scenario {
         let (col, row) = ((i % 4) as f32 - 1.5, (i / 4) as f32);
         let at = base + ahead * (LINE_UP_DISTANCE + row * START_SPACING) + side * col * START_SPACING;
         Vec3::new(at.x, 0.0, at.y)
+    }
+
+    /// Where the sea's nodes of one kind go, on its `draught`'s water midway out: `per_player`
+    /// before each base, [`SEA_NODE_SPACING`] apart along the coast and centred on the base's line;
+    /// and `across` spread evenly along the whole coast. None on a map without a sea.
+    pub fn sea_positions(&self, nodes: &crate::data::SeaNodes, draught: crate::data::Draught) -> Vec<Vec3> {
+        let Some(sea) = self.map.sea else { return Vec::new() };
+        let half = self.map.half_extent();
+        let mut zs: Vec<f32> = Vec::new();
+        for start in &self.players {
+            let n = nodes.per_player as f32;
+            zs.extend((0..nodes.per_player).map(|i| start.base.y + (i as f32 - (n - 1.0) * 0.5) * SEA_NODE_SPACING));
+        }
+        let n = nodes.across as f32;
+        zs.extend((0..nodes.across).map(|i| -half + self.map.size * (i as f32 + 0.5) / n));
+        zs.into_iter().map(|z| Vec3::new(sea.middle_of(draught, z, half), 0.0, z)).collect()
     }
 
     /// Where a base's nodes of one kind go: spread evenly over the patch's arc, at distances drawn

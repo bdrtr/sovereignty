@@ -566,7 +566,8 @@
     // siege engines), sight (the infantry's 10 m), how wide each hull is, how often the galley,
     // the siege ship and the galleon shoot and how fast (the archer's, the mangonel's and the
     // cannon's), and the siege ship's stone (the mangonel's 1.5 m). The fishing boat's 0.5 food a
-    // second comes with the fish, the transport's 10 units or 200 resources with landing.
+    // second is the fish's rate (resources.ron); the transport's 10 units or 200 resources come with
+    // landing.
     (
         id: "fishing_boat",
         name: "Fishing Boat",
@@ -580,6 +581,8 @@
         sight: 10,
         tags: ["ship", "fishing"],
         water: Shallow,
+        // A villager's 10 (section 2): the document gives the boat none.
+        carry: 10,
         train_time: 25,
     ),
     (

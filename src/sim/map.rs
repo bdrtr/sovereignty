@@ -54,6 +54,16 @@ impl Sea {
         self.shore_at(z) + self.shallows
     }
 
+    /// The x at `z` well out on the water `draught` names: three quarters across the shallows —
+    /// clear of a harbour's piers on the shore — or halfway out from them to the map's edge at
+    /// `edge`.
+    pub fn middle_of(&self, draught: crate::data::Draught, z: f32, edge: f32) -> f32 {
+        match draught {
+            crate::data::Draught::Shallow => self.shore_at(z) + self.shallows * 0.75,
+            crate::data::Draught::Deep => (self.deep_at(z) + edge) * 0.5,
+        }
+    }
+
     /// The ground at world `(x, z)`.
     pub fn surface_at(&self, x: f32, z: f32) -> Surface {
         if x < self.shore_at(z) {

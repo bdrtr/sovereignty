@@ -51,4 +51,25 @@
         radius: 2.4,
         field: true,
     ),
+    // --- Fish (sections 7 and 9): worked by fishing boats alone, "0.5 fish (food) a second". A
+    // shallows of 800 food lies in the shallows, a great shoal of 1,200 out in the deep water. How
+    // wide each is the document does not give: set in phase 4 (2026-12-03).
+    (
+        id: "fish_shallows",
+        name: "Fish Shallows",
+        resource: Food,
+        amount: 800,
+        rate: 0.5,
+        radius: 1.5,
+        water: Shallow,
+    ),
+    (
+        id: "fish_shoal",
+        name: "Great Shoal",
+        resource: Food,
+        amount: 1200,
+        rate: 0.5,
+        radius: 2.0,
+        water: Deep,
+    ),
 ]

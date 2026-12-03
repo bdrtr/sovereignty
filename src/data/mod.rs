@@ -165,6 +165,12 @@ impl GameData {
         if let Some(n) = r.start_nodes.iter().find(|n| !self.resources.contains_key(&n.kind)) {
             return Err(invalid(file, format!("lays out \"{}\", which is not in resources.ron", n.kind)));
         }
+        if let Some(n) = r.start_nodes.iter().find(|n| self.resources.get(&n.kind).is_some_and(|d| d.water.is_some())) {
+            return Err(invalid(file, format!("lays out \"{}\" round a base, but it lies on the water (a sea node)", n.kind)));
+        }
+        if let Some(n) = r.sea_nodes.iter().find(|n| !self.resources.get(&n.kind).is_some_and(|d| d.water.is_some())) {
+            return Err(invalid(file, format!("lays \"{}\" on the sea, which is not a node in resources.ron that lies on the water", n.kind)));
+        }
         if !(r.build_speedup > 0.0 && r.build_speedup <= 1.0) {
             return Err(invalid(file, format!("build_speedup {} must be above 0 and at most 1", r.build_speedup)));
         }

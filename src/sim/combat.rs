@@ -252,7 +252,7 @@ fn think(world: &mut World, unit: Entity) {
     // Looking for one: whoever hit it, then whatever its stance lets it see — unless it is on its
     // way into shelter, which it makes for whatever comes.
     let reach = attack.range;
-    let sheltering = world.query::<&super::garrison::Entering>().get(unit).is_some();
+    let sheltering = world.query::<&super::garrison::Entering>().get(unit).is_some() || world.query::<&super::transport::Boarding>().get(unit).is_some();
     let hit_by = c.hit_by.take().filter(|&h| target_of(world, h, owner).is_some() && !across(h));
     if c.target.is_none() && !sheltering && matches!(c.stance, Stance::Aggressive | Stance::Defensive) {
         c.target = hit_by;
@@ -598,6 +598,11 @@ fn bury(world: &mut World) -> usize {
             super::garrison::release(world, entity);
         } else if let Some(u) = world.query::<&SimUnit>().get(entity).cloned() {
             tracing::debug!(step, id = id.0, unit = %u.kind, owner = u.owner.0, "unit killed");
+            // Whoever was aboard goes down with it (section 7).
+            let aboard = world.query::<&super::garrison::Garrison>().get(entity).map_or(0, |g| g.0.len());
+            if aboard > 0 {
+                tracing::debug!(step, id = id.0, aboard, "units went down with the ship");
+            }
         }
         remove(world, id, entity);
     }
@@ -768,6 +773,7 @@ mod tests {
             water: None,
             trades_at: None,
             trade_gold: None,
+            hold: None,
         }
     }
 

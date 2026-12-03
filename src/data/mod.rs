@@ -138,6 +138,11 @@ impl GameData {
             if u.trade_gold.is_some_and(|g| g <= 0.0) || (u.trade_gold.is_some() && u.trades_at.is_none()) {
                 return Err(invalid(file, format!("\"{}\": trade_gold is above zero, and only a trader's", u.id)));
             }
+            if let Some(h) = &u.hold {
+                if u.water.is_none() || h.capacity == 0 || h.landing <= 0.0 {
+                    return Err(invalid(file, format!("\"{}\": a hold is a ship's, with a capacity and a landing time above zero", u.id)));
+                }
+            }
         }
         Ok(())
     }

@@ -70,17 +70,20 @@ fn action(world: &World) -> Option<&'static str> {
     shelters(world, viewer, sim).then_some("garrison")
 }
 
-/// Whether the building `sim` takes one of the viewer's selected units in.
+/// Whether the building `sim` takes one of the viewer's selected units in, or the ship `sim` takes
+/// one aboard.
 fn shelters(world: &World, viewer: crate::sim::PlayerId, sim: gizmo::prelude::Entity) -> bool {
-    let Some(b) = world.query::<&SimBuilding>().get(sim).cloned() else { return false };
     let (Some(data), Some(selection)) = (world.get_resource::<GameData>(), world.get_resource::<Selection>()) else { return false };
     let views = world.query::<&SimView>();
     let units = world.query::<&SimUnit>();
-    selection
-        .entities()
-        .iter()
-        .filter_map(|&e| views.get(e).and_then(|v| units.get(v.sim)))
-        .any(|u| u.owner == viewer && crate::sim::garrison::takes(&data, &b.kind, &u.kind))
+    let building = world.query::<&SimBuilding>().get(sim).map(|b| b.kind.clone());
+    let ship = units.get(sim).filter(|s| s.owner == viewer).map(|s| s.kind.clone());
+    let takes = |kind: &str| match (&building, &ship) {
+        (Some(b), _) => crate::sim::garrison::takes(&data, b, kind),
+        (None, Some(s)) => crate::sim::transport::holds(&data, s, kind),
+        (None, None) => false,
+    };
+    selection.entities().iter().filter_map(|&e| views.get(e).and_then(|v| units.get(v.sim))).any(|u| u.owner == viewer && takes(&u.kind))
 }
 
 /// How many of the viewer's units are selected, and how many of them are workers.

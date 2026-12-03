@@ -221,6 +221,20 @@ pub struct UnitDef {
     /// more gold than a caravan"). Left out: 1.
     #[serde(default)]
     pub trade_gold: Option<f32>,
+    /// The units it carries over the water (the transport's ten); left out for what carries none.
+    #[serde(default)]
+    pub hold: Option<Hold>,
+}
+
+/// What a ship carries and how it puts them ashore (section 7: "10 units land in 5 seconds").
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hold {
+    pub capacity: u32,
+    /// Unit tags it takes: a unit with any of them may board.
+    pub takes: Vec<String>,
+    /// Seconds to put a full hold ashore, one unit after another.
+    pub landing: f32,
 }
 
 impl UnitDef {

@@ -138,6 +138,11 @@ fn one_thing(world: &World, data: &GameData, e: Entity) -> Shown {
         } else if let Some(c) = world.query::<&Combat>().get(e) {
             status.push_str(&format!(" · {}", stance_name(c.stance)));
         }
+        // A transport: how many are aboard, of how many.
+        if let Some((aboard, room)) = crate::sim::garrison::filled(world, e) {
+            let carrying = format!("Carrying {aboard} of {room}");
+            status = if status.is_empty() { carrying } else { format!("{status} · {carrying}") };
+        }
         return Shown { portrait: Some(u.kind.clone()), name: def.map_or(u.kind.clone(), |d| d.name.clone()), health, status, slots: Vec::new() };
     }
     if let Some(b) = world.query::<&SimBuilding>().get(e) {

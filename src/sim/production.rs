@@ -115,13 +115,7 @@ pub fn at_limit(world: &World, player: PlayerId, unit: &str) -> Option<u32> {
 /// How many `unit`s `player` has: standing, sheltering, or paid for in a queue.
 pub fn fielded(world: &World, player: PlayerId, unit: &str) -> u32 {
     let standing = world.query::<&super::unit::SimUnit>().iter().filter(|u| u.owner == player && u.kind == unit).count();
-    let sheltering = world
-        .query::<(&SimBuilding, &super::garrison::Garrison)>()
-        .iter()
-        .filter(|(b, _)| b.owner == player)
-        .flat_map(|(_, g)| g.0.iter())
-        .filter(|s| s.kind == unit)
-        .count();
+    let sheltering = super::garrison::held(world, player).iter().filter(|s| s.kind == unit).count();
     let training = world
         .query::<(&SimBuilding, &ProductionQueue)>()
         .iter()

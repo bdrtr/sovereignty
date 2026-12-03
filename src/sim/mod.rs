@@ -72,6 +72,9 @@ mod reload;
 pub mod roads;
 #[cfg(test)]
 mod transport_tests;
+pub mod transport;
+#[cfg(test)]
+mod landing_tests;
 mod scenario;
 mod unit;
 pub mod victory;
@@ -237,6 +240,7 @@ pub fn step(world: &mut World) {
     haul::step(world);
     waves::step(world);
     garrison::step(world);
+    transport::step(world);
     combat::step(world);
     heal::step(world);
     siege::step(world);
@@ -302,6 +306,8 @@ pub fn state_hash(world: &World) -> u64 {
     let stores = world.query::<&Store>();
     let garrisons = world.query::<&garrison::Garrison>();
     let entering = world.query::<&garrison::Entering>();
+    let boarding = world.query::<&transport::Boarding>();
+    let landing = world.query::<&transport::Landing>();
     let deployed = world.query::<&siege::Deploy>();
     let packing = world.query::<&packing::Packing>();
     let packed = world.query::<&packing::Packed>();
@@ -325,6 +331,14 @@ pub fn state_hash(world: &World) -> u64 {
             traders.get(entity).copied().hash(&mut h);
             haulers.get(entity).copied().hash(&mut h);
             entering.get(entity).copied().hash(&mut h);
+            boarding.get(entity).copied().hash(&mut h);
+            if let Some(l) = landing.get(entity) {
+                l.hash_into(&mut h);
+            }
+            // A ship's hold.
+            if let Some(g) = garrisons.get(entity) {
+                g.hash_into(&mut h);
+            }
             if let Some(d) = deployed.get(entity) {
                 d.hash_into(&mut h);
             }

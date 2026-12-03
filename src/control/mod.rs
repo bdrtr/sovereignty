@@ -87,6 +87,10 @@ fn commands(world: &World, order: &OrderRequest) -> Vec<CommandKind> {
 fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Option<CommandKind> {
     match (order.kind, order.target) {
         (OrderKind::Stop, _) => Some(CommandKind::Stop { units }),
+        (OrderKind::Smart, Some(OrderTarget::Ground(at))) if carrying(world, &units) && on_land(world, at) => {
+            // A loaded transport among them, sent to land: it puts its units ashore there.
+            Some(CommandKind::Unload { units, at: Vec2::new(at.x, at.z) })
+        }
         (OrderKind::Smart, Some(OrderTarget::Ground(at))) => Some(CommandKind::Move { units, to: Vec2::new(at.x, at.z) }),
         (OrderKind::Smart, Some(OrderTarget::Entity(view))) => {
             let (id, sim) = world.query::<&SimView>().get(view).map(|v| (v.id, v.sim))?;
@@ -135,6 +139,15 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
                 // the rest walk there.
                 return Some(CommandKind::Haul { units, from: id, to: None });
             }
+            let boards = world
+                .query::<&SimUnit>()
+                .get(sim)
+                .zip(data.as_ref())
+                .is_some_and(|(ship, d)| kinds.iter().any(|k| crate::sim::transport::holds(d, &ship.kind, k)));
+            if boards {
+                // On one of the player's transports: those it takes go aboard, the rest stay.
+                return Some(CommandKind::Board { units, transport: id });
+            }
             // On one of the player's own units or buildings: walk to it.
             let at = world.query::<&Transform>().get(sim)?.position;
             Some(CommandKind::Move { units, to: Vec2::new(at.x, at.z) })
@@ -144,6 +157,17 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
             None
         }
     }
+}
+
+/// Whether any of `units` is a ship with units aboard.
+fn carrying(world: &World, units: &[SimId]) -> bool {
+    let Some(index) = world.get_resource::<SimIndex>() else { return false };
+    units.iter().filter_map(|&u| index.entity(u)).any(|e| crate::sim::transport::loaded(world, e))
+}
+
+/// Whether world point `at` is ground a soldier stands on — land or a ford (or the map has no water).
+fn on_land(world: &World, at: Vec3) -> bool {
+    world.get_resource::<gizmo::ai::NavGrid>().is_none_or(|nav| gizmo::ai::Travel::Land.crosses(nav.surface_at_world(at)))
 }
 
 /// The kinds of `units`, those still on the map.

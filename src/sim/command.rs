@@ -72,6 +72,12 @@ pub enum CommandKind {
     /// The units `building` (one of the player's, with shelter) takes walk into it; the others are
     /// left as they were.
     Garrison { units: Vec<SimId>, building: SimId },
+    /// The units `transport` (one of the player's ships, with a hold) takes go aboard it; the
+    /// others are left as they were.
+    Board { units: Vec<SimId>, transport: SimId },
+    /// The loaded ships among `units` put their units ashore at the landing nearest world `(x, z)`
+    /// `at`; the rest move there.
+    Unload { units: Vec<SimId>, at: Vec2 },
     /// Everyone sheltering in `building` comes out at its door.
     Ungarrison { building: SimId },
     /// Pack `building` up (a building the player's nation packs, the Mongols').
@@ -281,6 +287,8 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     | CommandKind::Trade { units, .. }
     | CommandKind::Haul { units, .. }
     | CommandKind::Garrison { units, .. }
+    | CommandKind::Board { units, .. }
+    | CommandKind::Unload { units, .. }
     | CommandKind::Construct { units, .. }
     | CommandKind::Attack { units, .. }
     | CommandKind::SetStance { units, .. }) = &command.kind
@@ -318,6 +326,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         haul::stop(world, e);
         if !matches!(command.kind, CommandKind::SetStance { .. }) {
             garrison::forget(world, e);
+            super::transport::forget(world, e);
             super::siege::forget(world, e);
         }
     }
@@ -451,6 +460,15 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
         }
         CommandKind::Garrison { building, .. } => garrison::order(world, command.player, &own, *building),
+        CommandKind::Board { transport, .. } => super::transport::board(world, command.player, &own, *transport),
+        CommandKind::Unload { at, .. } => {
+            let rest = super::transport::land(world, &own, *at);
+            for &e in &rest {
+                worker::drop_task(world, e);
+                combat::disengage(world, e);
+            }
+            march::order(world, &rest, *at);
+        }
         CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::Ungarrison { .. } | CommandKind::Pack { .. } | CommandKind::SetUp { .. } => {}
     }
 }

@@ -180,6 +180,27 @@ the plume. The game draws a unit in its owner's nation's dress when the nation h
 kind. Known faults: the worker's *külah* is small enough to read as a knob from afar; the
 standard bearer still carries the common square banner.
 
+![The nations' own soldiers and super units](special-units.png)
+
+**The nations' own soldiers and super units** (`tools/blender/units_special.py`, eight units, each
+into its nation's folder) are built on the common bodies, skeletons and clips:
+
+| nation | own soldier | super unit |
+|---|---|---|
+| Ottomans | janissary: the white *börk* with its flap and gilded spoon sheath, a kaftan, a musket | *şahi* cannon: the cannon's carriage under a long ringed bronze barrel, stone shot on the trail |
+| Mongols | mangudai: a horse archer in a fur-brimmed hat with a short recurved bow; it shoots from the saddle (`MOUNTED_SHOOT`) | keshik: red lamellar on rider and horse, a horsetail plume and a *tug* on the lance |
+| Byzantium | cataphract: steel scale over horse and rider, a mail aventail, the long *kontos* with a pennon | Greek fire siphon: a bronze tank and pump on a wheeled bed behind a mantlet; the nozzle kicks on the cannon's clips |
+| England | longbowman: a kettle hat and a bow as tall as himself | royal knight: a crowned great helm, a shield and a caparison barred with gold |
+
+A file holds one `atlas` material, so the sheet gives each unit a copy pinned to its own nation's
+atlas. Known faults:
+
+- The janissary's musket is aimed with the archer's draw: the clip pulls an arm back for a string
+  it does not have.
+- The siphon throws nothing yet: there is no flame effect.
+- From the game camera, the cataphract and the royal knight are told apart mostly by their helmets.
+- The longbowman's bow stops short of the ground, so it reads a little shorter than a man.
+
 **Player colour on models.** The second and only other material, `player_colour`, is white in the
 file and tinted with the owner's colour by the game: banners, shields, cloaks, tunics, horse
 blankets, painted siege timbers. At least 20% of a unit's surface carries it (measured by

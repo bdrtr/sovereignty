@@ -230,6 +230,17 @@ MOUNTED = {
     }, lift((0, 0.0), (24, 0.3), (32, 0.3))),
 }
 
+#: A horse archer (the mangudai) shoots from the saddle: the rider's arms as the archer's (SHOOT).
+MOUNTED_SHOOT = {
+    **MOUNTED,
+    "attack": (32, {
+        "rider.upper_arm.L": swing((0, 85), (32, 85)),
+        "rider.hand.L": swing((0, -85), (32, -85)),
+        "rider.upper_arm.R": swing((0, 85), (6, 85), (16, 55), (22, 55), (24, 95), (28, 90), (32, 85)),
+        "neck": bend((0, 0), (16, -4), (32, 0)),
+    }, []),
+}
+
 #: A mounted unit with no spear (the scout) strikes with its fist: the arm swings forward.
 SCOUT = {
     **MOUNTED,
@@ -356,6 +367,16 @@ UNITS = {
     "ram": ("ram", RAM),
     "mangonel": ("mangonel", MANGONEL),
     "cannon": ("cannon", CANNON),
+    # The nations' own soldiers and super units (units_special.py), on the shared skeletons.
+    "janissary": ("human", {**HUMAN, "attack": SHOOT}),
+    "longbowman": ("human", {**HUMAN, "attack": SHOOT}),
+    "mangudai": ("mounted", MOUNTED_SHOOT),
+    "cataphract": ("mounted", MOUNTED),
+    "keshik": ("mounted", MOUNTED),
+    "royal_knight": ("mounted", MOUNTED),
+    # The great gun recoils as the cannon; the siphon's nozzle kicks as its barrel.
+    "shahi_cannon": ("cannon", CANNON),
+    "greek_fire_siphon": ("cannon", CANNON),
 }
 
 

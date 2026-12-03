@@ -1156,6 +1156,137 @@ def stone_tower(b):
     b.box((0.8, 0.04, 0.6), (0, -0.95, 6.0), PLAYER)
 
 
+# --- the sea buildings: on the shore, their land half to -X, their water half to +X (the coast map's
+# sea lies east). Their lowest point is the water's surface: piles stand on it, as walls on the ground.
+
+def piles(b: Builder, x0, x1, y0, y1, deck=0.9, step=1.6, swatch="dark_timber"):
+    """A plank deck at `deck` m over the water, on a grid of piles."""
+    b.box((x1 - x0, y1 - y0, 0.18), ((x0 + x1) / 2, (y0 + y1) / 2, deck), "raw_wood")
+    nx, ny = max(1, round((x1 - x0) / step)), max(1, round((y1 - y0) / step))
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            x, y = x0 + 0.15 + (x1 - x0 - 0.3) * i / nx, y0 + 0.15 + (y1 - y0 - 0.3) * j / ny
+            b.cylinder(0.13, deck, (x, y, deck / 2), swatch, segments=5)
+
+
+#: A hull's plan, stern (0) to bow (1): where along its length, and its half-beam's share there.
+HULL_STATIONS = ((0.0, 0.62), (0.15, 0.9), (0.4, 1.0), (0.65, 0.86), (0.85, 0.48))
+
+
+def hull(b: Builder, length, beam, depth, at, swatch, sheer=0.25):
+    """A ship's hull along X, its bow to +X: a pointed plan narrowing to a keel below, its gunwale
+    `depth` up at the waist and `sheer` higher at the bow, its bottom on `at`."""
+    x0, y0, z0 = at
+    xs = [x0 + (t - 0.5) * length for t, _ in HULL_STATIONS]
+    half = [k * beam / 2 for _, k in HULL_STATIONS]
+    rise = [sheer * abs(t - 0.4) / 0.6 for t, _ in HULL_STATIONS]
+    bow = (x0 + length / 2, y0, z0 + depth + sheer)
+    top = [(x, y0 - w, z0 + depth + r) for x, w, r in zip(xs, half, rise)] + [bow]
+    top += [(x, y0 + w, z0 + depth + r) for x, w, r in reversed(list(zip(xs, half, rise)))]
+    keel = 0.35
+    bottom = [(x, y0 - w * keel, z0) for x, w in zip(xs, half)] + [(x0 + length * 0.38, y0, z0)]
+    bottom += [(x, y0 + w * keel, z0) for x, w in reversed(list(zip(xs, half)))]
+    m = len(top)
+    faces = [tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))]
+    faces += [(m + i, m + (i + 1) % m, (i + 1) % m, i) for i in range(m)]
+    b.mesh(top + bottom, faces, swatch)
+
+
+def boat(b: Builder, length, at, swatch="raw_wood"):
+    """A small open boat along X, its bow to +X, its keel on the water."""
+    x, y = at
+    hull(b, length, length * 0.38, 0.5, (x, y, 0.0), swatch, sheer=0.2)
+    b.box((0.2, length * 0.3, 0.1), (x, y, 0.45), "dark_timber")  # a thwart
+    b.cylinder(0.06, 2.4, (x - length * 0.15, y, 1.2), "dark_timber", segments=4)  # a mast
+    b.box((0.2, 0.2, 1.5), (x - length * 0.15, y, 1.9), "felt", rot=(0, 90, 0))  # its sail, furled on the yard
+
+
+def building_hull(b: Builder, length, at, planks="raw_wood", ribs="dark_timber"):
+    """A ship on the stocks: its hull planked to the waist, bare ribs standing over it on to the
+    bow, a stem post; along X, its bow to +X."""
+    x, y, z = at
+    beam = length * 0.3
+    hull(b, length, beam, beam * 0.45, at, planks)
+    for t in (0.5, 0.62, 0.74):
+        k = next(k for s, k in reversed(HULL_STATIONS) if s <= t)
+        for side in (-1, 1):
+            b.box((0.16, 0.16, 0.9), (x + (t - 0.5) * length, y + side * k * beam / 2, z + beam * 0.45 + 0.35), ribs)
+    b.box((0.25, 0.25, 1.4), (x + length * 0.47, y, z + beam * 0.45 + 0.6), ribs, rot=(0, 14, 0))  # the stem
+
+
+def harbour(b):
+    # A timber storehouse on the shore, its deck on piles out over the water, a pier and a boat;
+    # 8 x 8 m, its land half to -X.
+    b.box((3.8, 7.6, 0.3), (-2.0, 0, 0.15), "cut_stone")  # the quay
+    b.box((3.2, 4.6, 2.4), (-2.2, 0.6, 1.5), "raw_wood")  # the storehouse
+    with b.at((-2.2, 0, 0)):
+        gable_roof(b, 3.8, 5.2, 2.7, 4.3, "thatch", y=0.6)
+    b.box((1.2, 0.15, 1.6), (-2.2, -1.72, 1.1), "dark_timber")  # its door
+    piles(b, 0.0, 4.0, -1.0, 3.8)
+    piles(b, 0.0, 4.0, -3.8, -3.0, deck=0.7)  # a jetty, the boat moored between
+    for (x, y) in ((-3.2, -2.6), (-2.6, -3.1), (-3.4, -3.3)):
+        b.cylinder(0.32, 0.8, (x, y, 0.7), "raw_wood", segments=8)  # barrels
+    b.box((0.9, 0.9, 0.8), (1.0, 2.6, 1.4), "raw_wood")  # crates on the deck
+    b.box((0.7, 0.7, 0.6), (1.8, 2.8, 1.3), "dark_timber")
+    for (x, y) in ((3.7, 3.5), (3.7, -0.9), (3.7, -3.5)):
+        b.cylinder(0.12, 1.5, (x, y, 0.75), "dark_timber", segments=5)  # mooring posts
+    boat(b, 3.0, (2.3, -2.0))
+    b.box((1.1, 0.5, 0.25), (1.0, 0.2, 1.12), "felt")  # a net drying on the deck
+    banner(b, (-3.7, -3.6), 5.0, (1.0, 0.7))
+
+
+def dockyard(b):
+    # A slipway running down into the water with a hull on its stocks, a crane, a shed and timber;
+    # 10 x 10 m, its land half to -X.
+    b.box((4.6, 9.6, 0.3), (-2.6, 0, 0.15), "cut_stone")
+    b.box((4.2, 3.4, 2.6), (-2.7, 2.9, 1.6), "raw_wood")  # the shed
+    with b.at((-2.7, 0, 0)):
+        gable_roof(b, 4.6, 3.8, 2.9, 4.4, "roof_tile", y=2.9)
+    b.box((1.4, 0.15, 1.8), (-2.7, 1.15, 1.2), "dark_timber")
+    for z in (0.4, 0.8, 1.2):
+        b.box((3.4, 1.0, 0.36), (-2.8, -3.8, z), "raw_wood")  # a timber stack
+    # The slipway: from the quay down into the water, a hull on its stocks along X.
+    b.box((9.0, 2.6, 0.2), (0.5, -0.4, 0.36), "dark_timber", rot=(0, 3, 0))
+    piles(b, 0.0, 5.0, 2.0, 5.0, deck=0.9)
+    piles(b, 0.0, 5.0, -5.0, -2.6, deck=0.9)
+    # The hull on its stocks, its bow out over the water: the stern half planked, the bow half bare
+    # ribs on the keel.
+    keel_y, keel_z = -0.4, 0.5
+    building_hull(b, 7.6, (0.4, keel_y, keel_z))
+    for x in (-2.2, 0.4):
+        b.box((0.2, 2.8, 0.2), (x, keel_y, 0.55), "dark_timber")  # the stocks
+    # A crane: a mast, a jib out over the hull, a rope.
+    b.box((0.4, 0.4, 7.0), (-1.4, 1.8, 3.5), "dark_timber")
+    b.box((4.6, 0.3, 0.3), (0.6, 1.8, 6.6), "dark_timber", rot=(0, -8, 0))
+    b.cylinder(0.04, 4.0, (2.6, 1.8, 4.5), "felt", segments=4)
+    b.box((0.5, 0.5, 0.4), (2.6, 1.8, 2.4), "iron")
+    for i in range(4):
+        b.cylinder(0.22, 3.6, (2.4, 3.0 + i * 0.46, 1.12), "raw_wood", rot=(0, 90, 0), segments=6)  # logs
+    for (x, y) in ((1.0, -3.6), (1.7, -4.2), (3.2, -3.4)):
+        b.cylinder(0.32, 0.8, (x, y, 1.4), "raw_wood", segments=8)  # barrels of pitch
+    b.box((1.0, 0.9, 0.7), (2.4, -4.2, 1.35), "dark_timber")
+    banner(b, (-4.6, -1.8), 5.5, (1.2, 0.8))
+
+
+def coastal_tower(b):
+    # A stone tower on a rock plinth at the water's edge, a brazier on its top; 4 x 4 m.
+    b.box((4.0, 4.0, 0.8), (0, 0, 0.4), "cut_stone")
+    b.cylinder(1.6, 1.0, (0.2, 0, 1.3), "grey_ashlar", segments=8, top=1.45)
+    b.cylinder(1.35, 6.4, (0.2, 0, 5.0), "grey_ashlar", segments=8, top=1.2)
+    b.cylinder(1.5, 0.8, (0.2, 0, 8.6), "grey_ashlar", segments=8)  # the gallery
+    for i in range(8):
+        a = (i + 0.5) / 8 * 2 * math.pi
+        b.box((0.36, 0.36, 0.45), (0.2 + 1.32 * math.cos(a), 1.32 * math.sin(a), 9.2), "grey_ashlar")
+    b.cylinder(0.5, 0.5, (0.2, 0, 9.3), "iron", segments=6, top=0.7)  # the brazier
+    b.ball(0.45, (0.2, 0, 9.8), "gold_trim")  # its fire
+    for z in (3.4, 5.6):
+        b.box((0.14, 0.04, 0.6), (0.2, -1.31, z), "iron")  # arrow slits toward the land
+        b.box((0.04, 0.14, 0.6), (1.51, 0, z), "iron")  # and toward the sea
+    b.box((0.9, 0.04, 0.7), (0.2, -1.38, 7.4), PLAYER)
+    for (x, y) in ((1.6, 1.6), (1.7, -1.5), (-1.5, 1.7)):
+        b.ball(0.45, (x, y, 0.45), "cut_stone")  # rocks round the plinth
+
+
 BUILDINGS = {
     "town_center": town_center,
     "house": house,
@@ -1185,6 +1316,9 @@ BUILDINGS = {
     "stone_wall": stone_wall,
     "stone_gate": stone_gate,
     "stone_tower": stone_tower,
+    "harbour": harbour,
+    "dockyard": dockyard,
+    "coastal_tower": coastal_tower,
 }
 
 

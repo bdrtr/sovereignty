@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import blockout  # noqa: E402
 import build_models  # noqa: E402
 import damage  # noqa: E402
 import kit_ottoman as kit  # noqa: E402
@@ -481,12 +482,93 @@ def wonder(b):
             kit.banner_pole(b)
 
 
+# --- the sea buildings (section 7): on the shore, their land half to -X, their water half to +X ---
+
+def harbour(b):
+    # A whitewashed storehouse under a tile roof on a stone quay, an awning over its door; a timber
+    # landing on piles over the water, a jetty and a caique moored between; 8 x 8 m.
+    b.box((4.0, 8.0, 0.35), (-2.0, 0, 0.175), kit.STONE)  # the quay
+    b.box((0.3, 8.0, 0.5), (-0.1, 0, 0.25), kit.OCHRE)  # its edge
+    with b.at((-2.1, 0.9, 0.35)):
+        walls(b, 3.6, 4.8, front=(kit.wall_door, kit.wall_window))
+        roof(b, 3.6, 4.8, TOP, rise=1.3, eave=0.2)
+        with b.at((-0.9, -2.4, 2.3)):
+            kit.awning(b)
+    blockout.piles(b, 0.0, 4.0, -1.0, 4.0, swatch=kit.DARK)
+    blockout.piles(b, 0.0, 4.0, -4.0, -3.2, deck=0.7, swatch=kit.DARK)
+    blockout.boat(b, 3.0, (2.3, -2.1), swatch=kit.TIMBER)
+    for (x, y) in ((-3.3, -2.7), (-2.7, -3.3), (-3.5, -3.5)):
+        b.cylinder(0.32, 0.8, (x, y, 0.75), "raw_wood", segments=8)  # barrels
+    b.box((0.9, 0.9, 0.8), (1.0, 3.0, 1.4), "raw_wood")  # bales on the landing
+    b.box((0.8, 0.7, 0.6), (1.9, 3.2, 1.3), kit.OCHRE)
+    b.box((1.1, 0.5, 0.25), (1.2, 0.6, 1.12), "felt")  # a net drying
+    for (x, y) in ((3.7, 3.7), (3.7, -0.8), (3.7, -3.7)):
+        b.cylinder(0.12, 1.5, (x, y, 0.75), kit.DARK, segments=5)  # mooring posts
+    pennant(b, (-3.7, 3.7, 0.35), 5.5)  # behind the storehouse, flying over its roof
+
+
+def _goz(b, hull):
+    """One *göz* of the Tersane-i Âmire: a stone slipway shed, 4 m wide, its ridge along X and its
+    arched mouth open to the water (+X); with `hull`, a galley's ribs run out of it."""
+    for y in (-1.8, 1.8):
+        b.box((5.6, 0.4, 3.0), (-2.6, y, 1.5), kit.STONE)  # side walls
+        b.box((5.64, 0.44, 0.4), (-2.6, y, 0.2), kit.OCHRE)
+        for x in (-4.2, -2.6, -1.0):
+            b.box((0.5, 0.06, 0.8), (x, y - 0.21 if y < 0 else y + 0.21, 2.0), kit.DARK)  # windows
+    b.box((0.4, 4.0, 3.0), (-5.2, 0, 1.5), kit.STONE)  # the back wall
+    with b.at((-3.0, 0, 0), 90):
+        blockout.gable_roof(b, 4.6, 4.8, 3.0, 4.6, kit.TILE)  # short of the mouth, which stands clear
+    with b.at((0.0, 0, 0), 90, (0.66, 0.3, 0.62)):
+        kit.gate_arch(b)  # its mouth, the banner over it toward the sea
+    b.box((5.0, 3.0, 0.2), (-2.6, 0, 0.1), kit.STONE)  # the slip's floor
+    if hull:
+        blockout.building_hull(b, 7.6, (0.6, 0, 0.4), planks=kit.TIMBER, ribs="raw_wood")
+
+
+def dockyard(b):
+    # The *Tersane*: two stone slipway sheds side by side on the shore, a galley on the stocks
+    # running out of the nearer one over the water, a crane, timber on the landing; 10 x 10 m.
+    with b.at((0, -2.5, 0)):
+        _goz(b, hull=True)
+    with b.at((0, 2.5, 0)):
+        _goz(b, hull=False)
+    blockout.piles(b, 0.5, 4.6, 1.2, 5.0, deck=0.9, swatch=kit.DARK)  # the landing before the far one
+    for i in range(4):
+        b.cylinder(0.22, 3.4, (2.8, 2.0 + i * 0.46, 1.12), "raw_wood", rot=(0, 90, 0), segments=6)  # logs
+    b.box((1.0, 0.9, 0.7), (4.2, 4.3, 1.35), kit.DARK)
+    # A crane at the shed's mouth, its jib over the galley.
+    b.box((0.4, 0.4, 7.0), (0.6, -0.4, 3.5), kit.DARK)
+    b.box((4.2, 0.3, 0.3), (2.4, -0.9, 6.6), kit.DARK, rot=(0, 0, -15))
+    b.cylinder(0.04, 3.4, (4.0, -1.4, 4.9), "felt", segments=4)
+    b.box((0.4, 0.4, 0.4), (4.0, -1.4, 3.1), kit.IRON)
+    pennant(b, (-4.8, -4.8, 0), 5.0)
+
+
+def coastal_tower(b):
+    # A round tower of a *hisar* on a rock plinth at the water's edge, an ochre band, loopholes, a
+    # lead cone and the owner's pennant; 4 x 4 m.
+    b.box((4.0, 4.0, 0.7), (0, 0, 0.35), kit.STONE)
+    b.box((4.04, 4.04, 0.2), (0, 0, 0.6), kit.OCHRE)
+    with b.at((0, 0, 0.7), 0, (0.82, 0.82, 1.25)):
+        kit.tower_round(b)
+    b.cylinder(1.7, 0.3, (0, 0, 4.6), kit.OCHRE, segments=12)  # a string course
+    for z in (2.8, 5.6):
+        b.box((0.16, 0.06, 0.7), (0, -1.66, z), kit.DARK)  # loopholes toward the land
+        b.box((0.06, 0.16, 0.7), (1.66, 0, z), kit.DARK)  # and toward the sea
+    b.box((1.0, 0.05, 1.1), (0, -1.7, 6.6), PLAYER)
+    with b.at((0, 0, 11.0)):
+        kit.alem(b, 0.0, 0.6)
+    for (x, y) in ((1.7, 1.7), (1.8, -1.6), (-1.6, 1.8)):
+        b.ball(0.4, (x, y, 0.4), kit.STONE)  # rocks round the plinth
+
+
 BUILDINGS = {
     f.__name__: f
     for f in (
         town_center, town_center_kingdom, house, house_kingdom, barracks, barracks_kingdom,
         lumber_camp, lumber_camp_kingdom, mill, mill_kingdom, mining_camp, mining_camp_kingdom,
         archery_range, stable, blacksmith, market, castle, foundry, kulliye, wonder,
+        harbour, dockyard, coastal_tower,
     )
 }
 

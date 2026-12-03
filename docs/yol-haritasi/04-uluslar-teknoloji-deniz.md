@@ -74,7 +74,7 @@
 - [ ] `[OYUN]` Denizcilik teknolojileri: Balık Ağı, Pusula, Ticaret Filosu, Kalafat, Uzun Kürek, Deniz Topçuluğu
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Liman, Tersane, Kıyı Kulesi (4 ulus)
+- [x] `[TASARIM]` Liman, Tersane, Kıyı Kulesi (4 ulus) — 2026-12-03: herkesin gri kutusu (`blockout.py`) ve Osmanlı'nın kendi modelleri (`ottoman_buildings.py`: badanalı ambar ve kayık; Tersane-i Âmire'nin iki taş "göz"ü, birinden kızaktaki kadırga suya uzanıyor; kurşun külahlı hisar kulesi), Osmanlı'nınkiler iki hasar seviyesiyle. Kara yarısı -X'te, su yarısı +X'te: Kıyı haritasında deniz doğuda; denizi başka yanda olan bir haritada görünüm binayı suya çevirmeli (o harita gelince). Kitlere tekne gövdesi parçası eklendi (`blockout.hull`, sivri burunlu plan) — gemi modelleri de bundan kurulacak. Bizans, Moğol ve İngiltere'nin kendi limanları, bütün binaları gibi gri kutuda; onlarınki aşağıdaki "Çağ I–IV binalarının eksikleri" maddesiyle gelecek.
 - [ ] `[TASARIM]` 7 gemi modeli; ulusa göre yelken deseni ve sancak
 - [ ] `[TASARIM]` Gemi animasyonları: kürek, yelken, batma
 - [ ] `[TASARIM]` Su ve kıyı görünümü (PC tam, mobil/web sade)
@@ -95,7 +95,7 @@
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Ray, istasyon, Atlı Vagon modelleri ve animasyonu
 - [ ] `[TASARIM]` İlk müzik temaları (4 ulus × başlangıç teması)
-- [ ] `[TASARIM]` Bizans, Moğol, İngiltere Çağ I–IV binalarının eksikleri
+- [ ] `[TASARIM]` Bizans, Moğol, İngiltere Çağ I–IV binalarının eksikleri (Liman, Tersane ve Kıyı Kulesi dahil)
 
 ---
 

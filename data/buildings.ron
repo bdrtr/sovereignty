@@ -511,7 +511,7 @@
     (
         id: "harbour",
         name: "Harbour",
-        description: "Built on the shore, half on the water: builds boats and trade ships, and stores every resource.",
+        description: "Built on the shore, half on the water: builds boats and trade ships, stores every resource and mends ships nearby.",
         // "Liman (I, 150 O, 1.800 can, 40 sn)".
         age: Tribal,
         cost: (wood: 150),
@@ -526,11 +526,15 @@
         trains: ["fishing_boat", "transport", "trade_ship"],
         sight: 8,
         menu: (page: Economy, slot: 10),
+        // "Liman veya Tersane yakınındaki gemi saniyede 2 can iyileşir". How near the document does
+        // not say: 10 m from the footprint's edge, the coastal tower's reach (phase 4, 2026-12-05).
+        // In combat too: it does not say otherwise.
+        heal: (rate: 2, range: 10, only: ["ship"]),
     ),
     (
         id: "dockyard",
         name: "Dockyard",
-        description: "Built on the shore, half on the water: builds the warships.",
+        description: "Built on the shore, half on the water: builds the warships and mends ships nearby.",
         // "Tersane (II, 200 O 50 A, 2.200 can, 60 sn)".
         age: Kingdom,
         cost: (wood: 200, gold: 50),
@@ -542,6 +546,8 @@
         trains: ["galley", "fire_ship", "siege_ship", "galleon"],
         sight: 8,
         menu: (page: Military, slot: 10),
+        // Mends ships as the harbour does.
+        heal: (rate: 2, range: 10, only: ["ship"]),
     ),
     (
         id: "coastal_tower",

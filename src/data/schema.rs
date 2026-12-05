@@ -268,6 +268,10 @@ pub struct Heal {
     /// Unit tags it does not heal (siege engines are repaired, not healed).
     #[serde(default)]
     pub not: Vec<String>,
+    /// It heals only units carrying one of these tags (the harbour mends ships alone); left out:
+    /// any unit.
+    #[serde(default)]
+    pub only: Vec<String>,
     /// It heals only units out of combat: with nothing to fight and unhurt for this many seconds
     /// (the külliye's).
     #[serde(default)]

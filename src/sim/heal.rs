@@ -2,7 +2,8 @@
 //! healer standing still mends the nearest hurt unit of its own side within its range — not
 //! itself, nor what its data says it does not heal — by its rate's share of the step. A healing
 //! building (section 6: the külliye) mends every such unit of its owner's within its range of its
-//! footprint, those out of combat only where its data says so; several do not add up.
+//! footprint, those out of combat only where its data says so; several do not add up. The harbour
+//! and the dockyard are such buildings for ships alone (section 7: a ship near one mends 2 a second).
 
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
@@ -14,7 +15,7 @@ use super::construction::Construction;
 use super::ids::{SimId, SimIndex};
 use super::unit::SimUnit;
 use super::Health;
-use crate::data::{GameData, MAX_AURA_RADIUS};
+use crate::data::{GameData, Heal, MAX_AURA_RADIUS};
 
 /// One step of every healer, in id order. Runs after combat, on the grid combat built this step.
 pub(super) fn step(world: &mut World) {
@@ -58,7 +59,7 @@ fn patient(world: &World, data: &GameData, id: SimId, healer: Entity) -> Option<
             let them = data.unit(&units.get(e)?.kind)?;
             let hurt = health.get(e).is_some_and(|h| h.hp > 0.0 && h.hp < h.max);
             let reach = d - def.radius - them.radius;
-            (hurt && reach <= heal.range && !them.tags.iter().any(|t| heal.not.contains(t))).then_some((other, e, d))
+            (hurt && reach <= heal.range && heals(heal, &them.tags)).then_some((other, e, d))
         })
         .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
         .map(|(_, e, _)| e)
@@ -94,7 +95,7 @@ fn buildings(world: &mut World, data: &GameData) {
                 let Some(def) = data.unit(&unit.kind) else { continue };
                 let hurt = health.get(u).is_some_and(|h| h.hp > 0.0 && h.hp < h.max);
                 let near = b.distance_to(centre, at) - def.radius <= heal.range;
-                let healable = !def.tags.iter().any(|t| heal.not.contains(t));
+                let healable = heals(heal, &def.tags);
                 let out_of_combat = calm.is_none_or(|calm| {
                     fighting.get(u).is_none_or(|c| c.target.is_none()) && hurt_at.get(u).is_none_or(|h| step.saturating_sub(h.0) >= calm)
                 });
@@ -110,6 +111,11 @@ fn buildings(world: &mut World, data: &GameData) {
             h.hp = (h.hp + rate / HZ as f32).min(h.max);
         }
     }
+}
+
+/// Whether `heal` mends a unit tagged `tags`: none it leaves out, and one it is limited to.
+fn heals(heal: &Heal, tags: &[String]) -> bool {
+    !tags.iter().any(|t| heal.not.contains(t)) && (heal.only.is_empty() || tags.iter().any(|t| heal.only.contains(t)))
 }
 
 /// How much faster than its data `owner`'s healer tagged `tags` heals (the healers' mastery).

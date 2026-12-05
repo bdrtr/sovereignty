@@ -1,6 +1,7 @@
 //! The fleet (design document, section 7): ships trained at the harbour and the dockyard come out on
 //! the water and keep to the water their draught allows; ships fight ships, soldiers soldiers; the
-//! coastal tower shoots ships; a trade ship trades between harbours.
+//! coastal tower shoots ships; a trade ship trades between harbours; the harbour and the dockyard
+//! mend ships nearby.
 
 use gizmo::ai::{NavAgent, Surface, Travel};
 use gizmo::prelude::*;
@@ -190,4 +191,27 @@ fn a_trade_ship_brings_home_a_third_more_gold_than_a_caravan() {
     let per_metre = data(&world).rules.market.gold_per_metre;
     let one_run = (f64::from(distance) * f64::from(per_metre) * f64::from(1.3f32) * economy::MICRO as f64).round() as u64;
     assert_eq!(gold(&world) - before, one_run, "one run home, {distance} m");
+}
+
+#[test]
+fn a_ship_near_a_harbour_or_dockyard_mends_two_a_second() {
+    let mut world = coast();
+    on_shore(&mut world, "harbour", ME, 0.0);
+    let shore = sea().shore_at(0.0);
+    let (_, near) = put(&mut world, "galley", ME, shore + 7.0, 0.0);
+    let (_, far) = put(&mut world, "galley", ME, shore + 7.0, 40.0);
+    let (_, theirs) = put(&mut world, "galley", THEM, shore + 7.0, -6.0);
+    let (_, soldier) = put(&mut world, "militia", ME, shore - 6.0, 0.0);
+    for e in [near, far, theirs] {
+        combat::set_stance(&mut world, e, combat::Stance::Passive);
+        world.query_mut::<&mut Health>().get_mut(e).unwrap().hp = 50.0;
+    }
+    world.query_mut::<&mut Health>().get_mut(soldier).unwrap().hp = 20.0;
+    run(&mut world, 1);
+    assert!((hp(&world, near) - 52.0).abs() < 1e-3, "2 a second beside the harbour: {}", hp(&world, near));
+    assert_eq!(hp(&world, far), 50.0, "not 40 m off");
+    assert_eq!(hp(&world, theirs), 50.0, "nor another player's");
+    assert_eq!(hp(&world, soldier), 20.0, "the harbour mends ships, not soldiers");
+    let d = data(&world);
+    assert_eq!(d.buildings["dockyard"].heal, d.buildings["harbour"].heal, "the dockyard mends as the harbour does");
 }

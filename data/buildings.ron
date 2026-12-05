@@ -507,7 +507,7 @@
     // on the shore, at least half its ground on the water and a quarter on land (`shore`). Their
     // footprints and sight the document does not give: set in phase 4 (2026-12-03), the harbour a
     // barracks' 8 m, the dockyard larger for the warships, the tower twice a tower's. What each
-    // researches comes with the naval technologies.
+    // researches is in techs.ron.
     (
         id: "harbour",
         name: "Harbour",

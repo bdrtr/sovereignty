@@ -7,11 +7,13 @@
 //! the simulation runs at 20 Hz. A building going up rises out of the ground as its work is done,
 //! and carries a health bar; so does a wounded unit. A unit that dies leaves its view lying on the
 //! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it): a model plays its death,
-//! a box tips over. Arrows fly as thin
+//! a box tips over. Ships ride a swell, and one that is lost goes down by the head ([`fleet`]).
+//! Arrows fly as thin
 //! shafts with a short trail, and a blow or an arrow that lands throws sparks ([`effects`]).
 
 pub mod camera;
 mod effects;
+mod fleet;
 mod models;
 mod placeholder;
 mod logistics;
@@ -142,7 +144,12 @@ pub fn sync(world: &mut World, dt: f32) {
             ruin::fall(world, at, &kind);
         }
         if world.query::<&UnitView>().get(view).is_some() && !sheltered.contains(&id) {
-            fall(world, view, now + CORPSE_SECONDS * u64::from(HZ));
+            // A ship goes down; anything else lies where it fell.
+            if fleet::sink(world, view) {
+                leave(world, view, now + fleet::WRECK_SECONDS * u64::from(HZ));
+            } else {
+                fall(world, view, now + CORPSE_SECONDS * u64::from(HZ));
+            }
         } else {
             world.despawn_recursive(e);
         }
@@ -152,6 +159,7 @@ pub fn sync(world: &mut World, dt: f32) {
     let buried: Vec<Entity> = world.query::<(Entity, &Corpse)>().iter().filter(|(_, c)| c.until <= now).map(|(e, _)| e).collect();
     for e in buried {
         if let Some(e) = world.live(e) {
+            fleet::bury(world, e);
             world.despawn_recursive(e);
         }
     }
@@ -188,6 +196,7 @@ pub fn sync(world: &mut World, dt: f32) {
             }
         }
     }
+    fleet::ride(world, dt);
     ruin::step(world, dt);
     models::restyle(world);
     models::cargo(world);
@@ -216,6 +225,12 @@ fn fall(world: &mut World, view: Entity, until: u64) {
         t.scale = Vec3::new(1.0, 1.0, 0.6);
         t.position.y = 0.25;
     }
+    leave(world, view, until);
+}
+
+/// A dead unit's view stops being something the player can select or command, and is kept until
+/// the step `until`.
+fn leave(world: &mut World, view: Entity, until: u64) {
     world.remove_component::<Selectable>(view);
     world.remove_component::<HealthBar>(view);
     world.remove_component::<RingColour>(view);
@@ -266,8 +281,13 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
     if let Some(selectable) = selectable {
         world.add_component(world.live(root).expect("just spawned"), selectable);
     }
-    if matches!(what, Shown::Unit(_)) {
+    if let Shown::Unit(unit) = what {
         world.add_component(world.live(root).expect("just spawned"), UnitView);
+        // A ship rides the swell.
+        let hull = world.get_resource::<GameData>().and_then(|d| d.unit(&unit.kind).filter(|u| u.water.is_some()).map(|u| placeholder::half_extents(&u.tags)));
+        if let Some(half) = hull {
+            world.add_component(world.live(root).expect("just spawned"), fleet::afloat(half));
+        }
     }
     if matches!(what, Shown::Projectile(_)) {
         world.add_component(world.live(root).expect("just spawned"), effects::arrow_trail());

@@ -19,6 +19,7 @@ gizmo = { package = "gizmo-engine", path = "../tools/Gizmo/crates/gizmo", defaul
     "render",
     "audio",
     "physics",
+    "physics-dynamics",
     "ui",
     "animation",
 ] }

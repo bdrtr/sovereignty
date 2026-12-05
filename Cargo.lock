@@ -1168,6 +1168,7 @@ dependencies = [
  "gizmo-core",
  "gizmo-math",
  "gizmo-physics-core",
+ "gizmo-physics-dynamics",
  "gizmo-physics-rigid",
  "gizmo-renderer",
  "gizmo-rts",

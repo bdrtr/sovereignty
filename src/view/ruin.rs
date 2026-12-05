@@ -4,8 +4,9 @@
 //! it into Voronoi pieces — the engine's fracture — in stone grey or timber brown, and the pieces
 //! fall onto the ground and are gone four seconds later.
 //!
-//! View only, and the only physics in the game: nothing in the simulation has a collider, so the
-//! physics world holds only the ground and the rubble, and what it does changes no match.
+//! View only, and with the ships going down ([`super::fleet`]) the only physics in the game:
+//! nothing in the simulation has a collider, so the physics world holds only the ground, the rubble
+//! and the wrecks, and what it does changes no match.
 
 use gizmo::physics::components::{Breakable, Collider, Explosion, ExplosionFalloff};
 use gizmo::physics::world::PhysicsWorld;
@@ -79,8 +80,9 @@ pub(super) fn fall(world: &mut World, at: Vec3, kind: &str) {
     tracing::debug!(%kind, pieces, "building falls apart");
 }
 
-/// The physics world and the ground the rubble lands on, the first time.
-fn ready(world: &mut World) {
+/// The physics world and the ground the rubble lands on, the first time (a sinking ship's water
+/// is in the same world).
+pub(super) fn ready(world: &mut World) {
     if world.get_resource::<Rubble>().is_some() {
         return;
     }

@@ -62,6 +62,8 @@ mod coast_tests;
 #[cfg(test)]
 mod fleet_tests;
 #[cfg(test)]
+mod shore_fire_tests;
+#[cfg(test)]
 mod fish_tests;
 pub mod production;
 pub mod tech;

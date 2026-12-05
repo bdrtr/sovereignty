@@ -1,5 +1,5 @@
 //! The fleet (design document, section 7): ships trained at the harbour and the dockyard come out on
-//! the water and keep to the water their draught allows; ships fight ships, soldiers soldiers; the
+//! the water and keep to the water their draught allows; a ship fights ships before the shore; the
 //! coastal tower shoots ships; a trade ship trades between harbours; the harbour and the dockyard
 //! mend ships nearby.
 
@@ -129,20 +129,22 @@ fn ships_keep_to_their_water_and_a_mixed_order_parts_at_the_shore() {
 }
 
 #[test]
-fn ships_fight_ships_and_soldiers_soldiers() {
+fn a_ship_fights_ships_before_the_shore() {
     let mut world = coast();
     let shore = sea().shore_at(0.0);
     let (_, galley) = put(&mut world, "galley", ME, shore + 4.0, 0.0);
-    let (boat, _) = put(&mut world, "fishing_boat", THEM, shore + 8.0, 4.0);
-    // An enemy soldier on the shore beside the galley, well within its reach and sight.
+    let (boat, boat_e) = put(&mut world, "fishing_boat", THEM, shore + 8.0, 4.0);
+    // An enemy soldier on the shore beside the galley, nearer than the boat, within its reach.
     let (_, soldier) = put(&mut world, "militia", THEM, shore - 1.5, 0.0);
     let (galley_hp, soldier_hp) = (hp(&world, galley), hp(&world, soldier));
-    run(&mut world, 30);
+    run(&mut world, 3);
+    assert!(hp(&world, boat_e) < data(&world).units["fishing_boat"].hp, "the galley shot the boat first");
+    assert_eq!(hp(&world, soldier), soldier_hp, "and not yet the soldier");
+    run(&mut world, 27);
     assert!(!alive(&world, boat), "the galley sank the fishing boat");
-    assert_eq!(hp(&world, soldier), soldier_hp, "the galley let the soldier be");
-    assert_eq!(hp(&world, galley), galley_hp, "the soldier let the galley be");
+    assert_eq!(hp(&world, galley), galley_hp, "the soldier could not strike the galley");
     let s = at(&world, soldier);
-    assert_eq!(surface(s), Surface::Land, "the soldier never waded after it: {s}");
+    assert_eq!(surface(s), Surface::Land, "nor waded after it: {s}");
 }
 
 #[test]

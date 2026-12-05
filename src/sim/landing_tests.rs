@@ -128,9 +128,12 @@ fn a_hurt_unit_lands_as_hurt_as_it_boarded() {
 
 #[test]
 fn a_transport_sunk_loaded_takes_its_units_down_with_it() {
-    let (mut world, _, ship_e, _, _) = loaded();
+    let (mut world, _, ship_e, ten, eleventh) = loaded();
     let inside = aboard(&world, ship_e);
     let before = economy::population(&world, ME).used;
+    // The one left ashore goes inland, out of the galleys' reach (they shoot the shore too).
+    let ashore: Vec<SimId> = ten.into_iter().chain([eleventh]).filter(|id| !inside.contains(id)).collect();
+    order(&mut world, CommandKind::Move { units: ashore, to: Vec2::new(shore(0.0) - 30.0, 0.0) });
     let at = world.query::<&Transform>().get(ship_e).unwrap().position;
     // Two enemy galleys beside it.
     put(&mut world, "galley", THEM, at.x + 3.0, at.z + 2.0);

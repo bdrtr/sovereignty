@@ -238,11 +238,18 @@ fn think(world: &mut World, unit: Entity) {
     let standing = world.query::<&NavAgent>().get(unit).is_none_or(|a| a.target.is_none());
     c.cooldown = c.cooldown.saturating_sub(1);
 
-    // A target that died, or changed hands, is dropped; so is one on the other side of the shore
-    // (soldiers and ships fight their own kind; a ship strikes no building).
+    // Across the shore (section 7: archers and towers shoot ships; ships shoot units and buildings
+    // on the shore as far as they reach) only a shot carries: a blow, or the fire ship's flame,
+    // stays on its own side. A target that died or changed hands is dropped; so is one across the
+    // shore it cannot strike, and one it took up there itself that got out of its sight — rather
+    // than stand at the water's edge after a ship gone out to sea.
     let afloat = afloat(world, unit);
+    let shoots = attack.kind == AttackKind::Pierce;
     let across = |t: SimId| target_of(world, t, owner).is_some_and(|(e, _, building)| if building.is_some() { afloat } else { self::afloat(world, e) != afloat });
-    if c.target.is_some_and(|t| target_of(world, t, owner).is_none() || across(t)) {
+    let gone_off = |t: SimId| {
+        target_of(world, t, owner).is_some_and(|(_, there, building)| building.map_or(at.distance(there), |b| b.distance_to(there, at)) > def.sight)
+    };
+    if c.target.is_some_and(|t| target_of(world, t, owner).is_none() || (across(t) && (!shoots || (!c.ordered && gone_off(t))))) {
         c.target = None;
         c.ordered = false;
     }
@@ -253,17 +260,19 @@ fn think(world: &mut World, unit: Entity) {
     // way into shelter, which it makes for whatever comes.
     let reach = attack.range;
     let sheltering = world.query::<&super::garrison::Entering>().get(unit).is_some() || world.query::<&super::transport::Boarding>().get(unit).is_some();
-    let hit_by = c.hit_by.take().filter(|&h| target_of(world, h, owner).is_some() && !across(h));
+    let hit_by = c.hit_by.take().filter(|&h| target_of(world, h, owner).is_some() && (shoots || !across(h)));
     if c.target.is_none() && !sheltering && matches!(c.stance, Stance::Aggressive | Stance::Defensive) {
         c.target = hit_by;
     }
     // An engine with a least range looks beyond it.
     let least = attack.min_range.unwrap_or(0.0);
+    let striking = reach + def.radius + WEAPON_REACH + DEFAULT_BODY;
+    let look = Look { owner, at, least, afloat, shoots, striking, building_reach: reach + BUILDING_REACH };
     if c.target.is_none() && !sheltering {
         c.target = match c.stance {
-            Stance::Aggressive => nearest_enemy_beyond(world, owner, at, least, def.sight, !afloat, Some(afloat)),
-            Stance::Defensive if standing => nearest_enemy_beyond(world, owner, at, least, def.sight, false, Some(afloat)),
-            Stance::StandGround => nearest_enemy_beyond(world, owner, at, least, reach + def.radius + WEAPON_REACH + DEFAULT_BODY, false, Some(afloat)),
+            Stance::Aggressive => look.find(world, def.sight, true),
+            Stance::Defensive if standing => look.find(world, def.sight, false),
+            Stance::StandGround => look.find(world, striking, false),
             _ => None,
         };
     }
@@ -276,8 +285,7 @@ fn think(world: &mut World, unit: Entity) {
     // One that shoots on the move, sent somewhere with nothing to fight, looses at what comes in
     // range and keeps going.
     if attack.on_the_move && !standing && c.target.is_none() && c.stance != Stance::Passive && !sheltering && c.cooldown == 0 {
-        let search = reach + def.radius + WEAPON_REACH + DEFAULT_BODY;
-        if let Some(foe) = nearest_enemy_beyond(world, owner, at, least, search, false, Some(afloat)) {
+        if let Some(foe) = look.find(world, striking, false) {
             if let Some((foe_entity, foe_at, _)) = target_of(world, foe, owner) {
                 if at.distance(foe_at) <= reach + def.radius + body(world, foe_entity) + WEAPON_REACH {
                     strike(world, unit, &def, owner, foe, foe_entity, at, foe_at);
@@ -329,6 +337,38 @@ fn think(world: &mut World, unit: Entity) {
     }
     if let Some(mut slot) = world.query_mut::<&mut Combat>().get_mut(unit) {
         *slot = c;
+    }
+}
+
+/// What a fighter looks for an enemy with.
+struct Look {
+    owner: PlayerId,
+    at: Vec3,
+    /// Its least range (a siege engine's).
+    least: f32,
+    /// It is a ship.
+    afloat: bool,
+    /// Its shots carry across the shore.
+    shoots: bool,
+    /// How far from it a unit's centre can be and be struck.
+    striking: f32,
+    /// How far from it a building's footprint can be and be struck.
+    building_reach: f32,
+}
+
+impl Look {
+    /// The enemy it takes up within `radius`: the nearest unit on its own side of the shore; else,
+    /// for one that shoots, the nearest across it that it strikes from where it stands; else, with
+    /// `buildings`, the nearest building — within `radius` from land, within reach from a ship
+    /// that shoots.
+    fn find(&self, world: &World, radius: f32, buildings: bool) -> Option<SimId> {
+        let Self { owner, at, least, afloat, shoots, striking, building_reach } = *self;
+        nearest_enemy_beyond(world, owner, at, least, radius, false, Some(afloat))
+            .or_else(|| shoots.then(|| nearest_enemy_beyond(world, owner, at, least, striking.min(radius), false, Some(!afloat))).flatten())
+            .or_else(|| {
+                let reach = if !afloat { radius } else if shoots { building_reach.min(radius) } else { return None };
+                buildings.then(|| nearest_enemy_building(world, owner, at, least, reach)).flatten()
+            })
     }
 }
 
@@ -706,6 +746,13 @@ pub(super) fn nearest_enemy_beyond(world: &World, owner: PlayerId, at: Vec3, lea
     if best.is_some() || !buildings {
         return best.map(|(id, _)| id);
     }
+    nearest_enemy_building(world, owner, at, least, radius)
+}
+
+/// The nearest building of another player's that can be struck, its footprint between `least` and
+/// `radius` metres from `at`, ties by id.
+fn nearest_enemy_building(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32) -> Option<SimId> {
+    let index = world.get_resource::<SimIndex>()?;
     let sites = world.query::<(&SimBuilding, &Transform)>();
     index
         .iter()

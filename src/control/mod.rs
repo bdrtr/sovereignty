@@ -134,9 +134,14 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
                 // the rest stay as they were. Carriers among them make it a drop-off instead.
                 return Some(CommandKind::Garrison { units, building: id });
             }
-            if building.is_some_and(|b| !b.accepts.is_empty()) {
+            if building.is_some_and(|b| !b.accepts.is_empty()) && !carrying(world, &units) {
+                // Shift + right click with carriers on a route: this store is the end they unload
+                // at (section 9's controls: "Shift + sağ tıkla hedef depo").
+                if let Some(from) = route_source(world, &units).filter(|&f| order.queued && f != id) {
+                    return Some(CommandKind::Haul { units, from, to: Some(id) });
+                }
                 // On one of the player's drop-offs: the carriers haul from it to the main stock,
-                // the rest walk there.
+                // the rest walk there. (A transport with units aboard just sails there.)
                 return Some(CommandKind::Haul { units, from: id, to: None });
             }
             let boards = world
@@ -157,6 +162,14 @@ fn unit_command(world: &World, order: &OrderRequest, units: Vec<SimId>) -> Optio
             None
         }
     }
+}
+
+/// The store the first carrier among `units` on a route loads at.
+fn route_source(world: &World, units: &[SimId]) -> Option<SimId> {
+    let index = world.get_resource::<SimIndex>()?;
+    let haulers = world.query::<&crate::sim::Hauler>();
+    let found = units.iter().filter_map(|&u| index.entity(u)).find_map(|e| haulers.get(e).and_then(|h| h.from));
+    found
 }
 
 /// Whether any of `units` is a ship with units aboard.

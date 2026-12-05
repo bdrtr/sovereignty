@@ -73,6 +73,12 @@ pub fn loaded(world: &World, ship: Entity) -> bool {
 pub(super) fn board(world: &mut World, player: PlayerId, units: &[Entity], transport: SimId) {
     let Some(ship) = world.get_resource::<SimIndex>().and_then(|i| i.entity(transport)) else { return };
     let Some(kind) = world.query::<&SimUnit>().get(ship).filter(|s| s.owner == player).map(|s| s.kind.clone()) else { return };
+    if super::haul::busy(world, ship) {
+        // Goods or units, not both (section 2).
+        let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+        tracing::debug!(step, player = player.0, transport = transport.0, "a ship hauling goods takes no units");
+        return;
+    }
     let Some(data) = world.get_resource::<GameData>().map(|d| d.clone()) else { return };
     let going: Vec<Entity> = units
         .iter()
@@ -153,7 +159,7 @@ fn boarding(world: &mut World) {
     for (id, unit, transport) in going {
         let owner = world.query::<&SimUnit>().get(unit).map(|u| u.owner);
         let ship = world.get_resource::<SimIndex>().and_then(|i| i.entity(transport)).filter(|&s| world.query::<&SimUnit>().get(s).map(|u| u.owner) == owner);
-        let room = ship.and_then(|s| garrison::filled(world, s)).is_some_and(|(inside, capacity)| inside < capacity);
+        let room = ship.filter(|&s| !super::haul::busy(world, s)).and_then(|s| garrison::filled(world, s)).is_some_and(|(inside, capacity)| inside < capacity);
         let (Some(ship), true) = (ship, room) else {
             forget(world, unit);
             worker::stop(world, unit);

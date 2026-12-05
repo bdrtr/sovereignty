@@ -66,6 +66,8 @@ mod shore_fire_tests;
 #[cfg(test)]
 mod naval_tech_tests;
 #[cfg(test)]
+mod sea_haul_tests;
+#[cfg(test)]
 mod fish_tests;
 pub mod production;
 pub mod tech;

@@ -588,7 +588,7 @@
     (
         id: "transport",
         name: "Transport",
-        description: "Carries ten units or two hundred resources across the water. Does not fight.",
+        description: "Carries ten units, or hauls 200 between your harbours: right-click the one to load at, Shift + right-click the one to unload at. Does not fight.",
         age: Tribal,
         cost: (wood: 125),
         hp: 150,
@@ -601,6 +601,11 @@
         // Section 7: "10 units land in 5 seconds". Which units the document does not say: those
         // that walk and fight or work (not carts and caravans, which carry goods: naval logistics).
         hold: (capacity: 10, takes: ["villager", "infantry", "archer", "cavalry", "siege", "priest"], landing: 5.0),
+        // Section 2: "200 kaynak veya 10 birlik" between stores on the shore; "3 sn yükleme".
+        // Unloading as long as loading, as the ox cart's (the owner's choice, 2026-12-01).
+        haul: 200,
+        load_time: 3,
+        unload_time: 3,
         train_time: 35,
     ),
     (

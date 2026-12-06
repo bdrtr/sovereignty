@@ -68,6 +68,8 @@ mod nation_tech_tests;
 #[cfg(test)]
 mod coast_tests;
 #[cfg(test)]
+mod capture_tests;
+#[cfg(test)]
 mod fleet_tests;
 #[cfg(test)]
 mod shore_fire_tests;
@@ -90,6 +92,7 @@ pub mod transport;
 #[cfg(test)]
 mod landing_tests;
 pub mod region;
+mod capture;
 mod scenario;
 mod unit;
 pub mod victory;
@@ -269,6 +272,7 @@ pub fn step(world: &mut World) {
     heal::step(world);
     siege::step(world);
     victory::step(world);
+    capture::step(world);
     movement(world);
     // Wagons run on their rails, not as agents: put where the rail traffic has them.
     rails::step(world);

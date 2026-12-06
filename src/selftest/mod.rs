@@ -33,10 +33,14 @@
 //! 11. **Choosing the nations.** The window's first screen, headless: the mouse picks the Mongols
 //!     for the player and England for the opponent and presses Start; the panel goes, and the match
 //!     starts and runs with those two nations.
+//!
+//! Then the coast and river maps, the rail line ([`coast`], [`river`], [`rails`]), and a flag
+//! point taken and lost by orders ([`regions`]).
 
 mod autopilot;
 mod coast;
 mod rails;
+mod regions;
 mod river;
 mod economist;
 
@@ -77,9 +81,10 @@ pub fn run() -> bool {
     let coast = coast::coast(&dir);
     let river = river::river(&dir);
     let rail = rails::rails(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations && coast && river && rail;
+    let regions = regions::regions(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations && coast && river && rail && regions;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {}, coast map {}, river map {}, rail line {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {}, coast map {}, river map {}, rail line {}, regions {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -94,6 +99,7 @@ pub fn run() -> bool {
         verdict(coast),
         verdict(river),
         verdict(rail),
+        verdict(regions),
         verdict(passed)
     );
     passed

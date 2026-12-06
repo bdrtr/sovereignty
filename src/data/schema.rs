@@ -530,13 +530,33 @@ pub struct MatchRules {
 /// moves the price 3% — what is bought dearer, what is sold cheaper — and the price drifts back
 /// to balance over 60 seconds").
 /// The regions (section 8, "Bölge ele geçirme").
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RegionRules {
     /// How far from a region's centre its flag point reaches, metres.
     pub flag_radius: f32,
     /// What a region is worth while held, by its kind.
     pub value: RegionValues,
+    /// Taking a flag point.
+    pub capture: CaptureRules,
+}
+
+/// Taking a flag point (section 8, "Bölge ele geçirme", 2–5).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureRules {
+    /// Seconds one soldier takes to take a neutral point, and as long to neutralise a held one.
+    pub time: f32,
+    /// Seconds an empty point takes to fill back to its holder (or, unheld, to empty).
+    pub refill: f32,
+    /// The most the soldiers on a point speed it up, times.
+    pub most: f32,
+    /// A unit with any of these tags takes points…
+    pub by: Vec<String>,
+    /// …unless it has one of these.
+    pub never: Vec<String>,
+    /// What a unit with one of these tags counts as, in soldiers; one otherwise.
+    pub counts: Vec<(String, f32)>,
 }
 
 /// What a region is worth while held (section 8: "normal bölge 1, zengin bölge 1,5, oyuncunun

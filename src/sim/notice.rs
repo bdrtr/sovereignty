@@ -1,7 +1,7 @@
 //! What the simulation tells a player when it does not do what they asked (a resource the screen
 //! reads): an order it refused, and why — the stock does not cover the cost, the queue is full, the
-//! building is still going up, the ground is taken — a unit trained but waiting for a house, and
-//! that a player has advanced into a new age.
+//! building is still going up, the ground is taken — a unit trained but waiting for a house, that
+//! a player has advanced into a new age, and that a region has changed hands.
 //!
 //! An output, like the log: no step reads it back, and it is not in `state_hash`. A server would
 //! send each player their own.
@@ -40,6 +40,10 @@ pub enum NoticeKind {
     NeedsNamed { age: Age },
     /// Not a refusal: a player (`who`, perhaps the one told) has advanced into `age`.
     Advanced { who: PlayerId, age: Age },
+    /// Not a refusal: `who` has taken a region (told to everyone).
+    RegionTaken { who: PlayerId },
+    /// Not a refusal: a region the player told held is no one's now.
+    RegionLost,
 }
 
 /// One notice: to whom, when (the step), what.

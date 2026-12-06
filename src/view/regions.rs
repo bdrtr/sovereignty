@@ -1,12 +1,14 @@
 //! The regions on the ground (`sim::region`): a faint line along every border, and each region's
-//! flag point as a dashed ring of the rules' radius about its centre — in its holder's colour, pale
-//! when no one holds it; dashed, so it does not read as a selection ring. A plain look for now: the flag point's model and its column of light, and the
+//! flag point as a dashed ring of the rules' radius about its centre — dashed, so it does not read
+//! as a selection ring. The ring is its meter (`sim::capture`): as many dashes as it is full, from
+//! the north round clockwise, in the colour of the side it is filling for, the rest pale; a point
+//! held unworn is all its holder's colour. A plain look for now: the flag point's model and its column of light, and the
 //! regions' colours on the minimap, are phase 5's design items.
 //!
 //! The borders drawn are the regions' true ones — each the cells nearer its centre than any other's,
 //! so the half-planes between the centres cut out of the map — not the 2 m cells' staircase; a cell
-//! a border passes through belongs to whichever side holds its middle. Redrawn when a region
-//! changes hands.
+//! a border passes through belongs to whichever side holds its middle. Redrawn when a ring gains or
+//! loses a dash.
 
 use gizmo::prelude::*;
 use gizmo::renderer::asset::primitives::ribbon::{ribbon_data, Ribbon};
@@ -29,14 +31,31 @@ const DASH_FILL: f32 = 0.6;
 const BORDER: Vec4 = Vec4::new(0.84, 0.82, 0.72, 1.0);
 const UNHELD: Vec4 = Vec4::new(0.80, 0.78, 0.72, 1.0);
 
-/// What was last drawn, and for which holders (a resource).
+/// What was last drawn: each ring's side and filled dashes, and the entities (a resource).
 #[derive(Default)]
 pub struct RegionsView {
-    drawn: Option<(Vec<Option<PlayerId>>, Vec<Entity>)>,
+    drawn: Option<(Vec<Ring>, Vec<Entity>)>,
+}
+
+/// A ring's side and how many of its dashes are filled.
+pub type Ring = (Option<PlayerId>, usize);
+
+impl RegionsView {
+    /// Each region's ring as last drawn, in the regions' order.
+    pub fn rings(&self) -> &[Ring] {
+        self.drawn.as_ref().map_or(&[], |(rings, _)| rings)
+    }
+}
+
+/// Dashes round a full ring.
+pub const DASHES_ROUND: usize = DASHES;
+
+fn filled(r: &crate::sim::region::Region) -> Ring {
+    (r.claim, (r.amount * DASHES as f32).floor() as usize)
 }
 
 pub(super) fn update(world: &mut World) {
-    let Some(owners) = world.get_resource::<Regions>().map(|r| r.list.iter().map(|r| r.owner).collect::<Vec<_>>()) else { return };
+    let Some(owners) = world.get_resource::<Regions>().map(|r| r.list.iter().map(filled).collect::<Vec<_>>()) else { return };
     let mut view = world.remove_resource::<RegionsView>().unwrap_or_default();
     if view.drawn.as_ref().map(|(o, _)| o) != Some(&owners) {
         for e in view.drawn.take().map(|(_, es)| es).unwrap_or_default() {
@@ -79,22 +98,32 @@ fn draw(world: &mut World) -> Vec<Entity> {
         }
     }
     parts.push((linear(BORDER), borders));
-    // The flag points' rings, by holder.
+    // The flag points' rings: the filled dashes in their side's colour, the rest pale. One mesh a
+    // colour.
+    let mut by_side: Vec<(Option<PlayerId>, Vec<gizmo::renderer::renderer::Vertex>)> = Vec::new();
     for r in &regions.list {
-        let colour = match r.owner {
-            Some(p) => super::albedo(players[usize::from(p.0) % players.len()].colour),
-            None => linear(UNHELD),
-        };
-        let mut ring = Vec::new();
+        let (side, full) = filled(r);
         for d in 0..DASHES {
+            // Clockwise from the north as seen from above: north is −z, east +x.
             let start = d as f32 / DASHES as f32;
             let dash: Vec<Vec2> = (0..=DASH_SEGMENTS)
-                .map(|k| start + k as f32 / DASH_SEGMENTS as f32 * DASH_FILL / DASHES as f32)
-                .map(|t| r.centre + Vec2::from_angle(t * std::f32::consts::TAU) * radius)
+                .map(|k| (start + k as f32 / DASH_SEGMENTS as f32 * DASH_FILL / DASHES as f32) * std::f32::consts::TAU)
+                .map(|a| r.centre + Vec2::new(a.sin(), -a.cos()) * radius)
                 .collect();
-            ring.extend(ribbon_data(&dash, &line(RING_WIDTH), &flat));
+            let whose = if d < full { side } else { None };
+            let at = match by_side.iter().position(|(s, _)| *s == whose) {
+                Some(i) => i,
+                None => {
+                    by_side.push((whose, Vec::new()));
+                    by_side.len() - 1
+                }
+            };
+            by_side[at].1.extend(ribbon_data(&dash, &line(RING_WIDTH), &flat));
         }
-        parts.push((colour, ring));
+    }
+    for (side, vertices) in by_side {
+        let colour = side.map_or(linear(UNHELD), |p| super::albedo(players[usize::from(p.0) % players.len()].colour));
+        parts.push((colour, vertices));
     }
     parts
         .into_iter()

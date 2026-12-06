@@ -41,8 +41,24 @@
     // The balance price (100 gold a lot) and a caravan's gold a metre (0.4: a trip between markets
     // 100 m apart brings 40) are not in the document; set in phase 2 (2026-11-30).
     market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4),
-    // Section 8: the flag point's 8 m, and what a held region is worth.
-    regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5)),
+    // Section 8: the flag point's 8 m, and what a held region is worth. One soldier takes a
+    // neutral point in 30 s, and neutralises a held one in as long; each soldier more is one
+    // soldier's speed more, up to three times (the document: "her ek asker hızı artırır (en fazla
+    // ×3)" — how much each adds is read as one soldier's worth); the standard bearer counts as two;
+    // an empty point fills back in 10 s; villagers and siege engines take nothing (nor ships, priests
+    // and carriers, which are not soldiers).
+    regions: (
+        flag_radius: 8.0,
+        value: (start: 0.5, normal: 1.0, rich: 1.5),
+        capture: (
+            time: 30,
+            refill: 10,
+            most: 3,
+            by: ["infantry", "cavalry", "archer"],
+            never: ["villager", "siege", "ship"],
+            counts: [("standard_bearer", 2)],
+        ),
+    ),
     // Phase 1's scripted opponent (roadmap: waves at minutes 3, 6 and 9). What each brings was set
     // in phase 1 (2026-11-29), to be tuned by playing.
     waves: [

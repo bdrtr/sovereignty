@@ -5,8 +5,8 @@
 //! worth while held is the match rules' (`data/match.ron`, `regions`): a start region 0.5, a
 //! normal one 1, a rich one 1.5 (on a gold mine or a trade route).
 //!
-//! Capturing them, and what holding them gives, come in the items after this one; for now a start
-//! region is its player's from the start and the others are no one's.
+//! A start region is its player's from the start and the others are no one's; soldiers take them
+//! at their flag points (`sim::capture`). What holding them gives comes in the items after these.
 
 use std::hash::{Hash, Hasher};
 
@@ -48,6 +48,10 @@ pub struct Region {
     pub kind: RegionKind,
     /// Who holds it, if anyone.
     pub owner: Option<PlayerId>,
+    /// Whose the flag point's meter is, and how full, 0 to 1: the holder's full while they hold
+    /// it unworn; worn down by another side; filled by whoever takes it while no one holds it.
+    pub claim: Option<PlayerId>,
+    pub amount: f32,
 }
 
 /// Every region of the match, and which one each cell of the map is in (a resource).
@@ -71,7 +75,7 @@ impl Regions {
             .map(|p| (p.base, RegionKind::Start(p.player), Some(p.player)))
             .chain(scenario.map.regions.iter().map(|r| (Vec2::new(r.at.0, r.at.1), if r.rich { RegionKind::Rich } else { RegionKind::Normal }, None)))
             .enumerate()
-            .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner })
+            .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner, claim: owner, amount: if owner.is_some() { 1.0 } else { 0.0 } })
             .collect();
         list.truncate(u8::MAX as usize);
         let half = scenario.map.half_extent();
@@ -105,6 +109,10 @@ impl Regions {
         &self.list[id.0 as usize]
     }
 
+    pub(super) fn get_mut(&mut self, id: RegionId) -> &mut Region {
+        &mut self.list[id.0 as usize]
+    }
+
     /// What `id` is worth while held, by the rules.
     pub fn value(&self, id: RegionId, rules: &RegionRules) -> f32 {
         match self.get(id).kind {
@@ -114,11 +122,10 @@ impl Regions {
         }
     }
 
-    /// Who holds each region, for the state hash.
+    /// Who holds each region and how its flag point stands, for the state hash.
     pub fn hash_into<H: Hasher>(&self, h: &mut H) {
         for r in &self.list {
-            r.id.hash(h);
-            r.owner.hash(h);
+            (r.id, r.owner, r.claim, r.amount.to_bits()).hash(h);
         }
     }
 }

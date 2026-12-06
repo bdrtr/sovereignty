@@ -45,8 +45,8 @@ impl NoticeLine {
     }
 }
 
-/// A notice in plain words, for `viewer` (a player's advance is "You" to themselves, their colour's
-/// name to the others).
+/// A notice in plain words, for `viewer` (a player is "You" to themselves, their colour's name to
+/// the others).
 fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) -> String {
     match kind {
         NoticeKind::CannotAfford(short) => format!("Not enough {}", lacking(short)),
@@ -58,14 +58,18 @@ fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) ->
         NoticeKind::NeedsRail => "Lay rails up to the station: the wagon waits for them".into(),
         NoticeKind::NeedsKindsOf { age, count } => format!("Advancing needs {} different kinds of {} buildings", number(count), age_name(age)),
         NoticeKind::NeedsNamed { age } => format!("The {} needs {}", age_name(age), data.map_or_else(|| "more first".into(), |d| named(d, age))),
-        NoticeKind::Advanced { who, age } => {
-            let name = if Some(who) == viewer {
-                "You".to_string()
-            } else {
-                data.and_then(|d| d.palette.players.get(usize::from(who.0))).map_or(format!("Player {}", who.0 + 1), |p| p.name.clone())
-            };
-            format!("{name} advanced to the {}", age_name(age))
-        }
+        NoticeKind::Advanced { who, age } => format!("{} advanced to the {}", name(who, viewer, data), age_name(age)),
+        NoticeKind::RegionTaken { who } => format!("{} took a region", name(who, viewer, data)),
+        NoticeKind::RegionLost => "A region of yours was neutralised".into(),
+    }
+}
+
+/// "You" to themselves, their colour's name to the others.
+fn name(who: PlayerId, viewer: Option<PlayerId>, data: Option<&GameData>) -> String {
+    if Some(who) == viewer {
+        "You".to_string()
+    } else {
+        data.and_then(|d| d.palette.players.get(usize::from(who.0))).map_or(format!("Player {}", who.0 + 1), |p| p.name.clone())
     }
 }
 

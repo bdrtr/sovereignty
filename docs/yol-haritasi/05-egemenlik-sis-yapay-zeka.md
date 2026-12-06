@@ -25,8 +25,8 @@
 ## Hafta 3–4: Bölgeler ve Egemenlik
 
 - [x] `[OYUN]` Bölge sistemi: bölge sınırları, sancak noktası (8 m), değer (1 / 1,5 / 0,5) — `sim::region`: her hücre en yakın merkezin bölgesi (Voronoi, 2 m ızgara); 1v1 test haritalarında 7 bölge (2 başlangıç + 5 tarafsız, ayna simetrik, ortada bir zengin); değerler ve 8 m `data/match.ron`'da; sınırlar ve kesik sancak halkası `view::regions`'ta (2026-12-06). Yerler testin, harita üreticisine kadar.
-- [ ] `[OYUN]` Ele geçirme: 30 sn, ek askerle ×3'e kadar, Sancaktar ×2, çekişmeli durum, 10 sn'de geri dolma, köylü ve kuşatma alamaz
-- [ ] `[OYUN]` Başlangıç bölgesi: Merkez ayaktayken alınamaz
+- [x] `[OYUN]` Ele geçirme: 30 sn, ek askerle ×3'e kadar, Sancaktar ×2, çekişmeli durum, 10 sn'de geri dolma, köylü ve kuşatma alamaz — `sim::capture`: her asker bir sayılır (Sancaktar iki), hız en çok ×3; "her ek asker hızı artırır" bir askerlik hız olarak okundu; kurallar `data/match.ron`'da; halka sayacı gösteriyor; `capture_tests` ve `--test`'te "regions" (keşifçi emirle alıyor, rakibinki tarafsızlaştırıp geri alıyor) (2026-12-06)
+- [x] `[OYUN]` Başlangıç bölgesi: Merkez ayaktayken alınamaz — bölgesinde sahibinin şehir merkezi duruyorsa sayaç aşınmıyor; test: `a_start_region_cannot_be_worn_while_its_town_center_stands` (2026-12-06)
 - [ ] `[OYUN]` EP akışı: bölge değeri × çağ çarpanı + harika +3/sn
 - [ ] `[OYUN]` Bağlı bölge: yol/ray/deniz ile Merkez'e bağlıysa +%25 vergi ve +0,25 değer
 - [ ] `[OYUN]` Bölge vergisi 0,5 A/sn; Vergi Defteri, Bankacılık, Divan, Kutsal Sancak, Menzil Teşkilatı teknolojileri

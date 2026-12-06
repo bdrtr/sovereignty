@@ -179,6 +179,14 @@ impl GameData {
         if let Some(n) = r.sea_nodes.iter().find(|n| !self.resources.get(&n.kind).is_some_and(|d| d.water.is_some())) {
             return Err(invalid(file, format!("lays \"{}\" on the sea, which is not a node in resources.ron that lies on the water", n.kind)));
         }
+        let capture = &r.regions.capture;
+        let tagged = |t: &str| self.units.values().any(|u| u.tags.iter().any(|x| x == t));
+        if let Some(t) = capture.by.iter().chain(&capture.never).chain(capture.counts.iter().map(|(t, _)| t)).find(|t| !tagged(t)) {
+            return Err(invalid(file, format!("a flag point names the tag \"{t}\", which no unit in units.ron has")));
+        }
+        if !(capture.time > 0.0 && capture.refill > 0.0 && capture.most >= 1.0) {
+            return Err(invalid(file, "a flag point's time and refill must be above 0, and its most at least 1".to_string()));
+        }
         if let Some(s) = r.start_ships.iter().find(|s| !self.units.get(*s).is_some_and(|u| u.water.is_some())) {
             return Err(invalid(file, format!("starts with \"{s}\" afloat, which is not a ship in units.ron")));
         }
@@ -568,7 +576,7 @@ mod tests {
             std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
         }
         // Rules that name nothing, so the empty units.ron below is the only thing wrong.
-        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4, regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5)))").unwrap();
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4, regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5), capture: (time: 30, refill: 10, most: 3, by: [], never: [], counts: [])))").unwrap();
         std::fs::write(dir.join("units.ron"), "[]").unwrap();
         std::fs::write(
             dir.join("buildings.ron"),
@@ -587,7 +595,7 @@ mod tests {
         for f in ["palette.ron", "resources.ron"] {
             std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
         }
-        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4, regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5)))").unwrap();
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4, regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5), capture: (time: 30, refill: 10, most: 3, by: [], never: [], counts: [])))").unwrap();
         std::fs::write(dir.join("units.ron"), r#"[(id: "boat", name: "Boat", age: Tribal, cost: (), hp: 1, speed: 1, radius: 1, sight: 1, water: Shallow, train_time: 1)]"#).unwrap();
         let building = |shore: bool| format!(r#"[(id: "yard", name: "Yard", age: Tribal, cost: (), hp: 1, build_time: 1, footprint: (4, 4), shore: {shore}, trains: ["boat"])]"#);
         std::fs::write(dir.join("buildings.ron"), building(false)).unwrap();

@@ -18,7 +18,7 @@ mod models;
 mod placeholder;
 mod logistics;
 mod roads;
-mod regions;
+pub mod regions;
 mod ruin;
 mod scene;
 mod water;

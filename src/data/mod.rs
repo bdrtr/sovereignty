@@ -179,6 +179,9 @@ impl GameData {
         if let Some(n) = r.sea_nodes.iter().find(|n| !self.resources.get(&n.kind).is_some_and(|d| d.water.is_some())) {
             return Err(invalid(file, format!("lays \"{}\" on the sea, which is not a node in resources.ron that lies on the water", n.kind)));
         }
+        if let Some(s) = r.start_ships.iter().find(|s| !self.units.get(*s).is_some_and(|u| u.water.is_some())) {
+            return Err(invalid(file, format!("starts with \"{s}\" afloat, which is not a ship in units.ron")));
+        }
         if !(r.build_speedup > 0.0 && r.build_speedup <= 1.0) {
             return Err(invalid(file, format!("build_speedup {} must be above 0 and at most 1", r.build_speedup)));
         }

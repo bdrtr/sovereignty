@@ -197,6 +197,12 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
             let def = data.unit(kind).expect("checked by GameData::load");
             unit::spawn(world, def, start.player, Scenario::start_position(start.base, i));
         }
+        // The fleet, each ship on water it can sail.
+        let ships: Vec<_> = rules.start_ships.iter().filter_map(|s| data.unit(s)).collect();
+        let draughts: Vec<_> = ships.iter().filter_map(|u| u.water).collect();
+        for (def, at) in ships.iter().zip(scenario.fleet_positions(start.base, &draughts)) {
+            unit::spawn(world, def, start.player, at);
+        }
     }
     // The sea's nodes (fish), on a map that has one.
     for nodes in &rules.sea_nodes {

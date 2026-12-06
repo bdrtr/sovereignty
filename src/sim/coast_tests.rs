@@ -106,3 +106,42 @@ fn the_coastal_tower_strikes_ships_harder() {
     assert_eq!(combat::damage(&world, &attack, &tags, boat), (6.0 + 4.0 - armour(boat)).max(1.0));
     assert_eq!(combat::damage(&world, &attack, &tags, soldier), (6.0 - armour(soldier)).max(1.0));
 }
+
+#[test]
+fn a_starting_fleet_lies_afloat_before_each_base_each_ship_on_its_water() {
+    // Galleys and fishing boats sail the shallows (and the deep water), galleons only deep water.
+    let world = coast_with(|d| d.rules.start_ships = [vec!["galley".to_string(); 12], vec!["galleon".to_string(); 3], vec!["fishing_boat".to_string(); 3]].concat());
+    let (map, data) = (MapSpec::COAST, world.get_resource::<GameData>().unwrap().clone());
+    let mut ships: Vec<(PlayerId, Vec3, crate::data::Draught)> = Vec::new();
+    for (u, t) in world.query::<(&SimUnit, &Transform)>().iter() {
+        if let Some(draught) = data.unit(&u.kind).and_then(|d| d.water) {
+            ships.push((u.owner, t.position, draught));
+        }
+    }
+    assert_eq!(ships.len(), 2 * 18);
+    for &(owner, at, draught) in &ships {
+        let surface = map.surface_at(at.x, at.z);
+        let sails = match draught {
+            crate::data::Draught::Shallow => matches!(surface, Surface::Shallow | Surface::Deep),
+            crate::data::Draught::Deep => surface == Surface::Deep,
+        };
+        assert!(sails, "player {}'s {draught:?} ship at {at}, on {surface:?}", owner.0);
+        let base = Scenario::coast_duel().players[owner.0 as usize].base;
+        assert!((at.z - base.y).abs() < 24.0, "before its base: {at}");
+    }
+    for (i, a) in ships.iter().enumerate() {
+        for b in &ships[i + 1..] {
+            assert!(a.1.distance(b.1) >= scenario::FLEET_SPACING * 0.99, "{} and {} apart", a.1, b.1);
+        }
+    }
+}
+
+#[test]
+fn a_map_without_a_sea_starts_no_fleet() {
+    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    data.rules.waves.clear();
+    data.rules.start_ships = vec!["galley".to_string(); 4];
+    let mut world = World::new();
+    setup(&mut world, data.clone(), &Scenario::test_duel()).expect("the duel sets up");
+    assert!(world.query::<&SimUnit>().iter().all(|u| data.unit(&u.kind).is_some_and(|d| d.water.is_none())));
+}

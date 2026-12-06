@@ -60,6 +60,9 @@ pub const START_SPACING: f32 = 2.0;
 /// How far apart along the coast a base's fish lie, metres: room between them for a harbour on the
 /// shore before the base (8 m) and boats to come alongside it.
 pub const SEA_NODE_SPACING: f32 = 12.0;
+/// How far apart a starting fleet's ships lie, along the coast and out to sea, metres: a galley's
+/// length and room to turn.
+pub const FLEET_SPACING: f32 = 8.0;
 /// How far in front of the base's centre, toward the map's centre, the units line up, metres.
 const LINE_UP_DISTANCE: f32 = 8.0;
 
@@ -170,6 +173,56 @@ impl Scenario {
         let n = nodes.across as f32;
         zs.extend((0..nodes.across).map(|i| -half + self.map.size * (i as f32 + 0.5) / n));
         zs.into_iter().map(|z| Vec3::new(sea.middle_of(draught, z, half), 0.0, z)).collect()
+    }
+
+    /// Where a starting fleet lies before `base`, a ship for each of `draughts` and in its order:
+    /// a grid over the water from the shore out to the map's edge, columns along the coast
+    /// [`FLEET_SPACING`] apart and centred on the base's line, as many rows out to sea as fit. The
+    /// deep-draught ships take the outermost places on deep water, the others the rest from the
+    /// shore out (a shallow-draught ship sails deep water too). As many columns as it takes. None
+    /// on a map without a sea.
+    pub fn fleet_positions(&self, base: Vec2, draughts: &[crate::data::Draught]) -> Vec<Vec3> {
+        use crate::data::Draught;
+        let Some(sea) = self.map.sea else { return Vec::new() };
+        let half = self.map.half_extent();
+        let rows = ((half - sea.shore_at(base.y)) / FLEET_SPACING).floor().max(1.0) as usize;
+        let deep_ships = draughts.iter().filter(|d| **d == Draught::Deep).count();
+        let mut columns = draughts.len().div_ceil(rows).max(1);
+        loop {
+            // Every place, and whether it is on deep water clear of the shallows by half a spacing.
+            let places: Vec<(Vec3, bool)> = (0..columns * rows)
+                .map(|i| {
+                    let (column, row) = (i % columns, i / columns);
+                    let z = base.y + (column as f32 - (columns as f32 - 1.0) * 0.5) * FLEET_SPACING;
+                    let from = sea.shore_at(z);
+                    let x = from + (half - from) * (row as f32 + 0.5) / rows as f32;
+                    (Vec3::new(x, 0.0, z), x > sea.deep_at(z) + FLEET_SPACING * 0.5)
+                })
+                .collect();
+            if places.iter().filter(|(_, deep)| *deep).count() >= deep_ships {
+                // Deep ships from the outermost place in, the others from the innermost out.
+                let mut order: Vec<usize> = (0..places.len()).collect();
+                order.sort_by(|&a, &b| places[b].0.x.total_cmp(&places[a].0.x));
+                let mut deep = order.iter().copied().filter(|&i| places[i].1);
+                let mut taken = vec![false; places.len()];
+                let mut out = vec![Vec3::ZERO; draughts.len()];
+                for (ship, d) in draughts.iter().enumerate() {
+                    if *d == Draught::Deep {
+                        let i = deep.next().expect("counted above");
+                        taken[i] = true;
+                        out[ship] = places[i].0;
+                    }
+                }
+                let mut rest = order.iter().rev().copied().filter(|&i| !taken[i]);
+                for (ship, d) in draughts.iter().enumerate() {
+                    if *d == Draught::Shallow {
+                        out[ship] = places[rest.next().expect("as many places as ships")].0;
+                    }
+                }
+                return out;
+            }
+            columns += 1;
+        }
     }
 
     /// Where a base's nodes of one kind go: spread evenly over the patch's arc, at distances drawn

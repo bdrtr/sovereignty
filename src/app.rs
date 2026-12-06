@@ -316,16 +316,26 @@ pub fn run_windowed(scenario: Scenario, nations: Option<Vec<String>>) -> Result<
 /// The window, on `files`: the match as `start` says; with `stats`, the frame times are measured
 /// and the app closes when they are.
 pub fn run_window(files: DataFiles, start: Start, stats: Option<FrameStats>) -> Result<(), Box<dyn std::error::Error>> {
+    run_window_then(files, start, stats, |_| {})
+}
+
+/// [`run_window`], and `then` on the world once the scene is built: a bench's orders, through
+/// the command queue.
+pub fn run_window_then(files: DataFiles, start: Start, stats: Option<FrameStats>, then: impl FnOnce(&mut World) + 'static) -> Result<(), Box<dyn std::error::Error>> {
     if let Start::Now(scenario) = &start {
         scenario.validate(files.get())?;
     }
     let mut files = Some(files);
     let mut stats = stats;
+    let mut then = Some(then);
     App::<SimpleSceneState>::new("Sovereignty", 1600, 900)
         .add_plugin(UiPlugin)
         .with_simple_scene(move |scene, _state| {
             let files = files.take().expect("the scene is built once");
             build_scene(scene, files, &start, stats.take());
+            if let Some(then) = then.take() {
+                then(scene.world);
+            }
         })
         .replace_update(frame)
         .run()?;

@@ -499,6 +499,11 @@ pub struct MatchRules {
     /// The resource nodes laid on the sea, on a map that has one.
     #[serde(default)]
     pub sea_nodes: Vec<SeaNodes>,
+    /// Ships every player starts with, afloat before their base on the water each needs, on a map
+    /// that has a sea (none on one without). The repository's matches start with none; the bench
+    /// gives its fleets this way (`sovereignty --bench --ships`).
+    #[serde(default)]
+    pub start_ships: Vec<String>,
     /// How much each more worker at a foundation helps: `n` workers build `n^build_speedup` times
     /// as fast as one. Between 0 (no help) and 1 (every worker counts in full).
     pub build_speedup: f32,

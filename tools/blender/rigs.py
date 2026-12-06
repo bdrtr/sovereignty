@@ -97,6 +97,24 @@ def _siege(engine):
     return bones
 
 
+def _ship(name):
+    """A ship's skeleton: `hull` on the `root`; a `mast.<i>` up each mast from its foot, its sails
+    and flag on it; an `oar.<L|R>.<i>` out along each oar from its oarlock (L to the ship's left,
+    +X: she faces -Y). The joints are the model's (blockout.SHIP_MASTS, blockout.oarlocks)."""
+    deck = blockout.ship_deck(name)
+    bones = [("root", None, (0, 0, 0), (0, 0.4, 0)), ("hull", "root", (0, 0, 0), (0, 0, 0.6))]
+    for i, (x, foot, _) in enumerate(blockout.SHIP_MASTS[name]):
+        bx, by, _ = blockout.to_world((x, 0, 0))
+        bones.append((f"mast.{i}", "hull", (bx, by, deck + foot), (bx, by, deck + foot + 1.0)))
+    for k, (_, side, pivot) in enumerate(blockout.oarlocks(name)):
+        head = blockout.to_world(pivot)
+        bones.append((f"oar.{'L' if side > 0 else 'R'}.{k // 2}", "hull", head, (head[0] + side, head[1], head[2])))
+    return bones
+
+
+#: ship -> its skeleton.
+SHIP = {name: _ship(name) for name in blockout.SHIPS}
+
 #: engine -> its skeleton.
 SIEGE = {engine: _siege(engine) for engine in blockout.SIEGE_JOINTS}
 
@@ -106,6 +124,7 @@ RIGS = {
     "horse": (sov.HORSE_RIG, HORSE),
     "mounted": (sov.MOUNTED_RIG, MOUNTED),
     **{engine: (f"rig_{engine}", bones) for engine, bones in SIEGE.items()},
+    **{ship: (f"rig_{ship}", bones) for ship, bones in SHIP.items()},
 }
 
 

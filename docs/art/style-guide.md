@@ -310,7 +310,7 @@ real models keep the clips and gain their elbows and knees):
 | standard bearer | `idle`, `walk` (the banner arm held steady), `death` |
 | caravan | the horse's `idle`, `walk`, `death`, without a rider; the load rides on its back |
 | ox cart, horse wagon | the horse's clips, the ox or the horse before a cart rigid with its back, and `unload` |
-| the ships | none yet: they turn to face their way and ride the swell (`src/view/fleet.rs`); oars, sails and sinking clips are the roadmap's ship animations |
+| the ships | each on her own skeleton (`rigs.SHIP`: `hull`, a `mast.<i>` per mast with its sails and flag, an `oar.<L\|R>.<i>` per oar turning at its oarlock): `idle` — the masts swaying with the swell, the oars held level out of the water; `walk` — the sails full, the masts leaning forward, both banks rowing together, a stroke in two seconds (blades in forward, pulled aft, lifted, carried forward); `death` — the masts going over the side, the oars trailing. Riding the swell and going down by the head are the view's (`src/view/fleet.rs`) |
 | ram, mangonel, cannon | `idle` — the frame settling; `walk` — the wheels a turn every two seconds (a 0.4 m wheel at a siege engine's pace), the frame pitching; `death` — it lurches and goes over on its side; `attack`, one a strike, as long as its attack's interval: the ram's log drawn back and swung (3 s), the mangonel's arm flung against the padded beam and wound back (6 s), the cannon kicking back, muzzle up, and run forward again (6 s) |
 
 A spear is rigid with the arm and reaches above the shoulder, so the arm swings *back* for the point

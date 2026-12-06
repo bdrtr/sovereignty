@@ -310,11 +310,7 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
     }
     let modelled = match what {
-        Shown::Unit(unit) => {
-            let afloat = world.get_resource::<GameData>().is_some_and(|d| d.unit(&unit.kind).is_some_and(|u| u.water.is_some()));
-            let moves = if afloat { models::Moves::Turns } else { models::Moves::Plays };
-            models::attach(world, root, &models::Look::unit(world, unit), ring, moves)
-        }
+        Shown::Unit(unit) => models::attach(world, root, &models::Look::unit(world, unit), ring, models::Moves::Plays),
         Shown::Building(b) => {
             world.add_component(world.live(root).expect("just spawned"), ruin::BuildingKind(b.kind.clone()));
             let look = models::Look::building(world, sim, b);

@@ -337,6 +337,33 @@ CANNON = {
     }.items()
 }
 
+# --- ships (rigs.SHIP) ------------------------------------------------------------------------------
+# A ship rides the swell in the view (src/view/fleet.rs), and a lost one goes down by the head
+# there: her clips move only her masts and oars. A mast leans forward on its own X and sways to
+# either side on its Z; an oar sweeps fore and aft on its Z (aft is + on the left, - on the right)
+# and lifts its blade on its X.
+
+#: One stroke, two seconds: the blades in forward, pulled aft through the water, lifted out, carried
+#: forward clear of it and dropped in again. (frame, lift, sweep aft) degrees.
+STROKE = ((0, 0, -22), (20, 0, 22), (26, 14, 22), (44, 14, -22), (48, 0, -22))
+
+
+def ship_clips(name):
+    """Ship `name`'s clips: `idle` — her masts swaying with the swell, her oars held level out of
+    the water; `walk` — her sails full, the masts leaning forward a little, the oars rowing
+    (`STROKE`), both banks together; `death` — her masts going over the side and her oars
+    trailing, as she goes down."""
+    masts = [f"mast.{i}" for i in range(len(blockout.SHIP_MASTS[name]))]
+    oars = [(f"oar.{side}.{i}", 1 if side == "L" else -1) for i in range(blockout.SHIP_OARS.get(name, (0,))[0]) for side in "LR"]
+    idle = {m: [(0, (0, 0, 0)), (24, (0, 0, 1.2)), (72, (0, 0, -1.2)), (96, (0, 0, 0))] for m in masts}
+    idle.update({o: [(0, (14, 0, 0)), (96, (14, 0, 0))] for o, _ in oars})
+    walk = {m: [(0, (3, 0, 0.8)), (24, (3, 0, -0.8)), (48, (3, 0, 0.8))] for m in masts}
+    walk.update({o: [(f, (lift, 0, aft * side)) for f, lift, aft in STROKE] for o, side in oars})
+    death = {m: [(0, (0, 0, 0)), (10, (2, 0, 6)), (40, (8, 0, 70)), (48, (8, 0, 74))] for i, m in enumerate(masts)}
+    death.update({o: [(0, (0, 0, 0)), (30, (-8, 0, 18 * side)), (48, (-8, 0, 20 * side))] for o, side in oars})
+    return {"idle": (96, idle, []), "walk": (48, walk, []), "death": (48, death, [])}
+
+
 #: unit -> (skeleton, clips).
 UNITS = {
     "villager": ("human", {**HUMAN, **VILLAGER}),
@@ -379,6 +406,8 @@ UNITS = {
     # The great gun recoils as the cannon; the siphon's nozzle kicks as its barrel.
     "shahi_cannon": ("cannon", CANNON),
     "greek_fire_siphon": ("cannon", CANNON),
+    # The ships, each on her own skeleton (rigs.SHIP).
+    **{ship: (ship, ship_clips(ship)) for ship in blockout.SHIPS},
 }
 
 

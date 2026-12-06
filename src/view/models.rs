@@ -160,13 +160,11 @@ pub(super) struct ModelBody {
     damage: u8,
 }
 
-/// How a view's model moves: a building or a node not at all; a unit turns to face its way, and
-/// plays its clips if it has them — a ship's are still to come (the roadmap's ship animations), so
-/// it only turns.
+/// How a view's model moves: a building or a node not at all; a unit turns to face its way and
+/// plays its clips.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Moves {
     Still,
-    Turns,
     Plays,
 }
 
@@ -366,7 +364,7 @@ pub(super) fn update(world: &mut World, dt: f32) {
             Some(sim) => clip_for(world, sim, moving),
             None => "death",
         };
-        if model.moves == Moves::Plays && model.clip != Some(wanted) && play(world, model.body, wanted) {
+        if model.clip != Some(wanted) && play(world, model.body, wanted) {
             model.clip = Some(wanted);
         }
         if let Some(mut m) = world.query_mut::<&mut ModelBody>().get_mut(root) {

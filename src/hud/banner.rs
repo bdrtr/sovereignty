@@ -55,7 +55,7 @@ fn end_for(world: &World) -> Option<(bool, String)> {
     let outcome = world.get_resource::<Outcome>()?;
     let data = world.get_resource::<GameData>();
     let target = data.as_ref().map_or(0, |d| d.rules.sovereignty.target);
-    let name = |p: PlayerId| data.as_ref().and_then(|d| d.palette.players.get(usize::from(p.0))).map_or(format!("Player {}", p.0 + 1), |c| c.name.clone());
+    let name = |p: PlayerId| super::notice::player_name(p, None, data.as_deref());
     let won = outcome.winner == Some(viewer);
     let why = match (outcome.winner, outcome.how) {
         _ if outcome.surrendered.contains(&viewer) => "You surrendered".to_string(),

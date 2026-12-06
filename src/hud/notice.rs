@@ -58,23 +58,24 @@ fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) ->
         NoticeKind::NeedsRail => "Lay rails up to the station: the wagon waits for them".into(),
         NoticeKind::NeedsKindsOf { age, count } => format!("Advancing needs {} different kinds of {} buildings", number(count), age_name(age)),
         NoticeKind::NeedsNamed { age } => format!("The {} needs {}", age_name(age), data.map_or_else(|| "more first".into(), |d| named(d, age))),
-        NoticeKind::Advanced { who, age } => format!("{} advanced to the {}", name(who, viewer, data), age_name(age)),
-        NoticeKind::RegionTaken { who } => format!("{} took a region", name(who, viewer, data)),
+        NoticeKind::Advanced { who, age } => format!("{} advanced to the {}", player_name(who, viewer, data), age_name(age)),
+        NoticeKind::RegionTaken { who } => format!("{} took a region", player_name(who, viewer, data)),
         NoticeKind::RegionLost => "A region of yours was neutralised".into(),
         NoticeKind::NearSovereignty { who } => {
             let share = data.map_or(75.0, |d| d.rules.sovereignty.warn_at * 100.0);
-            format!("{} has {share}% of the sovereignty to win", name(who, viewer, data))
+            let has = if Some(who) == viewer { "have" } else { "has" };
+            format!("{} {has} {share}% of the sovereignty to win", player_name(who, viewer, data))
         }
-        NoticeKind::Surrendered { who } => format!("{} surrendered", name(who, viewer, data)),
+        NoticeKind::Surrendered { who } => format!("{} surrendered", player_name(who, viewer, data)),
         NoticeKind::WonderStanding { who } => {
             let minutes = data.map_or(5.0, |d| d.rules.victory.wonder_hold / 60.0);
-            format!("{} finished a wonder: standing {minutes} minutes, it wins", name(who, viewer, data))
+            format!("{} finished a wonder: standing {minutes} minutes, it wins", player_name(who, viewer, data))
         }
     }
 }
 
 /// "You" to themselves, their colour's name to the others.
-fn name(who: PlayerId, viewer: Option<PlayerId>, data: Option<&GameData>) -> String {
+pub(super) fn player_name(who: PlayerId, viewer: Option<PlayerId>, data: Option<&GameData>) -> String {
     if Some(who) == viewer {
         "You".to_string()
     } else {

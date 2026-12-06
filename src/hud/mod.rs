@@ -1,5 +1,5 @@
 //! HUD v0 (design document, section 10; the layout in `docs/art/ui.md`): the resource strip along
-//! the top, the selection panel at the bottom centre, the command grid at the bottom right; the
+//! the top, the sovereignty bar under it ([`sovereignty_bar`]), the selection panel at the bottom centre, the command grid at the bottom right; the
 //! match's end across the middle ([`banner`]), the controls on F1 ([`help`]), surrendering on F10
 //! ([`surrender`]), why an order did
 //! not happen ([`notice`]), and what a right click would do, beside the pointer ([`cursor`]).
@@ -17,6 +17,7 @@ mod command_grid;
 mod cursor;
 mod describe;
 mod help;
+mod sovereignty_bar;
 mod surrender;
 pub mod nation_choice;
 mod notice;
@@ -88,6 +89,7 @@ pub struct Hud {
     banner: banner::Banner,
     help: help::Help,
     surrender: surrender::Surrender,
+    sovereignty: sovereignty_bar::SovereigntyBar,
     notice: notice::NoticeLine,
     cursor: cursor::Cursor,
     stores: stores::StoreCounters,
@@ -103,12 +105,13 @@ pub fn spawn(world: &mut World, font: FontId) {
     let banner = banner::Banner::spawn(world, font);
     let help = help::Help::spawn(world, font);
     let surrender = surrender::Surrender::spawn(world, font);
+    let sovereignty = sovereignty_bar::SovereigntyBar::spawn(world, font);
     let notice = notice::NoticeLine::spawn(world, font);
     let cursor = cursor::Cursor::spawn(world);
     let data_error = world.spawn_bundle((Text::pinned("", font, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
     let stores = stores::StoreCounters::spawn(font);
     let line_cost = placing::LineCost::spawn(world, font);
-    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, notice, cursor, stores, line_cost, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, data_error });
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -116,6 +119,7 @@ pub fn update(world: &mut World) {
     let Some(mut hud) = world.remove_resource::<Hud>() else { return };
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     hud.strip.update(world, window);
+    hud.sovereignty.update(world, window);
     hud.selection.update(world, window);
     hud.grid.update(world, window);
     hud.banner.update(world, window);

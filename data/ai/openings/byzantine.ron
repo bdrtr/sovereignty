@@ -3,11 +3,12 @@
 // is done; villagers are trained all along. See `OpeningStep` in src/data/ai.rs.
 //
 // Every opening reaches for the Kingdom Age within the five minutes (section 3: a good player is
-// there by the fourth). The Byzantines, a nation of defence and trade, go up first: both camps on
-// their extra 50 wood, the fewest villagers before advancing, the mine after.
+// there by the fourth). The Byzantines, a nation of defence and trade: both camps early on their
+// extra 50 wood, then a barracks for their cheap spearmen once they advance, the mine after.
 //
 // Chosen 2026-12-06, the document giving only the example "6 köylü yiyeceğe, 4 oduna, Ev,
-// Değirmen, ...". To be tuned by the night AI–AI report.
+// Değirmen, ...". First balance pass (2026-12-06, docs/measurements.md): they advanced on 10
+// villagers and stood at 35–37% of the night's matches; now on 11, a house before.
 (
     nation: "byzantine",
     until: 300,
@@ -18,11 +19,13 @@
         Villagers(6),
         Work(food: 4, wood: 2, gold: 0),
         Build("mill"),
-        Villagers(10),
-        Work(food: 8, wood: 2, gold: 0),
-        Advance,
-        Work(food: 6, wood: 3, gold: 1),
         Build("house"),
+        Villagers(11),
+        Work(food: 8, wood: 3, gold: 0),
+        Advance,
+        Work(food: 6, wood: 4, gold: 1),
+        Build("barracks"),
+        Train(unit: "militia", count: 4),
         Build("mining_camp"),
     ],
 )

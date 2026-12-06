@@ -90,3 +90,37 @@ rate and amount, a villager's load, a cart's haul and loading time, a unit's roa
 points were copied when it appeared and kept their old values; the first run of this table showed
 the resource changes doing nothing. And the speed it did reach dropped the owner's technologies
 (a reload undid Wheelbarrow). `sim::reload` now brings all of them up to the new data.
+
+## The first balance pass, from the night AI–AI report (phase 5, weeks 7–8)
+
+`sovereignty --night` (2026-12-06): 1v1 matches between computer players at medium difficulty,
+every ordered pair of different nations in turn, on plateau, steppe and coast maps made in turn, up
+to 45 minutes. Almost every match ends by sovereignty points, at about 32 minutes. A nation plays
+about half of the matches, so with 200 matches its win rate is good to about ±5 points (one standard
+error); 100 matches give about ±7.
+
+| run | matches | Byzantines | England | Mongols | Ottomans |
+|---|---:|---:|---:|---:|---:|
+| as it was | 100 | 37% | 62% | 53% | 49% |
+| England's farms gather ×1.10; Byzantine region tax ×1.3, spearmen and light cavalry ×0.7 | 100 | 35% | 60% | 59% | 46% |
+| the same, the Byzantine tax and prices back; the Byzantine opening advances on 11 villagers | 200 | 43% | 60% | 59% | 38% |
+| and England's farms ×1.05, the Mongol hunt ×1.2 | 200 | 41% | 49% | 67% | 44% |
+| the Mongol hunt back to ×1.3; the Mongol opening's militia after the advance | 200 | 45% | 63% | 46% | 46% |
+| **and England's farms 15% cheaper (not 25%)** | 200 | **48%** | **51%** | **56%** | **45%** |
+
+What the report showed: the side that reaches the empire age more often wins (it holds more regions
+longer), and food decides that. England's cheap and quick farms, and the Mongols' four militia
+before they advanced (regions taken early), put them on top; the Byzantine region tax and cheaper
+counter units moved nothing, and nor did the Mongol hunt.
+
+Kept, the last row:
+
+- England: farms 15% cheaper (document: 25%) and gathered 5% faster (document: 15%). A change to the
+  design document's values, noted in `data/nations/england.ron`, for the owner to settle.
+- The Byzantine opening (chosen values) advances on 11 villagers with a house before, not 10.
+- The Mongol opening (chosen values) trains its militia after advancing, not before.
+
+What it does not tell: the computer players build no walls or towers and do not trade, so the
+Byzantines' defence and trade bonuses go unused; an opening's steps after its advance are seldom
+played (it ends once the advance starts past its five minutes). The Ottomans, at 45%, are next if
+the nightly runs keep them there.

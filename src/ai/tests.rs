@@ -311,7 +311,7 @@ fn a_computer_player_alone_reaches_the_kingdom_age_in_ten_minutes_losing_no_one_
 }
 
 #[test]
-fn every_nation_plays_its_opening_its_camps_up_and_ten_villagers_by_the_fifth_minute_the_mongols_with_militia_and_sees_its_advance_through() {
+fn every_nation_plays_its_opening_its_camps_up_and_ten_villagers_by_the_fifth_minute_the_mongols_a_barracks_and_sees_its_advance_through() {
     let data = data();
     assert_eq!(data.ai.as_ref().unwrap().openings.keys().collect::<Vec<_>>(), data.nations.keys().collect::<Vec<_>>(), "an opening for every nation");
     for nation in data.nations.keys() {
@@ -327,9 +327,6 @@ fn every_nation_plays_its_opening_its_camps_up_and_ten_villagers_by_the_fifth_mi
         }
         let expected = if nation == "mongol" { "barracks" } else { "mill" };
         assert!(own.has(expected), "{nation}: no {expected}");
-        if nation == "mongol" {
-            assert!(own.units.get("militia").copied().unwrap_or(0) >= 3, "{nation}: raiders by now");
-        }
         // Its time up, it sees its advance through, then the plan layer takes over.
         let mut seconds = 0;
         while world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].opening.is_some() && seconds < 4 * 60 {

@@ -4,10 +4,11 @@
 //
 // Every opening reaches for the Kingdom Age within the five minutes (section 3: a good player is
 // there by the fourth). The Mongols hunt 30% faster and raid: the barracks is their second camp,
-// and militia come before they advance, the plan layer then sending them.
+// and militia come once they advance, the plan layer then sending them.
 //
 // Chosen 2026-12-06, the document giving only the example "6 köylü yiyeceğe, 4 oduna, Ev,
-// Değirmen, ...". To be tuned by the night AI–AI report.
+// Değirmen, ...". First balance pass (2026-12-06, docs/measurements.md): the militia came before
+// the advance, which put the Mongols on 59–67% of the night's matches; now after it.
 (
     nation: "mongol",
     until: 300,
@@ -23,8 +24,8 @@
         Build("house"),
         Villagers(10),
         Work(food: 7, wood: 3, gold: 0),
-        Train(unit: "militia", count: 4),
         Advance,
+        Train(unit: "militia", count: 4),
         Build("mill"),
     ],
 )

@@ -261,7 +261,7 @@ mod tests {
         assert!(mongols.contains(&"Own soldier: Mangudai, from the Castle".to_string()), "{mongols:?}");
         let england = nation(&data, "england");
         assert!(england.contains(&"Extra at the start: 100 food".to_string()), "{england:?}");
-        assert!(england.contains(&"Farm: cost -25%".to_string()), "{england:?}");
+        assert!(england.contains(&"Farm: cost -15%".to_string()), "{england:?}");
         assert!(england.contains(&"From the Kingdom Age: Archer: range +1".to_string()), "{england:?}");
     }
 

@@ -2,8 +2,8 @@
 //! flag point as a dashed ring of the rules' radius about its centre — dashed, so it does not read
 //! as a selection ring. The ring is its meter (`sim::capture`): as many dashes as it is full, from
 //! the north round clockwise, in the colour of the side it is filling for, the rest pale; a point
-//! held unworn is all its holder's colour. A plain look for now: the flag point's model and its column of light, and the
-//! regions' colours on the minimap, are phase 5's design items.
+//! held unworn is all its holder's colour. The flag point's model and its column of light are
+//! `super::flag_points`.
 //!
 //! The borders drawn are the regions' true ones — each the cells nearer its centre than any other's,
 //! so the half-planes between the centres cut out of the map — not the 2 m cells' staircase; a cell

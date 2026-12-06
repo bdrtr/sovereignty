@@ -18,6 +18,7 @@ mod models;
 mod placeholder;
 mod logistics;
 mod roads;
+mod flag_points;
 mod fog;
 pub mod ground;
 pub mod regions;
@@ -219,6 +220,7 @@ pub fn sync(world: &mut World, dt: f32) {
     roads::update(world);
     logistics::update(world);
     regions::update(world);
+    flag_points::update(world);
     ground::update(world);
     fog::update(world);
     models::update(world, dt);
@@ -392,4 +394,9 @@ fn place<'a>(mut keys: impl Iterator<Item = &'a String>, key: &str) -> u32 {
 pub fn albedo(colour: Colour) -> Vec4 {
     let [r, g, b] = colour.linear();
     Vec4::new(r, g, b, 1.0)
+}
+
+/// A colour as seen on screen (sRGB), as a material takes it (linear).
+fn albedo_srgb(c: Vec4) -> Vec4 {
+    Vec4::new(c.x.powf(2.2), c.y.powf(2.2), c.z.powf(2.2), c.w)
 }

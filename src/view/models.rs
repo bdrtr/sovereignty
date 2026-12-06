@@ -462,6 +462,15 @@ fn tint(world: &mut World, body: Entity, owner: Vec4) -> bool {
     tinted
 }
 
+/// Tints the view `root`'s model's `player_colour` part `owner` (linear) from now on: a flag point
+/// taken by another side.
+pub(super) fn recolour(world: &mut World, root: Entity, owner: Vec4) {
+    if let Some(mut m) = world.query_mut::<&mut ModelBody>().get_mut(root) {
+        m.owner = Some(owner);
+        m.tinted = false;
+    }
+}
+
 /// What a ghost's colours are multiplied by: a cool, pale cast, so a building remembered out of
 /// sight reads as a memory under the fog's grey, not as one standing there now.
 const GHOST: Vec4 = Vec4::new(0.6, 0.68, 0.9, 1.0);

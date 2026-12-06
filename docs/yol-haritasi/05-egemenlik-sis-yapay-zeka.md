@@ -37,7 +37,7 @@
 - [x] `[OYUN]` Üstte Egemenlik çubuğu — `hud::sovereignty_bar`: şeridin altında ortada 520 px, her oyuncunun EP'si kendi renginde çizgi, %75'te uyarı çentiği; altında kendi EP'n, saniyelik kazanç ve ayaktaki harikanın kalan süresi (2026-12-06). *Son görünüm `[TASARIM]` Son HUD maddesiyle; alttaki yazı açık zeminde zayıf okunuyor.*
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Sancak noktası modeli ve sahibinin renginde ışık sütunu
+- [x] `[TASARIM]` Sancak noktası modeli ve sahibinin renginde ışık sütunu — `tools/blender/nodes.py` `flag_point` (basamaklı sekizgen taş kaide, demir bantlı direk, sahibinin renginde kırlangıç kuyruklu sancak, altın topuz); `view::flag_points`: tutulan noktada finialden yükselen, yukarı solan 24 m'lik katkılı ışık sütunu, el değiştirince yeniden boyanıyor; Merkez'in üstünde durduğu ev bölgesinde ikisi de çizilmiyor (2026-12-06). *Kusurlar style-guide'da; deniz noktası şamandıra kulesini bekliyor.*
 - [ ] `[TASARIM]` Deniz şamandıra kulesi
 - [ ] `[TASARIM]` Son HUD tasarımı: üst şerit, Egemenlik çubuğu, mini harita çerçevesi, seçim paneli, komut ızgarası
 

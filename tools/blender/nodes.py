@@ -1,5 +1,5 @@
 """The resource nodes' final models (roadmap phase 2): three kinds of tree, the gold mine, the berry
-bush, the deer. They are every nation's, so they sample the shared atlas and go in the shared
+bush, the deer; and a region's flag point (phase 5), which is every nation's too. They are every nation's, so they sample the shared atlas and go in the shared
 folder (assets/models/blockout/); a kind with several models (`tree_1` … `tree_3`) is drawn as one
 of them chosen by the node's id, the same one every time.
 
@@ -80,6 +80,24 @@ def deer(b):
     b.cylinder(0.06, 0.2, (0, 0.68, 1.4), "felt", segments=5, rot=(-60, 0, 0))  # tail
 
 
+def flag_point(b):
+    # A region's flag point: a stepped octagonal stone plinth, a tall timber pole banded in iron, a
+    # crossbar with a long banner in the holder's colour, a gold finial. It stands in the middle of a
+    # ring 16 m across and has to read from the camera's height as "the thing to stand by".
+    b.cylinder(1.7, 0.35, (0, 0, 0.175), "grey_ashlar", segments=8)
+    b.cylinder(1.25, 0.35, (0, 0, 0.525), "grey_ashlar", segments=8)
+    b.cylinder(0.55, 0.5, (0, 0, 0.95), "dark_timber", segments=8, top=0.45)
+    b.cylinder(0.14, 6.6, (0, 0, 1.2 + 3.3), "dark_timber", segments=6, top=0.1)
+    for z in (1.6, 3.6, 5.6):
+        b.cylinder(0.17, 0.14, (0, 0, z), "iron", segments=6)
+    b.box((2.2, 0.12, 0.12), (0.55, 0, 7.2), "dark_timber")
+    # The banner hangs from the crossbar, a swallow-tailed cut at its foot.
+    b.box((1.7, 0.06, 2.6), (0.75, 0, 5.85), "player")
+    for x in (0.2, 1.3):
+        b.box((0.6, 0.06, 0.5), (x, 0, 4.3), "player")
+    b.ball(0.24, (0, 0, 7.95), "gold_trim")
+
+
 NODES = {
     "tree_1": oak,
     "tree_2": pine,
@@ -87,6 +105,7 @@ NODES = {
     "gold_mine": gold_mine,
     "berry_bush": berry_bush,
     "deer": deer,
+    "flag_point": flag_point,
 }
 
 

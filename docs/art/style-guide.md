@@ -182,6 +182,16 @@ as last seen, its colours multiplied by a cool pale cast (0.6, 0.68, 0.9) so it 
 Known fault: a multiply cannot take the colour out, so the cast is faint under the fog; a true
 desaturation needs a shader (polish).
 
+**The flag point** (`tools/blender/nodes.py` `flag_point`, every nation's) stands at a region's
+centre in its 16 m ring: a stepped octagonal stone plinth, an iron-banded timber pole 8 m tall, a
+swallow-tailed banner in the holder's colour (pale while no one holds it), a gold finial. Over a held
+point the view raises a column of light in the holder's colour from the finial, 24 m, fading upward
+(`src/view/flag_points.rs`: additive, unlit, eight bands, as the unlit material takes no vertex
+colour). Where a town center stands on the point (a home region) neither is drawn. Known faults:
+added to light ground, the column reads pale rather than in its colour; seen near, it climbs out of
+the top of the screen; the fog darkens it like the rest, though who holds a region is no secret. A
+sea region's point waits for the buoy tower.
+
 **Water** is not a model either: `src/view/water.rs` lays it as sheets along the shore and the
 river's banks, and `src/view/water.wgsl` (a surface of the game's own, lit by the engine as its own
 materials are) moves it. Its colours are the palette's: the shallows its shallow water, lighter at

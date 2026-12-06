@@ -1,0 +1,277 @@
+//! The minimap (design document, section 11: "Sol alt: mini harita (sis, bölge sınırları ve
+//! sahipleri, …)"), bottom left: the whole map on the engine's minimap (`gizmo::rts`), painted five
+//! times a second, as the sight is —
+//!
+//! - the ground: grass, the water's two depths, the hills lighter;
+//! - each held region tinted in its holder's colour;
+//! - the viewer's fog: unexplored black, explored dimmed;
+//! - the flag points, the buildings and the units as squares in their owners' colours: the
+//!   viewer's always, another player's only where the viewer sees it — a building once seen as
+//!   long as it is remembered;
+//! - the camera's view outlined.
+//!
+//! A click or a drag on it moves the camera there; a right click sends the selection there, as a
+//! right click on that ground would. A press on it reaches neither the box nor the ground
+//! (`gizmo::rts` keeps the pointer off the world over it).
+
+use gizmo::prelude::*;
+use gizmo::renderer::sprite::SpriteImageId;
+use gizmo::rts::{MinimapArea, MinimapCanvas, MinimapPointer, OrderKind, OrderRequest, OrderTarget, Selection, SightState};
+use gizmo::terrain::HeightField;
+
+use crate::data::{Colour, GameData};
+use crate::sim::map::MapSpec;
+use crate::sim::region::Regions;
+use crate::sim::sight::Sight;
+use crate::sim::{PlayerId, SimBuilding, SimClock, SimUnit, HZ};
+use crate::view::Viewer;
+
+/// The canvas, pixels square: shown at its own size, so a pixel is a pixel.
+pub const SIZE: u32 = 200;
+/// Its gap from the window's left and bottom edges, pixels.
+pub const MARGIN: f32 = 8.0;
+/// How often it is repainted: as often as the sight changes (`data/match.ron`'s `sight`).
+const PAINTS_A_SECOND: u32 = 5;
+/// How much of a held region's colour lies over the ground (of 255).
+const TINT: u8 = 90;
+/// The fog's three shades: unexplored, explored, in sight.
+const SHADES: [u8; 3] = [0, 110, 255];
+/// Squares' sizes, pixels.
+const UNIT: u32 = 2;
+const BUILDING: u32 = 4;
+const FLAG: u32 = 3;
+/// How much lighter each metre of a hill shows.
+const HILL_LIGHT: f32 = 0.05;
+
+/// The minimap's image and the map it shows, made where the renderer is (a resource, before the
+/// match starts).
+pub struct MinimapImage {
+    pub image: SpriteImageId,
+    pub area: MinimapArea,
+    pub map: MapSpec,
+}
+
+impl MinimapImage {
+    /// The image a minimap of `map` is shown through.
+    ///
+    /// # Errors
+    /// The renderer's, when it will not take the image.
+    pub fn load(renderer: &mut gizmo::renderer::Renderer, map: &MapSpec) -> Result<Self, gizmo::renderer::sprite::SpriteError> {
+        let area = MinimapArea::centred(Vec2::splat(map.size), SIZE, SIZE).expect("a map has a size");
+        let image = gizmo::rts::minimap_image(renderer, &area)?;
+        Ok(Self { image, area, map: map.clone() })
+    }
+}
+
+/// The step it was last painted at, and its frame (a resource).
+struct Painted(Option<u64>, Entity);
+
+/// How far its wooden frame stands out round it, pixels.
+const FRAME: f32 = 4.0;
+
+/// Where it stands in a window of `window` pixels: its top-left and size.
+fn rect(window: Vec2) -> (Vec2, Vec2) {
+    let size = Vec2::splat(SIZE as f32);
+    (Vec2::new(MARGIN, window.y - MARGIN - size.y), size)
+}
+
+/// The window pixels its right edge reaches, for the panels beside it.
+pub fn right_edge() -> f32 {
+    MARGIN + SIZE as f32
+}
+
+/// Puts it on screen, its ground painted. Nothing without its image (a windowless run).
+pub(super) fn spawn(world: &mut World, window: Vec2) {
+    let Some((image, area, map)) = world.get_resource::<MinimapImage>().map(|m| (m.image, m.area, m.map.clone())) else { return };
+    let (at, size) = rect(window);
+    // The frame first, so the picture lies over it.
+    let frame = super::node(world, super::WOOD, 3.0);
+    super::place(world, frame, at - FRAME, size + 2.0 * FRAME, true);
+    gizmo::rts::minimap_spawn(world, image, area, at, size);
+    let ground = ground(world, &map);
+    if let Some(mut minimap) = world.get_resource_mut::<gizmo::rts::Minimap>() {
+        minimap.canvas_mut().set_base(ground);
+    }
+    world.insert_resource(Painted(None, frame));
+}
+
+/// The ground's colour at a point: the terrain swatches, the water's by its depth, lighter up a
+/// hill.
+fn ground(world: &World, map: &MapSpec) -> impl FnMut(Vec2) -> [u8; 4] + use<> {
+    let swatch = |name: &str| world.get_resource::<GameData>().and_then(|d| d.palette.terrain.iter().find(|s| s.name == name).map(|s| s.colour)).unwrap_or(Colour { r: 126, g: 138, b: 90 });
+    let (grass, shallow, deep) = (swatch("grass"), swatch("shallow_water"), swatch("deep_water"));
+    let field = world.get_resource::<HeightField>().map(|f| f.clone());
+    let map = map.clone();
+    move |p: Vec2| {
+        let c = match map.surface_at(p.x, p.y) {
+            gizmo::ai::Surface::Land => grass,
+            gizmo::ai::Surface::Deep => deep,
+            _ => shallow,
+        };
+        let light = 1.0 + field.as_ref().map_or(0.0, |f| f.height_at(p.x, p.y).max(0.0)) * HILL_LIGHT;
+        let lift = |v: u8| (f32::from(v) * light).min(255.0) as u8;
+        [lift(c.r), lift(c.g), lift(c.b), 255]
+    }
+}
+
+/// Its input this frame: where a click on it looks, and where a right click on it sends the
+/// selection. Before `rts_frame`.
+pub fn input(world: &mut World) -> MinimapPointer {
+    if world.get_resource::<gizmo::rts::Minimap>().is_none() {
+        return MinimapPointer::default();
+    }
+    if let Some(window) = world.get_resource::<WindowInfo>().map(|w| Vec2::new(w.width, w.height)) {
+        let (at, size) = rect(window);
+        gizmo::rts::minimap_place(world, at, size);
+        if let Some(frame) = world.get_resource::<Painted>().map(|p| p.1) {
+            super::place(world, frame, at - FRAME, size + 2.0 * FRAME, true);
+        }
+    }
+    gizmo::rts::minimap_input(world)
+}
+
+/// A right click on it as the order a right click on that ground gives the selection.
+pub fn order(world: &World, pointer: &MinimapPointer, queued: bool) -> Option<OrderRequest> {
+    let at = pointer.order?;
+    let units: Vec<Entity> = world.get_resource::<Selection>()?.entities().to_vec();
+    (!units.is_empty()).then_some(OrderRequest { units, kind: OrderKind::Smart, target: Some(OrderTarget::Ground(at)), queued })
+}
+
+/// Repaints it as often as the sight changes, and shows it with the camera's view outlined. After
+/// the camera has moved this frame.
+pub(super) fn update(world: &mut World) {
+    if world.get_resource::<gizmo::rts::Minimap>().is_none() {
+        return;
+    }
+    let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    let every = u64::from((HZ / PAINTS_A_SECOND).max(1));
+    let Some(Painted(last, frame)) = world.get_resource::<Painted>().map(|p| Painted(p.0, p.1)) else { return };
+    if last.is_none_or(|last| step / every != last / every) {
+        gizmo::rts::minimap_paint(world, paint);
+        world.insert_resource(Painted(Some(step), frame));
+    }
+    gizmo::rts::minimap_show(world);
+}
+
+fn paint(canvas: &mut MinimapCanvas, world: &World) {
+    let Some(data) = world.get_resource::<GameData>() else { return };
+    let me = world.get_resource::<Viewer>().map(|v| v.player);
+    let colour = |p: PlayerId| {
+        let c = data.palette.players[usize::from(p.0) % data.palette.players.len()].colour;
+        [c.r, c.g, c.b, 255]
+    };
+    let sight = world.get_resource::<Sight>();
+    let sight = sight.as_deref();
+    let mine = me.filter(|p| sight.is_some_and(|s| usize::from(p.0) < s.0.players()));
+    let seen = |at: Vec2| match (mine, sight) {
+        (Some(p), Some(s)) => s.state(p, at),
+        _ => SightState::Visible,
+    };
+    // Held regions in their holders' colours.
+    if let Some(regions) = world.get_resource::<Regions>() {
+        canvas.tint(|p| {
+            let holder = regions.at(p).and_then(|id| regions.list.iter().find(|r| r.id == id)).and_then(|r| r.owner);
+            holder.map_or([0; 4], |h| {
+                let [r, g, b, _] = colour(h);
+                [r, g, b, TINT]
+            })
+        });
+    }
+    // The fog.
+    if let (Some(p), Some(s)) = (mine, sight) {
+        canvas.shade_sight(&s.0, usize::from(p.0), SHADES);
+    }
+    // Flag points: their holders' colours, pale while no one holds them.
+    if let Some(regions) = world.get_resource::<Regions>() {
+        for r in &regions.list {
+            canvas.icon(r.centre, FLAG, r.owner.map_or([235, 230, 215, 255], colour));
+        }
+    }
+    let flat = |t: &Transform| Vec2::new(t.position.x, t.position.z);
+    // Buildings: the viewer's, and another's in sight or once seen.
+    let remembered = world.get_resource::<crate::view::Remembered>();
+    let remembered = remembered.as_deref();
+    for (b, t) in world.query::<(&SimBuilding, &Transform)>().iter() {
+        let at = flat(t);
+        let shown = Some(b.owner) == me || seen(at) == SightState::Visible || remembered.is_some_and(|r| r.knows(b.id));
+        if shown {
+            canvas.icon(at, BUILDING, colour(b.owner));
+        }
+    }
+    // Units: the viewer's, and another's in sight.
+    for (u, t) in world.query::<(&SimUnit, &Transform)>().iter() {
+        let at = flat(t);
+        if Some(u.owner) == me || seen(at) == SightState::Visible {
+            canvas.icon(at, UNIT, colour(u.owner));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::{setup, step, Scenario};
+
+    const ME: PlayerId = PlayerId(0);
+
+    fn duel() -> World {
+        let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        data.rules.waves.clear();
+        let mut world = World::new();
+        let scenario = Scenario::test_duel();
+        setup(&mut world, data, &scenario).expect("the duel sets up");
+        world.insert_resource(Viewer { player: ME });
+        let area = MinimapArea::centred(Vec2::splat(scenario.map.size), SIZE, SIZE).unwrap();
+        world.insert_resource(MinimapImage { image: SpriteImageId::placeholder(0), area, map: scenario.map.clone() });
+        spawn(&mut world, Vec2::new(1280.0, 720.0));
+        world
+    }
+
+    fn pixel(world: &World, at: Vec2) -> [u8; 4] {
+        world.get_resource::<gizmo::rts::Minimap>().unwrap().canvas().pixel_at_world(at).unwrap()
+    }
+
+    fn first(world: &World, owner: PlayerId, kind: &str) -> Entity {
+        world.query::<(Entity, &SimUnit)>().iter().find(|(_, u)| u.owner == owner && u.kind == kind).map(|(e, _)| e).unwrap()
+    }
+
+    fn frame(world: &mut World) {
+        for _ in 0..HZ / PAINTS_A_SECOND {
+            step(world);
+        }
+        update(world);
+    }
+
+    #[test]
+    fn it_shows_the_viewers_own_and_an_enemy_only_in_sight() {
+        let mut world = duel();
+        frame(&mut world);
+        let blue = {
+            let c = world.get_resource::<GameData>().unwrap().palette.players[0].colour;
+            [c.r, c.g, c.b, 255]
+        };
+        let base = Scenario::test_duel().players[0].base;
+        assert_eq!(pixel(&world, base), blue, "the town center, in its owner's colour");
+        assert_eq!(pixel(&world, Vec2::new(60.0, 60.0)), [0, 0, 0, 255], "never seen: black");
+        // An enemy scout far from the viewer's eyes is not drawn; near the viewer's scout, it is.
+        let (theirs, mine) = (first(&world, PlayerId(1), "scout"), first(&world, ME, "scout"));
+        let spot = Vec2::new(-30.0, 0.0);
+        let stand = |world: &mut World, e: Entity, at: Vec2| {
+            world.query_mut::<&mut Transform>().get_mut(e).unwrap().position = Vec3::new(at.x, 0.0, at.y);
+            if let Some(mut a) = world.query_mut::<&mut gizmo::ai::NavAgent>().get_mut(e) {
+                a.target = None;
+            }
+        };
+        stand(&mut world, theirs, spot);
+        frame(&mut world);
+        let red = {
+            let c = world.get_resource::<GameData>().unwrap().palette.players[1].colour;
+            [c.r, c.g, c.b, 255]
+        };
+        assert_ne!(pixel(&world, spot), red, "out of sight");
+        stand(&mut world, mine, spot + Vec2::new(-6.0, 0.0));
+        stand(&mut world, theirs, spot);
+        frame(&mut world);
+        assert_eq!(pixel(&world, spot), red, "in sight");
+    }
+}

@@ -33,6 +33,13 @@ const FLOOR: f32 = 0.04;
 #[derive(Default)]
 pub struct Remembered(BTreeSet<SimId>);
 
+impl Remembered {
+    /// Whether the viewer has seen building `id`.
+    pub fn knows(&self, id: SimId) -> bool {
+        self.0.contains(&id)
+    }
+}
+
 /// A building's view kept after the building is gone, until its place is seen.
 #[derive(Clone, Copy, Debug)]
 pub struct Ghost {

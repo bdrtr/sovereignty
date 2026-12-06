@@ -17,6 +17,7 @@ mod command_grid;
 mod cursor;
 mod describe;
 mod help;
+pub mod minimap;
 mod sovereignty_bar;
 mod surrender;
 pub mod nation_choice;
@@ -111,6 +112,8 @@ pub fn spawn(world: &mut World, font: FontId) {
     let data_error = world.spawn_bundle((Text::pinned("", font, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
     let stores = stores::StoreCounters::spawn(font);
     let line_cost = placing::LineCost::spawn(world, font);
+    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    minimap::spawn(world, window);
     world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, data_error });
 }
 
@@ -130,6 +133,7 @@ pub fn update(world: &mut World) {
     hud.stores.update(world, window);
     hud.line_cost.update(world);
     world.insert_resource(hud);
+    minimap::update(world);
 }
 
 /// Shows why a changed data file was refused, or nothing.

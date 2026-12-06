@@ -64,7 +64,7 @@ impl Panel {
         let shown = shown(world);
         let visible = shown.is_some();
         let s = shown.unwrap_or_default();
-        let x = ((window.x - WIDTH) / 2.0).min(window.x - GRID_WIDTH - WIDTH - 12.0).max(0.0);
+        let x = ((window.x - WIDTH) / 2.0).min(window.x - GRID_WIDTH - WIDTH - 12.0).max(super::minimap::right_edge() + 8.0);
         let at = Vec2::new(x, window.y - HEIGHT - 8.0);
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), visible);
         place(world, self.portrait, at + Vec2::new(12.0, 36.0), Vec2::splat(PORTRAIT), visible);

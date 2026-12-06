@@ -129,7 +129,17 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     };
     control::next_idle(world);
     control::grid::keys(world);
-    let orders = gizmo::rts::rts_frame(world, dt);
+    let minimap = hud::minimap::input(world);
+    let mut orders = gizmo::rts::rts_frame(world, dt);
+    if let Some(at) = minimap.look {
+        if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
+            camera.look_at(Vec2::new(at.x, at.z));
+            camera.apply(world);
+            world.insert_resource(camera);
+        }
+    }
+    let queued = input.is_key_pressed(KeyCode::ShiftLeft as u32) || input.is_key_pressed(KeyCode::ShiftRight as u32);
+    orders.orders.extend(hud::minimap::order(world, &minimap, queued));
     control::apply(world, &orders);
     lap(&mut parts, 0);
     sim::advance(world, dt);
@@ -270,6 +280,13 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
         scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
     });
     let icons = hud::Icons::load(scene.renderer, &crate::data::root().join("assets/ui/icons"));
+    let map = match start {
+        Start::Now(scenario) | Start::ChoosingNations(scenario) => &scenario.map,
+    };
+    match hud::minimap::MinimapImage::load(scene.renderer, map) {
+        Ok(image) => scene.world.insert_resource(image),
+        Err(error) => tracing::error!(%error, "the minimap's image was refused: there is no minimap"),
+    }
     scene.world.insert_resource(icons);
     if let Some(stats) = stats {
         scene.world.insert_resource(stats);

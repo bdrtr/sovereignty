@@ -447,6 +447,9 @@ impl GameData {
             if !range(t.hills.radius) || !range(t.hills.height) || !range(t.forests.radius) || t.forests.trees.0 > t.forests.trees.1 {
                 return Err(invalid(file, format!("template \"{name}\": a range is (least, most)")));
             }
+            if t.decor.as_ref().is_some_and(|d| d.models.is_empty() || d.every <= 0.0 || !(0.0..=1.0).contains(&d.share)) {
+                return Err(invalid(file, format!("template \"{name}\": its decor names models, tries them above zero metres apart, and gives a share")));
+            }
             if t.sea.is_some_and(|s| !(0.0..1.0).contains(&s.shore) || s.shore_with_two.is_some_and(|w| !(0.0..1.0).contains(&w)) || s.shallows <= 0.0 || s.bay <= 0.0) {
                 return Err(invalid(file, format!("template \"{name}\": its shore is a share of the half extent, its shallows and bays above zero")));
             }

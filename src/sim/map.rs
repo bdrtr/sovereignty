@@ -37,6 +37,9 @@ pub struct MapSpec {
     pub regions: Cow<'static, [NeutralRegion]>,
     /// Its hills (`sim::ground`).
     pub hills: Cow<'static, [Hill]>,
+    /// The template of `data/maps.ron` it was made from; `None` for a test map. Only the view
+    /// reads it (the template's decoration).
+    pub template: Option<Cow<'static, str>>,
 }
 
 /// A river across a map from its west edge to its east: shallow water, but at its fords.
@@ -191,13 +194,13 @@ impl MapSpec {
     /// Two hills between the middle and the open corners, mirrored, 5 m high and 14 m round: high
     /// ground to fight over off the flag points (the document gives the rule, not the hills; a
     /// test map's, 2026-12-06).
-    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, regions: Cow::Borrowed(DUEL_REGIONS), hills: Cow::Borrowed(DUEL_HILLS) };
+    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, regions: Cow::Borrowed(DUEL_REGIONS), hills: Cow::Borrowed(DUEL_HILLS), template: None };
 
     /// The 1v1 coast test map: the duel's 160 m with a sea along the east edge. The document gives
     /// the map type, not its measures: the shore about 34 m east of the centre, wandering 4 m in
     /// and out every 70 m of coast, then 10 m of shallows and some 30 m of deep water (phase 4,
     /// 2026-12-03).
-    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0, west: false }), river: None, regions: Cow::Borrowed(COAST_REGIONS), hills: Cow::Borrowed(&[]) };
+    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0, west: false }), river: None, regions: Cow::Borrowed(COAST_REGIONS), hills: Cow::Borrowed(&[]), template: None };
 
     /// The 1v1 river test map, for the bridge: the duel's 160 m cut in two from west to east by a
     /// river 8 m wide, wandering 3 m north and south every 60 m, waded at one ford 6 m long in the
@@ -209,6 +212,7 @@ impl MapSpec {
         river: Some(River { course: 0.0, width: 8.0, wander: 3.0, bend: 60.0, fords: &[(-56.0, -50.0)] }),
         regions: Cow::Borrowed(RIVER_REGIONS),
         hills: Cow::Borrowed(&[]),
+        template: None,
     };
 
     pub fn half_extent(&self) -> f32 {

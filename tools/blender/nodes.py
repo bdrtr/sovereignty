@@ -130,8 +130,13 @@ NODES = {
 
 
 def make(name: str):
+    return make_prop(name, NODES[name])
+
+
+def make_prop(name: str, build):
+    """The object `build(builder)` makes, named `name`, its pivot set as a prop's."""
     b = Builder()
-    NODES[name](b)
+    build(b)
     obj = b.to_object(name)
     # Its pivot is the middle of what touches the ground (the acceptance checks' rule for a prop).
     import export_glb

@@ -169,7 +169,9 @@ pub fn generate(data: &GameData, template: &str, size: &str, seed: u64) -> Resul
     maker.forests();
     maker.game_and_mines();
     tracing::debug!(template, size, seed, regions = maker.regions.len(), hills = maker.hills.len(), nodes = maker.nodes.len(), "map generated");
-    Ok(maker.finish())
+    let mut scenario = maker.finish();
+    scenario.map.template = Some(Cow::Owned(template.to_string()));
+    Ok(scenario)
 }
 
 /// A map being made.
@@ -430,7 +432,7 @@ impl<'a> Maker<'a> {
             .enumerate()
             .map(|(i, base)| PlayerStart { player: PlayerId(i as u8), base: *base, nation: Scenario::NATION.into() })
             .collect();
-        let map = MapSpec { size: self.size.size, sea: self.sea, river: None, regions: Cow::Owned(self.regions), hills: Cow::Owned(self.hills) };
+        let map = MapSpec { size: self.size.size, sea: self.sea, river: None, regions: Cow::Owned(self.regions), hills: Cow::Owned(self.hills), template: None };
         Scenario { map, players, nodes: self.nodes, settings: None }
     }
 }

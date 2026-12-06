@@ -12,6 +12,7 @@
 //! shafts with a short trail, and a blow or an arrow that lands throws sparks ([`effects`]).
 
 pub mod camera;
+mod decor;
 mod effects;
 mod fleet;
 mod models;

@@ -155,6 +155,22 @@ folder. A kind with several models (`tree_1` … `tree_3`: oak, pine, plane tree
 them chosen by the node's id, so a forest is mixed and each tree keeps its look. A prop's pivot is
 the middle of what touches the ground, as the acceptance checks measure it.
 
+![The maps' decoration: three rock clusters, three bushes, three ruins](decor.png)
+
+**Decoration** (`tools/blender/decor.py`; `--sheet <out.png>` renders the set) is only looked at:
+three rock clusters (huddled boulders, a low outcrop, the steppe's standing stone and cairn with a
+sky-blue scarf on its stick), three bushes (a green shrub, a dry steppe tussock, tall shore grass)
+and three ruins (a colonnade's stumps, a fallen wall's corner, a broken arch). Every nation's, so
+they sample the shared atlas and go in the shared folder; 44 to 152 triangles each. Each map
+template names its set and how thick in `data/maps.ron` (`decor`): the plateau boulders, scrub and
+ruins (three in thirteen), the steppe tussocks most of all with boulders and cairns, tried every 7 m
+rather than 10, the coast grass, rocks and a fallen wall. `src/view/decor.rs` scatters them over open
+ground by the map alone, the same map dressed the same: off water and its edge, the bases (the main
+stock's radius and 6 m), the resource nodes, the flag points' rings and the rim; each turned and
+sized a little differently. A test map has none. Known faults: the simulation knows nothing of
+them, so units walk through a rock; the wall corner's broken top still reads a little like steps;
+the ruins are one grey, the ground's own stone; a tussock is small at the camera's widest.
+
 ![A track with a bend, and a stone road, in the game](roads.png)
 
 **Roads** are not models: the game draws each road kind's finished pieces as ribbons on the

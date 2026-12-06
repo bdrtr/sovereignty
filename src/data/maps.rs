@@ -95,6 +95,22 @@ pub struct MapTemplate {
     /// A sea along the east edge, if it has one.
     #[serde(default)]
     pub sea: Option<SeaRules>,
+    /// What decorates its open ground, if anything: only looked at, the simulation never knows.
+    #[serde(default)]
+    pub decor: Option<Decor>,
+}
+
+/// A template's decoration (`src/view/decor.rs`): models from `assets/models/blockout/` scattered
+/// over the open ground, one tried every so many metres.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Decor {
+    /// The models, each as likely as the next.
+    pub models: Vec<String>,
+    /// The spacing of the places tried, metres.
+    pub every: f32,
+    /// The share of the places that pass that get one.
+    pub share: f32,
 }
 
 /// A template's hills: how many over the map, and each one's radius and height, metres, ranges.

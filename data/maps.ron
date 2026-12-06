@@ -36,6 +36,9 @@
             hills: (count: 6, radius: (10.0, 16.0), height: (3.0, 5.0)),
             forests: (count: 8, trees: (6, 10), radius: (5.0, 8.0)),
             game: 4,
+            // Old ground: boulders, green scrub and the ruins of those who held it before.
+            // Ruins are the rarer: three of thirteen.
+            decor: Some((models: ["rocks_1", "rocks_1", "rocks_1", "rocks_2", "rocks_2", "rocks_2", "bush_1", "bush_1", "bush_1", "bush_1", "ruin_1", "ruin_2", "ruin_3"], every: 10.0, share: 0.35)),
         ),
         // "Bozkır: açık ve düz, bol av, az orman."
         "steppe": (
@@ -43,6 +46,8 @@
             hills: (count: 0, radius: (10.0, 14.0), height: (1.0, 2.0)),
             forests: (count: 2, trees: (4, 6), radius: (4.0, 6.0)),
             game: 7,
+            // Open grass: dry tussocks, a few boulders, the waymarks' cairns.
+            decor: Some((models: ["bush_2", "bush_2", "bush_2", "bush_2", "rocks_1", "rocks_3"], every: 7.0, share: 0.35)),
         ),
         // "Kıyı: haritanın bir yanı deniz; kıyı boyunca balık sığlıkları ve 2 deniz bölgesi."
         // Its fish are match.ron's sea nodes. For four the sea lies along both edges, each shore
@@ -54,6 +59,8 @@
             forests: (count: 6, trees: (6, 10), radius: (5.0, 8.0)),
             game: 4,
             sea: Some((shore: 0.42, shore_with_two: Some(0.62), shallows: 10.0, wander: 4.0, bay: 70.0, regions: 2)),
+            // Wind-cut grass, rocks, a fallen wall.
+            decor: Some((models: ["bush_3", "bush_3", "rocks_1", "rocks_2", "bush_1", "ruin_2"], every: 10.0, share: 0.45)),
         ),
     },
 )

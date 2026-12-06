@@ -41,12 +41,16 @@ pub(super) fn step(world: &mut World) {
     // wave.
     let to = target.stand_spot(target_at, from);
     let ahead = Scenario::facing(Vec2::new(from.x, from.z));
-    let mut spawned = 0;
+    // In a block as near square as rows of at least four make it: a bench's wave of hundreds is not
+    // to reach the sea or off the map in a column.
+    let total: u32 = due.iter().map(|(_, n)| *n).sum();
+    let columns = (total as f32).sqrt().ceil().max(4.0) as u32;
+    let mut spawned = 0u32;
     for (kind, count) in due {
         let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&kind).cloned()) else { continue };
         for _ in 0..count {
-            // In rows of four, 10 m in front of the town center, toward the map's centre.
-            let (col, row) = ((spawned % 4) as f32 - 1.5, (spawned / 4) as f32);
+            // 10 m in front of the town center, toward the map's centre.
+            let (col, row) = ((spawned % columns) as f32 - (columns as f32 - 1.0) * 0.5, (spawned / columns) as f32);
             let side = Vec2::new(-ahead.y, ahead.x);
             let at = Vec2::new(from.x, from.z) + ahead * (10.0 + row * 2.0) + side * col * 2.0;
             let id = unit::spawn(world, &def, ATTACKER, Vec3::new(at.x, 0.0, at.y));

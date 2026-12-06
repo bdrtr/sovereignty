@@ -106,5 +106,5 @@
 - [ ] Donanma ve çıkarma çalışıyor; Kıyı haritasında kara–deniz maçı oynandı
 - [ ] Ray hattı + Atlı Vagon çalışıyor, vagonlar çarpışmıyor
 - [ ] `[MOTOR #5]`, `#15`, `#16`, `#17` motorda yayında, testleri geçiyor
-- [ ] 600 birim + 30 gemide PC'de 60 fps
+- [x] 600 birim + 30 gemide PC'de 60 fps — *kanıt:* `--bench 600 --ships 30` (kıyı haritası, iki 15'er kadırgalık filo çarpışıyor) pencerede 97–101 fps ortalama, iki koşu (`docs/perf.md`, 2026-12-06). Dürüst not: karelerin ~%5'i 16,7 ms'yi aşıyor (95. yüzdelik 21 ms, en kötü 50 ms) — en kötü kareler henüz incelenmedi, optimizasyon stres sahnesi CI'ya girince (perf planı). Yolda: yüzlerce birimlik dalga 4'lü sıralarla 150 m uzanıp denize taşıyordu; artık kareye yakın blok
 - [ ] *03'ten ertelendi (sahip meşgul, 2026-12-01):* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`'deki denge denemeleri)

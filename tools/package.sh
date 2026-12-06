@@ -19,6 +19,10 @@ cp -r data "$out/data"
 for d in assets/models/*/; do cp -r "$d" "$out/assets/models/"; done
 mkdir -p "$out/assets/ui/icons"
 cp assets/ui/icons/*.png "$out/assets/ui/icons/"
+# The HUD's brass fittings and its two faces, with their licence.
+mkdir -p "$out/assets/ui/frame" "$out/assets/fonts"
+cp assets/ui/frame/*.png "$out/assets/ui/frame/"
+cp assets/fonts/*.ttf assets/fonts/OFL.txt "$out/assets/fonts/"
 cp ASSETS-LICENSE "$out/" 2>/dev/null || true
 cat > "$out/README.txt" <<'TXT'
 Sovereignty — playtest build

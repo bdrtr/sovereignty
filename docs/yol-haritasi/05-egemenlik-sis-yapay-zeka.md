@@ -82,4 +82,4 @@
 - [ ] *04'ten ertelendi (sahip meşgul, 2026-12-06), 06'ya taşındı (2026-12-07):* sahip her ulusla birer maç oynar (toplam 4), "her ulus farklı hissettiriyor mu?" notlarını yazar
 - [ ] *04'ten ertelendi, 06'ya taşındı (2026-12-07):* sahip Kıyı haritasında bir kara–deniz maçı oynar
 - [ ] *03'ten, 04 ve 05 üzerinden 06'ya ertelendi:* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`'deki denge denemeleri)
-- [ ] Karar: proje devam mı? (Gerekirse bu noktada PC + web erken sürümü GitHub'da yayımlanabilir)
+- [x] Karar: proje devam mı? (Gerekirse bu noktada PC + web erken sürümü GitHub'da yayımlanabilir) — 2026-12-07: sahip "06'ya geç" dedi.

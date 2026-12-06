@@ -67,4 +67,4 @@
 - [ ] *04'ten, 05 üzerinden ertelendi:* sahip her ulusla birer maç oynar (toplam 4), "her ulus farklı hissettiriyor mu?" notlarını yazar
 - [ ] *04'ten, 05 üzerinden ertelendi:* sahip Kıyı haritasında bir kara–deniz maçı oynar
 - [ ] *03'ten, 04 ve 05 üzerinden ertelendi:* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`)
-- [ ] *05'ten:* sahip, ilk denge turunda İngiltere çiftliklerinin belgedeki değerlerden (%25 ucuz, %15 hızlı) %15 ve %5'e çekilmesini onaylar ya da geri aldırır (`docs/measurements.md`)
+- [x] *05'ten:* sahip, ilk denge turunda İngiltere çiftliklerinin belgedeki değerlerden (%25 ucuz, %15 hızlı) %15 ve %5'e çekilmesini onaylar ya da geri aldırır (`docs/measurements.md`) — 2026-12-07: onaylandı ("kalsın"); tasarım belgesi sahibin elinde güncellenecek.

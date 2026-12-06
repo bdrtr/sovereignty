@@ -21,8 +21,8 @@
     bonuses: [
         // "Çiftlikler %25 ucuz ve %15 hızlı toplanır." First balance pass (2026-12-06,
         // docs/measurements.md): 15% cheaper and 5% faster — with the document's, England won 60–63%
-        // of the night's matches, reaching the empire age most often. The design document's values
-        // stand until the owner settles them.
+        // of the night's matches, reaching the empire age most often. The owner kept these
+        // (2026-12-07).
         Multiply(tag: "farm", stat: Cost, by: 0.85),
         Multiply(tag: "villager", stat: FarmGatherRate, by: 1.05),
         // "Maden geleneği: Vagon Rayı %25 ucuz."

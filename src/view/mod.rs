@@ -18,6 +18,7 @@ mod models;
 mod placeholder;
 mod logistics;
 mod roads;
+mod fog;
 pub mod ground;
 pub mod regions;
 mod ruin;
@@ -144,6 +145,10 @@ pub fn sync(world: &mut World, dt: f32) {
     for (id, view) in stale {
         world.get_resource_mut::<ViewIndex>().expect("inserted above").views.remove(&id);
         let Some(e) = world.live(view) else { continue };
+        // Another player's building gone out of the viewer's sight stays as they last saw it.
+        if fog::keep_ghost(world, id, e) {
+            continue;
+        }
         // A destroyed building falls apart where it stood.
         let fell = world.query::<(&ruin::BuildingKind, &Transform)>().get(view).map(|(k, t)| (k.0.clone(), t.position));
         if let Some((kind, at)) = fell {
@@ -184,7 +189,12 @@ pub fn sync(world: &mut World, dt: f32) {
                     }
                     show_health(world, sim, view);
                 }
-                Shown::Building(_) => show_building_state(world, sim, view),
+                // As last seen while out of sight.
+                Shown::Building(_) => {
+                    if fog::current(world, sim) {
+                        show_building_state(world, sim, view);
+                    }
+                }
                 Shown::Resource(_) => {}
                 Shown::Projectile(rotation) => {
                     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
@@ -210,6 +220,7 @@ pub fn sync(world: &mut World, dt: f32) {
     logistics::update(world);
     regions::update(world);
     ground::update(world);
+    fog::update(world);
     models::update(world, dt);
 }
 

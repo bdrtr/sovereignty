@@ -110,6 +110,7 @@ pub mod sovereignty;
 pub mod tax;
 pub mod supply;
 pub mod ground;
+pub mod sight;
 mod unit;
 pub mod victory;
 mod waves;
@@ -179,6 +180,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(region::Regions::of(scenario));
     world.insert_resource(sovereignty::Sovereignty::default());
     world.insert_resource(ground::field(&scenario.map));
+    world.insert_resource(sight::Sight::new(scenario.map.size, scenario.players.iter().map(|s| usize::from(s.player.0) + 1).max().unwrap_or(0)));
     // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's
     // speed).
     world.insert_resource(data.clone());
@@ -299,6 +301,8 @@ pub fn step(world: &mut World) {
     movement(world);
     // Wagons run on their rails, not as agents: put where the rail traffic has them.
     rails::step(world);
+    // Who sees what, where everything now stands.
+    sight::step(world);
 
     if let Some(mut clock) = world.get_resource_mut::<SimClock>() {
         clock.step += 1;
@@ -344,6 +348,9 @@ pub fn state_hash(world: &World) -> u64 {
         prices.hash(&mut h);
     }
     ground::hash_into(world, &mut h);
+    if let Some(sight) = world.get_resource::<sight::Sight>() {
+        sight.hash_into(&mut h);
+    }
     if let Some(regions) = world.get_resource::<region::Regions>() {
         regions.hash_into(&mut h);
     }

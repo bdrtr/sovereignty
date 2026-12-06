@@ -12,7 +12,7 @@
 //!
 //! And section 8's balance rules: a player reaching the rules' share of the target (75%) is
 //! announced to everyone, once, and their town center shows on everyone's map for a minute
-//! ([`Outcome::revealed`], which the fog will read); a player who surrenders is defeated at once
+//! ([`Outcome::revealed`], which `sim::sight` reads); a player who surrenders is defeated at once
 //! (alone; in a team game their units would go to a teammate, and there are no teams yet); and one
 //! holding at most one region while another holds more trains units faster ([`resistance`]).
 

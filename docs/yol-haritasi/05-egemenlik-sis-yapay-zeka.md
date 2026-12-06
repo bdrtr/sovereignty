@@ -9,16 +9,16 @@
 ## Hafta 1–2: Arazi, sis ve mini harita
 
 - [x] `[MOTOR #8]` `Terrain`'i genişlet: boyanabilir zemin (`dunya`daki arazi gölgelendiricisinden), bina için düzleştirme (yükseklik, kodda üretme ve `terrain_collider` zaten var) — Gizmo `d80f5cfb`: yeni `gizmo-terrain` (çizimsiz, sunucuda da çalışır: `HeightField`, `flatten` ile taban düzleme + yumuşak geçiş bandı, `GroundPaint` 5 katman), `gizmo-renderer::ground` + `ground.wgsl` (dunya'dan genelleştirildi), demo `zemin --test`, STATUS ve CAPABILITY_GAPS §C16bg (2026-12-06). *Yapılmadı: döndürülmüş taban, parçalı zemin, kaydetme; 1 m aralıkta yeniden yükleme takılıyor (indeksli `MeshData` önerildi).*
-- [ ] `[MOTOR #6]` 3B savaş sisi: oyuncu başına görüş ızgarası (2 m) ve üç durum (keşfedilmemiş / keşfedilmiş / görünür); ızgarayı motordaki `FogOfWar` çizimine bağla (çizim 2026-11-27'den beri var)
-- [ ] `[MOTOR #6]` Görünmeyen birimleri çizmeme; keşfedilmiş alanda binaların "hayalet" kopyası
+- [x] `[MOTOR #6]` 3B savaş sisi: oyuncu başına görüş ızgarası (2 m) ve üç durum (keşfedilmemiş / keşfedilmiş / görünür); ızgarayı motordaki `FogOfWar` çizimine bağla (çizim 2026-11-27'den beri var) — Gizmo `62d6bdf7`: `gizmo_rts::sight::SightGrid` (çizimsiz, tamsayıyla belirlenimci, 400 kaynak ~115 µs), `gizmo::rts::sight_to_fog_of_war`; demo `sis --test` (2026-12-06).
+- [x] `[MOTOR #6]` Görünmeyen birimleri çizmeme; keşfedilmiş alanda binaların "hayalet" kopyası — Gizmo `62d6bdf7`: `IsHidden` olan tıklanmıyor, kutuyla seçilmiyor, halka ve can çubuğu almıyor; hayalet oyunun durumu sayıldı (motor `state_over` veriyor), oyunda `view::fog` (2026-12-06).
 - [ ] `[MOTOR #7]` Mini harita bileşeni: simgeler, sis, bölge renkleri, tıkla/dokun → kamera oraya (viewport'lu kamera ve çalışırken boyanan sprite üstüne)
 - [ ] `[MOTOR]` Demolar + `--test`, belgeler güncellendi
-- [ ] `[OYUN]` Görüş yarıçapları (veriden), yükseklikte +2 m, saniyede 5 güncelleme
+- [x] `[OYUN]` Görüş yarıçapları (veriden), yükseklikte +2 m, saniyede 5 güncelleme — `sim::sight`: birimler ve bitmiş binalar verideki görüşle (+teknoloji), tepede (ovadan ≥2 m) +2 m, saniyede 5 kez, durum özetinde; %75 uyarısında Merkez herkese 60 sn görünüyor; `view::fog`: sis dokusu (keşfedilmemiş siyah, keşfedilmiş gri, kenarı yumuşatılmış), görünmeyen düşman birimi ve oku gizli, görülmüş düşman binası son görüldüğü gibi donuk, görüş dışında yıkılan hayalet olarak kalıyor; testler `sim::sight`, `view::fog` (2026-12-06).
 - [x] `[OYUN]` Yükseklik bonusu: tepedeki birlik %25 fazla vurur — `sim::ground`: zemin artık motorun `HeightField`'ı (simülasyon düzlemde, yükseklik yanında bir alan; görünüm onu çiziyor, imleç onda seçiyor), Düello haritasında iki ayna tepe (5 m), bina tabanını düzlüyor; vuran, vurduğundan en az 2 m yüksekteyse ×1,25 (darbe ve ok); `data/match.ron` `high_ground`; testler `sim::ground` (2026-12-06). *"Tepede"nin kaç metre olduğunu belge söylemiyor: 2 m (bir hücre) seçildi.*
 
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Arazi dokuları: çimen, toprak, kaya, kum, kar yok (3 harita için) — `tools/blender/ground.py` paletten 5 döşenebilir doku (çimen, kuru çimen, toprak, kaya, kum); `view::ground` motorun katmanlı zemininde kuralla boyuyor: kuru çimen lekeler ve yamaçlarda, kaya yalnız en dikte, toprak binaların altında, kum suyun 2,5 m yakınında; `docs/art/style-guide.md` "The ground" (2026-12-06). *Bilinen kusurlar orada.*
-- [ ] `[TASARIM]` Sis görünümü: siyah, gri, hayalet bina stili
+- [ ] `[TASARIM]` Sis görünümü: siyah, gri, hayalet bina stili — *kısmen (2026-12-06):* keşfedilmemiş neredeyse siyah (taban 0,04), keşfedilmiş gri (105/255), kenar 3×3 iki kez bulanık; hayalet şimdilik binanın sisle karartılmış hali. Kalan: hayaletin kendi görünümü (soluk/renksiz).
 
 ---
 

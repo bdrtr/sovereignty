@@ -525,6 +525,8 @@ pub struct MatchRules {
     pub supply: SupplyRules,
     /// High ground (section 9).
     pub high_ground: HighGroundRules,
+    /// Sight (section 9, "Görüş").
+    pub sight: SightRules,
     /// Winning and losing (section 8, "Kazanma koşulları").
     pub victory: VictoryRules,
     /// Drop-offs within this many metres of their owner's town center write to the main stock;
@@ -550,12 +552,21 @@ pub struct VictoryRules {
 }
 
 /// High ground (section 9): a unit standing at least `above` metres higher than what it strikes
-/// strikes `attack` times as hard.
+/// strikes `attack` times as hard; one standing `above` metres over the plain sees `sight` metres
+/// further.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HighGroundRules {
     pub above: f32,
     pub attack: f32,
+    pub sight: f32,
+}
+
+/// Sight (section 9): worked out `updates` times a second.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SightRules {
+    pub updates: u32,
 }
 
 /// Supply (section 2, "İkmal", to be tested): an army longer than `after` seconds where no supply

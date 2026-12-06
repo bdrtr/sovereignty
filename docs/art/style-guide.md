@@ -189,8 +189,13 @@ point the view raises a column of light in the holder's colour from the finial, 
 (`src/view/flag_points.rs`: additive, unlit, eight bands, as the unlit material takes no vertex
 colour). Where a town center stands on the point (a home region) neither is drawn. Known faults:
 added to light ground, the column reads pale rather than in its colour; seen near, it climbs out of
-the top of the screen; the fog darkens it like the rest, though who holds a region is no secret. A
-sea region's point waits for the buoy tower.
+the top of the screen; the fog darkens it like the rest, though who holds a region is no secret.
+
+**The buoy tower** (`nodes.py` `buoy_tower`) is a sea region's flag point: a moored octagonal timber
+float banded in the holder's colour, a braced four-post tower, a platform with a fire basket (the
+strait's watch fire, a gold flame cone), and a pennant in the holder's colour turned to the camera.
+It rides the swell as the ships do, its column of light rising from 7.5 m. Known fault: at the
+camera's widest it is small for what it means; the band reads only from near.
 
 **Water** is not a model either: `src/view/water.rs` lays it as sheets along the shore and the
 river's banks, and `src/view/water.wgsl` (a surface of the game's own, lit by the engine as its own

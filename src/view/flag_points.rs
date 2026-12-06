@@ -1,11 +1,9 @@
-//! The regions' flag points as things standing on the map (design document, section 8): each land
-//! region's flag point model (`tools/blender/nodes.py` `flag_point`) at its centre, its banner in its
-//! holder's colour, pale while no one holds it — and, over a held point, a column of light in the
-//! holder's colour, so who holds what reads across the map. A point a building stands on (a home
-//! region's, under its town center) shows neither: the building is the flag there.
-//!
-//! A sea region's flag point is a buoy tower, a design item of its own; until it is made, a sea
-//! point is its ring only (`super::regions`).
+//! The regions' flag points as things standing on the map (design document, section 8): at each
+//! region's centre its flag point model (`tools/blender/nodes.py`) — a land region's `flag_point`, a
+//! sea region's `buoy_tower`, riding the swell as ships do — in its holder's colour, pale while no
+//! one holds it; and, over a held point, a column of light in the holder's colour, so who holds what
+//! reads across the map. A point a building stands on (a home region's, under its town center) shows
+//! neither: the building is the flag there.
 
 use gizmo::core::component::IsHidden;
 use gizmo::prelude::*;
@@ -20,6 +18,7 @@ use crate::sim::{PlayerId, SimBuilding, SimId};
 /// and wide, metres, and how bright at its foot. It fades toward its top in `COLUMN_BANDS` bands, a
 /// material each: the unlit material takes no vertex colour.
 const COLUMN_FROM: f32 = 8.2;
+const COLUMN_FROM_SEA: f32 = 7.5;
 const COLUMN_HEIGHT: f32 = 24.0;
 const COLUMN_RADIUS: f32 = 0.7;
 const COLUMN_GLOW: f32 = 0.6;
@@ -27,8 +26,11 @@ const COLUMN_SIDES: usize = 12;
 const COLUMN_BANDS: usize = 8;
 /// An unheld banner's colour, as seen on screen.
 const UNHELD: Vec4 = Vec4::new(0.80, 0.78, 0.72, 1.0);
-/// The model's kind in `assets/models/blockout/`.
+/// The models' kinds in `assets/models/blockout/`.
 const MODEL: &str = "flag_point";
+const MODEL_SEA: &str = "buoy_tower";
+/// The half extents of the buoy's float, for the swell.
+const FLOAT: Vec3 = Vec3::new(1.6, 0.35, 1.6);
 
 /// One flag point drawn: its model's root, its column, and the holder it was drawn for.
 struct Point {
@@ -59,14 +61,15 @@ pub(super) fn update(world: &mut World) {
         })
         .collect();
     for (i, &(centre, kind, holder)) in regions.iter().enumerate() {
-        if kind == RegionKind::Sea {
-            continue;
-        }
+        let sea = kind == RegionKind::Sea;
+        let at = Vec3::new(centre.x, if sea { 0.0 } else { height(centre.x, centre.y) }, centre.y);
         let colour = holder.map_or(super::albedo_srgb(UNHELD), |p| super::albedo(players[usize::from(p.0) % players.len()].colour));
         let point = points.0[i].get_or_insert_with(|| {
-            let at = Vec3::new(centre.x, height(centre.x, centre.y), centre.y);
             let root = world.spawn_bundle((Transform::new(at), GlobalTransform::default()));
-            models::attach(world, root, &Look::plain(MODEL, SimId(i as u32)), Some(colour), Moves::Still);
+            models::attach(world, root, &Look::plain(if sea { MODEL_SEA } else { MODEL }, SimId(i as u32)), Some(colour), Moves::Still);
+            if sea {
+                world.add_component(root, super::fleet::afloat(FLOAT));
+            }
             Point { root, column: Vec::new(), holder, covered: false }
         });
         if point.holder != holder {
@@ -77,8 +80,7 @@ pub(super) fn update(world: &mut World) {
             point.holder = holder;
         }
         if holder.is_some() && point.column.is_empty() {
-            let at = Vec3::new(centre.x, height(centre.x, centre.y), centre.y);
-            point.column = column(world, at, colour);
+            point.column = column(world, at + Vec3::Y * if sea { COLUMN_FROM_SEA } else { COLUMN_FROM }, colour);
             if point.covered {
                 for &c in &point.column {
                     world.add_component(c, IsHidden);
@@ -100,8 +102,8 @@ pub(super) fn update(world: &mut World) {
     world.insert_resource(points);
 }
 
-/// A column of light rising from a flag point standing at `at`, `colour` (linear) at its foot fading
-/// to nothing at its top: bands of an open tube, added to what is behind them, unlit, both faces.
+/// A column of light rising from `at`, `colour` (linear) at its foot fading to nothing at its top:
+/// bands of an open tube, added to what is behind them, unlit, both faces.
 fn column(world: &mut World, at: Vec3, colour: Vec4) -> Vec<Entity> {
     let ring = |k: usize| {
         let a = k as f32 / COLUMN_SIDES as f32 * std::f32::consts::TAU;
@@ -111,7 +113,7 @@ fn column(world: &mut World, at: Vec3, colour: Vec4) -> Vec<Entity> {
     let vertex = |p: Vec2, y: f32| Vertex { position: [p.x, y, p.y], normal: [p.x, 0.0, p.y], ..Default::default() };
     (0..COLUMN_BANDS)
         .map(|i| {
-            let (y0, y1) = (COLUMN_FROM + i as f32 * band, COLUMN_FROM + (i + 1) as f32 * band);
+            let (y0, y1) = (i as f32 * band, (i + 1) as f32 * band);
             let mut vertices = Vec::with_capacity(COLUMN_SIDES * 6);
             for k in 0..COLUMN_SIDES {
                 let (a, b) = (ring(k), ring(k + 1));

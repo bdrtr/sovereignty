@@ -1,5 +1,6 @@
 """The resource nodes' final models (roadmap phase 2): three kinds of tree, the gold mine, the berry
-bush, the deer; and a region's flag point (phase 5), which is every nation's too. They are every nation's, so they sample the shared atlas and go in the shared
+bush, the deer; and a region's flag point and a sea region's buoy tower (phase 5), which are every nation's
+too. They are every nation's, so they sample the shared atlas and go in the shared
 folder (assets/models/blockout/); a kind with several models (`tree_1` … `tree_3`) is drawn as one
 of them chosen by the node's id, the same one every time.
 
@@ -98,6 +99,24 @@ def flag_point(b):
     b.ball(0.24, (0, 0, 7.95), "gold_trim")
 
 
+def buoy_tower(b):
+    # A sea region's flag point: a moored octagonal timber float banded in iron, a braced four-post
+    # tower on it, a platform with a fire basket (the strait's watch fire), and a pennant and the
+    # float's band in the holder's colour. It rides the swell like a ship, its float's foot at the waterline.
+    b.cylinder(1.6, 0.7, (0, 0, 0.35), "dark_timber", segments=8, top=1.45)
+    b.cylinder(1.52, 0.16, (0, 0, 0.6), "player", segments=8)
+    for (x, y) in ((-0.65, -0.65), (0.65, -0.65), (-0.65, 0.65), (0.65, 0.65)):
+        b.box((0.16, 0.16, 4.0), (x, y, 2.7), "dark_timber")
+    for z in (1.7, 3.2):
+        for (sx, sy, x, y) in ((1.45, 0.1, 0, -0.65), (1.45, 0.1, 0, 0.65), (0.1, 1.45, -0.65, 0), (0.1, 1.45, 0.65, 0)):
+            b.box((sx, sy, 0.12), (x, y, z), "dark_timber")
+    b.box((2.0, 2.0, 0.18), (0, 0, 4.75), "dark_timber")
+    b.cylinder(0.5, 0.45, (0, 0, 5.07), "iron", segments=8, top=0.62)
+    b.cylinder(0.4, 0.85, (0, 0, 5.7), "gold_trim", segments=6, top=0.0)
+    b.cylinder(0.07, 2.6, (0.85, 0.85, 6.1), "dark_timber", segments=5)
+    b.box((1.3, 0.06, 0.85), (1.5, 0.85, 6.95), "player")
+
+
 NODES = {
     "tree_1": oak,
     "tree_2": pine,
@@ -106,6 +125,7 @@ NODES = {
     "berry_bush": berry_bush,
     "deer": deer,
     "flag_point": flag_point,
+    "buoy_tower": buoy_tower,
 }
 
 

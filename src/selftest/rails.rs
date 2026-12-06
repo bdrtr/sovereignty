@@ -6,7 +6,7 @@
 //! store writing to the main stock (the near station). The far station's store is filled to begin
 //! with. Then: every wagon on the line at every frame, never two moving nearer than the rail gap,
 //! and loads of 150 brought home. In a copy of `data/` where all of it is open from the start and
-//! quick to build, and the stock pays for it.
+//! quick to build, the stock pays for it, and no region pays tax.
 
 use std::path::Path;
 
@@ -51,7 +51,9 @@ pub(super) fn rails(dir: &Path) -> bool {
         }
         std::fs::write(&path, text.replacen(from, to, 1))
     };
+    // No region tax: the gold counted is what the wagons bring.
     let written = edit("match.ron", "wood: 200, gold: 100", "wood: 2000, gold: 1000")
+        .and_then(|()| edit("match.ron", "tax: 0.5,", "tax: 0.0,"))
         .and_then(|()| edit("buildings.ron", "age: Empire,\n        cost: (wood: 4, gold: 2),\n        hp: 150,\n        build_time: 6,", "age: Tribal,\n        cost: (wood: 4, gold: 2),\n        hp: 150,\n        build_time: 1,"))
         .and_then(|()| edit("buildings.ron", "age: Empire,\n        cost: (wood: 200, gold: 100),\n        hp: 1200,\n        build_time: 50,", "age: Tribal,\n        cost: (wood: 200, gold: 100),\n        hp: 1200,\n        build_time: 5,"))
         .and_then(|()| edit("units.ron", "age: Empire,\n        cost: (wood: 80, gold: 60),", "age: Tribal,\n        cost: (wood: 80, gold: 60),"))

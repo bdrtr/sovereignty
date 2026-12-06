@@ -59,6 +59,9 @@
         // A region linked to its holder's town center by road, rail or sea is worth 0.25 more
         // (section 2, "Bağlı bölge").
         value: (start: 0.5, normal: 1.0, rich: 1.5, linked: 0.25),
+        // Section 8: a held region pays 0.5 gold a second, 25% more linked (section 2).
+        tax: 0.5,
+        linked_tax: 1.25,
         capture: (
             time: 30,
             refill: 10,

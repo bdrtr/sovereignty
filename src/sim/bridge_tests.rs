@@ -15,6 +15,8 @@ const ME: PlayerId = PlayerId(0);
 /// The river duel, its raids off, the first player in the kingdom age with plenty in stock.
 fn river() -> World {
     let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    // No region tax: what these tests count in the stock is what was carried home.
+    data.rules.regions.tax = 0.0;
     data.rules.waves.clear();
     let mut world = World::new();
     setup(&mut world, data, &Scenario::river_duel()).expect("the river duel sets up");

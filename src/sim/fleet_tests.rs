@@ -17,6 +17,8 @@ const THEM: PlayerId = PlayerId(1);
 /// population, the first player rich and in the last age.
 fn coast() -> World {
     let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    // No region tax: what these tests count in the stock is what was carried home.
+    data.rules.regions.tax = 0.0;
     data.rules.waves.clear();
     for u in data.units.values_mut().filter(|u| u.water.is_some()) {
         u.train_time = Some(1.0);

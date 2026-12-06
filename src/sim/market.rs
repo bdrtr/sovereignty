@@ -49,6 +49,12 @@ fn balance(rules: &MarketRules) -> u64 {
     u64::from(rules.price) * MILLI
 }
 
+/// A lot's price at balance, milli-gold.
+#[cfg(test)]
+pub(super) fn balance_price(rules: &MarketRules) -> u64 {
+    balance(rules)
+}
+
 /// Why a trade did not happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
@@ -78,7 +84,8 @@ pub(super) fn barter(world: &mut World, player: PlayerId, market: SimId, resourc
         world.get_resource_mut::<Stocks>().expect("sim::setup").0.entry(player).or_default().add(Resource::Gold, gold * MICRO);
     }
     // What is bought dearer, what is sold cheaper; back to balance over `recovery`.
-    let slip = (price.now as f64 * f64::from(rules.slip)).round() as u64;
+    let share = rules.slip + world.get_resource::<super::modifiers::Modifiers>().map_or(0.0, |m| m.bonus(player, &[super::modifiers::MARKET.to_string()], crate::data::Stat::Slip));
+    let slip = (price.now as f64 * f64::from(share.max(0.0))).round() as u64;
     let now = if buy { price.now + slip } else { price.now.saturating_sub(slip).max(MILLI) };
     let steps = (f64::from(rules.recovery) * f64::from(HZ)).round().max(1.0) as u64;
     let drift = now.abs_diff(balance(&rules)).div_ceil(steps);

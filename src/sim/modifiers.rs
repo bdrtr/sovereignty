@@ -42,6 +42,16 @@ pub struct PlayerModifiers {
 pub struct Modifiers(pub BTreeMap<PlayerId, PlayerModifiers>);
 
 impl Modifiers {
+    /// The factor on a region's `stat` for `player` (1 with none).
+    pub fn regions(&self, player: PlayerId, stat: Stat) -> f32 {
+        self.factor(player, &[ANY_REGION.to_string()], stat)
+    }
+
+    /// Whether anything changes `stat` for `player`.
+    pub fn touches(&self, player: PlayerId, stat: Stat) -> bool {
+        self.0.get(&player).is_some_and(|m| m.factor.keys().chain(m.add.keys()).any(|(_, s)| *s == stat))
+    }
+
     /// The factor on `stat` for things of `player`'s carrying any of `tags` (1 with none).
     pub fn factor(&self, player: PlayerId, tags: &[String], stat: Stat) -> f32 {
         let Some(m) = self.0.get(&player) else { return 1.0 };
@@ -121,6 +131,10 @@ pub fn building_tags(def: &crate::data::BuildingDef) -> Vec<String> {
 
 /// The tag every unit answers to.
 pub const ANY_UNIT: &str = "unit";
+/// The tag every region answers to: what its tax, its points and taking it are changed by.
+pub const ANY_REGION: &str = "region";
+/// The tag the market's barter answers to.
+pub const MARKET: &str = "market";
 /// The tag every building answers to.
 pub const ANY_BUILDING: &str = "building";
 
@@ -176,6 +190,32 @@ fn refresh_speeds(world: &mut World, player: PlayerId) {
         if let (Some(speed), Some(mut agent)) = (speed, world.query_mut::<&mut NavAgent>().get_mut(e)) {
             agent.max_speed = speed;
             agent.road_bonus = bonus;
+        }
+    }
+}
+
+/// Each step, after the regions are linked: the units of the players whose post relays (or the
+/// like) speed them up in their linked regions go at their speed times that there, and at their
+/// own elsewhere. Only those players' units are looked at.
+pub(super) fn linked_speeds(world: &mut World) {
+    let Some(m) = world.get_resource::<Modifiers>().map(|m| m.clone()) else { return };
+    let players: Vec<PlayerId> = m.0.keys().copied().filter(|p| m.touches(*p, Stat::LinkedSpeed)).collect();
+    if players.is_empty() {
+        return;
+    }
+    let Some(regions) = world.get_resource::<super::region::Regions>().map(|r| r.clone()) else { return };
+    let units: Vec<(Entity, PlayerId, String, Vec2)> = world
+        .query::<(Entity, &SimUnit, &Transform)>()
+        .iter()
+        .filter(|(_, u, _)| players.contains(&u.owner))
+        .map(|(e, u, t)| (e, u.owner, u.kind.clone(), Vec2::new(t.position.x, t.position.z)))
+        .collect();
+    for (e, owner, kind, at) in units {
+        let Some(base) = unit_speed(world, owner, &kind) else { continue };
+        let linked = regions.at(at).is_some_and(|id| regions.get(id).linked && regions.get(id).owner == Some(owner));
+        let factor = if linked { world.get_resource::<GameData>().and_then(|d| d.unit(&kind).map(|def| m.factor(owner, &unit_tags(def), Stat::LinkedSpeed))).unwrap_or(1.0) } else { 1.0 };
+        if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
+            agent.max_speed = base * factor;
         }
     }
 }

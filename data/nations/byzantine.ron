@@ -2,7 +2,6 @@
 // Schema: src/data/schema.rs → NationDef. Effects as in techs.ron.
 //
 // Not here yet, each waiting for what it acts on:
-// - 20% more gold from region tax: phase 5, regions;
 // - the Thema fort's 10% more tax in its region, and the Thema System: phase 5, regions;
 // - Industrial Age bonuses: phase 7.
 //
@@ -37,5 +36,7 @@
         Multiply(tag: "fire_ship", stat: Attack, by: 1.25),
         Multiply(tag: "fishing", stat: GatherRate, by: 1.2),
         Multiply(tag: "trade_ship", stat: TradeGold, by: 1.2),
+        // "Ticaret ve bölge vergisinden %20 fazla altın."
+        Multiply(tag: "region", stat: Tax, by: 1.2),
     ],
 )

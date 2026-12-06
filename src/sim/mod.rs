@@ -74,6 +74,8 @@ mod sovereignty_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]
+mod tax_tests;
+#[cfg(test)]
 mod fleet_tests;
 #[cfg(test)]
 mod shore_fire_tests;
@@ -99,6 +101,7 @@ pub mod region;
 mod capture;
 mod scenario;
 pub mod sovereignty;
+pub mod tax;
 mod unit;
 pub mod victory;
 mod waves;
@@ -265,6 +268,7 @@ pub fn step(world: &mut World) {
     // Which drop-offs write to the main stock, and which roads join to a town center, this step.
     roads::index(world);
     region::link(world);
+    modifiers::linked_speeds(world);
     worker::step(world);
     packing::step(world);
     construction::step(world);
@@ -281,6 +285,7 @@ pub fn step(world: &mut World) {
     victory::step(world);
     capture::step(world);
     sovereignty::step(world);
+    tax::step(world);
     movement(world);
     // Wagons run on their rails, not as agents: put where the rail traffic has them.
     rails::step(world);
@@ -447,7 +452,9 @@ mod tests {
 
     /// A started test duel from the repository's data.
     fn duel() -> World {
-        let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        // No region tax: what these tests count in the stock is what was paid and carried home.
+        data.rules.regions.tax = 0.0;
         let mut world = World::new();
         setup(&mut world, data, &Scenario::test_duel()).expect("the test duel sets up");
         world

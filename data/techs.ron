@@ -372,9 +372,8 @@
         time: 80,
         effects: [Add(tag: "siege", stat: Range, amount: 1), Multiply(tag: "siege", stat: BuildingAttack, by: 1.2)],
     ),
-    // --- Defence (section 7's defence table), research times as the military's. Not here yet:
-    // the Divan (Sovereignty from regions: phase 5) and the Holy Banner (flag points: phase 5).
-    // Buildings' sight reaches nothing yet: the fog of war (phase 5) reads it.
+    // --- Defence (section 7's defence table), research times as the military's. Buildings' sight
+    // reaches nothing yet: the fog of war (phase 5) reads it.
     (
         id: "watch_lantern",
         name: "Watch Lantern",
@@ -436,6 +435,26 @@
         cost: (food: 300, gold: 200),
         time: 60,
         effects: [Add(tag: "unit", stat: PierceAttack, amount: 1), Add(tag: "building", stat: PierceAttack, amount: 1)],
+    ),
+    (
+        id: "divan",
+        name: "Divan",
+        description: "15% more sovereignty from the regions you hold.",
+        age: Empire,
+        building: "town_center",
+        cost: (food: 300, gold: 300),
+        time: 60,
+        effects: [Multiply(tag: "region", stat: RegionPoints, by: 1.15)],
+    ),
+    (
+        id: "holy_banner",
+        name: "Holy Banner",
+        description: "Your soldiers take flag points 25% faster.",
+        age: Sovereignty,
+        building: "temple",
+        cost: (food: 300, gold: 250),
+        time: 80,
+        effects: [Multiply(tag: "region", stat: CaptureSpeed, by: 1.25)],
     ),
     (
         id: "healing_mastery",
@@ -643,6 +662,28 @@
         time: 60,
         effects: [Multiply(tag: "caravan", stat: Speed, by: 1.20), Multiply(tag: "caravan", stat: TradeGold, by: 1.10)],
     ),
+    (
+        id: "tax_ledger",
+        name: "Tax Ledger",
+        description: "Your regions pay 25% more tax.",
+        age: Kingdom,
+        building: "market",
+        cost: (food: 200, gold: 100),
+        time: 50,
+        effects: [Multiply(tag: "region", stat: Tax, by: 1.25)],
+    ),
+    (
+        id: "banking",
+        name: "Banking",
+        description: "Your regions pay 25% more tax again, and each lot bartered moves the price 2% instead of 3%.",
+        age: Sovereignty,
+        building: "market",
+        cost: (food: 400, gold: 300),
+        time: 80,
+        // "Vergi +%25 daha": read as a factor on top of the ledger's, as every factor here is
+        // (1.25 × 1.25); "takas kayması %3 → %2": a point off the rules' share.
+        effects: [Multiply(tag: "region", stat: Tax, by: 1.25), Add(tag: "market", stat: Slip, amount: -0.01)],
+    ),
     // --- Granary (section 7, the logistics tree). No times given: 40 s and 60 s, set in phase 2.
     (
         id: "axle_grease",
@@ -664,6 +705,18 @@
         cost: (wood: 200, gold: 100),
         time: 60,
         effects: [Multiply(tag: "store", stat: Capacity, by: 2.0)],
+    ),
+    // --- Town Center, the logistics tree (section 7). No time given: the Empire Age's 60 s.
+    (
+        id: "post_relays",
+        name: "Post Relays",
+        description: "Every unit goes 10% faster in a region of yours linked to your town center.",
+        age: Empire,
+        building: "town_center",
+        cost: (food: 300, gold: 200),
+        time: 60,
+        // "Menzil Teşkilatı": "Bağlı bölgelerde tüm birlikler +%10 hız".
+        effects: [Multiply(tag: "unit", stat: LinkedSpeed, by: 1.1)],
     ),
     // --- Station (section 7, the logistics tree). No times given: 60 s and 80 s, as the
     // military's in their ages (phase 4, 2026-12-06).

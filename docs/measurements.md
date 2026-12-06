@@ -45,6 +45,7 @@ it has too much of for what it lacks.
 |---|---|---|---|---|
 | 2026-11-30 | 8:24 | 13:53 | 22 |
 | 2026-12-02 | 8:24 | 13:27 | 21 | the Ottomans' +50 gold at the start, given from now on (`sim::nation`): it was in their data and never applied |
+| 2026-12-06 | 8:24 | 12:30 | 25 | the start region's tax from now on, 0.5 gold a second (section 8: "elde tutulan her bölge"; `sim::tax`): the empire age's 300 gold comes from it sooner, and the gold the market trades for food |
 
 **Reading it.** Food is the whole game until the empire age: 500 for the kingdom age, 800 for the
 empire, 50 a villager, from six bushes (750), eight deer (800) and then farms. The scripted player

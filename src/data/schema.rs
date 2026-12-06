@@ -554,6 +554,10 @@ pub struct RegionRules {
     pub value: RegionValues,
     /// Taking a flag point.
     pub capture: CaptureRules,
+    /// The gold a held region pays its holder, a second (section 8: 0.5).
+    pub tax: f32,
+    /// The factor on it while the region is linked (section 2, "Bağlı bölge": 25% more).
+    pub linked_tax: f32,
 }
 
 /// Taking a flag point (section 8, "Bölge ele geçirme", 2–5).
@@ -688,6 +692,20 @@ pub enum Stat {
     /// The population the units carrying the tag take, a factor rounded to a whole number
     /// (Devşirme's 0: janissaries take none).
     Population,
+    /// The gold tax of the regions a player holds, a factor; tag `region` (the tax ledger's 25%).
+    Tax,
+    /// The sovereignty points from the regions a player holds, a factor; tag `region` (the
+    /// Divan's 15%).
+    RegionPoints,
+    /// How fast a player's soldiers take flag points, a factor; tag `region` (the holy banner's
+    /// 25%).
+    CaptureSpeed,
+    /// How fast the units carrying the tag go in a region their owner holds linked, a factor (the
+    /// post relays' 10%).
+    LinkedSpeed,
+    /// How far a lot bartered moves the price, added to the rules' share; tag `market` (banking's
+    /// 3% to 2%: −0.01).
+    Slip,
 }
 
 /// What a technology or a nation's bonus does.

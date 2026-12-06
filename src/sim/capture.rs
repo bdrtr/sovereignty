@@ -9,7 +9,9 @@
 //! - no one on it: the meter fills back to the holder in `refill` seconds, or, held by no one,
 //!   empties in as long.
 //!
-//! What takes points is the rules' tags (soldiers; not villagers, siege engines or ships). A start
+//! A side's factor on capturing (the holy banner's 25%) speeds its filling and its wearing alike,
+//! not the refill. What takes points is the rules' tags (soldiers; not villagers, siege engines or
+//! ships). A start
 //! region cannot be worn while a town center of its player stands in it. The meter's leftover in
 //! the step a point changes hands is dropped: a twentieth of a second at most.
 
@@ -20,11 +22,12 @@ use gizmo::prelude::*;
 use super::building::{SimBuilding, TOWN_CENTER};
 use super::clock::DT;
 use super::economy::Stocks;
+use super::modifiers::Modifiers;
 use super::notice::{tell, NoticeKind};
 use super::region::{RegionId, RegionKind, Regions};
 use super::unit::SimUnit;
 use super::{PlayerId, SimClock};
-use crate::data::{CaptureRules, GameData, UnitDef};
+use crate::data::{CaptureRules, GameData, Stat, UnitDef};
 
 /// What `def` counts as on a flag point, in soldiers: 0 if it takes none.
 pub fn weight(def: &UnitDef, rules: &CaptureRules) -> f32 {
@@ -67,6 +70,10 @@ pub(super) fn step(world: &mut World) {
         .filter(|(b, _)| b.kind == TOWN_CENTER)
         .filter_map(|(b, t)| regions.at(Vec2::new(t.position.x, t.position.z)).filter(|id| regions.get(*id).kind == RegionKind::Start(b.owner)))
         .collect();
+    let speeds: BTreeMap<PlayerId, f32> = world
+        .get_resource::<Modifiers>()
+        .map(|m| m.0.keys().map(|p| (*p, m.regions(*p, Stat::CaptureSpeed))).collect())
+        .unwrap_or_default();
     let mut changes = Vec::new();
     for id in regions.list.iter().map(|r| r.id).collect::<Vec<_>>() {
         let sides = on.remove(&id).unwrap_or_default();
@@ -86,7 +93,7 @@ pub(super) fn step(world: &mut World) {
             },
             1 => {
                 let (&side, &soldiers) = sides.iter().next().expect("one side");
-                let rate = soldiers.min(rules.most) / rules.time * DT;
+                let rate = soldiers.min(rules.most) / rules.time * DT * speeds.get(&side).copied().unwrap_or(1.0);
                 if r.claim.is_none_or(|c| c == side) {
                     r.claim = Some(side);
                     r.amount = (r.amount + rate).min(1.0);

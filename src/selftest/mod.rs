@@ -30,9 +30,10 @@
 //! 10. **A 15-minute economy.** A scripted economy ([`economist`]) plays the real data with no
 //!     raids or rival, straight through the simulation: it must reach the empire age within 15 minutes. When
 //!     it reached each age, and what it had, is printed.
-//! 11. **Choosing the nations.** The window's first screen, headless: the mouse picks the Mongols
-//!     for the player and England for the opponent and presses Start; the panel goes, and the match
-//!     starts and runs with those two nations.
+//! 11. **The match settings.** The window's first screen, headless, on the test duel: the mouse
+//!     turns the player to the Mongols and the opponent to England, the target to 9,000 and the
+//!     population cap to 200, and presses Start; the panel goes, and the match starts and runs with
+//!     those nations and those rules.
 //!
 //! Then the coast and river maps, the rail line ([`coast`], [`river`], [`rails`]), and a flag
 //! point taken and lost by orders ([`regions`]).
@@ -77,14 +78,14 @@ pub fn run() -> bool {
     let combat = combat(&dir);
     let ten_minutes = ten_minutes(&dir);
     let fifteen = economy_match(&dir);
-    let nations = nation_choice(&dir);
+    let settings = match_settings(&dir);
     let coast = coast::coast(&dir);
     let river = river::river(&dir);
     let rail = rails::rails(&dir);
     let regions = regions::regions(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations && coast && river && rail && regions;
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {}, coast map {}, river map {}, rail line {}, regions {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -95,7 +96,7 @@ pub fn run() -> bool {
         verdict(combat),
         verdict(ten_minutes),
         verdict(fifteen),
-        verdict(nations),
+        verdict(settings),
         verdict(coast),
         verdict(river),
         verdict(rail),
@@ -1008,7 +1009,8 @@ fn click_node(run: &mut HeadlessFrames, e: Entity) -> bool {
     true
 }
 
-fn nation_choice(dir: &Path) -> bool {
+fn match_settings(dir: &Path) -> bool {
+    use crate::hud::match_setup::{MatchSetup, Setting};
     const PICKS: [&str; 2] = ["mongol", "england"];
     let files = match app::load_data_from(dir) {
         Ok(files) => files,
@@ -1019,29 +1021,39 @@ fn nation_choice(dir: &Path) -> bool {
     };
     let mut world = World::new();
     world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    app::choose_nations(&mut world, files, crate::hud::Fonts::NONE, sim::Scenario::test_duel());
+    app::set_up_match(&mut world, files, crate::hud::Fonts::NONE, &sim::MapChoice::Test("duel".into()));
     let mut run = HeadlessFrames::new(world).add_plugin(UiPlugin);
     // Laid out first, so the buttons have their places.
     run.frame(FRAME_DT, app::frame);
     run.frame(FRAME_DT, app::frame);
     if run.world.get_resource::<sim::SimClock>().is_some() {
-        tracing::error!("a match started before the nations were chosen");
+        tracing::error!("a match started before its settings were chosen");
         return false;
     }
-    let found = run.world.get_resource::<crate::hud::nation_choice::NationChoice>().map(|choice| {
-        let buttons: Vec<Option<Entity>> = PICKS.iter().enumerate().map(|(side, id)| choice.button(side, id)).collect();
-        (buttons, choice.start())
-    });
-    let Some((buttons, start)) = found else {
-        tracing::error!("the nations' choice is not on screen");
-        return false;
-    };
-    for (side, b) in buttons.into_iter().enumerate() {
-        if !b.is_some_and(|b| click_node(&mut run, b)) {
-            tracing::error!(side, nation = PICKS[side], "the nation's button is not on screen");
+    let setup = |run: &HeadlessFrames, f: &dyn Fn(&MatchSetup) -> Option<Entity>| run.world.get_resource::<MatchSetup>().and_then(|s| f(&s));
+    // Each player onto their nation, a click at a time.
+    for (i, pick) in PICKS.iter().enumerate() {
+        for _ in 0..8 {
+            if run.world.get_resource::<MatchSetup>().is_some_and(|s| s.nation(i) == Some(pick)) {
+                break;
+            }
+            if !setup(&run, &|s| s.player(i)).is_some_and(|b| click_node(&mut run, b)) {
+                tracing::error!(player = i, "the player's nation button is not on screen");
+                return false;
+            }
+        }
+    }
+    // The target and the cap one step on: 6,000 to 9,000, 150 to 200.
+    for setting in [Setting::Target, Setting::PopCap] {
+        if !setup(&run, &|s| s.button(setting)).is_some_and(|b| click_node(&mut run, b)) {
+            tracing::error!(?setting, "the setting's button is not on screen");
             return false;
         }
     }
+    let Some(start) = setup(&run, &|s| Some(s.start())) else {
+        tracing::error!("the match settings are not on screen");
+        return false;
+    };
     if !click_node(&mut run, start) {
         tracing::error!("the Start button is not on screen");
         return false;
@@ -1056,8 +1068,13 @@ fn nation_choice(dir: &Path) -> bool {
         tracing::error!(?played, expected = ?PICKS, "the match did not start with the nations clicked");
         ok = false;
     }
-    if run.world.get_resource::<crate::hud::nation_choice::NationChoice>().is_some() {
-        tracing::error!("the nations' choice stayed on screen after Start");
+    let rules = run.world.get_resource::<crate::data::GameData>().map(|d| (d.rules.sovereignty.target, d.rules.pop_cap));
+    if rules != Some((9000, 200)) {
+        tracing::error!(?rules, "the match did not start with the target and cap clicked (9,000 and 200)");
+        ok = false;
+    }
+    if run.world.get_resource::<MatchSetup>().is_some() {
+        tracing::error!("the match settings stayed on screen after Start");
         ok = false;
     }
     let steps = run.world.get_resource::<sim::SimClock>().map_or(0, |c| c.step);
@@ -1065,7 +1082,7 @@ fn nation_choice(dir: &Path) -> bool {
         tracing::error!("the match did not run after Start");
         ok = false;
     }
-    tracing::info!(?played, steps, "nation choice");
+    tracing::info!(?played, ?rules, steps, "match settings");
     ok
 }
 

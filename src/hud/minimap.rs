@@ -43,23 +43,18 @@ const FLAG: u32 = 3;
 /// How much lighter each metre of a hill shows.
 const HILL_LIGHT: f32 = 0.05;
 
-/// The minimap's image and the map it shows, made where the renderer is (a resource, before the
-/// match starts).
-pub struct MinimapImage {
-    pub image: SpriteImageId,
-    pub area: MinimapArea,
-    pub map: MapSpec,
-}
+/// The image the minimap is shown through, made where the renderer is, before the map is chosen
+/// (a resource): only its size in pixels is the minimap's own.
+pub struct MinimapImage(pub SpriteImageId);
 
 impl MinimapImage {
-    /// The image a minimap of `map` is shown through.
+    /// A black image of the minimap's size.
     ///
     /// # Errors
     /// The renderer's, when it will not take the image.
-    pub fn load(renderer: &mut gizmo::renderer::Renderer, map: &MapSpec) -> Result<Self, gizmo::renderer::sprite::SpriteError> {
-        let area = MinimapArea::centred(Vec2::splat(map.size), SIZE, SIZE).expect("a map has a size");
-        let image = gizmo::rts::minimap_image(renderer, &area)?;
-        Ok(Self { image, area, map: map.clone() })
+    pub fn load(renderer: &mut gizmo::renderer::Renderer) -> Result<Self, gizmo::renderer::sprite::SpriteError> {
+        let area = MinimapArea::centred(Vec2::ONE, SIZE, SIZE).expect("a size above 0");
+        Ok(Self(gizmo::rts::minimap_image(renderer, &area)?))
     }
 }
 
@@ -91,15 +86,17 @@ pub fn right_edge() -> f32 {
     MARGIN + SIZE as f32 + FRAME
 }
 
-/// Puts it on screen, its ground painted. Nothing without its image (a windowless run).
-pub(super) fn spawn(world: &mut World, window: Vec2) {
-    let Some((image, area, map)) = world.get_resource::<MinimapImage>().map(|m| (m.image, m.area, m.map.clone())) else { return };
+/// Puts a minimap of `map` on screen, its ground painted. Nothing without its image (a windowless
+/// run).
+pub(super) fn spawn(world: &mut World, window: Vec2, map: &MapSpec) {
+    let Some(image) = world.get_resource::<MinimapImage>().map(|m| m.0) else { return };
+    let area = MinimapArea::centred(Vec2::splat(map.size), SIZE, SIZE).expect("a map has a size");
     let (at, size) = rect(window);
     // The frame first, so the picture lies over it.
     let frame = Frame(super::panel(world, 3.0), super::Fittings::spawn(world, false));
     frame.place(world, at, size);
     gizmo::rts::minimap_spawn(world, image, area, at, size);
-    let ground = ground(world, &map);
+    let ground = ground(world, map);
     if let Some(mut minimap) = world.get_resource_mut::<gizmo::rts::Minimap>() {
         minimap.canvas_mut().set_base(ground);
     }
@@ -238,9 +235,8 @@ mod tests {
         let scenario = Scenario::test_duel();
         setup(&mut world, data, &scenario).expect("the duel sets up");
         world.insert_resource(Viewer { player: ME });
-        let area = MinimapArea::centred(Vec2::splat(scenario.map.size), SIZE, SIZE).unwrap();
-        world.insert_resource(MinimapImage { image: SpriteImageId::placeholder(0), area, map: scenario.map.clone() });
-        spawn(&mut world, Vec2::new(1280.0, 720.0));
+        world.insert_resource(MinimapImage(SpriteImageId::placeholder(0)));
+        spawn(&mut world, Vec2::new(1280.0, 720.0), &scenario.map);
         world
     }
 

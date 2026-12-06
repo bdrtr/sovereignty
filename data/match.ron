@@ -62,6 +62,10 @@
     supply: (after: 90, attack: 0.9, exempt: ["villager"]),
     // Section 8: 6,000 points win; a held region gives its worth a second times the age's
     // multiplier (section 3), a finished wonder 3 a second.
+    // The match settings' choices (section 8, "Maç ayarları"): the targets the document lists (and
+    // off, always offered); the population caps are chosen (2026-12-06; the document names the
+    // setting, not its values). Each list holds the default above.
+    settings: (targets: [3000, 6000, 9000], pop_caps: [75, 100, 150, 200]),
     sovereignty: (
         target: 6000,
         // "Uyarı": at 75%, everyone is told and the player's town center shows for 60 s.

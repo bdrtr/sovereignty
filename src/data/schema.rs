@@ -534,6 +534,17 @@ pub struct MatchRules {
     pub main_radius: f32,
     /// How far apart wagons on rails keep, centre to centre, metres.
     pub rail_gap: f32,
+    /// What the match settings offer (section 8, "Maç ayarları").
+    pub settings: SettingsChoices,
+}
+
+/// What the match settings offer beyond on and off (section 8, "Maç ayarları"): the sovereignty
+/// targets (and off), the population caps. Each holds the rules' own value, the default.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettingsChoices {
+    pub targets: Vec<u32>,
+    pub pop_caps: Vec<u32>,
 }
 
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade

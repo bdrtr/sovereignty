@@ -11,7 +11,7 @@ use gizmo::ui::UiPlugin;
 
 use crate::{control, hud};
 use crate::data::{DataError, GameData};
-use crate::sim::{self, Scenario, SetupError};
+use crate::sim::{self, MapChoice, Scenario, SetupError};
 use crate::view::{self, camera::RtsCamera, Viewer};
 
 /// Why a match could not start.
@@ -101,8 +101,8 @@ pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> 
 /// One frame: the camera; selection and orders (`gizmo::rts`), queued as commands; the
 /// simulation's steps; the views; the overlays.
 pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Input) {
-    if world.get_resource::<Choosing>().is_some() {
-        choose(world);
+    if world.get_resource::<Setting>().is_some() {
+        set_up(world);
         return;
     }
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
@@ -245,25 +245,23 @@ impl FrameStats {
     }
 }
 
-/// A match waiting for its nations to be chosen (a resource while the choice is on screen): the
-/// data it will be played on, and the HUD's faces.
-struct Choosing {
+/// A match waiting for its settings (a resource while they are on screen): the data it will be
+/// played on, and the HUD's faces.
+struct Setting {
     files: DataFiles,
     fonts: hud::Fonts,
-    /// The match to play, its players' nations to be filled in.
-    scenario: Scenario,
 }
 
 /// How a window's match begins.
 pub enum Start {
     /// At once, on this scenario.
     Now(Scenario),
-    /// Once the nations are chosen, on this scenario with them.
-    ChoosingNations(Scenario),
+    /// Once the match settings are chosen, the map first picked as this one.
+    Settings(MapChoice),
 }
 
 /// Builds the match's scene on a renderer: the models, the HUD's faces and icons, `stats` if the
-/// frames are to be measured, and the match as `start` says: at once, or once the nations are
+/// frames are to be measured, and the match as `start` says: at once, or once its settings are
 /// chosen ([`frame`]). The window's setup, and the windowless bench's.
 pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, start: &Start, stats: Option<FrameStats>) {
     // Before the match starts, so its first views are drawn as models and its water as water.
@@ -279,10 +277,7 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     let root = crate::data::root();
     let fonts = hud::Fonts::load(scene.renderer, &root.join("assets/fonts"));
     let icons = hud::Icons::load(scene.renderer, &[&root.join("assets/ui/icons"), &root.join("assets/ui/frame")]);
-    let map = match start {
-        Start::Now(scenario) | Start::ChoosingNations(scenario) => &scenario.map,
-    };
-    match hud::minimap::MinimapImage::load(scene.renderer, map) {
+    match hud::minimap::MinimapImage::load(scene.renderer) {
         Ok(image) => scene.world.insert_resource(image),
         Err(error) => tracing::error!(%error, "the minimap's image was refused: there is no minimap"),
     }
@@ -293,44 +288,61 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     match start {
         Start::Now(scenario) => {
             start_match(scene.world, files, scenario).expect("the scenario was validated against this data");
-            hud::spawn(scene.world, fonts);
+            hud::spawn(scene.world, fonts, &scenario.map);
         }
-        Start::ChoosingNations(scenario) => choose_nations(scene.world, files, fonts, scenario.clone()),
+        Start::Settings(map) => set_up_match(scene.world, files, fonts, map),
     }
 }
 
-/// Puts the nations' choice on screen, the match on `scenario` to be played on `files` once they are
-/// chosen ([`frame`]), its HUD in `fonts`.
-pub fn choose_nations(world: &mut World, files: DataFiles, fonts: hud::Fonts, scenario: Scenario) {
-    let data = files.get().clone();
-    hud::nation_choice::spawn(world, fonts, &data);
-    world.insert_resource(Choosing { files, fonts, scenario });
+/// Puts the match settings on screen, the map first picked as `map`; the match is played on
+/// `files` once they are chosen ([`frame`]), its HUD in `fonts`.
+pub fn set_up_match(world: &mut World, files: DataFiles, fonts: hud::Fonts, map: &MapChoice) {
+    hud::match_setup::spawn(world, fonts, files.get(), map);
+    world.insert_resource(Setting { files, fonts });
 }
 
-/// A frame of the nations' choice: once they are chosen, the match starts on its scenario with
-/// them and its HUD appears.
-fn choose(world: &mut World) {
+/// A frame of the match settings: once they are chosen, the match starts with them and its HUD
+/// appears.
+fn set_up(world: &mut World) {
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
-    let Some(nations) = hud::nation_choice::update(world, window) else { return };
-    let Some(Choosing { files, fonts, scenario }) = world.remove_resource::<Choosing>() else { return };
-    let scenario = scenario.with_nations(&nations);
+    let Some(setting) = world.remove_resource::<Setting>() else { return };
+    let data = setting.files.get().clone();
+    let Some(scenario) = hud::match_setup::update(world, window, &data) else {
+        world.insert_resource(setting);
+        return;
+    };
+    let Setting { files, fonts } = setting;
     match start_match(world, files, &scenario) {
-        Ok(()) => hud::spawn(world, fonts),
-        // The nations come from the data the scenario is checked against: never, but said if so.
+        Ok(()) => hud::spawn(world, fonts, &scenario.map),
+        // The choices come from the data the scenario is checked against: never, but said if so.
         Err(e) => tracing::error!(%e, "the match could not start"),
     }
 }
 
-/// Opens the window on the nations' choice, then plays the match on `scenario` until it is closed;
-/// with `nations`, straight into the match, the players playing them. The data (and the scenario)
-/// are checked before the window opens, so a bad file ends the program with its message, not a
-/// blank window.
-pub fn run_windowed(scenario: Scenario, nations: Option<Vec<String>>) -> Result<(), Box<dyn std::error::Error>> {
+/// Opens the window on the match settings, the map first picked as `map` (a plateau for two
+/// without), then plays the match until it is closed; with `nations`, straight into the match on
+/// `map` (the test duel without), the players playing them. The data (and the scenario) are
+/// checked before the window opens, so a bad file ends the program with its message, not a blank
+/// window.
+pub fn run_windowed(map: Option<MapChoice>, nations: Option<Vec<String>>) -> Result<(), Box<dyn std::error::Error>> {
+    let files = load_data()?;
     let start = match nations {
-        Some(n) => Start::Now(scenario.with_nations(&n)),
-        None => Start::ChoosingNations(scenario),
+        Some(n) => {
+            let scenario = match &map {
+                Some(map) => map.scenario(files.get()).map_err(|e| e.to_string())?,
+                None => Scenario::test_duel(),
+            };
+            Start::Now(scenario.with_nations(&n))
+        }
+        None => Start::Settings(map.unwrap_or_else(|| MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() })),
     };
-    run_window(load_data()?, start, None)
+    run_window(files, start, None)
+}
+
+/// A seed for the settings' first map: from the clock, so each launch offers another map (the
+/// match itself is the seed's, whatever made it).
+fn first_seed() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_secs() % 100_000)
 }
 
 /// The window, on `files`: the match as `start` says; with `stats`, the frame times are measured

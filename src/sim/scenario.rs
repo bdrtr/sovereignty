@@ -30,6 +30,7 @@ pub enum SetupError {
     /// A start building has no footprint, so it cannot stand.
     NoFootprint(String),
     UnknownNation(PlayerId, String),
+    Settings(super::settings::SettingsError),
 }
 
 impl std::fmt::Display for SetupError {
@@ -39,6 +40,7 @@ impl std::fmt::Display for SetupError {
             SetupError::BaseOffMap(p) => write!(f, "player {}'s base is off the map", p.0),
             SetupError::NoFootprint(b) => write!(f, "start building \"{b}\" has no footprint in buildings.ron"),
             SetupError::UnknownNation(p, n) => write!(f, "player {} plays \"{n}\", which is not in data/nations", p.0),
+            SetupError::Settings(e) => e.fmt(f),
         }
     }
 }
@@ -56,6 +58,26 @@ pub struct Scenario {
     /// The resource nodes the map itself lays, beyond each base's own (the rules'): a generated
     /// map's forests, game and rich mines (`sim::mapgen`).
     pub nodes: Vec<MapNode>,
+    /// The match's settings; `None`, the data's rules as they are (`sim::settings`).
+    pub settings: Option<super::settings::MatchSettings>,
+}
+
+/// Which map a match is played on: a test map by its name ([`Scenario::MAPS`]), or one made from
+/// a template of `data/maps.ron` at a size, from a seed (`sim::mapgen`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MapChoice {
+    Test(String),
+    Made { template: String, size: String, seed: u64 },
+}
+
+impl MapChoice {
+    /// The match's scenario on this map, its players on the scenario's nations.
+    pub fn scenario(&self, data: &GameData) -> Result<Scenario, super::mapgen::MapError> {
+        match self {
+            MapChoice::Test(name) => Scenario::named(name).ok_or_else(|| super::mapgen::MapError::UnknownTemplate(name.clone())),
+            MapChoice::Made { template, size, seed } => super::mapgen::generate(data, template, size, *seed),
+        }
+    }
 }
 
 /// A resource node a map lays.
@@ -94,6 +116,7 @@ impl Scenario {
                 PlayerStart { player: PlayerId(1), base: Vec2::new(corner, -corner), nation: Self::NATION.into() },
             ],
             nodes: Vec::new(),
+            settings: None,
         }
     }
 
@@ -107,6 +130,7 @@ impl Scenario {
                 PlayerStart { player: PlayerId(1), base: Vec2::new(-16.0, -48.0), nation: Self::NATION.into() },
             ],
             nodes: Vec::new(),
+            settings: None,
         }
     }
 
@@ -120,6 +144,7 @@ impl Scenario {
                 PlayerStart { player: PlayerId(1), base: Vec2::new(0.0, -48.0), nation: Self::NATION.into() },
             ],
             nodes: Vec::new(),
+            settings: None,
         }
     }
 
@@ -129,6 +154,13 @@ impl Scenario {
     /// The scenario named `name` among [`MAPS`](Self::MAPS).
     pub fn named(name: &str) -> Option<Self> {
         Self::MAPS.iter().find(|(n, _)| *n == name).map(|(_, make)| make())
+    }
+
+    /// The same, played with `settings`.
+    #[must_use]
+    pub fn with_settings(mut self, settings: super::settings::MatchSettings) -> Self {
+        self.settings = Some(settings);
+        self
     }
 
     /// The same, the players playing `nations` in turn (the first player the first).
@@ -158,6 +190,9 @@ impl Scenario {
         }
         if let Some(b) = data.rules.start_buildings.iter().find(|b| data.buildings.get(*b).is_some_and(|d| d.footprint.is_none())) {
             return Err(SetupError::NoFootprint(b.clone()));
+        }
+        if let Some(settings) = &self.settings {
+            settings.check(data).map_err(SetupError::Settings)?;
         }
         Ok(())
     }

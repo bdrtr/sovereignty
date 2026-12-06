@@ -7,6 +7,9 @@
 //! - **Wonder**: a finished wonder standing the rules' time (five minutes) wins for its owner;
 //!   everyone is told when one is finished, so they can go and pull it down.
 //!
+//! The match's settings (`sim::settings`) can turn the last two off: with no target no one wins by
+//! points and no one is warned near it; with no wonder victory no wonder is timed.
+//!
 //! Once someone has won, the match is over and nothing here changes again. A soldier is a unit
 //! with an attack that the rules do not leave out (villagers).
 //!
@@ -119,6 +122,10 @@ pub(super) fn step(world: &mut World) {
     }) else {
         return;
     };
+    // The match's settings: no target, no sovereignty victory and no warning; no wonder victory,
+    // no wonder timed.
+    let settings = world.get_resource::<super::settings::MatchSettings>().map(|s| (s.target.is_some(), s.wonder_victory));
+    let (by_points, by_wonder) = settings.unwrap_or((true, true));
 
     // Who still stands: a building the rules keep them by, or a soldier.
     let (standing, wonders): (BTreeSet<PlayerId>, BTreeMap<SimId, PlayerId>) = {
@@ -138,7 +145,7 @@ pub(super) fn step(world: &mut World) {
                     .collect()
             })
             .unwrap_or_default();
-        (standing, wonders)
+        (standing, if by_wonder { wonders } else { BTreeMap::new() })
     };
     let points: Vec<(PlayerId, f64)> = world.get_resource::<Sovereignty>().map(|s| players.iter().map(|p| (*p, s.of(*p))).collect()).unwrap_or_default();
 
@@ -162,7 +169,7 @@ pub(super) fn step(world: &mut World) {
             }
         }
         // Three quarters of the way: once each.
-        for &(p, n) in &points {
+        for &(p, n) in points.iter().filter(|_| by_points) {
             if n >= f64::from(target) * f64::from(warn_at) && !outcome.revealed.contains_key(&p) {
                 outcome.revealed.insert(p, step + reveal);
                 tracing::info!(step, player = p.0, points = n, "near the sovereignty target: everyone warned");
@@ -170,7 +177,7 @@ pub(super) fn step(world: &mut World) {
             }
         }
         let left: Vec<PlayerId> = players.iter().copied().filter(|p| !outcome.defeated.contains(p)).collect();
-        let reached = points.iter().filter(|(p, n)| *n >= f64::from(target) && !outcome.defeated.contains(p)).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
+        let reached = points.iter().filter(|(p, n)| by_points && *n >= f64::from(target) && !outcome.defeated.contains(p)).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
         let won = if let Some(&(p, _)) = reached {
             Some((p, Victory::Sovereignty))
         } else if let Some((p, 0)) = outcome.wonder_countdown(step, rules.wonder_hold) {

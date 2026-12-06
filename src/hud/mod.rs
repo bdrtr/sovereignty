@@ -3,7 +3,7 @@
 //! match's end across the middle ([`banner`]), the controls on F1 ([`help`]), surrendering on F10
 //! ([`surrender`]), why an order did
 //! not happen ([`notice`]), and what a right click would do, beside the pointer ([`cursor`]).
-//! Before a match, the nations are chosen ([`nation_choice`]).
+//! Before a match, its settings are chosen ([`match_setup`]).
 //!
 //! This layer sits over `view` and `control`: it reads the simulation and the selection to draw,
 //! and its grid buttons do what the grid's keys do ([`crate::control::grid`]), so the two never
@@ -24,10 +24,10 @@ mod command_grid;
 mod cursor;
 mod describe;
 mod help;
+pub mod match_setup;
 pub mod minimap;
 mod sovereignty_bar;
 mod surrender;
-pub mod nation_choice;
 mod notice;
 mod placing;
 mod selection;
@@ -158,8 +158,8 @@ pub struct Hud {
     data_error: Entity,
 }
 
-/// Builds the HUD's nodes.
-pub fn spawn(world: &mut World, fonts: Fonts) {
+/// Builds the HUD's nodes, its minimap showing `map`.
+pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let strip = strip::Strip::spawn(world, fonts);
     let selection = selection::Panel::spawn(world, fonts);
     let grid = command_grid::Panel::spawn(world, fonts);
@@ -173,7 +173,7 @@ pub fn spawn(world: &mut World, fonts: Fonts) {
     let stores = stores::StoreCounters::spawn(fonts);
     let line_cost = placing::LineCost::spawn(world, fonts);
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
-    minimap::spawn(world, window);
+    minimap::spawn(world, window, map);
     world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, data_error });
 }
 

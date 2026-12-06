@@ -107,6 +107,18 @@ pub fn may_advance_here(world: &World, player: PlayerId, building: &str) -> bool
     !matches!(may_advance(world, player, building), Err(Refused::NotHere | Refused::NothingNext))
 }
 
+/// `player` starts the match in `age` (the match's settings): in it, with what reaching each age
+/// up to it gives their nation, and no one told.
+pub(super) fn start_in(world: &mut World, player: PlayerId, age: Age) {
+    let passed: Vec<Age> = world.get_resource::<GameData>().map(|d| d.ages.values().map(|a| a.age).filter(|a| *a <= age).collect()).unwrap_or_default();
+    for reached in passed {
+        super::nation::reach(world, player, reached);
+    }
+    if age != Age::Tribal {
+        world.get_resource_mut::<Ages>().expect("sim::setup inserts Ages").0.insert(player, age);
+    }
+}
+
 /// `player` is in `age` now: every player is told.
 pub(super) fn reach(world: &mut World, player: PlayerId, age: Age) {
     world.get_resource_mut::<Ages>().expect("sim::setup inserts Ages").0.insert(player, age);

@@ -1,7 +1,9 @@
 //! The sovereignty bar (design document, section 8; `docs/art/ui.md`): top centre, under the
 //! strip, each player's points as a line in their colour against the target, with a mark where
 //! everyone is warned (75%); under them, on the same panel, the viewer's points, what they earn a
-//! second, and a standing wonder's time left.
+//! second, and a standing wonder's time left. With no target in the match's settings the lines
+//! still run against the rules' own, without the warning's mark, and the caption says no one wins
+//! on points.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
@@ -79,11 +81,16 @@ impl SovereigntyBar {
             }
         }
         let lines = players.len() as f32 * (LINE + GAP) - GAP;
-        place(world, warn, Vec2::new(at.x + INSET + length * warn_at - 1.0, top - 3.0), Vec2::new(2.0, lines + 6.0), shown);
+        let aimed = world.get_resource::<crate::sim::settings::MatchSettings>().is_none_or(|s| s.target.is_some());
+        place(world, warn, Vec2::new(at.x + INSET + length * warn_at - 1.0, top - 3.0), Vec2::new(2.0, lines + 6.0), shown && aimed);
         place(world, self.text, Vec2::new(at.x, at.y + bars - 2.0), Vec2::new(WIDTH, CAPTION), shown);
         let Some(viewer) = viewer else { return };
         let mine = world.get_resource::<Sovereignty>().map_or(0.0, |s| s.of(viewer));
-        let mut line = format!("Sovereignty {} / {target}  ·  +{:.1} a second", mine.floor() as u64, rate(world, viewer));
+        let mut line = if aimed {
+            format!("Sovereignty {} / {target}  ·  +{:.1} a second", mine.floor() as u64, rate(world, viewer))
+        } else {
+            format!("Sovereignty {}  ·  +{:.1} a second  ·  no one wins on points", mine.floor() as u64, rate(world, viewer))
+        };
         if let Some((who, left)) = wonder_left(world) {
             let seconds = left / u64::from(HZ);
             let whose = if who == viewer { "your".to_string() } else { format!("{}'s", super::notice::player_name(who, None, world.get_resource::<GameData>().as_deref())) };

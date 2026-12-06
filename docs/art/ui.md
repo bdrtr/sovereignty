@@ -47,7 +47,7 @@ HUD draws it (`src/hud/mod.rs`):
 - **Panels** are wood lit from above, `#4a3524` at the top to `#2a1d12` at the bottom, with a 2 px
   brass `#b08d57` edge, a dark line just inside it, 3 px rounded corners and a soft shadow under
   them. Each large panel — the sovereignty bar, the selection panel, the command grid, the
-  minimap's frame, the controls, the match's end, the nation choice — has a **brass fitting** on
+  minimap's frame, the controls, the match's end, the match settings — has a **brass fitting** on
   each corner, 36 px (smaller on a panel too low for two), reaching 4 px past it. The fitting is
   drawn by `tools/ui/frame.py` (`assets/ui/frame/corner.svg`, one corner, mirrored for the others):
 
@@ -70,7 +70,7 @@ HUD draws it (`src/hud/mod.rs`):
 - **Layers** (`ZIndex`): the panels 0, their fittings and badges 1, what opens over the HUD
   (a tooltip, the controls, the match's end, surrendering, a notice) 2, with its fittings 3.
 - **Faces**: `assets/fonts/NotoSans-Regular.ttf` for everything read, `NotoSerif-Bold.ttf` for the
-  age, the selected thing's name, the match's end and the nation choice's titles (SIL Open Font
+  age, the selected thing's name, the match's end and the match settings' titles (SIL Open Font
   License 1.1, `assets/fonts/OFL.txt`). A face that does not load falls back to the system's.
 
 Faults, looked at in the game:
@@ -79,6 +79,23 @@ Faults, looked at in the game:
   stretch without smearing it (nine-slice), which the engine's UI has not got; noted for polish.
 - Only seen in a 948 × 1028 window (the desktop tiles the game's window); the 1920 layout is held
   by the strip's and the selection panel's tests, not yet by a screenshot.
-- The fittings are small against the large panels (the nation choice); they are sized for the
+- The fittings are small against the large panels (the match settings); they are sized for the
   bottom panels.
 - The phone's layout is not drawn in v1 yet (phase 6).
+
+## The match settings (phase 5, 2026-12-06)
+
+![The match settings, a plateau for two](match-settings.png)
+
+The window's first screen (`src/hud/match_setup.rs`; design document, section 8, "Maç ayarları"):
+the map — a template at a size from a seed, or a test map —, the sovereignty target (3,000, 6,000,
+9,000 or off), wonder victory, the starting age, the population cap, and each player's nation, one
+row each. Every value is a button; a click moves it on to the next, round again after the last. A
+test map's size and seed are its own and shown dimmed. The parchment at the right is what the
+player's nation does, or the nation of the player button under the pointer. Start makes the map;
+one that cannot be made is said above Start, and the screen stays.
+
+Faults: a click only moves forward (a long list, the maps, goes round to come back); the seed is
+a number to click through, not to type; 2 v 2 is played every one for themselves until teams come
+(phase 8); with two players the panel is half empty under them, and the parchment
+runs well past its text.

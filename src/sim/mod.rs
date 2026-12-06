@@ -42,6 +42,9 @@ pub mod modifiers;
 pub mod nation;
 pub mod packing;
 pub mod rails;
+pub mod settings;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 mod rail_tests;
 #[cfg(test)]
@@ -146,7 +149,7 @@ pub use haul::{ends as route_ends, Hauler};
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
-pub use scenario::{MapNode, PlayerStart, Scenario, SetupError, START_SPACING};
+pub use scenario::{MapChoice, MapNode, PlayerStart, Scenario, SetupError, START_SPACING};
 pub use unit::{PrevPosition, SimUnit};
 
 use crate::data::{GameData, ResourceDef};
@@ -165,8 +168,12 @@ const BASE_CLEARING: f32 = 12.0;
 /// Builds a match in an empty world: the data, the clock, the command queue, the map's
 /// pathfinding grid, and for every player the starting stock and what the match rules give a
 /// base — its buildings, the resource nodes around it, then its units.
-pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(), SetupError> {
+pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Result<(), SetupError> {
     scenario.validate(&data)?;
+    // The match's settings over the data's rules, before anything reads them.
+    let settings = scenario.settings.clone().unwrap_or_else(|| settings::MatchSettings::of(&data));
+    settings.apply(&mut data);
+    world.insert_resource(settings.clone());
     world.insert_resource(SimClock::default());
     world.insert_resource(CommandQueue::default());
     world.insert_resource(SimIndex::default());
@@ -195,6 +202,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
         stocks.0.insert(start.player, Stock::from_cost(nation::starting_stock(rules.starting_stock, nation)));
         // Before anything of theirs stands: what spawns reads it (a tower's hit points).
         nation::start(world, start.player);
+        age::start_in(world, start.player, settings.start_age);
         let start_units: Vec<&String> = rules.start_units.iter().chain(&nation.starting_units).collect();
         let centre = Vec3::new(start.base.x, 0.0, start.base.y);
         for kind in &rules.start_buildings {
@@ -269,7 +277,11 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
 /// A development tool for tuning balance while playing (the data files reloaded, see
 /// `app::DataFiles`). It bypasses the command queue, so a replay does not record it: never call it
 /// in a multiplayer match or a recorded one. A unit whose kind has left the data keeps its stats.
-pub fn replace_data(world: &mut World, data: GameData) {
+pub fn replace_data(world: &mut World, mut data: GameData) {
+    // The match's settings stay over the new rules.
+    if let Some(settings) = world.get_resource::<settings::MatchSettings>() {
+        settings.apply(&mut data);
+    }
     let old = world.remove_resource::<GameData>();
     world.insert_resource(data);
     let done = reload::refresh(world, old.as_ref());
@@ -367,6 +379,9 @@ pub fn state_hash(world: &World) -> u64 {
     }
     if let Some(ages) = world.get_resource::<Ages>() {
         ages.hash(&mut h);
+    }
+    if let Some(settings) = world.get_resource::<settings::MatchSettings>() {
+        settings.hash(&mut h);
     }
     if let Some(prices) = world.get_resource::<Prices>() {
         prices.hash(&mut h);

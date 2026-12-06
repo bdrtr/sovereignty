@@ -206,11 +206,13 @@ fn a_computer_player_knows_only_what_it_sees_and_turns_to_defence_when_rivals_wa
 #[test]
 #[ignore]
 fn alone() {
+    // SOVEREIGNTY_PROBE_NATION: the nation the computer plays (the duel's own by default).
+    let nation = std::env::var("SOVEREIGNTY_PROBE_NATION").unwrap_or_else(|_| "ottoman".into());
     let mut world = World::new();
-    sim::setup(&mut world, data(), &Scenario::test_duel()).unwrap();
+    sim::setup(&mut world, data(), &Scenario::test_duel().with_nations(&[nation.clone(), nation])).unwrap();
     super::start(&mut world, &[COMPUTER], 3);
     let mut last: Vec<super::own::Villager> = Vec::new();
-    for minute in 1..=15 {
+    for minute in 1..=12 {
         for _ in 0..60 {
             run(&mut world, 1);
             let now = Own::of(&world, COMPUTER, "villager").unwrap().villagers;
@@ -305,4 +307,48 @@ fn a_computer_player_alone_reaches_the_kingdom_age_in_ten_minutes_losing_no_one_
         assert!(own.has(kind), "no {kind}");
     }
     assert_eq!(sim::state_hash(&play(2)), sim::state_hash(&play(2)), "the same match twice");
+}
+
+#[test]
+fn every_nation_plays_its_opening_its_camps_up_and_ten_villagers_by_the_fifth_minute_the_mongols_with_militia() {
+    let data = data();
+    assert_eq!(data.ai.as_ref().unwrap().openings.keys().collect::<Vec<_>>(), data.nations.keys().collect::<Vec<_>>(), "an opening for every nation");
+    for nation in data.nations.keys() {
+        let mut world = World::new();
+        sim::setup(&mut world, data.clone(), &Scenario::test_duel().with_nations(&[nation.clone(), nation.clone()])).unwrap();
+        super::start(&mut world, &[COMPUTER], 3);
+        assert!(world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].opening.is_some(), "{nation}: it opens");
+        run(&mut world, 5 * 60);
+        let own = Own::of(&world, COMPUTER, "villager").unwrap();
+        assert!(own.villagers.len() >= 10, "{nation}: {} villagers", own.villagers.len());
+        for kind in ["house", "lumber_camp"] {
+            assert!(own.has(kind), "{nation}: no {kind}");
+        }
+        let expected = if nation == "mongol" { "barracks" } else { "mill" };
+        assert!(own.has(expected), "{nation}: no {expected}");
+        if nation == "mongol" {
+            assert!(own.units.get("militia").copied().unwrap_or(0) >= 3, "{nation}: raiders by now");
+        }
+        run(&mut world, 30);
+        assert!(world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].opening.is_none(), "{nation}: the plan layer has taken over");
+    }
+}
+
+#[test]
+fn an_opening_naming_what_its_nation_may_not_have_or_putting_no_one_to_work_is_refused() {
+    use crate::data::{Opening, OpeningStep};
+    let data = data();
+    let opening = |steps: Vec<OpeningStep>| Opening { nation: "ottoman".into(), until: 300.0, steps };
+    assert_eq!(opening(vec![OpeningStep::Build("house".into())]).problem(&data), None);
+    for wrong in [
+        OpeningStep::Build("castle_of_glass".into()),
+        // Another nation's own, and the common one the Ottomans' külliye stands in for.
+        OpeningStep::Build("motte".into()),
+        OpeningStep::Build("temple".into()),
+        OpeningStep::Train { unit: "longbowman".into(), count: 2 },
+        OpeningStep::Work { food: 0, wood: 0, gold: 0 },
+    ] {
+        assert!(opening(vec![wrong.clone()]).problem(&data).is_some(), "{wrong:?}");
+    }
+    assert!(Opening { nation: "atlantis".into(), until: 300.0, steps: vec![OpeningStep::Advance] }.problem(&data).is_some());
 }

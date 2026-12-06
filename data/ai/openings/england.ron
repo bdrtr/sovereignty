@@ -1,0 +1,33 @@
+// England's opening (design document, section 12, "Açılışlar"): the first five minutes played by
+// this build order, then the plan layer. Steps are taken in order, each once the one before it is
+// done; villagers are trained all along. See `OpeningStep` in src/data/ai.rs.
+//
+// Every opening reaches for the Kingdom Age within the five minutes (section 3: a good player is
+// there by the fourth). England's farms cost a quarter less and yield 15% faster, and it starts
+// with 100 more food: the mill first and fields by it before and after advancing.
+//
+// Chosen 2026-12-06, the document giving only the example "6 köylü yiyeceğe, 4 oduna, Ev,
+// Değirmen, ...". To be tuned by the night AI–AI report.
+(
+    nation: "england",
+    until: 300,
+    steps: [
+        Work(food: 2, wood: 2, gold: 0),
+        Build("house"),
+        Build("mill"),
+        Villagers(6),
+        Work(food: 3, wood: 3, gold: 0),
+        Build("lumber_camp"),
+        Villagers(8),
+        Work(food: 5, wood: 3, gold: 0),
+        Build("farm"),
+        Build("house"),
+        Villagers(11),
+        Work(food: 8, wood: 3, gold: 0),
+        Advance,
+        Work(food: 6, wood: 4, gold: 1),
+        Build("farm"),
+        Build("farm"),
+        Build("mining_camp"),
+    ],
+)

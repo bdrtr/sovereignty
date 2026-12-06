@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 
-pub use ai::{AiData, PlanRules, StrategyRules};
+pub use ai::{AiData, Opening, OpeningStep, PlanRules, StrategyRules};
 pub use error::DataError;
 pub use maps::MapRules;
 pub use palette::{Colour, Palette};
@@ -66,7 +66,7 @@ impl GameData {
         let palette: Palette = read_ron(&palette_file)?;
         let maps: MapRules = if maps_file.exists() { read_ron(&maps_file)? } else { MapRules::default() };
         let ai: Option<AiData> = match (ai_file.exists(), plan_file.exists()) {
-            (true, true) => Some(AiData { strategy: read_ron(&ai_file)?, plan: read_ron(&plan_file)? }),
+            (true, true) => Some(AiData { strategy: read_ron(&ai_file)?, plan: read_ron(&plan_file)?, openings: read_openings(dir)? }),
             (false, false) => None,
             (true, false) => return Err(invalid(&plan_file, "the computer opponent's plan is missing beside its strategy")),
             (false, true) => return Err(invalid(&ai_file, "the computer opponent's strategy is missing beside its plan")),
@@ -395,10 +395,8 @@ impl GameData {
         self.units.contains_key(id) || self.buildings.contains_key(id) || self.techs.contains_key(id)
     }
 
-    /// Each nation's starting units, effects and own things are in the data, and no two nations
-    /// claim the same thing as their own.
-    /// Every size's bases on the map and as many as its players; every template's numbers in order
-    /// and its kinds in the data.
+    /// The computer opponent's rules make sense against the rest of the data, and so does each
+    /// opening.
     fn check_ai(&self, file: &Path, plan_file: &Path) -> Result<(), DataError> {
         let Some(ai) = &self.ai else { return Ok(()) };
         if let Some(problem) = ai.strategy.problem() {
@@ -410,9 +408,16 @@ impl GameData {
         if let Some(problem) = ai.plan.problem(self) {
             return Err(invalid(plan_file, problem));
         }
+        for (nation, opening) in &ai.openings {
+            if let Some(problem) = opening.problem(self) {
+                return Err(invalid(&opening_file(plan_file, nation), problem));
+            }
+        }
         Ok(())
     }
 
+    /// Every size's bases on the map and as many as its players; every template's numbers in order
+    /// and its kinds in the data.
     fn check_maps(&self, file: &Path) -> Result<(), DataError> {
         let m = &self.maps;
         for (name, s) in &m.sizes {
@@ -452,6 +457,8 @@ impl GameData {
         Ok(())
     }
 
+    /// Each nation's starting units, effects and own things are in the data, and no two nations
+    /// claim the same thing as their own.
     fn check_nations(&self, files: &BTreeMap<String, PathBuf>) -> Result<(), DataError> {
         let mut owner: BTreeMap<&str, &str> = BTreeMap::new();
         for n in self.nations.values() {
@@ -507,7 +514,27 @@ pub fn files(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron", "maps.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
     files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
     files.extend(["strategy.ron", "plan.ron"].iter().map(|f| dir.join("ai").join(f)).filter(|p| p.exists()));
+    files.extend(ron_files_in(&dir.join("ai").join("openings")).unwrap_or_default());
     files
+}
+
+/// The openings under `dir/ai/openings/`, by nation; each file named for its nation.
+fn read_openings(dir: &Path) -> Result<BTreeMap<String, Opening>, DataError> {
+    let mut openings = BTreeMap::new();
+    for file in ron_files_in(&dir.join("ai").join("openings"))? {
+        let opening: Opening = read_ron(&file)?;
+        check_id(&file, &opening.nation)?;
+        if file.file_stem().and_then(|s| s.to_str()) != Some(opening.nation.as_str()) {
+            return Err(invalid(&file, format!("the opening of \"{}\" is in a file named for another nation", opening.nation)));
+        }
+        openings.insert(opening.nation.clone(), opening);
+    }
+    Ok(openings)
+}
+
+/// Where the opening of `nation` is read from, beside `plan_file`.
+fn opening_file(plan_file: &Path, nation: &str) -> PathBuf {
+    plan_file.with_file_name("openings").join(format!("{nation}.ron"))
 }
 
 /// The game's `data/` directory: `SOVEREIGNTY_DATA` when set, else the one under [`root`].

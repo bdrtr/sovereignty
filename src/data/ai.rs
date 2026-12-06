@@ -282,9 +282,86 @@ impl PlanRules {
     }
 }
 
-/// The computer opponent's rules: `data/ai/strategy.ron` and `data/ai/plan.ron`.
+/// One step of an opening, taken in the file's order: the next waits until this one is done.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum OpeningStep {
+    /// Waits until it has this many villagers (they are trained all along, up to the age's target).
+    Villagers(u32),
+    /// From here its villagers are split so: so many on each resource, any beyond in the same
+    /// proportion. Done at once.
+    Work { food: u32, wood: u32, gold: u32 },
+    /// One more building of this kind going up.
+    Build(String),
+    /// Units of this kind trained until it has `count` (alive or in training).
+    Train { unit: String, count: u32 },
+    /// This technology researched or under way.
+    Research(String),
+    /// Into the next age (done once under way).
+    Advance,
+}
+
+impl OpeningStep {
+    /// The building, unit or technology the step names, if any.
+    fn names(&self) -> Option<&str> {
+        match self {
+            OpeningStep::Build(id) | OpeningStep::Research(id) | OpeningStep::Train { unit: id, .. } => Some(id),
+            _ => None,
+        }
+    }
+}
+
+/// A nation's opening (section 12, "Açılışlar"): `data/ai/openings/<nation>.ron`, its first
+/// minutes played by a build order rather than planned.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Opening {
+    /// The nation that plays it, its id in `data/nations/`.
+    pub nation: String,
+    /// When the plan layer takes over even if steps are left, seconds into the match.
+    pub until: f32,
+    pub steps: Vec<OpeningStep>,
+}
+
+impl Opening {
+    /// What is wrong with the opening, if anything: its nation, its time, a step naming what is
+    /// not in the data or not this nation's to have, a split of no one.
+    pub fn problem(&self, data: &super::GameData) -> Option<String> {
+        let Some(nation) = data.nations.get(&self.nation) else {
+            return Some(format!("\"{}\" is not a nation in data/nations/", self.nation));
+        };
+        if self.until <= 0.0 || self.steps.is_empty() {
+            return Some("an opening lasts above zero seconds and has steps".into());
+        }
+        for step in &self.steps {
+            if let OpeningStep::Work { food, wood, gold } = step {
+                if food + wood + gold == 0 {
+                    return Some("a Work step puts someone to work".into());
+                }
+            }
+            let Some(id) = step.names() else { continue };
+            let known = match step {
+                OpeningStep::Build(_) => data.buildings.contains_key(id),
+                OpeningStep::Research(_) => data.techs.contains_key(id),
+                _ => data.units.contains_key(id),
+            };
+            if !known {
+                return Some(format!("\"{id}\" is not in the data as what the step names"));
+            }
+            let others = data.nations.values().filter(|n| n.id != nation.id).any(|n| n.own_things().any(|t| t == id));
+            if others || nation.replaces.contains_key(id) {
+                return Some(format!("\"{id}\" is not the {}' to have", nation.name));
+            }
+        }
+        None
+    }
+}
+
+/// The computer opponent's rules: `data/ai/strategy.ron`, `data/ai/plan.ron` and the nations'
+/// openings, `data/ai/openings/*.ron` (by nation; a nation without one plans from the start).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AiData {
     pub strategy: StrategyRules,
     pub plan: PlanRules,
+    pub openings: BTreeMap<String, Opening>,
 }

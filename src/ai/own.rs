@@ -3,10 +3,12 @@
 //! soldiers, stock, age and population. In the simulation's index order, so the same match reads
 //! the same everywhere.
 
+use std::collections::BTreeMap;
+
 use gizmo::prelude::*;
 
 use crate::data::{Age, GameData, Resource};
-use crate::sim::{age, population, Construction, PlayerId, Population, ProductionQueue, SimBuilding, SimIndex, SimResource, SimUnit, Stock, Stocks, Task, Worker, TOWN_CENTER};
+use crate::sim::{age, population, Construction, Job, PlayerId, Population, ProductionQueue, SimBuilding, SimIndex, SimResource, SimUnit, Stock, Stocks, Task, Worker, TOWN_CENTER};
 
 /// One of its buildings.
 #[derive(Clone, Debug)]
@@ -15,8 +17,8 @@ pub struct Building {
     pub kind: String,
     pub at: Vec2,
     pub finished: bool,
-    /// Jobs waiting or under way.
-    pub queued: usize,
+    /// Its jobs, waiting or under way.
+    pub jobs: Vec<Job>,
 }
 
 /// One of its villagers.
@@ -53,6 +55,8 @@ pub struct Own {
     pub buildings: Vec<Building>,
     pub villagers: Vec<Villager>,
     pub soldiers: Vec<Soldier>,
+    /// How many units of each kind it has.
+    pub units: BTreeMap<String, usize>,
 }
 
 /// What a unit of `kind` costs in all, as a soldier; 0 for what is not one.
@@ -84,12 +88,14 @@ impl Own {
             buildings: Vec::new(),
             villagers: Vec::new(),
             soldiers: Vec::new(),
+            units: BTreeMap::new(),
         };
         for (id, e) in index.iter() {
             let Some(at) = transforms.get(e).map(|t| Vec2::new(t.position.x, t.position.z)) else { continue };
             if let Some(b) = buildings.get(e).filter(|b| b.owner == player) {
-                own.buildings.push(Building { id, kind: b.kind.clone(), at, finished: sites.get(e).is_none(), queued: queues.get(e).map_or(0, |q| q.items.len()) });
+                own.buildings.push(Building { id, kind: b.kind.clone(), at, finished: sites.get(e).is_none(), jobs: queues.get(e).map(|q| q.items.iter().cloned().collect()).unwrap_or_default() });
             } else if let Some(u) = units.get(e).filter(|u| u.owner == player) {
+                *own.units.entry(u.kind.clone()).or_default() += 1;
                 if data.unit(&u.kind).is_some_and(|d| d.tags.iter().any(|t| t == villager)) {
                     let (task, carrying) = workers.get(e).map_or((Task::Idle, None), |w| (w.task.clone(), w.carrying.map(|c| c.0)));
                     let works = match &task {
@@ -135,6 +141,16 @@ impl Own {
     /// Whether a building of `kind` of its is going up.
     pub fn going_up(&self, kind: &str) -> bool {
         self.buildings.iter().any(|b| b.kind == kind && !b.finished)
+    }
+
+    /// How many of its buildings' jobs are `job`.
+    pub fn queued(&self, job: &Job) -> usize {
+        self.buildings.iter().map(|b| b.jobs.iter().filter(|j| *j == job).count()).sum()
+    }
+
+    /// Whether one of its town centers is taking it into the next age.
+    pub fn advancing(&self) -> bool {
+        self.centres().any(|c| c.jobs.iter().any(|j| matches!(j, Job::Advance(_))))
     }
 
     /// Its army's strength: what its soldiers cost.

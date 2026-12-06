@@ -376,25 +376,27 @@ fn shelter_by_right_click(run: &mut HeadlessFrames) -> bool {
     ok
 }
 
-/// Copies `from` (a `data/` directory, one level of subdirectories) into a fresh temporary one.
+/// Copies `from` (a `data/` directory, with all under it) into a fresh temporary one.
 fn copy_data(from: &Path) -> std::io::Result<PathBuf> {
     let to = std::env::temp_dir().join(format!("sovereignty-balance-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&to);
-    std::fs::create_dir_all(&to)?;
+    copy_tree(from, &to)?;
+    Ok(to)
+}
+
+/// `from` and everything under it, copied to `to`.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
         let path = entry?.path();
         let target = to.join(path.file_name().expect("a directory entry has a name"));
         if path.is_dir() {
-            std::fs::create_dir_all(&target)?;
-            for inner in std::fs::read_dir(&path)? {
-                let inner = inner?.path();
-                std::fs::copy(&inner, target.join(inner.file_name().expect("named")))?;
-            }
+            copy_tree(&path, &target)?;
         } else {
             std::fs::copy(&path, &target)?;
         }
     }
-    Ok(to)
+    Ok(())
 }
 
 /// Writes `text` to `path` with a modification time `tick` seconds past a fixed point, so the

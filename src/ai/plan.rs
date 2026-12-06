@@ -38,6 +38,8 @@ pub enum Act {
     Advance,
     /// Soldiers at its buildings of this kind.
     TrainArmy(String),
+    /// Units of this kind until it has `count`: an opening's step, never planned.
+    Train { unit: String, count: u32 },
     /// Its army to war.
     Attack,
     /// Its army to the nearest neutral region it does not hold.

@@ -13,6 +13,7 @@ use gizmo::prelude::*;
 use super::orders::Orders;
 use super::own::Own;
 use super::site;
+use crate::data::ai::Shares;
 use crate::data::{GameData, PlanRules, Resource};
 use crate::sim::{CommandKind, Task};
 
@@ -53,10 +54,9 @@ fn raise(world: &World, data: &GameData, own: &Own, rules: &PlanRules, kind: &st
     true
 }
 
-/// Idle villagers to work, and one worker moved toward the age's shares.
-pub fn workers(world: &World, data: &GameData, own: &Own, rules: &PlanRules, orders: &mut Orders) {
+/// Idle villagers to work, and one worker moved toward `shares` (the age's, or an opening's).
+pub fn workers(world: &World, data: &GameData, own: &Own, rules: &PlanRules, shares: Shares, orders: &mut Orders) {
     let Some(base) = own.base() else { return };
-    let shares = rules.shares_in(own.age);
     let short = orders.short;
     let raw = |r: Resource| {
         let (s, missing) = match r {

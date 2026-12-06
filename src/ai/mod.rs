@@ -2,7 +2,9 @@
 //! strategy layer weighs six priorities once a second ([`strategy`]); the plan layer turns the one
 //! chosen into the cheapest order of buildings, units, technologies and orders ([`plan`]), whose
 //! steps that can be taken are carried out ([`act`]) beside the villagers' everyday work
-//! ([`economy`]); the unit layer, driving each soldier, is to come.
+//! ([`economy`]), villagers trained whatever is pursued; the unit layer, driving each soldier, is
+//! to come. The first minutes follow the
+//! nation's opening in place of a plan ([`opening`]).
 //!
 //! It plays as a player does: it reads the simulation, through its own sight ([`perception`]),
 //! and changes it only through the command queue. [`think`] runs before every simulation step;
@@ -11,6 +13,7 @@
 
 pub mod act;
 pub mod economy;
+pub mod opening;
 pub mod orders;
 pub mod own;
 pub mod perception;
@@ -27,7 +30,7 @@ use gizmo::prelude::*;
 use crate::data::ai::Priority;
 use crate::data::{AiData, GameData};
 use crate::sim::region::{RegionKind, Regions};
-use crate::sim::{Command, CommandQueue, PlayerId, SimClock, HZ};
+use crate::sim::{Command, CommandQueue, Nations, PlayerId, Researched, SimClock, HZ};
 use act::Campaign;
 use perception::Memory;
 
@@ -42,6 +45,8 @@ pub struct AiPlayer {
     pub scores: BTreeMap<Priority, f32>,
     /// The last plan for the priority, its steps in order.
     pub plan: Vec<plan::Act>,
+    /// Its nation's opening, while it is played.
+    pub opening: Option<opening::Run>,
     memory: Memory,
     campaign: Campaign,
     /// The step it weighs next.
@@ -82,9 +87,20 @@ pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
     let mut ais = BTreeMap::new();
     for &player in players {
         let personality = ids[(mix(seed ^ u64::from(player.0)) % ids.len() as u64) as usize].clone();
-        tracing::info!(player = player.0, %personality, "computer player");
+        let nation = world.get_resource::<Nations>().and_then(|n| n.0.get(&player).cloned());
+        let opening = nation.as_ref().and_then(|n| rules.openings.get(n)).zip(own::Own::of(world, player, &rules.strategy.villager)).map(|(o, own)| opening::Run::new(o, &own, step));
+        tracing::info!(player = player.0, %personality, nation = nation.as_deref().unwrap_or("none"), opening = opening.is_some(), "computer player");
         // Their weighings a step apart, not all in one step.
-        let ai = AiPlayer { personality, priority: Priority::Economy, scores: BTreeMap::new(), plan: Vec::new(), memory: Memory::from(step), campaign: Campaign::default(), next: step + u64::from(player.0) };
+        let ai = AiPlayer {
+            personality,
+            priority: Priority::Economy,
+            scores: BTreeMap::new(),
+            plan: Vec::new(),
+            opening,
+            memory: Memory::from(step),
+            campaign: Campaign::default(),
+            next: step + u64::from(player.0),
+        };
         ais.insert(player, ai);
     }
     world.insert_resource(AiPlayers(ais));
@@ -136,14 +152,35 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
         region: held >= ai.campaign.regions_wanted,
         defended: known.get(crate::data::ai::Input::Threat) < p.defended_below,
     };
-    let state = plan::facts(world, &own, &measures);
-    let actions = plan::actions(world, &own, data, p);
-    let steps = p.goals.get(&ai.priority).and_then(|goal| plan::plan(world, &state, goal, &own, data, &actions)).unwrap_or_default();
-    if steps != ai.plan {
-        tracing::debug!(step, player = player.0, priority = ?ai.priority, plan = ?steps, "computer player's plan");
+
+    // The opening, while it lasts and no defence is called for; else the plan.
+    let done = world.get_resource::<Researched>().and_then(|r| r.0.get(&player).cloned()).unwrap_or_default();
+    if ai.opening.as_mut().is_some_and(|o| o.go_on(&own, &|t| done.contains(t), step)) {
+        tracing::info!(step, player = player.0, left = ?ai.opening.as_ref().and_then(|o| o.in_hand()), "computer player's opening is over");
+        ai.opening = None;
     }
-    ai.plan = steps;
-    let ready = plan::ready(&ai.plan, &state, &actions);
+    let opening = ai.opening.as_ref().filter(|_| ai.priority != Priority::Defence);
+    let mut ready = match opening {
+        Some(run) => {
+            ai.plan = Vec::new();
+            run.acts()
+        }
+        None => {
+            let state = plan::facts(world, &own, &measures);
+            let actions = plan::actions(world, &own, data, p);
+            let steps = p.goals.get(&ai.priority).and_then(|goal| plan::plan(world, &state, goal, &own, data, &actions)).unwrap_or_default();
+            if steps != ai.plan {
+                tracing::debug!(step, player = player.0, priority = ?ai.priority, plan = ?steps, "computer player's plan");
+            }
+            ai.plan = steps;
+            plan::ready(&ai.plan, &state, &actions)
+        }
+    };
+    // Villagers are trained whatever is pursued, up to the age's target, with what the steps leave.
+    if !ready.contains(&plan::Act::TrainVillagers) {
+        ready.push(plan::Act::TrainVillagers);
+    }
+    let shares = opening.and_then(|o| o.work()).unwrap_or_else(|| p.shares_in(own.age));
 
     let mut orders = orders::Orders::new(own.stock);
     economy::builders(&own, &mut orders);
@@ -151,6 +188,6 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     let villager = data.units.values().find(|u| u.tags.contains(&rules.strategy.villager)).map_or("", |u| u.id.as_str());
     let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step };
     act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
-    economy::workers(world, data, &own, p, &mut orders);
+    economy::workers(world, data, &own, p, shares, &mut orders);
     orders.given
 }

@@ -7,6 +7,7 @@
 //!   composition is a later layer's).
 //! - A building goes up by the node its drop-off takes (a mill by the bushes) or near its town
 //!   center, by the rules' number of villagers nearest the spot — unless one is already going up.
+//! - A given unit (an opening's step) at its idle buildings that train it, up to a count.
 //! - Technologies and the next age at an idle building of theirs.
 //! - The army goes to war on the nearest rival building it knows of, or where a rival's base would
 //!   stand on a map mirrored about its centre, as a player would guess; takes the nearest neutral
@@ -23,7 +24,7 @@ use super::site;
 use crate::data::{GameData, PlanRules};
 use crate::grid::CELL_SIZE;
 use crate::sim::region::{RegionKind, Regions};
-use crate::sim::{age, nation, CommandKind, SimId, HZ};
+use crate::sim::{age, nation, CommandKind, Job, SimId, HZ};
 
 /// What a computer player's army is about, between weighings.
 #[derive(Clone, Debug, Default)]
@@ -85,19 +86,33 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
         match act {
             Act::TrainVillagers => {
                 let Some(price) = ctx.data.unit(ctx.villager).map(|d| d.cost) else { continue };
-                let queued: usize = own.centres().map(|c| c.queued).sum();
-                for tc in own.centres().filter(|c| c.queued == 0) {
+                let queued = own.queued(&Job::Unit(ctx.villager.to_string()));
+                for tc in own.centres().filter(|c| c.jobs.is_empty()) {
                     if own.villagers.len() + queued < ctx.villagers as usize && room() && orders.pay(price) {
                         orders.give(CommandKind::Train { building: tc.id, unit: ctx.villager.to_string() }, &[]);
                     }
                 }
             }
             Act::TrainArmy(kind) => {
-                for b in own.buildings.iter().filter(|b| &b.kind == kind && b.finished && b.queued == 0) {
+                for b in own.buildings.iter().filter(|b| &b.kind == kind && b.finished && b.jobs.is_empty()) {
                     let Some(unit) = soldier(ctx, kind) else { continue };
                     let Some(price) = ctx.data.unit(&unit).map(|d| d.cost) else { continue };
                     if room() && orders.pay(price) {
                         orders.give(CommandKind::Train { building: b.id, unit }, &[]);
+                    }
+                }
+            }
+            Act::Train { unit, count } => {
+                let Some(price) = ctx.data.unit(unit).map(|d| d.cost) else { continue };
+                if !nation::open_now(ctx.world, own.player, unit) {
+                    continue;
+                }
+                let mut have = own.units.get(unit).copied().unwrap_or(0) + own.queued(&Job::Unit(unit.clone()));
+                let trains = |kind: &str| ctx.data.buildings.get(kind).is_some_and(|d| d.trains.contains(unit));
+                for b in own.buildings.iter().filter(|b| b.finished && b.jobs.is_empty() && trains(&b.kind)) {
+                    if have < *count as usize && room() && orders.pay(price) {
+                        orders.give(CommandKind::Train { building: b.id, unit: unit.clone() }, &[]);
+                        have += 1;
                     }
                 }
             }
@@ -117,7 +132,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
             Act::Research(tech) => {
                 let Some(def) = ctx.data.techs.get(tech) else { continue };
                 let at = nation::stands_in(ctx.world, own.player, &def.building).unwrap_or_else(|| def.building.clone());
-                if let Some(b) = own.buildings.iter().find(|b| b.kind == at && b.finished && b.queued == 0) {
+                if let Some(b) = own.buildings.iter().find(|b| b.kind == at && b.finished && b.jobs.is_empty()) {
                     if orders.pay(def.cost) {
                         orders.give(CommandKind::Research { building: b.id, tech: tech.clone() }, &[]);
                     }
@@ -125,7 +140,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
             }
             Act::Advance => {
                 let Some(next) = age::next(ctx.data, own.age) else { continue };
-                if let Some(tc) = own.centres().find(|c| c.queued == 0) {
+                if let Some(tc) = own.centres().find(|c| c.jobs.is_empty()) {
                     if orders.pay(next.cost) {
                         orders.give(CommandKind::Advance { building: tc.id }, &[]);
                     }

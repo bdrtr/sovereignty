@@ -20,6 +20,7 @@ pub mod orders;
 pub mod own;
 pub mod perception;
 pub mod plan;
+pub mod rails;
 pub mod site;
 pub mod strategy;
 pub mod units;
@@ -52,6 +53,8 @@ pub struct AiPlayer {
     pub opening: Option<opening::Run>,
     /// Each of its soldiers' behaviour trees, running state and all.
     pub trees: BTreeMap<crate::sim::SimId, gizmo::ai::BehaviorTree>,
+    /// The rail line it lays to its outpost, once it has planned one.
+    pub rails: Option<rails::Line>,
     memory: Memory,
     campaign: Campaign,
     /// The step it weighs next.
@@ -103,6 +106,7 @@ pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
             plan: Vec::new(),
             opening,
             trees: BTreeMap::new(),
+            rails: None,
             memory: Memory::from(step),
             campaign: Campaign::default(),
             next: step + u64::from(player.0),
@@ -207,7 +211,7 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     let shares = opening.and_then(|o| o.work()).unwrap_or_else(|| p.shares_in(own.age));
 
     let mut orders = orders::Orders::new(own.stock);
-    economy::builders(&own, &mut orders);
+    economy::builders(&own, data, &mut orders);
     economy::houses(world, data, &own, p, &mut orders);
     let villager = data.units.values().find(|u| u.tags.contains(&rules.strategy.villager)).map_or("", |u| u.id.as_str());
     let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step };
@@ -218,5 +222,6 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     wanted.sort_by(|a, b| b.1.total_cmp(&a.1));
     let rivals: Vec<Vec2> = ai.memory.buildings.values().copied().collect();
     logistics::run(world, data, &own, p, &wanted.into_iter().map(|(r, _)| r).collect::<Vec<_>>(), &rivals, &mut orders);
+    rails::run(world, data, &own, p, &mut ai.rails, &mut orders);
     orders.given
 }

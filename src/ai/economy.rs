@@ -19,9 +19,11 @@ use crate::sim::{CommandKind, Task};
 
 const RESOURCES: [Resource; 3] = [Resource::Food, Resource::Wood, Resource::Gold];
 
-/// Builders for its foundations nobody is building.
-pub fn builders(own: &Own, orders: &mut Orders) {
-    for site in own.buildings.iter().filter(|b| !b.finished) {
+/// Builders for its foundations nobody is building; a line's pieces are its layers' to build, one
+/// after the next ([`super::rails`]).
+pub fn builders(own: &Own, data: &GameData, orders: &mut Orders) {
+    let line = |kind: &str| data.buildings.get(kind).is_some_and(|d| d.line);
+    for site in own.buildings.iter().filter(|b| !b.finished && !line(&b.kind)) {
         let built = own.villagers.iter().any(|v| v.task == Task::Build(site.id));
         if built {
             continue;

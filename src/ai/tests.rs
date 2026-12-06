@@ -523,3 +523,42 @@ fn with_no_gold_left_in_its_base_a_computer_player_sets_up_a_granary_by_a_far_mi
     let mining = own.villagers.iter().filter(|v| v.works == Some(crate::data::Resource::Gold) && v.node_at.is_some_and(|n| n.distance(post.at) <= rules.logistics.around)).count();
     assert!(mining > 0, "villagers mine by it");
 }
+
+#[test]
+fn in_the_third_age_a_computer_player_joins_its_outpost_to_its_base_by_rail_and_runs_wagons_on_it() {
+    let data = data();
+    let scenario = sim::MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: 1 }.scenario(&data).unwrap();
+    let mut world = World::new();
+    sim::setup(&mut world, data.clone(), &scenario).unwrap();
+    let rules = data.ai.as_ref().unwrap().plan.clone();
+    let lg = rules.logistics.clone();
+    let base = scenario.players[1].base;
+    let near: Vec<Entity> = world.query::<(Entity, &sim::SimResource, &Transform)>().iter().filter(|(_, n, t)| n.resource == crate::data::Resource::Gold && Vec2::new(t.position.x, t.position.z).distance(base) <= rules.reach).map(|(e, ..)| e).collect();
+    for e in near {
+        world.query_mut::<&mut sim::SimResource>().get_mut(e).unwrap().remaining = 0;
+    }
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Empire);
+    let plenty = 5000 * sim::economy::MICRO;
+    world.get_resource_mut::<sim::Stocks>().unwrap().0.insert(COMPUTER, sim::Stock { food: plenty, wood: plenty, gold: plenty });
+    super::start(&mut world, &[COMPUTER], 5);
+    world.get_resource_mut::<AiPlayers>().unwrap().0.get_mut(&COMPUTER).unwrap().opening = None;
+
+    let mut progress = String::new();
+    for minute in 1..=10 {
+        run(&mut world, 60);
+        let own = Own::of(&world, COMPUTER, "villager").unwrap();
+        let stations = own.buildings.iter().filter(|b| b.kind == lg.station && b.finished).count();
+        let rails = own.buildings.iter().filter(|b| b.kind == lg.rail && b.finished).count();
+        let line = world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].rails.clone();
+        let wagons = world.query::<(&SimUnit, &sim::Hauler)>().iter().filter(|(u, h)| u.owner == COMPUTER && u.kind == lg.wagon && line.as_ref().is_some_and(|l| h.from == Some(l.far) && h.to == Some(l.home))).count();
+        progress += &format!("\n{minute} min: {stations} stations, {rails}/{} rails, {wagons} wagons", line.as_ref().map_or(0, |l| l.cells.len()));
+        if wagons == lg.wagons as usize {
+            let l = line.unwrap();
+            assert!(l.cells.len() >= 10, "a line of some length: {progress}");
+            let net = world.get_resource::<sim::Rails>().unwrap().of(COMPUTER).unwrap().route(l.cells[0], *l.cells.last().unwrap()).is_some();
+            assert!(net, "end to end on its network");
+            return;
+        }
+    }
+    panic!("no line with its wagons running in ten minutes: {progress}");
+}

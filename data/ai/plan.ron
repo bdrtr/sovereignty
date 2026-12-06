@@ -49,9 +49,22 @@
             (seen: "infantry", train: "archer"),
         ],
     ),
-    // Chosen 2026-12-06 (the document names the granary and the ox cart only): two carts an
-    // outpost, two outposts at most, nodes up to 110 m out, villagers sent 30 m about the store.
-    logistics: (store: "granary", carrier: "ox_cart", carriers: 2, most: 2, out_to: 110.0, around: 30.0),
+    // Chosen 2026-12-06 (the document names the granary and the ox cart, and rails in Age III,
+    // only): two carts an outpost, two outposts at most, nodes up to 110 m out, villagers sent 30 m
+    // about the store; four villagers lay the rail, two wagons run on it.
+    logistics: (
+        store: "granary",
+        carrier: "ox_cart",
+        carriers: 2,
+        most: 2,
+        out_to: 110.0,
+        around: 30.0,
+        station: "station",
+        rail: "wagon_rail",
+        wagon: "horse_wagon",
+        wagons: 2,
+        rail_builders: 4,
+    ),
     not_army: ["scout"],
     attack_hold: 60.0,
     defended_below: 0.15,

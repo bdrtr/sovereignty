@@ -219,6 +219,14 @@ pub struct LogisticsRules {
     pub out_to: f32,
     /// How far from an outpost's store its villagers are sent to work, metres.
     pub around: f32,
+    /// From the age these open in, a rail line from its base to an outpost: a `station` at each
+    /// end, the `rail` between their platforms laid by `rail_builders` villagers, and `wagons` of
+    /// the `wagon` hauling along it.
+    pub station: String,
+    pub rail: String,
+    pub wagon: String,
+    pub wagons: u32,
+    pub rail_builders: u32,
 }
 
 /// One row of the counter table.
@@ -323,7 +331,13 @@ impl PlanRules {
         if !data.unit(&lg.carrier).is_some_and(|u| u.haul.is_some()) {
             return Some(format!("logistics: \"{}\" is no carrier", lg.carrier));
         }
-        if lg.carriers == 0 || lg.most == 0 || lg.out_to <= self.reach || lg.around <= 0.0 {
+        if !data.buildings.get(&lg.station).is_some_and(|b| b.capacity.is_some() && b.trains.contains(&lg.wagon)) || !data.buildings.get(&lg.rail).is_some_and(|b| b.line) {
+            return Some(format!("logistics: \"{}\" is no store that trains \"{}\", or \"{}\" no line", lg.station, lg.wagon, lg.rail));
+        }
+        if !data.unit(&lg.wagon).is_some_and(|u| u.haul.is_some()) {
+            return Some(format!("logistics: \"{}\" is no carrier", lg.wagon));
+        }
+        if lg.carriers == 0 || lg.most == 0 || lg.out_to <= self.reach || lg.around <= 0.0 || lg.wagons == 0 || lg.rail_builders == 0 {
             return Some("logistics: carriers and most above zero, out_to beyond reach, around above zero".into());
         }
         if !(0.0..=1.0).contains(&self.mix.counter) {

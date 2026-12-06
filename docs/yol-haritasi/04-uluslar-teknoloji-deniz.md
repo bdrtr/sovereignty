@@ -94,7 +94,7 @@
 
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Ray, istasyon, Atlı Vagon modelleri ve animasyonu — 2026-12-06. Ray: Vagon Rayı döşenirken çizilen şerit dokusu (`roads.py` `rail()`: toprak yatak, koyu travers, iki ahşap ray). İstasyon (`blockout.py`, 6×6, iki hasar durumu): kiremit çatılı ahşap bina, önünde taş peron ve oyuncu renginde saçak, peronun ucunda yük vinci, sandık, fıçı, çuval. Atlı Vagon: boz at önünde dört tekerli vagon, tekerlekler kasanın dışında (rayın iki kirişine oturur), boyalı yanlar; at iskeletinde, Kağnı'nın klipleri (`idle`, `walk`, `death`, `unload`), yükü kasasında (`cargo_*`)
-- [ ] `[TASARIM]` İlk müzik temaları (4 ulus × başlangıç teması)
+- [x] `[TASARIM]` İlk müzik temaları (4 ulus × başlangıç teması) — 2026-12-06, Artlist'te Lyria 3 Pro ile, enstrümantal, ~2 dk, her ulusa kendi çalgıları (Osmanlı: ney, kanun, ud, tanbur, kudüm, bir kez mehter zurnası; Bizans: ison benzeri dem, Bizans lyrası, psalterion; Moğol: morin huur, tovşuur, yatga, şaman davulu; İngiltere: blok flüt, vielle, lavta, arp, hurdy-gurdy, krumhorn); 4 × 300 kredi. `assets/audio/music/<ulus>/start.ogg`: Ogg Vorbis, hepsi −18 LUFS'a ölçülüp doğrusal kazançla indirildi (teslim −11,5 LUFS, tepe 0 dBFS üstü). Ayrıntı ve istemler `docs/art/music.md`. Bilinen: hiçbiri döngüye uymuyor (sonları sönüyor) — başlangıç teması bir kez çalar, yeter; ölçü ve spektrogramla değerlendirildi, ulusunu andırıp andırmadığı sahibinin kulağına kalıyor. Oyunda ses yok; çalınmaları faz 7'nin ses kanallarıyla
 - [ ] `[TASARIM]` Bizans, Moğol, İngiltere Çağ I–IV binalarının eksikleri (Liman, Tersane ve Kıyı Kulesi dahil)
 
 ---

@@ -1,0 +1,57 @@
+// The map generator's rules (design document, section 9: "Haritalar bir şablon ve tohum (seed)
+// sayısıyla üretilir; aynı tohum her zaman aynı haritayı verir"). Schema: src/data/maps.rs.
+(
+    // Section 9's table: the edge, the players, and the neutral regions (1v1: 2 start + 5 neutral;
+    // 2v2: 4 + 7; four for themselves: 4 + 9). The bases' places are chosen (2026-12-06): in the
+    // corners, at 0.6 of the half extent, as the test duel has them; a coast's along the shore's
+    // side, north and south of each other.
+    sizes: {
+        "1v1": (size: 160, players: 2, neutral: 5, turned: [(-0.6, 0.6)], mirrored: [(-0.2, 0.6)]),
+        // Teams west and east: the two listed bases one team, their turns the other.
+        "2v2": (size: 220, players: 4, neutral: 7, turned: [(-0.6, 0.6), (-0.6, -0.6)], mirrored: [(-0.6, 0.62), (0.05, 0.3)]),
+        // Everyone for themselves: one base turned a quarter at a time. No coast at this size: a
+        // sea on one side cannot be fair to four.
+        "4": (size: 260, players: 4, neutral: 9, turned: [(-0.6, 0.6)]),
+    },
+    // Chosen (2026-12-06): a base's own nodes reach 22 m (match.ron), so nothing else comes within
+    // 28 m; flag points 34 m apart, so two rings of 8 m never crowd; nothing on the map's last
+    // 14 m; hills and forests 10 m clear of a flag point's ring.
+    layout: (base_clear: 28.0, region_gap: 34.0, edge: 14.0, point_clear: 10.0),
+    // Section 9's "Tarafsız bölge": 4 game animals (a template may give more), scattered tree
+    // clumps, and in a rich region one gold mine of 3,000. The rich regions are the ones nearest the
+    // centre, one for each player, so no one's is farther (chosen, 2026-12-06).
+    neutral: (
+        game: "deer",
+        game_distance: (10.0, 15.0),
+        tree: "tree",
+        rich_mine: (kind: "gold_mine", amount: 3000, distance: (11.0, 13.0)),
+    ),
+    // Section 9's map types for this phase. The counts are over the whole map, rounded up to a
+    // whole number for each of its turned or mirrored parts; the measures are chosen (2026-12-06).
+    templates: {
+        // "Anadolu Yaylası: alçak tepeler (yükseklik bonusu önemli), dağınık ormanlar, dengeli kaynak."
+        "plateau": (
+            name: "Anatolian Plateau",
+            hills: (count: 6, radius: (10.0, 16.0), height: (3.0, 5.0)),
+            forests: (count: 8, trees: (6, 10), radius: (5.0, 8.0)),
+            game: 4,
+        ),
+        // "Bozkır: açık ve düz, bol av, az orman."
+        "steppe": (
+            name: "Steppe",
+            hills: (count: 0, radius: (10.0, 14.0), height: (1.0, 2.0)),
+            forests: (count: 2, trees: (4, 6), radius: (4.0, 6.0)),
+            game: 7,
+        ),
+        // "Kıyı: haritanın bir yanı deniz; kıyı boyunca balık sığlıkları ve 2 deniz bölgesi."
+        // Its fish are match.ron's sea nodes.
+        "coast": (
+            name: "Coast",
+            mirrored: true,
+            hills: (count: 2, radius: (10.0, 14.0), height: (2.0, 4.0)),
+            forests: (count: 6, trees: (6, 10), radius: (5.0, 8.0)),
+            game: 4,
+            sea: Some((shore: 0.42, shallows: 10.0, wander: 4.0, bay: 70.0, regions: 2)),
+        ),
+    },
+)

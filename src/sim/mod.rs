@@ -34,6 +34,9 @@ mod health;
 mod ids;
 pub mod notice;
 pub mod map;
+pub mod mapgen;
+#[cfg(test)]
+mod mapgen_tests;
 mod march;
 pub mod modifiers;
 pub mod nation;
@@ -143,10 +146,10 @@ pub use haul::{ends as route_ends, Hauler};
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
-pub use scenario::{PlayerStart, Scenario, SetupError, START_SPACING};
+pub use scenario::{MapNode, PlayerStart, Scenario, SetupError, START_SPACING};
 pub use unit::{PrevPosition, SimUnit};
 
-use crate::data::GameData;
+use crate::data::{GameData, ResourceDef};
 
 /// A player, numbered from 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -235,6 +238,27 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
         for at in scenario.sea_positions(nodes, def.water.expect("checked by GameData::load")) {
             resource::spawn(world, def, at);
         }
+    }
+    // What the map itself lays: a generated map's forests, game and rich mines. A node whose cell
+    // a base has taken is left out.
+    for node in &scenario.nodes {
+        let Some(def) = data.resources.get(&node.kind) else {
+            tracing::warn!(kind = %node.kind, "a map's node is of a kind not in resources.ron; left out");
+            continue;
+        };
+        let at = Vec3::new(node.at.x, 0.0, node.at.y);
+        let free = {
+            let grid = world.get_resource::<gizmo::rts::PlacementGrid>().expect("inserted above");
+            let (x, z) = grid.cell_at(at);
+            grid.is_free(gizmo::rts::CellRect { x, z, width: 1, depth: 1 })
+        };
+        if !free {
+            continue;
+        }
+        match node.amount {
+            Some(amount) => resource::spawn(world, &ResourceDef { amount, ..def.clone() }, at),
+            None => resource::spawn(world, def, at),
+        };
     }
     world.insert_resource(stocks);
     Ok(())

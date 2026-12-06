@@ -14,6 +14,8 @@
 //! water) and so does placement ([`MapSpec::placement_grid`]: only sea buildings stand on water,
 //! half on it).
 
+use std::borrow::Cow;
+
 use gizmo::ai::{NavGrid, Surface};
 use gizmo::prelude::*;
 
@@ -30,10 +32,11 @@ pub struct MapSpec {
     pub sea: Option<Sea>,
     /// A river across the map, if it has one.
     pub river: Option<River>,
-    /// Its neutral regions; each player's start region is about their base (`sim::region`).
-    pub regions: &'static [NeutralRegion],
+    /// Its neutral regions; each player's start region is about their base (`sim::region`). A
+    /// test map's are constants, a generated map's its own (`sim::mapgen`).
+    pub regions: Cow<'static, [NeutralRegion]>,
     /// Its hills (`sim::ground`).
-    pub hills: &'static [Hill],
+    pub hills: Cow<'static, [Hill]>,
 }
 
 /// A river across a map from its west edge to its east: shallow water, but at its fords.
@@ -169,13 +172,13 @@ impl MapSpec {
     /// Two hills between the middle and the open corners, mirrored, 5 m high and 14 m round: high
     /// ground to fight over off the flag points (the document gives the rule, not the hills; a
     /// test map's, 2026-12-06).
-    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, regions: DUEL_REGIONS, hills: DUEL_HILLS };
+    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, regions: Cow::Borrowed(DUEL_REGIONS), hills: Cow::Borrowed(DUEL_HILLS) };
 
     /// The 1v1 coast test map: the duel's 160 m with a sea along the east edge. The document gives
     /// the map type, not its measures: the shore about 34 m east of the centre, wandering 4 m in
     /// and out every 70 m of coast, then 10 m of shallows and some 30 m of deep water (phase 4,
     /// 2026-12-03).
-    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }), river: None, regions: COAST_REGIONS, hills: &[] };
+    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }), river: None, regions: Cow::Borrowed(COAST_REGIONS), hills: Cow::Borrowed(&[]) };
 
     /// The 1v1 river test map, for the bridge: the duel's 160 m cut in two from west to east by a
     /// river 8 m wide, wandering 3 m north and south every 60 m, waded at one ford 6 m long in the
@@ -185,8 +188,8 @@ impl MapSpec {
         size: 160.0,
         sea: None,
         river: Some(River { course: 0.0, width: 8.0, wander: 3.0, bend: 60.0, fords: &[(-56.0, -50.0)] }),
-        regions: RIVER_REGIONS,
-        hills: &[],
+        regions: Cow::Borrowed(RIVER_REGIONS),
+        hills: Cow::Borrowed(&[]),
     };
 
     pub fn half_extent(&self) -> f32 {

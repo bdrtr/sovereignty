@@ -53,6 +53,20 @@ pub type MakeScenario = fn() -> Scenario;
 pub struct Scenario {
     pub map: MapSpec,
     pub players: Vec<PlayerStart>,
+    /// The resource nodes the map itself lays, beyond each base's own (the rules'): a generated
+    /// map's forests, game and rich mines (`sim::mapgen`).
+    pub nodes: Vec<MapNode>,
+}
+
+/// A resource node a map lays.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MapNode {
+    /// Id in `data/resources.ron`.
+    pub kind: String,
+    /// World `(x, z)`.
+    pub at: Vec2,
+    /// What it holds, when not its kind's amount (a rich region's mine).
+    pub amount: Option<u32>,
 }
 
 /// Spacing of the starting line-up, metres — a cell apart, wider than units push each other.
@@ -79,6 +93,7 @@ impl Scenario {
                 PlayerStart { player: PlayerId(0), base: Vec2::new(-corner, corner), nation: Self::NATION.into() },
                 PlayerStart { player: PlayerId(1), base: Vec2::new(corner, -corner), nation: Self::NATION.into() },
             ],
+            nodes: Vec::new(),
         }
     }
 
@@ -91,6 +106,7 @@ impl Scenario {
                 PlayerStart { player: PlayerId(0), base: Vec2::new(-16.0, 48.0), nation: Self::NATION.into() },
                 PlayerStart { player: PlayerId(1), base: Vec2::new(-16.0, -48.0), nation: Self::NATION.into() },
             ],
+            nodes: Vec::new(),
         }
     }
 
@@ -103,6 +119,7 @@ impl Scenario {
                 PlayerStart { player: PlayerId(0), base: Vec2::new(0.0, 48.0), nation: Self::NATION.into() },
                 PlayerStart { player: PlayerId(1), base: Vec2::new(0.0, -48.0), nation: Self::NATION.into() },
             ],
+            nodes: Vec::new(),
         }
     }
 

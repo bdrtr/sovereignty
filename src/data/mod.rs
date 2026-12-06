@@ -6,6 +6,7 @@
 //! not exist. A bad file fails with its path, line and column.
 
 mod error;
+pub mod maps;
 pub mod palette;
 pub mod schema;
 
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 use serde::de::DeserializeOwned;
 
 pub use error::DataError;
+pub use maps::MapRules;
 pub use palette::{Colour, Palette};
 pub use schema::*;
 
@@ -30,6 +32,8 @@ pub struct GameData {
     pub ages: BTreeMap<Age, AgeDef>,
     pub rules: MatchRules,
     pub palette: Palette,
+    /// The map generator's sizes and templates (`maps.ron`); none without the file.
+    pub maps: MapRules,
 }
 
 impl GameData {
@@ -43,6 +47,7 @@ impl GameData {
         let resources_file = dir.join("resources.ron");
         let rules_file = dir.join("match.ron");
         let ages_file = dir.join("ages.ron");
+        let maps_file = dir.join("maps.ron");
 
         let units: Vec<UnitDef> = read_ron(&units_file)?;
         let buildings: Vec<BuildingDef> = read_ron(&buildings_file)?;
@@ -51,6 +56,7 @@ impl GameData {
         let rules: MatchRules = read_ron(&rules_file)?;
         let ages: Vec<AgeDef> = if ages_file.exists() { read_ron(&ages_file)? } else { Vec::new() };
         let palette: Palette = read_ron(&palette_file)?;
+        let maps: MapRules = if maps_file.exists() { read_ron(&maps_file)? } else { MapRules::default() };
         if let Some(problem) = palette.problem() {
             return Err(invalid(&palette_file, problem));
         }
@@ -86,6 +92,7 @@ impl GameData {
             },
             rules,
             palette,
+            maps,
         };
         data.check_units(&units_file)?;
         data.check_resources(&resources_file)?;
@@ -94,6 +101,7 @@ impl GameData {
         data.check_techs(&techs_file)?;
         data.check_ages(&ages_file)?;
         data.check_nations(&nation_files)?;
+        data.check_maps(&maps_file)?;
         Ok(data)
     }
 
@@ -366,6 +374,47 @@ impl GameData {
 
     /// Each nation's starting units, effects and own things are in the data, and no two nations
     /// claim the same thing as their own.
+    /// Every size's bases on the map and as many as its players; every template's numbers in order
+    /// and its kinds in the data.
+    fn check_maps(&self, file: &Path) -> Result<(), DataError> {
+        let m = &self.maps;
+        for (name, s) in &m.sizes {
+            let cells = s.size / crate::grid::CELL_SIZE;
+            if s.size <= 0.0 || cells.fract() != 0.0 {
+                return Err(invalid(file, format!("size \"{name}\": its edge is a whole number of {} m cells", crate::grid::CELL_SIZE)));
+            }
+            for (how, bases) in [("turned", &s.turned), ("mirrored", &s.mirrored)] {
+                if bases.iter().any(|(x, z)| x.abs() >= 1.0 || z.abs() >= 1.0) {
+                    return Err(invalid(file, format!("size \"{name}\": a {how} base lies off the map (shares of the half extent, below 1)")));
+                }
+                let copies = if how == "mirrored" { 2 } else { s.players / (bases.len() as u32).max(1) };
+                if !bases.is_empty() && bases.len() as u32 * copies != s.players {
+                    return Err(invalid(file, format!("size \"{name}\": {} {how} bases do not make {} players", bases.len(), s.players)));
+                }
+            }
+            if s.turned.is_empty() {
+                return Err(invalid(file, format!("size \"{name}\": it needs its turned bases")));
+            }
+        }
+        let range = |(a, b): (f32, f32)| a <= b && a >= 0.0;
+        for (name, t) in &m.templates {
+            if !range(t.hills.radius) || !range(t.hills.height) || !range(t.forests.radius) || t.forests.trees.0 > t.forests.trees.1 {
+                return Err(invalid(file, format!("template \"{name}\": a range is (least, most)")));
+            }
+            if t.sea.is_some_and(|s| !(0.0..1.0).contains(&s.shore) || s.shallows <= 0.0 || s.bay <= 0.0) {
+                return Err(invalid(file, format!("template \"{name}\": its shore is a share of the half extent, its shallows and bays above zero")));
+            }
+        }
+        if !m.templates.is_empty() {
+            for kind in [&m.neutral.game, &m.neutral.tree, &m.neutral.rich_mine.kind] {
+                if !self.resources.contains_key(kind) {
+                    return Err(invalid(file, format!("\"{kind}\" is not in resources.ron")));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn check_nations(&self, files: &BTreeMap<String, PathBuf>) -> Result<(), DataError> {
         let mut owner: BTreeMap<&str, &str> = BTreeMap::new();
         for n in self.nations.values() {
@@ -418,7 +467,7 @@ impl NationDef {
 
 /// Every file [`GameData::load`] reads from `dir`, as it stands now: what to watch for changes.
 pub fn files(dir: &Path) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
+    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron", "maps.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
     files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
     files
 }

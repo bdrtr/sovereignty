@@ -62,18 +62,18 @@ pub fn is_main(world: &World, building: Entity) -> bool {
 
 /// How much more `building`'s store takes, micro-units; `None` for no limit.
 fn room(world: &World, building: Entity) -> Option<u64> {
-    let kind = world.query::<&SimBuilding>().get(building)?.kind.clone();
-    let cap = world.get_resource::<GameData>()?.buildings.get(&kind)?.capacity?;
-    let cap = u64::from(cap) * MICRO * u64::from(capacity_factor(world, building));
+    let cap = u64::from(capacity(world, building)?) * MICRO;
     let held = world.query::<&Store>().get(building).map_or(0, |s| s.held.food + s.held.wood + s.held.gold);
     Some(cap.saturating_sub(held))
 }
 
-/// How many times its data's capacity a store holds for its owner (Big Granary: twice).
-pub fn capacity_factor(world: &World, building: Entity) -> u32 {
-    let Some(owner) = world.query::<&SimBuilding>().get(building).map(|b| b.owner) else { return 1 };
+/// What `building`'s store holds for its owner, whole units: its data's capacity times its owner's
+/// factor (Big Granary's 2, the Byzantines' 1.25), rounded; `None` for no limit.
+pub fn capacity(world: &World, building: Entity) -> Option<u32> {
+    let (kind, owner) = world.query::<&SimBuilding>().get(building).map(|b| (b.kind.clone(), b.owner))?;
+    let cap = world.get_resource::<GameData>()?.buildings.get(&kind)?.capacity?;
     let factor = world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(owner, &[STORE_TAG.to_string()], crate::data::Stat::Capacity));
-    factor.round().max(1.0) as u32
+    Some((cap as f32 * factor).round() as u32)
 }
 
 /// The tag a capacity technology names: every local store.

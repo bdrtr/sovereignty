@@ -7,8 +7,7 @@
 // - the Külliye's 15% more tax in its region: phase 5, regions;
 // - "Kışlada birlik üretimi %20 hızlı" is read as infantry training faster, so the castle's
 //   janissaries train faster too: a bonus by building waits for an effect that can name one;
-// - Menzilhane: stone roads also built at a track's speed (no build-speed stat yet);
-// - navy (galley and galleon 15% cheaper) and Industrial Age bonuses: later phases.
+// - Industrial Age bonuses: phase 7.
 (
     id: "ottoman",
     name: "Ottomans",
@@ -31,7 +30,11 @@
         Multiply(tag: "villager", stat: GoldGatherRate, by: 1.1),
         // "Topane Çağ III'te kurulabilir."
         Unlock(id: "foundry", age: Empire),
-        // Menzilhane: "Taş Yol %25 ucuz".
+        // Menzilhane: "Taş Yol %25 ucuz ve Patika hızında inşa edilir" — 4 s a piece to 2.
         Multiply(tag: "stone_road", stat: Cost, by: 0.75),
+        Multiply(tag: "stone_road", stat: BuildSpeed, by: 2.0),
+        // "Kadırga ve Kalyon %15 ucuz."
+        Multiply(tag: "galley", stat: Cost, by: 0.85),
+        Multiply(tag: "galleon", stat: Cost, by: 0.85),
     ],
 )

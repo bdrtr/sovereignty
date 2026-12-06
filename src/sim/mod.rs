@@ -44,6 +44,8 @@ mod rail_tests;
 #[cfg(test)]
 mod nation_tests;
 #[cfg(test)]
+mod nation_sea_tests;
+#[cfg(test)]
 mod garrison_tests;
 #[cfg(test)]
 mod siege_tests;

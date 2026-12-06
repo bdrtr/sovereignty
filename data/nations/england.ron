@@ -3,7 +3,7 @@
 //
 // Not here yet, each waiting for what it acts on:
 // - towers of stone from Age II: phase 4, the stone tower;
-// - navy (warships +1 range, dockyard 20% faster) and Industrial Age bonuses: later.
+// - Industrial Age bonuses: phase 7.
 (
     id: "england",
     name: "England",
@@ -24,6 +24,10 @@
         Multiply(tag: "villager", stat: FarmGatherRate, by: 1.15),
         // "Maden geleneği: Vagon Rayı %25 ucuz."
         Multiply(tag: "rail", stat: Cost, by: 0.75),
+        // "Savaş gemileri +1 menzil; Tersane %20 hızlı üretir": the dockyard trains the warships
+        // alone.
+        Add(tag: "warship", stat: Range, amount: 1),
+        Multiply(tag: "warship", stat: TrainSpeed, by: 1.2),
     ],
     // "Okçu hattı Çağ II'den itibaren her çağda +1 menzil kazanır (IV'te +3)."
     age_bonuses: [

@@ -145,7 +145,7 @@ pub(super) fn apply(world: &mut World, player: PlayerId, effect: &Effect) {
     world.insert_resource(m);
     // What stands on the field already.
     match effect {
-        Effect::Multiply { stat: Stat::Speed, .. } | Effect::Add { stat: Stat::Speed, .. } => refresh_speeds(world, player),
+        Effect::Multiply { stat: Stat::Speed | Stat::RoadSpeed, .. } | Effect::Add { stat: Stat::Speed, .. } => refresh_speeds(world, player),
         Effect::Multiply { stat: Stat::Hp, .. } | Effect::Add { stat: Stat::Hp, .. } => refresh_hp(world, player),
         Effect::Add { tag, stat: Stat::Amount, amount } => enrich_nodes(world, tag, *amount),
         Effect::Convert { from, to } => convert_units(world, player, from, to),
@@ -168,15 +168,23 @@ fn convert_units(world: &mut World, player: PlayerId, from: &str, to: &str) {
     refresh_speeds(world, player);
 }
 
-/// `player`'s units walk at their kind's speed times their factor.
+/// `player`'s units walk at their kind's speed times their factor, and their roads' bonus.
 fn refresh_speeds(world: &mut World, player: PlayerId) {
     let units: Vec<(Entity, String)> = world.query::<(Entity, &SimUnit)>().iter().filter(|(_, u)| u.owner == player).map(|(e, u)| (e, u.kind.clone())).collect();
     for (e, kind) in units {
-        let speed = unit_speed(world, player, &kind);
+        let (speed, bonus) = (unit_speed(world, player, &kind), road_bonus(world, player, &kind));
         if let (Some(speed), Some(mut agent)) = (speed, world.query_mut::<&mut NavAgent>().get_mut(e)) {
             agent.max_speed = speed;
+            agent.road_bonus = bonus;
         }
     }
+}
+
+/// How much faster than a road makes them `player`'s units of `kind` go on it: a factor, 1 for
+/// none (the Mongols' Yam: 1.1).
+pub(super) fn road_bonus(world: &World, player: PlayerId, kind: &str) -> f32 {
+    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()) else { return 1.0 };
+    world.get_resource::<Modifiers>().map_or(1.0, |m| m.factor(player, &unit_tags(&def), Stat::RoadSpeed))
 }
 
 /// `player`'s units and buildings have their kind's hit points times their factor at the most,

@@ -615,6 +615,9 @@ pub enum Stat {
     /// Whether the arrows of the units carrying the tag follow their target and never miss, added:
     /// above 0 they do (the archers' thumb ring).
     Homing,
+    /// How fast the units carrying the tag go on any road, a factor on top of what the road gives
+    /// them (the Mongols' post roads, Yam: 10% more).
+    RoadSpeed,
     /// Whether the units on rails carrying the tag pass those coming the other way, added: above 0
     /// they do, and two that both do never wait for one another on a single line (the switch).
     Passes,

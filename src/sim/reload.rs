@@ -36,9 +36,11 @@ pub(super) fn refresh(world: &mut World, old: Option<&GameData>) -> Refreshed {
             continue;
         };
         let speed = super::modifiers::unit_speed(world, unit.owner, &unit.kind).unwrap_or(def.speed);
+        let bonus = super::modifiers::road_bonus(world, unit.owner, &unit.kind);
         if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
             agent.max_speed = speed;
             agent.road_affinity = def.road_affinity.unwrap_or(1.0);
+            agent.road_bonus = bonus;
         }
         if let (Some(carry), Some(mut w)) = (def.carry, world.query_mut::<&mut Worker>().get_mut(e)) {
             w.capacity = u64::from(carry) * MICRO;

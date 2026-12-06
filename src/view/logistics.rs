@@ -16,7 +16,6 @@ use gizmo::renderer::asset::primitives::ribbon::{ribbon_data, Ribbon};
 use gizmo::renderer::components::MeshData;
 
 use super::Viewer;
-use crate::data::GameData;
 use crate::sim::{depot, route_ends, Construction, SimBuilding, SimId, SimIndex, SimUnit, Store};
 
 const KEY: &str = "l";
@@ -86,7 +85,6 @@ pub(super) fn update(world: &mut World) {
 fn gather(world: &World) -> Option<Shown> {
     let viewer = world.get_resource::<Viewer>()?.player;
     let index = world.get_resource::<SimIndex>()?;
-    let data = world.get_resource::<GameData>()?;
     let buildings = world.query::<(&SimBuilding, &Transform)>();
     let units = world.query::<&SimUnit>();
     let held = world.query::<&Store>();
@@ -106,14 +104,10 @@ fn gather(world: &World) -> Option<Shown> {
             continue;
         }
         let main = depot::is_main(world, e);
-        let fill = (!main)
-            .then(|| data.buildings.get(&b.kind).and_then(|d| d.capacity))
-            .flatten()
-            .map(|cap| {
-                let total = held.get(e).map_or(0, |s| s.total());
-                let of = u64::from(cap) * u64::from(depot::capacity_factor(world, e));
-                ((total * 20) / of.max(1)).min(20) as u32
-            });
+        let fill = (!main).then(|| depot::capacity(world, e)).flatten().map(|of| {
+            let total = held.get(e).map_or(0, |s| s.total());
+            ((total * 20) / u64::from(of).max(1)).min(20) as u32
+        });
         let standing = if main {
             Standing::Main
         } else if depot::is_connected(world, e) {

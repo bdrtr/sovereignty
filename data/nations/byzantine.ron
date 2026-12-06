@@ -4,9 +4,10 @@
 // Not here yet, each waiting for what it acts on:
 // - 20% more gold from region tax: phase 5, regions;
 // - the Thema fort's 10% more tax in its region, and the Thema System: phase 5, regions;
-// - the station's 25% more capacity: the station comes with the railway (the granary's is here);
-// - navy (fire ship +25% damage, harbour fish +20%, trade ship +20% gold) and Industrial Age
-//   bonuses: later.
+// - Industrial Age bonuses: phase 7.
+//
+// "Liman balığı +%20" is read as fishing boats fishing 20% faster: the fish come home by the
+// harbour, the only store that takes them.
 (
     id: "byzantine",
     name: "Byzantines",
@@ -32,5 +33,9 @@
         Multiply(tag: "light_cavalry", stat: Cost, by: 0.75),
         // "Ambar ve İstasyon +%25 kapasite": the only stores with a capacity.
         Multiply(tag: "store", stat: Capacity, by: 1.25),
+        // "Ateş Gemisi +%25 hasar (Rum ateşi); Liman balığı +%20; Ticaret Gemisi +%20 altın."
+        Multiply(tag: "fire_ship", stat: Attack, by: 1.25),
+        Multiply(tag: "fishing", stat: GatherRate, by: 1.2),
+        Multiply(tag: "trade_ship", stat: TradeGold, by: 1.2),
     ],
 )

@@ -352,3 +352,88 @@ fn an_opening_naming_what_its_nation_may_not_have_or_putting_no_one_to_work_is_r
     }
     assert!(Opening { nation: "atlantis".into(), until: 300.0, steps: vec![OpeningStep::Advance] }.problem(&data).is_some());
 }
+
+/// The orders the computer gave `unit` alone, in order.
+fn orders_to(world: &World, unit: sim::SimId) -> Vec<CommandKind> {
+    let only = |units: &[sim::SimId]| units == [unit];
+    world
+        .get_resource::<CommandQueue>()
+        .unwrap()
+        .log
+        .iter()
+        .filter(|c| c.player == COMPUTER && matches!(&c.kind, CommandKind::Attack { units, .. } | CommandKind::Move { units, .. } if only(units)))
+        .map(|c| c.kind.clone())
+        .collect()
+}
+
+/// The test duel, a computer player its second player, and the units `(kind, owner, at)` set down
+/// in the middle, far from both bases.
+fn skirmish(units: &[(&str, PlayerId, Vec2)]) -> (World, Vec<sim::SimId>) {
+    let mut world = start();
+    super::start(&mut world, &[COMPUTER], 3);
+    let ids = units.iter().map(|(kind, owner, at)| sim::spawn_for_test(&mut world, kind, *owner, *at)).collect();
+    (world, ids)
+}
+
+#[test]
+fn the_unit_layers_tree_names_only_leaves_the_game_has() {
+    let tree = gizmo::ai::BehaviorTree::new(data().ai.unwrap().units.tree);
+    assert_eq!(tree.unresolved(&super::units::library()), Vec::<String>::new());
+}
+
+#[test]
+fn a_spearman_goes_for_the_rider_it_sees_over_a_nearer_villager() {
+    let (mut world, ids) = skirmish(&[("militia", COMPUTER, Vec2::new(0.0, 0.0)), ("villager", HUMAN, Vec2::new(3.0, 0.0)), ("light_cavalry", HUMAN, Vec2::new(0.0, 6.0))]);
+    let (spear, rider) = (ids[0], ids[2]);
+    run(&mut world, 1);
+    let attacks: Vec<_> = orders_to(&world, spear).into_iter().filter_map(|k| if let CommandKind::Attack { target, .. } = k { Some(target) } else { None }).collect();
+    assert_eq!(attacks.first(), Some(&rider), "its bonus is against riders, and a rider strikes back");
+}
+
+#[test]
+fn a_soldier_low_on_hit_points_with_an_enemy_in_sight_falls_back_to_its_town_center() {
+    let (mut world, ids) = skirmish(&[("militia", COMPUTER, Vec2::new(0.0, 0.0)), ("militia", HUMAN, Vec2::new(5.0, 0.0))]);
+    let mine = ids[0];
+    let entity = world.get_resource::<SimIndex>().unwrap().entity(mine).unwrap();
+    let max = world.query::<&Health>().get(entity).unwrap().max;
+    world.query_mut::<&mut Health>().get_mut(entity).unwrap().hp = max * 0.2;
+    run(&mut world, 1);
+    let home = Own::of(&world, COMPUTER, "villager").unwrap().base().unwrap();
+    let falls_back = orders_to(&world, mine).iter().any(|k| matches!(k, CommandKind::Move { to, .. } if to.distance(home) < 1.0));
+    assert!(falls_back, "{:?}", orders_to(&world, mine));
+}
+
+#[test]
+fn an_archer_steps_back_from_a_blade_while_it_reloads_and_shoots_again() {
+    let (mut world, ids) = skirmish(&[("archer", COMPUTER, Vec2::new(0.0, 0.0)), ("militia", HUMAN, Vec2::new(2.0, 0.0))]);
+    let (archer, blade) = (ids[0], ids[1]);
+    // It shoots at once (on its own, as every unit does), steps back while it reloads (2 s), and
+    // shoots again.
+    run(&mut world, 4);
+    let orders = orders_to(&world, archer);
+    let back = orders.iter().position(|k| matches!(k, CommandKind::Move { to, .. } if to.x < -2.0));
+    assert!(back.is_some(), "away from the militia, westward: {orders:?}");
+    assert!(orders.iter().any(|k| matches!(k, CommandKind::Attack { target, .. } if *target == blade)), "and shoots it: {orders:?}");
+}
+
+/// Two computer players against each other, a line a minute (a look, not a check: the night
+/// AI–AI script is the check).
+#[test]
+#[ignore]
+fn two_computers() {
+    let mut world = start();
+    super::start(&mut world, &[HUMAN, COMPUTER], 11);
+    for minute in 1..=20 {
+        run(&mut world, 60);
+        let line = |p: PlayerId| {
+            let own = Own::of(&world, p, "villager");
+            own.map_or("gone".to_string(), |o| {
+                let ai = &world.get_resource::<AiPlayers>().unwrap().0[&p];
+                format!("{:?} {:?} v{} s{} b{}", o.age, ai.priority, o.villagers.len(), o.soldiers.len(), o.buildings.len())
+            })
+        };
+        let orders = world.get_resource::<CommandQueue>().unwrap().log.len();
+        let outcome = world.get_resource::<sim::Outcome>().map(|o| format!("{:?}", *o)).unwrap_or_default();
+        println!("{minute:2} min: [{}] [{}] orders {orders} {outcome}", line(HUMAN), line(COMPUTER));
+    }
+}

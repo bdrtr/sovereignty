@@ -165,6 +165,15 @@ pub struct Nations(pub std::collections::BTreeMap<PlayerId, String>);
 /// How far around a base its buildings are looked for when keeping resource nodes clear, metres.
 const BASE_CLEARING: f32 = 12.0;
 
+/// A unit of `kind` for `owner` at world `(x, z)` `at`, set down by a test as a scenario would.
+#[cfg(test)]
+pub fn spawn_for_test(world: &mut World, kind: &str, owner: PlayerId, at: Vec2) -> SimId {
+    let def = world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()).expect("a unit in the data");
+    let id = unit::spawn(world, &def, owner, Vec3::new(at.x, 0.0, at.y));
+    combat::index_units(world);
+    id
+}
+
 /// Builds a match in an empty world: the data, the clock, the command queue, the map's
 /// pathfinding grid, and for every player the starting stock and what the match rules give a
 /// base — its buildings, the resource nodes around it, then its units.

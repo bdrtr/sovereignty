@@ -2,8 +2,8 @@
 //! strategy layer weighs six priorities once a second ([`strategy`]); the plan layer turns the one
 //! chosen into the cheapest order of buildings, units, technologies and orders ([`plan`]), whose
 //! steps that can be taken are carried out ([`act`]) beside the villagers' everyday work
-//! ([`economy`]), villagers trained whatever is pursued; the unit layer, driving each soldier, is
-//! to come. The first minutes follow the
+//! ([`economy`]), villagers trained whatever is pursued; the unit layer drives each soldier every
+//! step ([`units`]). The first minutes follow the
 //! nation's opening in place of a plan ([`opening`]).
 //!
 //! It plays as a player does: it reads the simulation, through its own sight ([`perception`]),
@@ -20,6 +20,7 @@ pub mod perception;
 pub mod plan;
 pub mod site;
 pub mod strategy;
+pub mod units;
 #[cfg(test)]
 mod tests;
 
@@ -47,6 +48,8 @@ pub struct AiPlayer {
     pub plan: Vec<plan::Act>,
     /// Its nation's opening, while it is played.
     pub opening: Option<opening::Run>,
+    /// Each of its soldiers' behaviour trees, running state and all.
+    pub trees: BTreeMap<crate::sim::SimId, gizmo::ai::BehaviorTree>,
     memory: Memory,
     campaign: Campaign,
     /// The step it weighs next.
@@ -97,6 +100,7 @@ pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
             scores: BTreeMap::new(),
             plan: Vec::new(),
             opening,
+            trees: BTreeMap::new(),
             memory: Memory::from(step),
             campaign: Campaign::default(),
             next: step + u64::from(player.0),
@@ -104,10 +108,18 @@ pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
         ais.insert(player, ai);
     }
     world.insert_resource(AiPlayers(ais));
+    let library = units::library();
+    let missing = gizmo::ai::BehaviorTree::new(rules.units.tree.clone()).unresolved(&library);
+    if !missing.is_empty() {
+        tracing::error!(?missing, "data/ai/units.ron's tree names leaves the game does not have: its soldiers will not act on them");
+    }
+    world.insert_resource(library);
+    world.insert_resource(units::Minds::default());
 }
 
 /// Before a simulation step: each computer player whose time has come weighs its priorities,
-/// plans for the one it pursues and gives its orders, due this step.
+/// plans for the one it pursues and gives its orders, due this step; then every computer soldier
+/// ticks its behaviour tree.
 pub fn think(world: &mut World) {
     let Some(mut ais) = world.remove_resource::<AiPlayers>() else { return };
     let data = world.get_resource::<GameData>().map(|d| d.clone());
@@ -120,12 +132,13 @@ pub fn think(world: &mut World) {
             given.extend(weigh_and_act(world, data, rules, player, ai, step).into_iter().map(|kind| Command { player, step, kind }));
         }
     }
-    world.insert_resource(ais);
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
         for command in given {
             queue.push(command);
         }
     }
+    units::tick(world, &mut ais);
+    world.insert_resource(ais);
 }
 
 /// One computer player's weighing, plan and orders.

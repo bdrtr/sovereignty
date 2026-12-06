@@ -449,6 +449,16 @@ pub(super) fn loose(
 }
 
 /// `max(1, attack + bonuses − armour)` of `attack`, by an attacker tagged `by`, on `target`.
+/// What one blow or shot of `attacker`'s does to `target` as they stand, before the hill: what a
+/// player reads off the two units. `None` when either is gone or the attacker has no attack.
+pub fn blow(world: &World, attacker: SimId, target: SimId) -> Option<f32> {
+    let index = world.get_resource::<SimIndex>()?;
+    let (a, t) = (index.entity(attacker)?, index.entity(target)?);
+    let kind = world.query::<&SimUnit>().get(a)?.kind.clone();
+    let def = world.get_resource::<GameData>()?.unit(&kind)?.clone();
+    Some(damage(world, def.attack.as_ref()?, &def.tags, t))
+}
+
 pub(super) fn damage(world: &World, attack: &crate::data::Attack, by: &[String], target: Entity) -> f32 {
     if let Some(b) = world.query::<&SimBuilding>().get(target) {
         let amount = building_damage(world, attack, &b.kind);

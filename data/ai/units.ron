@@ -1,0 +1,38 @@
+// The computer opponent's unit layer (design document, section 12: "Birim — Behavior tree — her
+// simülasyon adımı — hedef seç, kovala, geri çekil, okçuyla mesafe koru"). Each of a computer
+// player's land soldiers runs this tree every simulation step, and gives orders through the
+// command queue only when what it means to do changes.
+//
+// The tree is gizmo-ai's: Selector and Sequence (reactive: asked again from the top each step, so
+// a fall back cuts a fight short), Condition and Action leaves by name. The names are the game's
+// (src/ai/units.rs):
+//   conditions  hurt        below retreat_below of its hit points
+//               threatened  it sees an enemy soldier
+//               ranged      its attack reaches ranged_from or more
+//               pressed     it reloads with an enemy blade within keep_away
+//   actions     fall_back   walks to its nearest town center, until within safe_within
+//               step_back   walks step_back metres away from the nearest blade
+//               fight       goes for the best target it sees: the most of its hit points one blow
+//                           takes, armed_weight more for a soldier, half as much at
+//                           half_at metres; it turns from the one it fights only to one
+//                           switch_margin times better. Fails when it sees no one.
+// When every branch fails, the plan layer's last order to the army stands.
+//
+// The numbers were chosen 2026-12-06 (the document gives none); to be tuned by the night AI–AI
+// report.
+(
+    tree: Selector(reactive: true, children: [
+        Sequence(reactive: true, children: [Condition("hurt"), Condition("threatened"), Action("fall_back")]),
+        Sequence(reactive: true, children: [Condition("ranged"), Condition("pressed"), Action("step_back")]),
+        Action("fight"),
+    ]),
+    retreat_below: 0.25,
+    safe_within: 12.0,
+    ranged_from: 3.0,
+    keep_away: 4.0,
+    step_back: 5.0,
+    switch_margin: 1.5,
+    armed_weight: 2.0,
+    half_at: 8.0,
+    order_every: 0.5,
+)

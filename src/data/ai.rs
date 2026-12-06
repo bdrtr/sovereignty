@@ -357,11 +357,55 @@ impl Opening {
     }
 }
 
-/// The computer opponent's rules: `data/ai/strategy.ron`, `data/ai/plan.ron` and the nations'
-/// openings, `data/ai/openings/*.ron` (by nation; a nation without one plans from the start).
+/// The whole of `data/ai/units.ron`: the unit layer's behaviour tree and the numbers its leaves
+/// read (section 12, "Birim: hedef seç, kovala, geri çekil, okçuyla mesafe koru").
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnitRules {
+    /// The tree each of a computer player's soldiers runs every step; its leaves name what
+    /// `ai::units` does.
+    pub tree: gizmo::ai::BtNode,
+    /// Below this share of its hit points, a soldier that sees an armed enemy falls back.
+    pub retreat_below: f32,
+    /// Within this many metres of its town center a fall back is over.
+    pub safe_within: f32,
+    /// A soldier whose attack reaches this many metres or more keeps away from blades.
+    pub ranged_from: f32,
+    /// How near a blade may come, metres, before such a soldier steps back.
+    pub keep_away: f32,
+    /// How far one step back takes it, metres.
+    pub step_back: f32,
+    /// How many times better a target must score than the one it fights to turn to it.
+    pub switch_margin: f32,
+    /// How much more an enemy that can strike back counts than one that cannot.
+    pub armed_weight: f32,
+    /// The distance, metres, at which a target counts half.
+    pub half_at: f32,
+    /// The least time between two orders to one soldier, seconds.
+    pub order_every: f32,
+}
+
+impl UnitRules {
+    /// What is wrong with the numbers, if anything.
+    pub fn problem(&self) -> Option<String> {
+        let positive = [self.safe_within, self.ranged_from, self.keep_away, self.step_back, self.armed_weight, self.half_at, self.order_every];
+        if positive.iter().any(|v| *v <= 0.0) {
+            return Some("distances, weights and order_every are above zero".into());
+        }
+        if !(0.0..=1.0).contains(&self.retreat_below) || self.switch_margin < 1.0 {
+            return Some("retreat_below is a share and switch_margin at least one".into());
+        }
+        None
+    }
+}
+
+/// The computer opponent's rules: `data/ai/strategy.ron`, `data/ai/plan.ron`, `data/ai/units.ron`
+/// and the nations' openings, `data/ai/openings/*.ron` (by nation; a nation without one plans from
+/// the start).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AiData {
     pub strategy: StrategyRules,
     pub plan: PlanRules,
+    pub units: UnitRules,
     pub openings: BTreeMap<String, Opening>,
 }

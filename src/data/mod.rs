@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 
-pub use ai::{AiData, Opening, OpeningStep, PlanRules, StrategyRules};
+pub use ai::{AiData, Opening, OpeningStep, PlanRules, StrategyRules, UnitRules};
 pub use error::DataError;
 pub use maps::MapRules;
 pub use palette::{Colour, Palette};
@@ -44,7 +44,7 @@ pub struct GameData {
 impl GameData {
     /// Reads `units.ron`, `buildings.ron`, `resources.ron`, `match.ron` and `palette.ron`
     /// (required), `techs.ron`, `ages.ron`, `maps.ron`, `nations/*.ron` and `ai/strategy.ron`
-    /// with `ai/plan.ron` (when present) from `dir`.
+    /// (when present, with `ai/plan.ron`, `ai/units.ron` and `ai/openings/`) from `dir`.
     pub fn load(dir: &Path) -> Result<Self, DataError> {
         let units_file = dir.join("units.ron");
         let buildings_file = dir.join("buildings.ron");
@@ -56,6 +56,7 @@ impl GameData {
         let maps_file = dir.join("maps.ron");
         let ai_file = dir.join("ai").join("strategy.ron");
         let plan_file = dir.join("ai").join("plan.ron");
+        let units_rules_file = dir.join("ai").join("units.ron");
 
         let units: Vec<UnitDef> = read_ron(&units_file)?;
         let buildings: Vec<BuildingDef> = read_ron(&buildings_file)?;
@@ -66,7 +67,7 @@ impl GameData {
         let palette: Palette = read_ron(&palette_file)?;
         let maps: MapRules = if maps_file.exists() { read_ron(&maps_file)? } else { MapRules::default() };
         let ai: Option<AiData> = match (ai_file.exists(), plan_file.exists()) {
-            (true, true) => Some(AiData { strategy: read_ron(&ai_file)?, plan: read_ron(&plan_file)?, openings: read_openings(dir)? }),
+            (true, true) => Some(AiData { strategy: read_ron(&ai_file)?, plan: read_ron(&plan_file)?, units: read_ron(&units_rules_file)?, openings: read_openings(dir)? }),
             (false, false) => None,
             (true, false) => return Err(invalid(&plan_file, "the computer opponent's plan is missing beside its strategy")),
             (false, true) => return Err(invalid(&ai_file, "the computer opponent's strategy is missing beside its plan")),
@@ -117,7 +118,7 @@ impl GameData {
         data.check_ages(&ages_file)?;
         data.check_nations(&nation_files)?;
         data.check_maps(&maps_file)?;
-        data.check_ai(&ai_file, &plan_file)?;
+        data.check_ai(&ai_file, &plan_file, &units_rules_file)?;
         Ok(data)
     }
 
@@ -397,7 +398,7 @@ impl GameData {
 
     /// The computer opponent's rules make sense against the rest of the data, and so does each
     /// opening.
-    fn check_ai(&self, file: &Path, plan_file: &Path) -> Result<(), DataError> {
+    fn check_ai(&self, file: &Path, plan_file: &Path, units_file: &Path) -> Result<(), DataError> {
         let Some(ai) = &self.ai else { return Ok(()) };
         if let Some(problem) = ai.strategy.problem() {
             return Err(invalid(file, problem));
@@ -407,6 +408,9 @@ impl GameData {
         }
         if let Some(problem) = ai.plan.problem(self) {
             return Err(invalid(plan_file, problem));
+        }
+        if let Some(problem) = ai.units.problem() {
+            return Err(invalid(units_file, problem));
         }
         for (nation, opening) in &ai.openings {
             if let Some(problem) = opening.problem(self) {
@@ -513,7 +517,7 @@ impl NationDef {
 pub fn files(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron", "maps.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
     files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
-    files.extend(["strategy.ron", "plan.ron"].iter().map(|f| dir.join("ai").join(f)).filter(|p| p.exists()));
+    files.extend(["strategy.ron", "plan.ron", "units.ron"].iter().map(|f| dir.join("ai").join(f)).filter(|p| p.exists()));
     files.extend(ron_files_in(&dir.join("ai").join("openings")).unwrap_or_default());
     files
 }

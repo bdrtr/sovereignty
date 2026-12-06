@@ -115,6 +115,19 @@ edges cut out by alpha; the stone road flagstones in running bond between dark k
 faults: a bend is two strips crossing, square, not a curve; the bridge has no look yet (it comes
 with water, phase 4).
 
+**Water** is not a model either: `src/view/water.rs` lays it as sheets along the shore and the
+river's banks, and `src/view/water.wgsl` (a surface of the game's own, lit by the engine as its own
+materials are) moves it. Its colours are the palette's: the shallows its shallow water, lighter at
+the shore; where the deep water begins it steps darker, so a player sees where a deep-draught
+ship can go, and darkens on to the deep water swatch. Four crossing swells ripple it so the sun
+glints and moves on it; the sea breaks a line of foam on its shore with bands running in after, a
+river only a thin line along its banks; a ford is the river run shallow over sand, fading in from
+either end. The sand darkens toward the water, wet. The same few sines a pixel on every device: no
+reflection, no refraction, no depth read, so nothing to turn down on a phone or in a browser.
+Known faults: the shore follows the map's even bays, and the shallows' edge runs parallel to it,
+because both are the simulation's ground (`sim::map::Sea`) — real coastlines come with the maps
+(phase 7); nothing yet stands in the water (rocks, reeds, a wake behind a ship).
+
 **Architecture kits.** A nation's buildings are assembled from its kit, pieces on the 2 m module
 built at their own origin and placed with `Builder.at` (`tools/blender/kit_ottoman.py`: 42 pieces —
 walls, the projecting timber upper floor, hipped roofs, drums and domes, the minaret in four parts,

@@ -1,16 +1,34 @@
 //! The water as the player sees it. A coast map's sea (`sim::map::Sea`): a strip of sand along the
 //! shore, the shallows, then the deep water out to the map's edge, each a flat sheet just above the
 //! ground following the shore as it wanders in and out. A river map's river (`sim::map::River`):
-//! sand along both banks, the shallow water between them, and sand across it where it is forded.
-//! Drawn once, when the match starts: the water does not change. A plain look for now; how water
-//! and coast should look is phase 4's design work.
+//! sand along both banks, the water between them, and sand across it where it is forded. Drawn
+//! once, when the match starts: the water does not change.
+//!
+//! The water is a surface of the game's own (`water.wgsl`, the engine's `CustomSurface`, lit as
+//! its own materials are): each vertex brings its colour and how far out from the shore it is, in
+//! its texture's u; the surface ripples, glints, and breaks foam on the shore. The shallows are the
+//! palette's shallow water, a little lighter at the shore; where the deep water begins it drops
+//! off, a step darker, and darkens to the palette's deep water [`DEEPEST`] metres on — so the
+//! player sees where a deep-draught ship can sail. Without the surface — no renderer to
+//! compose it (a headless match), or it was refused — the water is drawn in the same colours,
+//! still. The sand darkens toward the water's edge, wet. A river's water breaks no surf, only a
+//! thin line along its banks (its vertices say so in their texture's v), and a ford is the river
+//! run shallow over sand: its water fades toward the sand's colour from either end to its middle.
 
 use gizmo::prelude::*;
-use gizmo::renderer::components::MeshData;
+use gizmo::renderer::components::{MaterialType, MeshData};
+use gizmo::renderer::custom_material::SurfaceId;
 use gizmo::renderer::gpu_types::Vertex;
 
 use crate::data::Palette;
-use crate::sim::map::{MapSpec, Sea};
+use crate::sim::map::MapSpec;
+
+/// The water's surface, WGSL for `Renderer::add_surface_material`.
+pub const WATER_WGSL: &str = include_str!("water.wgsl");
+
+/// The water's surface as the renderer composed it (a resource, before the match starts).
+#[derive(Clone, Copy, Debug)]
+pub struct WaterSurface(pub SurfaceId);
 
 /// How wide the beach is, inland of the shore, metres.
 const BEACH: f32 = 3.0;
@@ -21,52 +39,122 @@ const BANK: f32 = 1.0;
 /// How far above the ground each sheet lies, so the nearer one always shows: sand, shallows, deep,
 /// and a ford's sand over the river.
 const LIFT: [f32; 4] = [0.01, 0.02, 0.025, 0.022];
+/// How far past the deep water's edge it is at its deepest colour, metres.
+const DEEPEST: f32 = 14.0;
+/// How much lighter the shallows are at the shore than at their outer edge, a factor.
+const SHORE_LIGHT: f32 = 1.12;
+/// How far the colour steps toward the deep water's where the deep water begins, a share.
+const DROP_OFF: f32 = 0.55;
+/// How dark wet sand is beside dry, a factor on its colour.
+const WET: f32 = 0.72;
+/// How far a ford's water fades in from the river's colour at either end, metres.
+const FORD_FADE: f32 = 2.0;
+/// How near the sand's colour a ford's water is at its middle, a share.
+const FORD_SAND: f32 = 0.7;
+
+/// Which water a sheet is: the sea, which breaks surf on its shore, or a river, which does not.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Waters {
+    Sea,
+    River,
+}
 
 /// Spawns the water's sheets on `map`: its sea's and its river's, as it has them.
 pub fn spawn(world: &mut World, map: &MapSpec, palette: &Palette) {
     let half = map.half_extent();
+    let colours = Colours::of(palette);
     if let Some(sea) = map.sea {
-        type Edge = fn(&Sea, f32) -> f32;
-        let sheets: [(&str, f32, f32, Edge, Edge); 3] = [
-            ("sand", LIFT[0], 0.95, |s, z| s.shore_at(z) - BEACH, Sea::shore_at),
-            ("shallow_water", LIFT[1], 0.3, Sea::shore_at, Sea::deep_at),
-            ("deep_water", LIFT[2], 0.15, Sea::deep_at, |_, _| f32::INFINITY),
-        ];
-        for (swatch, lift, roughness, from, to) in sheets {
-            let vertices = sheet((-half, half), lift, |z| from(&sea, z).min(half), |z| to(&sea, z).min(half));
-            paint(world, palette, swatch, roughness, vertices);
-        }
+        let inland = |p: Vec3| sea.shore_at(p.z) - p.x;
+        let out = |p: Vec3| p.x - sea.shore_at(p.z);
+        sand(world, &colours, sheet((-half, half), LIFT[0], |z| sea.shore_at(z) - BEACH, |z| sea.shore_at(z).min(half)), &inland, BEACH);
+        let shallows = sheet((-half, half), LIFT[1], |z| sea.shore_at(z).min(half), |z| sea.deep_at(z).min(half));
+        water(world, Waters::Sea, shallows, &out, &|_, d| colours.shallows(d / sea.shallows));
+        let deep = sheet((-half, half), LIFT[2], |z| sea.deep_at(z).min(half), |_| half);
+        water(world, Waters::Sea, deep, &out, &|_, d| colours.deep(d - sea.shallows));
     }
     if let Some(river) = map.river {
-        // Each sheet reaches this far either side of the river's middle: sand to its banks' edge,
-        // then the water, then a ford's sand across it.
-        let (water, sand) = (river.width * 0.5, river.width * 0.5 + BANK);
-        let mut sheets = vec![("sand", LIFT[0], 0.95, (-half, half), sand), ("shallow_water", LIFT[1], 0.3, (-half, half), water)];
-        sheets.extend(river.fords.iter().map(|&ford| ("sand", LIFT[3], 0.95, ford, water)));
-        for (swatch, lift, roughness, along, reach) in sheets {
-            // Laid along x: the sheet's z made x, its x made z, and each triangle turned back up.
-            let vertices = across(sheet(along, lift, |x| river.middle_at(x) - reach, |x| river.middle_at(x) + reach));
-            paint(world, palette, swatch, roughness, vertices);
+        // A sheet from `a` to `b` metres off the river's middle, laid along x: its z made x, its x
+        // made z, and each triangle turned back up.
+        let band = |along: (f32, f32), lift: f32, a: f32, b: f32| across(sheet(along, lift, |x| river.middle_at(x) + a, |x| river.middle_at(x) + b));
+        let (wide, reach) = (river.width * 0.5, river.width * 0.5 + BANK);
+        let from_middle = |p: Vec3| (p.z - river.middle_at(p.x)).abs();
+        for side in [-1.0f32, 1.0] {
+            // Each bank's sand, wet toward the water; then the water from that bank to the middle,
+            // so its distance from the shore rises to the middle and falls again.
+            let (sand_a, sand_b) = (side * wide, side * reach);
+            sand(world, &colours, band((-half, half), LIFT[0], sand_a.min(sand_b), sand_a.max(sand_b)), &|p| from_middle(p) - wide, BANK);
+            let edge = side * wide;
+            water(world, Waters::River, band((-half, half), LIFT[1], edge.min(0.0), edge.max(0.0)), &|p| wide - from_middle(p), &|_, d| colours.shallows(d / wide));
+        }
+        for &(from, to) in river.fords {
+            // Over the river's own water, a little longer than the ford so that it fades in.
+            let shallow = |p: Vec3, d: f32| {
+                let into = ((p.x - from + FORD_FADE).min(to + FORD_FADE - p.x) / FORD_FADE).clamp(0.0, 1.0);
+                colours.shallows(d / wide).lerp(colours.sand, FORD_SAND * into).with_w(1.0)
+            };
+            // In two halves, as the river is, so that each reaches from a bank to the middle.
+            for (a, b) in [(-wide, 0.0), (0.0, wide)] {
+                water(world, Waters::River, band((from - FORD_FADE, to + FORD_FADE), LIFT[3], a, b), &|p| wide - from_middle(p), &shallow);
+            }
         }
     }
 }
 
-/// One sheet in the palette's `swatch`.
-fn paint(world: &mut World, palette: &Palette, swatch: &str, roughness: f32, vertices: Vec<Vertex>) {
-    let colour = match palette.terrain.iter().find(|s| s.name == swatch) {
-        Some(s) => super::albedo(s.colour),
-        None => {
-            tracing::warn!(swatch, "terrain swatch missing from palette.ron; the water drawn grey");
-            Vec4::new(0.2, 0.2, 0.2, 1.0)
-        }
-    };
-    world.spawn_bundle((
-        Transform::new(Vec3::ZERO),
-        GlobalTransform::default(),
-        MeshData::new(vertices),
-        MaterialDesc::new().with_pbr(colour, roughness, 0.0),
-        MeshRenderer::new(),
-    ));
+/// The palette's colours the water and its sand are drawn in, linear.
+struct Colours {
+    sand: Vec4,
+    shallow: Vec4,
+    deep: Vec4,
+}
+
+impl Colours {
+    fn of(palette: &Palette) -> Self {
+        let swatch = |name: &str| match palette.terrain.iter().find(|s| s.name == name) {
+            Some(s) => super::albedo(s.colour),
+            None => {
+                tracing::warn!(swatch = name, "terrain swatch missing from palette.ron; the water drawn grey");
+                Vec4::new(0.2, 0.2, 0.2, 1.0)
+            }
+        };
+        Self { sand: swatch("sand"), shallow: swatch("shallow_water"), deep: swatch("deep_water") }
+    }
+
+    /// The shallows' colour `across` of the way out over them (0 at the shore, 1 at their edge).
+    fn shallows(&self, across: f32) -> Vec4 {
+        (self.shallow * (SHORE_LIGHT - (SHORE_LIGHT - 1.0) * across.clamp(0.0, 1.0))).with_w(1.0)
+    }
+
+    /// The deep water's colour `past` metres past its edge.
+    fn deep(&self, past: f32) -> Vec4 {
+        let t = (past / DEEPEST).clamp(0.0, 1.0);
+        self.shallow.lerp(self.deep, DROP_OFF + (1.0 - DROP_OFF) * t * (2.0 - t)).with_w(1.0)
+    }
+}
+
+/// A sheet of sand, dry `dry` metres from the water (`inland` says how far a point is) and wet at
+/// its edge.
+fn sand(world: &mut World, colours: &Colours, mut vertices: Vec<Vertex>, inland: &dyn Fn(Vec3) -> f32, dry: f32) {
+    for v in &mut vertices {
+        let wet = 1.0 - (inland(Vec3::from(v.position)) / dry).clamp(0.0, 1.0);
+        v.color = (colours.sand * (1.0 - (1.0 - WET) * wet)).with_w(1.0).to_array();
+    }
+    world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), MeshData::new(vertices), MaterialDesc::new().with_pbr(Vec4::ONE, 0.95, 0.0), MeshRenderer::new()));
+}
+
+/// A sheet of `waters`: each vertex how far out from the shore it is (`out` says) in its u, for
+/// the surface's foam, whether it is a river's in its v, and the colour `colour` gives it there.
+fn water(world: &mut World, waters: Waters, mut vertices: Vec<Vertex>, out: &dyn Fn(Vec3) -> f32, colour: &dyn Fn(Vec3, f32) -> Vec4) {
+    for v in &mut vertices {
+        let p = Vec3::from(v.position);
+        let d = out(p).max(0.0);
+        v.color = colour(p, d).to_array();
+        v.tex_coords = [d, if waters == Waters::River { 1.0 } else { 0.0 }];
+    }
+    let mut material = MaterialDesc::new().with_pbr(Vec4::ONE, 0.3, 0.0);
+    if let Some(surface) = world.get_resource::<WaterSurface>() {
+        material.material_type = MaterialType::CustomSurface(surface.0);
+    }
+    world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), MeshData::new(vertices), material, MeshRenderer::new()));
 }
 
 /// A flat sheet at height `lift` between x = `from(z)` and x = `to(z)`, along z from `along.0` to
@@ -110,6 +198,16 @@ mod tests {
             assert!((b - a).cross(c - a).y > 0.0, "wound to face up");
             assert!(t.iter().all(|v| (30.0..=40.0).contains(&v.position[0])));
         }
+    }
+
+    #[test]
+    fn the_deep_water_steps_darker_where_it_begins_and_the_shallows_lighten_at_the_shore() {
+        let c = Colours { sand: Vec4::ONE, shallow: Vec4::new(0.4, 0.5, 0.5, 1.0), deep: Vec4::new(0.1, 0.2, 0.2, 1.0) };
+        assert!(c.shallows(0.0).x > c.shallows(1.0).x, "lighter at the shore");
+        assert!((c.shallows(1.0) - c.shallow).length() < 1e-6, "the palette's at the shallows' edge");
+        let step = c.shallows(1.0).x - c.deep(0.0).x;
+        assert!((step - DROP_OFF * (c.shallow.x - c.deep.x)).abs() < 1e-6, "a step at the deep water's edge");
+        assert!((c.deep(DEEPEST) - c.deep).length() < 1e-6 && (c.deep(DEEPEST * 3.0) - c.deep).length() < 1e-6);
     }
 
     #[test]

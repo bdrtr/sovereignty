@@ -33,6 +33,7 @@ use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimC
 
 pub use models::Models;
 pub use scene::spawn_scene;
+pub use water::{WaterSurface, WATER_WGSL};
 
 /// The view of one simulation object (unit, building or resource node), on its root entity.
 #[derive(Clone, Copy, Debug)]

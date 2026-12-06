@@ -256,8 +256,12 @@ pub enum Start {
 /// frames are to be measured, and the match as `start` says: at once, or once the nations are
 /// chosen ([`frame`]). The window's setup, and the windowless bench's.
 pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, start: &Start, stats: Option<FrameStats>) {
-    // Before the match starts, so its first views are drawn as models.
+    // Before the match starts, so its first views are drawn as models and its water as water.
     scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models")));
+    match scene.renderer.add_surface_material("water", view::WATER_WGSL) {
+        Ok(surface) => scene.world.insert_resource(view::WaterSurface(surface)),
+        Err(error) => tracing::error!(%error, "the water's surface was refused: the water is drawn still"),
+    }
     let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
         scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
     });

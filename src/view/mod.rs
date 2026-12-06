@@ -298,7 +298,7 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
     if let Shown::Unit(unit) = what {
         world.add_component(world.live(root).expect("just spawned"), UnitView);
         // A ship rides the swell.
-        let hull = world.get_resource::<GameData>().and_then(|d| d.unit(&unit.kind).filter(|u| u.water.is_some()).map(|u| placeholder::half_extents(&u.tags)));
+        let hull = world.get_resource::<GameData>().and_then(|d| d.unit(&unit.kind).filter(|u| u.water.is_some()).map(|u| fleet::hull(u.radius)));
         if let Some(half) = hull {
             world.add_component(world.live(root).expect("just spawned"), fleet::afloat(half));
         }
@@ -310,13 +310,17 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));
     }
     let modelled = match what {
-        Shown::Unit(unit) => models::attach(world, root, &models::Look::unit(world, unit), ring, true),
+        Shown::Unit(unit) => {
+            let afloat = world.get_resource::<GameData>().is_some_and(|d| d.unit(&unit.kind).is_some_and(|u| u.water.is_some()));
+            let moves = if afloat { models::Moves::Turns } else { models::Moves::Plays };
+            models::attach(world, root, &models::Look::unit(world, unit), ring, moves)
+        }
         Shown::Building(b) => {
             world.add_component(world.live(root).expect("just spawned"), ruin::BuildingKind(b.kind.clone()));
             let look = models::Look::building(world, sim, b);
-            models::attach(world, root, &look, ring, false)
+            models::attach(world, root, &look, ring, models::Moves::Still)
         }
-        Shown::Resource(r) => models::attach(world, root, &models::Look::plain(&r.kind, r.id), None, false),
+        Shown::Resource(r) => models::attach(world, root, &models::Look::plain(&r.kind, r.id), None, models::Moves::Still),
         Shown::Projectile(_) => false,
     };
     if modelled {

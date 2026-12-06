@@ -667,6 +667,219 @@ def cannon(b):
         b.cylinder(0.06, 0.62, pivot, "iron", rot=(0, 90, 0), segments=6)  # trunnions
 
 
+def horse_wagon(b):
+    """A horse before a four-wheeled wagon on the rails, 1.3x scale: the horse on its skeleton, the
+    wagon rigid with its back as the ox cart is. Its wheels sit 1.24 m apart outside its bed, on
+    the rails' two timbers. The load is the view's (cargo_* props)."""
+    with b.at((0, -1.45, 0)):
+        horse(b, coat="horse_grey")
+        with b.bone("spine"):
+            b.box((0.95, 0.14, 0.14), (0, -0.55, 1.85), "dark_timber")  # the collar's yoke
+            for x in (-0.36, 0.36):
+                b.box((0.08, 1.4, 0.08), (x, 1.35, 1.05), "raw_wood")  # shafts
+            # The wagon: a bed on two axles, painted sides, a driver's board at the front.
+            b.box((1.0, 2.4, 0.14), (0, 2.85, 0.95), "raw_wood")
+            for x in (-0.48, 0.48):
+                b.box((0.08, 2.4, 0.55), (x, 2.85, 1.27), PLAYER)
+            for y in (1.68, 4.02):
+                b.box((1.0, 0.08, 0.55), (0, y, 1.27), PLAYER)
+            b.box((1.0, 0.35, 0.1), (0, 1.9, 1.55), "dark_timber")  # the driver's board
+            for y in (2.15, 3.55):
+                b.box((1.4, 0.12, 0.12), (0, y, 0.45), "iron")  # axles
+                for x in (-0.62, 0.62):
+                    b.cylinder(0.42, 0.12, (x, y, 0.42), "dark_timber", rot=(0, 90, 0), segments=8)  # wheels, outside the bed
+                    b.cylinder(0.44, 0.04, (x * 0.93, y, 0.44), "iron", rot=(0, 90, 0), segments=8, caps=False)  # their flanges
+
+
+# --- the ships (design document, section 8). Each is built along X, its bow to +X, and turned so
+# it faces -Y as every unit does. Its origin is on the waterline: the hull goes `draft` below it,
+# so a ship sits in the water rather than on it (src/view/fleet.rs rides the origin on the swell).
+# Sails and pennants are the player's colour; the nations' sail patterns come with their models.
+
+def ship(b: Builder, length, beam, depth, draft, swatch="raw_wood", sheer=0.3):
+    """The hull and its deck: `depth` from keel to gunwale, `draft` of it under the water, moved
+    along so its waterline is centred on the origin (the hull's plan runs to a keel short of its
+    bow). Returns the deck's height above the water."""
+    keel_end, bow = 0.38, 0.5  # hull(): where the keel ends and the stem rises, shares of length
+    fore = keel_end + (bow - keel_end) * draft / (depth + sheer)
+    hull(b, length, beam, depth, ((0.5 - fore) * length / 2, 0, -draft), swatch, sheer=sheer)
+    deck = depth - draft
+    b.box((length * 0.6, beam * 0.62, 0.06), (-length * 0.04, 0, deck + 0.02), "dark_timber")  # deck planks
+    return deck
+
+
+def wales(b: Builder, length, beam, depth, draft, top, height):
+    """A painted band down each side of the waist, `top` above the water and `height` deep, on the
+    hull's side there (it narrows to the keel): whose ship it is, seen from above at a slant."""
+    centre = top - height / 2
+    half = beam / 2 * (0.35 + 0.65 * (centre + draft) / depth)
+    for side in (-1, 1):
+        b.box((length * 0.55, 0.08, height), (-length * 0.06, side * (half + 0.02), centre), PLAYER)
+
+
+def mast(b: Builder, x, foot, height, radius=0.08):
+    b.cylinder(radius, height, (x, 0, foot + height / 2), "dark_timber", segments=5, top=radius * 0.7)
+
+
+def square_sail(b: Builder, x, top, width, drop, swatch=PLAYER):
+    """A square sail across the ship hung from a yard at `top`, bellied a little forward."""
+    b.box((0.12, width + 0.3, 0.1), (x, 0, top), "dark_timber")  # the yard
+    b.box((0.08, width, drop), (x + 0.1, 0, top - drop / 2 - 0.05), swatch)
+
+
+def lateen(b: Builder, x, foot, length, height, swatch=PLAYER):
+    """A lateen sail along the ship: a triangle on a long slanted yard, its peak aft."""
+    a, f = x - length * 0.55, x + length * 0.45
+    b.prism([(a, foot), (f, foot + 0.2), (a + length * 0.12, foot + height)], 0.05, (0, 0, 0), swatch)
+    rise = math.degrees(math.atan2(height - 0.2, length * 0.9))
+    b.box((length * 1.15, 0.08, 0.08), ((a + f) / 2 + length * 0.05, 0, foot + height / 2 + 0.1), "dark_timber", rot=(0, -rise, 0))
+
+
+def pennant(b: Builder, x, top, size=(0.7, 0.35)):
+    """A flag in the player's colour at a masthead, streaming aft."""
+    b.box((size[0], 0.04, size[1]), (x - size[0] / 2, 0, top - size[1] / 2), PLAYER)
+
+
+def oars(b: Builder, count, x0, x1, half_beam, deck):
+    """`count` oars a side between `x0` and `x1`, out from the gunwale and down into the water."""
+    for i in range(count):
+        x = x0 + (x1 - x0) * i / max(1, count - 1)
+        for side in (-1, 1):
+            b.box((0.07, 2.0, 0.07), (x, side * (half_beam + 0.55), deck * 0.4), "raw_wood", rot=(-28 * side, 0, 0))
+
+
+def barrel(b: Builder, at, swatch="raw_wood", r=0.22, h=0.5):
+    b.cylinder(r, h, at, swatch, segments=6)
+
+
+def fishing_boat(b):
+    # An open boat with a lateen sail and a net heaped in the stern; 3.6 m.
+    with b.at(turn=-90):
+        deck = ship(b, 3.6, 1.4, 0.75, 0.3, sheer=0.25)
+        mast(b, 0.35, deck, 2.6, 0.06)
+        lateen(b, 0.4, deck + 0.5, 2.6, 2.1)
+        b.box((0.9, 0.8, 0.22), (-1.0, 0, deck + 0.12), "felt")  # the net
+        b.box((0.4, 0.5, 0.2), (0.9, 0, deck + 0.1), "raw_wood")  # the catch basket
+        for i, x in enumerate((-0.5, 0.0)):
+            b.box((0.1, 0.9, 0.06), (x, 0, deck + 0.18 + 0.02 * i), "dark_timber")  # thwarts
+        pennant(b, 0.35, deck + 2.6, (0.45, 0.22))
+
+
+def transport(b):
+    # A broad, flat barge with a square sail, an awning over its hold amidships and a ramp
+    # drawn up at the bow; 5.6 m.
+    with b.at(turn=-90):
+        deck = ship(b, 5.6, 2.4, 0.95, 0.35, sheer=0.2)
+        mast(b, 0.3, deck, 3.6, 0.09)
+        square_sail(b, 0.3, deck + 3.4, 2.2, 1.9)
+        b.box((2.0, 1.7, 0.06), (-1.2, 0, deck + 1.3), PLAYER)  # the awning
+        for x in (-2.1, -0.3):
+            for y in (-0.8, 0.8):
+                b.box((0.08, 0.08, 1.3), (x, y, deck + 0.65), "dark_timber")
+        b.box((0.9, 1.5, 0.08), (2.35, 0, deck + 0.55), "raw_wood", rot=(0, -55, 0))  # the ramp
+        for x, y in ((1.3, -0.6), (1.5, 0.5)):
+            b.box((0.5, 0.5, 0.45), (x, y, deck + 0.25), "raw_wood")
+        pennant(b, 0.3, deck + 3.6)
+
+
+def trade_ship(b):
+    # A round-hulled merchant ship, high at both ends, one square sail, crates and barrels in her
+    # waist and a raised deck aft; 5.4 m.
+    with b.at(turn=-90):
+        deck = ship(b, 5.4, 2.3, 1.3, 0.45, sheer=0.45)
+        wales(b, 5.4, 2.3, 1.3, 0.45, deck - 0.05, 0.5)
+        b.box((1.3, 1.9, 0.5), (-1.9, 0, deck + 0.25), "raw_wood")  # the stern deck
+        b.box((1.3, 2.0, 0.08), (-1.9, 0, deck + 0.52), "dark_timber")
+        mast(b, 0.4, deck, 4.0, 0.1)
+        square_sail(b, 0.4, deck + 3.7, 2.4, 2.1)
+        b.box((0.1, 2.4, 0.4), (0.52, 0, deck + 2.4), "felt")  # a band across her sail
+        for x, y in ((0.9, -0.5), (1.3, 0.45), (-0.4, 0.5)):
+            b.box((0.55, 0.55, 0.5), (x, y, deck + 0.25), "raw_wood")
+        for x, y in ((-0.5, -0.5), (1.7, -0.3)):
+            barrel(b, (x, y, deck + 0.25))
+        b.box((0.35, 0.35, 0.3), (-0.4, 0.5, deck + 0.65), "gold_trim")  # a chest of the trade's gold
+        pennant(b, 0.4, deck + 4.0)
+
+
+def galley(b):
+    # A long, low war galley: a bronze ram at her bow, six oars a side, a lateen sail and an awning
+    # over her stern; 7 m.
+    with b.at(turn=-90):
+        deck = ship(b, 7.0, 1.6, 0.8, 0.3, sheer=0.35)
+        b.cylinder(0.1, 0.9, (3.55, 0, -0.16), "gold_trim", rot=(0, 90, 0), segments=5, top=0.03)  # the ram, under the water
+        oars(b, 6, -2.0, 1.8, 0.75, deck)
+        mast(b, 0.6, deck, 3.4, 0.07)
+        lateen(b, 0.7, deck + 0.8, 3.8, 2.6)
+        b.box((1.2, 1.3, 0.05), (-2.6, 0, deck + 1.1), PLAYER)  # the stern awning
+        for y in (-0.55, 0.55):
+            b.box((0.06, 0.06, 1.1), (-3.1, y, deck + 0.55), "dark_timber")
+            b.box((0.06, 0.06, 1.1), (-2.1, y, deck + 0.55), "dark_timber")
+        b.box((0.9, 0.1, 0.5), (-3.4, 0.6, deck - 0.1), "dark_timber", rot=(0, 30, 0))  # the steering oar
+        pennant(b, 0.6, deck + 3.4)
+
+
+def fire_ship(b):
+    # A small, quick galley with a bronze siphon at her bow, a brazier and pots of fire on her
+    # deck; 4.8 m.
+    with b.at(turn=-90):
+        deck = ship(b, 4.8, 1.5, 0.75, 0.28, sheer=0.3)
+        oars(b, 4, -1.3, 0.9, 0.7, deck)
+        b.box((0.6, 0.7, 0.55), (1.7, 0, deck + 0.28), PLAYER)  # the siphon's platform
+        b.cylinder(0.11, 1.4, (2.3, 0, deck + 0.75), "gold_trim", rot=(0, 75, 0), segments=6, top=0.08)  # the siphon
+        b.ball(0.12, (2.95, 0, deck + 0.95), "iron")  # its mouth
+        b.cylinder(0.28, 0.35, (0.9, 0, deck + 0.18), "iron", segments=6, top=0.36)  # the brazier
+        b.ball(0.24, (0.9, 0, deck + 0.45), "gold_trim")  # its fire
+        for x, y in ((-0.4, -0.4), (-0.4, 0.4), (-0.9, 0.0)):
+            barrel(b, (x, y, deck + 0.2), "dark_timber", 0.18, 0.4)  # pots of pitch
+        mast(b, 0.1, deck, 2.6, 0.06)
+        lateen(b, 0.1, deck + 0.7, 3.0, 2.2)
+        pennant(b, 0.1, deck + 2.6, (0.5, 0.25))
+
+
+def siege_ship(b):
+    # A broad, heavy ship carrying a throwing engine on her deck, stones beside it, a mast and a
+    # square sail forward; 6.4 m.
+    with b.at(turn=-90):
+        deck = ship(b, 6.4, 2.5, 1.0, 0.38, sheer=0.3)
+        wales(b, 6.4, 2.5, 1.0, 0.38, deck - 0.05, 0.5)
+        # The engine: a frame, an arm cocked back over the stern, a sling cup.
+        b.box((1.4, 1.5, 0.25), (-1.2, 0, deck + 0.13), "dark_timber")
+        for y in (-0.6, 0.6):
+            b.box((0.25, 0.2, 1.3), (-1.2, y, deck + 0.85), "dark_timber")
+        b.cylinder(0.1, 1.4, (-1.2, 0, deck + 1.45), "iron", rot=(90, 0, 0), segments=5)  # the axle
+        b.box((2.6, 0.2, 0.2), (-1.9, 0, deck + 1.0), "raw_wood", rot=(0, -22, 0))  # the arm
+        b.box((0.45, 0.45, 0.2), (-3.0, 0, deck + 0.55), "felt")  # the cup
+        for x, y in ((0.0, -0.6), (0.3, -0.25), (0.1, 0.55)):
+            b.ball(0.24, (x, y, deck + 0.24), "grey_ashlar")  # stones
+        mast(b, 1.5, deck, 3.6, 0.09)
+        square_sail(b, 1.5, deck + 3.4, 2.2, 1.8)
+        pennant(b, 1.5, deck + 3.6)
+
+
+def galleon(b):
+    # The great sailing warship: a high forecastle and a higher sterncastle, three masts, square
+    # sails, and a row of gunports down each side; 8 m.
+    with b.at(turn=-90):
+        deck = ship(b, 8.0, 2.8, 1.6, 0.55, sheer=0.5)
+        wales(b, 8.0, 2.8, 1.6, 0.55, deck - 0.35, 0.7)
+        b.box((2.0, 2.4, 1.0), (-2.6, 0, deck + 0.5), "raw_wood")  # the sterncastle
+        b.box((2.1, 2.5, 0.1), (-2.6, 0, deck + 1.05), "dark_timber")
+        b.box((1.4, 1.8, 0.6), (2.5, 0, deck + 0.55), "raw_wood")  # the forecastle
+        b.box((1.5, 1.9, 0.1), (2.5, 0, deck + 0.9), "dark_timber")
+        b.box((1.8, 0.1, 0.1), (4.4, 0, deck + 0.9), "dark_timber", rot=(0, -20, 0))  # the bowsprit
+        for x in (-1.4, -0.4, 0.6, 1.6):
+            for side in (-1, 1):
+                k = 0.95 if abs(x) < 1.0 else 0.88
+                b.box((0.3, 0.06, 0.24), (x, side * k * 1.4, deck - 0.3), "iron")  # gunports
+        for x, h, w, top in ((1.6, 4.6, 2.0, 0.6), (0.0, 5.6, 2.4, 0.0), (-2.6, 4.0, 1.4, 1.1)):
+            mast(b, x, deck + top, h, 0.1)
+            square_sail(b, x, deck + top + h * 0.9, w, h * 0.42)
+            square_sail(b, x, deck + top + h * 0.45, w * 1.15, h * 0.3, "felt")
+        pennant(b, 0.0, deck + 5.6, (1.0, 0.45))
+        b.box((0.08, 0.06, 0.06), (-3.6, 0, deck + 1.1), "gold_trim")
+        b.box((0.06, 1.8, 0.18), (-3.65, 0, deck + 0.6), "gold_trim")  # the stern's gilded rail
+
+
 UNITS = {
     "villager": villager,
     "scout": scout,
@@ -692,6 +905,18 @@ UNITS = {
     "elite_light_cavalry": elite_light_cavalry,
     "armoured_cavalry": armoured_cavalry,
     "ox_cart": ox_cart,
+    "horse_wagon": horse_wagon,
+}
+
+#: The ships: units afloat, checked as ships (export_glb.py: they float, their keel under z = 0).
+SHIPS = {
+    "fishing_boat": fishing_boat,
+    "transport": transport,
+    "trade_ship": trade_ship,
+    "galley": galley,
+    "fire_ship": fire_ship,
+    "siege_ship": siege_ship,
+    "galleon": galleon,
 }
 
 
@@ -1287,8 +1512,33 @@ def coastal_tower(b):
         b.ball(0.45, (x, y, 0.45), "cut_stone")  # rocks round the plinth
 
 
+def station(b):
+    # The end of a rail line: a timber station house with a tiled roof, a stone platform along its
+    # front under a canopy in the owner's colour, a loading crane and goods waiting; 6 x 6 m.
+    b.box((5.6, 2.0, 0.5), (0, -1.8, 0.25), "cut_stone")  # the platform
+    b.box((5.0, 2.6, 2.6), (0, 1.2, 1.3), "raw_wood")  # the station house
+    gable_roof(b, 5.6, 3.2, 2.6, 3.9, "roof_tile", y=1.2)
+    b.box((1.0, 0.1, 1.7), (-1.2, -0.12, 1.35), "dark_timber")  # its doors
+    b.box((1.6, 0.1, 1.7), (1.0, -0.12, 1.35), "dark_timber")
+    b.box((5.4, 1.9, 0.1), (0, -1.75, 2.6), PLAYER, rot=(-6, 0, 0))  # the canopy
+    for x in (-2.5, -0.8, 0.8, 2.5):
+        b.box((0.14, 0.14, 2.2), (x, -2.55, 1.5), "dark_timber")
+    # A crane at the platform's end: a post, a jib out over where the wagons stand.
+    b.box((0.25, 0.25, 3.2), (2.6, -1.9, 1.6), "dark_timber")
+    b.box((0.18, 1.0, 0.18), (2.6, -2.35, 3.1), "dark_timber")
+    b.cylinder(0.03, 1.0, (2.6, -2.75, 2.6), "felt", segments=4)
+    b.box((0.4, 0.4, 0.3), (2.6, -2.75, 2.0), "raw_wood")
+    for x, y in ((-2.2, -1.5), (-1.7, -1.9)):
+        b.box((0.6, 0.6, 0.5), (x, y, 0.75), "raw_wood")  # crates
+    for x in (0.0, 0.5):
+        b.cylinder(0.25, 0.55, (x, -1.4, 0.78), "raw_wood", segments=6)  # barrels
+    b.ball(0.3, (1.4, -1.5, 0.75), "felt")  # sacks
+    banner(b, (-2.6, 2.6), 5.0)
+
+
 BUILDINGS = {
     "town_center": town_center,
+    "station": station,
     "house": house,
     "barracks": barracks,
     "lumber_camp": lumber_camp,
@@ -1436,6 +1686,8 @@ def kind_of(name: str) -> str:
     name = damage.damaged(name)[0]
     if name in UNITS:
         return "unit"
+    if name in SHIPS:
+        return "ship"
     if name in BUILDINGS:
         return "building"
     if name in PROPS:
@@ -1456,7 +1708,7 @@ def build(name: str):
 
     base, level = damage.damaged(name)
     builder = Builder()
-    {**UNITS, **BUILDINGS, **PROPS}[base](builder)
+    {**UNITS, **SHIPS, **BUILDINGS, **PROPS}[base](builder)
     if level:
         top = max(v.co.z for v in builder.bm.verts)
         damage.ruin(builder, level, top * UPPER)

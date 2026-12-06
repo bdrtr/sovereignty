@@ -150,8 +150,7 @@ pub(super) struct ModelBody {
     /// The owner's colour, for the `player_colour` part (a resource node has none).
     owner: Option<Vec4>,
     tinted: bool,
-    /// A unit's: it turns and plays clips.
-    animated: bool,
+    moves: Moves,
     /// Which way the model faces, radians about Y from +Z.
     heading: f32,
     clip: Option<&'static str>,
@@ -159,6 +158,16 @@ pub(super) struct ModelBody {
     style: Option<Age>,
     /// Its damage state (0 whole).
     damage: u8,
+}
+
+/// How a view's model moves: a building or a node not at all; a unit turns to face its way, and
+/// plays its clips if it has them — a ship's are still to come (the roadmap's ship animations), so
+/// it only turns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Moves {
+    Still,
+    Turns,
+    Plays,
 }
 
 /// The kind a view's model is of: a building upgraded into another kind changes model.
@@ -196,9 +205,9 @@ impl Look {
     }
 }
 
-/// Gives `root` the model `look` asks for if there is one — `animated` for a unit — false when
+/// Gives `root` the model `look` asks for if there is one, moving as `moves` says; false when
 /// there is not, and the placeholder is drawn instead.
-pub(super) fn attach(world: &mut World, root: Entity, look: &Look, owner: Option<Vec4>, animated: bool) -> bool {
+pub(super) fn attach(world: &mut World, root: Entity, look: &Look, owner: Option<Vec4>, moves: Moves) -> bool {
     let kind = look.kind.as_str();
     let Some((path, style, damage)) = world.get_resource::<Models>().and_then(|m| {
         let kind = m.variant(kind, look.variant);
@@ -209,14 +218,14 @@ pub(super) fn attach(world: &mut World, root: Entity, look: &Look, owner: Option
         return false;
     };
     let body = world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), GltfModel::new(path)));
-    if animated {
+    if moves == Moves::Plays {
         world.add_component(body, AnimationPlayer::default());
         // An army is hundreds of a few kinds of unit playing a few clips: each drawn from its
         // model's clips baked once, all of a kind in one draw (Gizmo's crowd animation).
         world.add_component(body, CrowdAnimation);
     }
     world.add_child(root, body);
-    world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), animated, heading: 0.0, clip: None, style, damage });
+    world.add_component(root, ModelBody { body, owner, tinted: owner.is_none(), moves, heading: 0.0, clip: None, style, damage });
     world.add_component(root, ModelKind(kind.to_string()));
     true
 }
@@ -237,7 +246,7 @@ pub(super) fn restyle(world: &mut World) {
             .filter_map(|(root, m)| {
                 let sim = sims.get(root)?.sim;
                 let same = |kind: &str| kinds.get(root).is_some_and(|k| k.0 == kind);
-                if m.animated {
+                if m.moves != Moves::Still {
                     // A unit upgraded along its line (a militia now a spearman).
                     let u = units.get(sim)?;
                     return (!same(&u.kind)).then(|| (root, *m, Look::unit(world, u)));
@@ -257,14 +266,19 @@ pub(super) fn restyle(world: &mut World) {
         }
         world.remove_component::<ModelBody>(root);
         world.remove_component::<ModelKind>(root);
-        attach(world, root, &look, model.owner, model.animated);
+        attach(world, root, &look, model.owner, model.moves);
         tracing::debug!(kind = %look.kind, age = ?look.age, damage = look.damage, "a view changed into its new model");
     }
 }
 
-/// Where a cart's load sits on its model, model space metres: on the bed behind the ox
-/// (tools/blender/blockout.py `ox_cart`).
-const CARGO_AT: Vec3 = Vec3::new(0.0, 1.01, -1.54);
+/// Where a carrier's load sits on its model, model space metres: on the bed behind the ox or the
+/// horse (tools/blender/blockout.py `ox_cart`, `horse_wagon`).
+fn cargo_at(kind: &str) -> Vec3 {
+    match kind {
+        "horse_wagon" => Vec3::new(0.0, 1.02, -1.40),
+        _ => Vec3::new(0.0, 1.01, -1.54),
+    }
+}
 
 /// The load a carrier's model shows (a component on the view's root): which, and its entity.
 #[derive(Clone, Copy, Debug)]
@@ -277,20 +291,20 @@ gizmo::core::impl_component!(Cargo);
 /// A carrier's load on its model: `cargo_food`, `cargo_wood` or `cargo_gold` set on its bed while
 /// it carries that, taken off when it unloads.
 pub(super) fn cargo(world: &mut World) {
-    // (view root, what the cart carries, what its model shows, its model's body).
-    type Cart = (Entity, Option<Resource>, Option<Cargo>, Option<Entity>);
+    // (view root, its kind, what the cart carries, what its model shows, its model's body).
+    type Cart = (Entity, String, Option<Resource>, Option<Cargo>, Option<Entity>);
     let carts: Vec<Cart> = {
-        let haulers = world.query::<&crate::sim::Hauler>();
+        let haulers = world.query::<(&crate::sim::Hauler, &crate::sim::SimUnit)>();
         let shown = world.query::<&Cargo>();
         let bodies = world.query::<&ModelBody>();
         world
             .query::<(Entity, &super::SimView)>()
             .iter()
-            .filter_map(|(root, v)| haulers.get(v.sim).map(|h| (root, h.load.map(|(r, _)| r))))
-            .map(|(root, load)| (root, load, shown.get(root).copied(), bodies.get(root).map(|m| m.body)))
+            .filter_map(|(root, v)| haulers.get(v.sim).map(|(h, u)| (root, u.kind.clone(), h.load.map(|(r, _)| r))))
+            .map(|(root, kind, load)| (root, kind, load, shown.get(root).copied(), bodies.get(root).map(|m| m.body)))
             .collect()
     };
-    for (root, load, shown, body) in carts {
+    for (root, kind, load, shown, body) in carts {
         if shown.map(|c| c.resource) == load {
             continue;
         }
@@ -307,7 +321,7 @@ pub(super) fn cargo(world: &mut World) {
             Resource::Gold => "cargo_gold",
         };
         let Some(path) = world.get_resource::<Models>().and_then(|m| m.path(name, None, 0)) else { continue };
-        let piece = world.spawn_bundle((Transform::new(CARGO_AT), GlobalTransform::default(), GltfModel::new(path)));
+        let piece = world.spawn_bundle((Transform::new(cargo_at(&kind)), GlobalTransform::default(), GltfModel::new(path)));
         world.add_child(body, piece);
         world.add_component(root, Cargo { resource, body: piece });
     }
@@ -321,13 +335,13 @@ pub(super) fn update(world: &mut World, dt: f32) {
         world.query::<(Entity, &ModelBody)>().iter().map(|(e, m)| (e, *m, sims.get(e).map(|v| v.sim))).collect()
     };
     for (root, mut model, sim) in views {
-        if world.live(model.body).is_none() || (model.tinted && !model.animated) {
+        if world.live(model.body).is_none() || (model.tinted && model.moves == Moves::Still) {
             continue;
         }
         if !model.tinted {
             model.tinted = model.owner.is_some_and(|owner| tint(world, model.body, owner));
         }
-        if !model.animated {
+        if model.moves == Moves::Still {
             if let Some(mut m) = world.query_mut::<&mut ModelBody>().get_mut(root) {
                 *m = model;
             }
@@ -352,7 +366,7 @@ pub(super) fn update(world: &mut World, dt: f32) {
             Some(sim) => clip_for(world, sim, moving),
             None => "death",
         };
-        if model.clip != Some(wanted) && play(world, model.body, wanted) {
+        if model.moves == Moves::Plays && model.clip != Some(wanted) && play(world, model.body, wanted) {
             model.clip = Some(wanted);
         }
         if let Some(mut m) = world.query_mut::<&mut ModelBody>().get_mut(root) {

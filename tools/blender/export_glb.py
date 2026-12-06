@@ -13,9 +13,11 @@ Checks, each printed with its measurement:
   3. transforms applied (scale 1, no rotation); the lowest point at z = 0; the pivot at the origin —
      for a unit or prop the centre of what touches the ground (feet, hooves, wheels: a weapon
      reaching forward must not move it), for a building the centre of its footprint (its bounds:
-     a gate in a wall must not move it);
+     a gate in a wall must not move it); a ship instead floats, z = 0 its waterline, its keel
+     `MIN_DRAFT`–`MAX_DRAFT` below it, its pivot the centre of its waterline (where its hull meets
+     the water: a bowsprit or a sail must not move it);
   4. only the `atlas` and `player_colour` materials, the atlas sampling only used swatch cells;
-  5. units: at least 20% of the surface in the player colour;
+  5. units and ships: at least 20% of the surface in the player colour;
   6. buildings: the footprint fits whole 2 m cells;
   7. rigged units: the shared skeleton's bones, by name;
   8. rigged units: every vertex follows a deforming bone (none is left behind when the body moves).
@@ -42,6 +44,9 @@ MIN_PLAYER_SHARE = 0.20
 PIVOT_TOLERANCE = 0.02
 #: How far the centre of what touches the ground may sit from the pivot, metres.
 CENTRE_TOLERANCE = 0.15
+#: How deep a ship's keel goes under its waterline, metres: in the water, not on it, and not so
+#: deep that it shows through the shallows it sails.
+MIN_DRAFT, MAX_DRAFT = 0.15, 0.8
 #: Vertices this close to the ground are what the model stands on (feet, hooves, wheels).
 CONTACT_HEIGHT = 0.12
 
@@ -70,6 +75,23 @@ def world_bounds(objects):
     lo = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
     hi = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
     return lo, hi
+
+
+def waterline_centre(objects):
+    """XY centre of the box around where the model meets the plane z = 0: every edge crossing it,
+    cut there."""
+    cuts = []
+    for o in objects:
+        points = [o.matrix_world @ v.co for v in o.data.vertices]
+        for e in o.data.edges:
+            a, b = points[e.vertices[0]], points[e.vertices[1]]
+            if (a.z < 0) != (b.z < 0):
+                t = a.z / (a.z - b.z)
+                cuts.append(a.lerp(b, t))
+    if not cuts:
+        return math.inf, math.inf
+    xs, ys = [p.x for p in cuts], [p.y for p in cuts]
+    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
 
 
 def contact_centre(objects):
@@ -142,8 +164,15 @@ def run_checks(kind: str, rig: str) -> Report:
         applied = all(abs(s - 1.0) < 1e-4 for s in obj.scale) and all(abs(a) < 1e-4 for a in obj.rotation_euler)
         r.check(applied, f"3. {obj.name}: scale and rotation applied", f"scale {tuple(round(s, 3) for s in obj.scale)}")
     lo, hi = world_bounds(lod0)
-    r.check(abs(lo.z) <= PIVOT_TOLERANCE, "3. stands on the ground (lowest point at z = 0)", f"{lo.z:.3f} m")
-    if kind == "building":
+    if kind == "ship":
+        r.check(MIN_DRAFT <= -lo.z <= MAX_DRAFT, f"3. floats (keel {MIN_DRAFT}–{MAX_DRAFT} m under the waterline)", f"{-lo.z:.2f} m")
+        cx, cy = waterline_centre(lod0)
+        r.check(math.hypot(cx, cy) <= CENTRE_TOLERANCE, "3. floats on its pivot (centre of its waterline)", f"{cx:.2f}, {cy:.2f} m")
+    else:
+        r.check(abs(lo.z) <= PIVOT_TOLERANCE, "3. stands on the ground (lowest point at z = 0)", f"{lo.z:.3f} m")
+    if kind == "ship":
+        pass
+    elif kind == "building":
         cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
         r.check(math.hypot(cx, cy) <= CENTRE_TOLERANCE, "3. centred on its footprint (bounds)", f"{cx:.2f}, {cy:.2f} m")
     else:
@@ -155,7 +184,7 @@ def run_checks(kind: str, rig: str) -> Report:
     stray = stray_atlas_faces(lod0 + lod1)
     r.check(stray == 0, "4. every atlas face samples a used swatch", f"{stray} stray faces")
 
-    if kind == "unit":
+    if kind in ("unit", "ship"):
         share = player_share(lod0)
         r.check(share >= MIN_PLAYER_SHARE, "5. player colour share of the surface", f"{share:.0%} (at least {MIN_PLAYER_SHARE:.0%})")
     if kind == "building":

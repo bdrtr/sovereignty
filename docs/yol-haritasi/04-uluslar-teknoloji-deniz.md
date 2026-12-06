@@ -75,7 +75,7 @@
 
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Liman, Tersane, Kıyı Kulesi (4 ulus) — 2026-12-03: herkesin gri kutusu (`blockout.py`) ve Osmanlı'nın kendi modelleri (`ottoman_buildings.py`: badanalı ambar ve kayık; Tersane-i Âmire'nin iki taş "göz"ü, birinden kızaktaki kadırga suya uzanıyor; kurşun külahlı hisar kulesi), Osmanlı'nınkiler iki hasar seviyesiyle. Kara yarısı -X'te, su yarısı +X'te: Kıyı haritasında deniz doğuda; denizi başka yanda olan bir haritada görünüm binayı suya çevirmeli (o harita gelince). Kitlere tekne gövdesi parçası eklendi (`blockout.hull`, sivri burunlu plan) — gemi modelleri de bundan kurulacak. Bizans, Moğol ve İngiltere'nin kendi limanları, bütün binaları gibi gri kutuda; onlarınki aşağıdaki "Çağ I–IV binalarının eksikleri" maddesiyle gelecek.
-- [ ] `[TASARIM]` 7 gemi modeli; ulusa göre yelken deseni ve sancak
+- [ ] `[TASARIM]` 7 gemi modeli; ulusa göre yelken deseni ve sancak — *gri kutular 2026-12-06* (`blockout.py` `SHIPS`, 150–350 üçgen): Balıkçı Teknesi (latin yelken, ağ), Nakliye (yassı, tente, rampa), Ticaret Gemisi (yuvarlak gövde, kıç güverte, sandıklar), Kadırga (altı çift kürek, su altında mahmuz, latin yelken, kıç tentesi), Ateş Gemisi (pruvada tunç sifon, mangal, zift küpleri), Kuşatma Gemisi (güvertede mancınık, taşlar), Kalyon (baş ve kıç kasara, üç direk, top kapakları). Gemi su hattında durur: `export_glb.py`'ye `--kind ship` eklendi (omurga su hattının 0,15–0,8 m altında, pivot gövdenin suya değdiği yerin ortası). Oyuncu rengi yelkenlerde, flamada ve bordadaki boyalı kuşakta. Görünüm gemiyi döndürür ama klip oynatmaz (klipler gemi animasyonlarında). **Kalan:** ulusa göre yelken deseni ve sancak
 - [ ] `[TASARIM]` Gemi animasyonları: kürek, yelken, batma
 - [ ] `[TASARIM]` Su ve kıyı görünümü (PC tam, mobil/web sade)
 
@@ -93,7 +93,7 @@
 - [ ] `[TEST]` Kıyı haritasında kara–deniz maçı
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Ray, istasyon, Atlı Vagon modelleri ve animasyonu
+- [x] `[TASARIM]` Ray, istasyon, Atlı Vagon modelleri ve animasyonu — 2026-12-06. Ray: Vagon Rayı döşenirken çizilen şerit dokusu (`roads.py` `rail()`: toprak yatak, koyu travers, iki ahşap ray). İstasyon (`blockout.py`, 6×6, iki hasar durumu): kiremit çatılı ahşap bina, önünde taş peron ve oyuncu renginde saçak, peronun ucunda yük vinci, sandık, fıçı, çuval. Atlı Vagon: boz at önünde dört tekerli vagon, tekerlekler kasanın dışında (rayın iki kirişine oturur), boyalı yanlar; at iskeletinde, Kağnı'nın klipleri (`idle`, `walk`, `death`, `unload`), yükü kasasında (`cargo_*`)
 - [ ] `[TASARIM]` İlk müzik temaları (4 ulus × başlangıç teması)
 - [ ] `[TASARIM]` Bizans, Moğol, İngiltere Çağ I–IV binalarının eksikleri (Liman, Tersane ve Kıyı Kulesi dahil)
 

@@ -228,10 +228,10 @@ cargo run --release --bin preview -- assets/models/my_model.glb
 | # | check | measured as |
 |---|---|---|
 | 1 | meshes in `model`, and an LOD 1 (objects named `*_lod1`) | count |
-| 2 | triangles: unit ≤ 800 (LOD 1 ≤ 300), building ≤ 3000 (≤ 1000), prop ≤ 1500 (≤ 500) | after modifiers |
-| 3 | scale and rotation applied; lowest point at z = 0; pivot on the origin — a unit's or prop's is the centre of what touches the ground (feet, hooves, wheels), a building's the centre of its footprint | ± 2 cm, ± 15 cm |
+| 2 | triangles: unit or ship ≤ 800 (LOD 1 ≤ 300), building ≤ 3000 (≤ 1000), prop ≤ 1500 (≤ 500) | after modifiers |
+| 3 | scale and rotation applied; lowest point at z = 0; pivot on the origin — a unit's or prop's is the centre of what touches the ground (feet, hooves, wheels), a building's the centre of its footprint. A ship (`--kind ship`) floats instead: z = 0 is its waterline, its keel 0.15–0.8 m under it, its pivot the centre of where its hull meets the water | ± 2 cm, ± 15 cm |
 | 4 | only `atlas` and `player_colour`; every atlas face inside a used swatch | material names, UV cells |
-| 5 | units: ≥ 20% of the surface in the player colour | face area |
+| 5 | units and ships: ≥ 20% of the surface in the player colour (a ship's sails, pennant and the painted wale down her sides) | face area |
 | 6 | buildings: footprint reported in 2 m cells | bounds |
 | 7 | rigged units: the shared skeleton's bones, by name | `tools/blender/rigs.py` |
 
@@ -295,6 +295,8 @@ real models keep the clips and gain their elbows and knees):
 | swordsman | `idle`, `walk`, `death`, `attack` — a cut: the sword raised back over the shoulder, brought down and across, the body turning into it |
 | standard bearer | `idle`, `walk` (the banner arm held steady), `death` |
 | caravan | the horse's `idle`, `walk`, `death`, without a rider; the load rides on its back |
+| ox cart, horse wagon | the horse's clips, the ox or the horse before a cart rigid with its back, and `unload` |
+| the ships | none yet: they turn to face their way and ride the swell (`src/view/fleet.rs`); oars, sails and sinking clips are the roadmap's ship animations |
 | ram, mangonel, cannon | `idle` — the frame settling; `walk` — the wheels a turn every two seconds (a 0.4 m wheel at a siege engine's pace), the frame pitching; `death` — it lurches and goes over on its side; `attack`, one a strike, as long as its attack's interval: the ram's log drawn back and swung (3 s), the mangonel's arm flung against the padded beam and wound back (6 s), the cannon kicking back, muzzle up, and run forward again (6 s) |
 
 A spear is rigid with the arm and reaches above the shoulder, so the arm swings *back* for the point

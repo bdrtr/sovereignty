@@ -50,6 +50,7 @@ SCALE = {
 
 BUDGET = {
     "unit": {"tris": 800, "lod_tris": 300},
+    "ship": {"tris": 800, "lod_tris": 300},
     "building": {"tris": 3000, "lod_tris": 1000},
     "prop": {"tris": 1500, "lod_tris": 500},
 }

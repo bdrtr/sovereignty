@@ -37,6 +37,13 @@ pub(super) struct Wreck {
 }
 gizmo::core::impl_component!(Wreck);
 
+/// The half extents of the hull a ship of `radius` (its body's, in the data) rides the swell on:
+/// four radii long and two fifths as wide, as the ships are drawn (tools/blender/blockout.py: the
+/// galleon's radius 2 and 8 m, the fire ship's 1.2 and 4.8 m).
+pub(super) fn hull(radius: f32) -> Vec3 {
+    Vec3::new(0.8 * radius, HULL_HALF_HEIGHT, 2.0 * radius)
+}
+
 /// How a ship view whose hull is `half` (half extents) rides the swell.
 pub(super) fn afloat(half: Vec3) -> Afloat {
     let swell = Swell::new(SWELL_HEIGHT, SWELL_LENGTH, SWELL_PERIOD).with_heading(SWELL_HEADING);

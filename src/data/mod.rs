@@ -580,7 +580,7 @@ mod tests {
             std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
         }
         // Rules that name nothing, so the empty units.ron below is the only thing wrong.
-        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4, sovereignty: (target: 6000, age: {Tribal: 1.0, Kingdom: 1.0, Empire: 1.0, Sovereignty: 1.0, Industrial: 1.0}, wonder: 3), regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5), capture: (time: 30, refill: 10, most: 3, by: [], never: [], counts: [])))").unwrap();
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4, sovereignty: (target: 6000, age: {Tribal: 1.0, Kingdom: 1.0, Empire: 1.0, Sovereignty: 1.0, Industrial: 1.0}, wonder: 3), regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5, linked: 0.25), capture: (time: 30, refill: 10, most: 3, by: [], never: [], counts: [])))").unwrap();
         std::fs::write(dir.join("units.ron"), "[]").unwrap();
         std::fs::write(
             dir.join("buildings.ron"),
@@ -599,7 +599,7 @@ mod tests {
         for f in ["palette.ron", "resources.ron"] {
             std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
         }
-        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4, sovereignty: (target: 6000, age: {Tribal: 1.0, Kingdom: 1.0, Empire: 1.0, Sovereignty: 1.0, Industrial: 1.0}, wonder: 3), regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5), capture: (time: 30, refill: 10, most: 3, by: [], never: [], counts: [])))").unwrap();
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4, sovereignty: (target: 6000, age: {Tribal: 1.0, Kingdom: 1.0, Empire: 1.0, Sovereignty: 1.0, Industrial: 1.0}, wonder: 3), regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5, linked: 0.25), capture: (time: 30, refill: 10, most: 3, by: [], never: [], counts: [])))").unwrap();
         std::fs::write(dir.join("units.ron"), r#"[(id: "boat", name: "Boat", age: Tribal, cost: (), hp: 1, speed: 1, radius: 1, sight: 1, water: Shallow, train_time: 1)]"#).unwrap();
         let building = |shore: bool| format!(r#"[(id: "yard", name: "Yard", age: Tribal, cost: (), hp: 1, build_time: 1, footprint: (4, 4), shore: {shore}, trains: ["boat"])]"#);
         std::fs::write(dir.join("buildings.ron"), building(false)).unwrap();

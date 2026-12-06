@@ -13,6 +13,10 @@ use super::PlayerId;
 use crate::data::{BuildingDef, Resource};
 use crate::grid::CELL_SIZE;
 
+/// The town center's kind: every player's first building, the root of their roads, what keeps
+/// them in the match and their start region theirs.
+pub const TOWN_CENTER: &str = "town_center";
+
 /// How far outside a building's footprint a worker is sent to stand — to unload, to build — metres.
 pub(super) const STAND_OFF: f32 = 0.6;
 

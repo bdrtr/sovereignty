@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use gizmo::prelude::*;
 
-use super::building::SimBuilding;
+use super::building::{SimBuilding, TOWN_CENTER};
 use super::clock::DT;
 use super::economy::Stocks;
 use super::notice::{tell, NoticeKind};
@@ -64,7 +64,7 @@ pub(super) fn step(world: &mut World) {
     let kept: BTreeSet<RegionId> = world
         .query::<(&SimBuilding, &Transform)>()
         .iter()
-        .filter(|(b, _)| b.kind == "town_center")
+        .filter(|(b, _)| b.kind == TOWN_CENTER)
         .filter_map(|(b, t)| regions.at(Vec2::new(t.position.x, t.position.z)).filter(|id| regions.get(*id).kind == RegionKind::Start(b.owner)))
         .collect();
     let mut changes = Vec::new();

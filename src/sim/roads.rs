@@ -1,7 +1,8 @@
 //! Roads (design document, section 2): tracks and stone roads, laid a cell at a time. A finished
 //! piece makes its cell fast ground for every unit on it (`NavGrid::set_speed_world`, each unit by
-//! its road affinity), and joins its owner's road network; so does a bridge ([`super::bridge`]),
-//! all its cells.
+//! its road affinity), and joins its owner's road network; so do a bridge ([`super::bridge`]), all
+//! its cells, and a rail piece — section 2 joins a region to the town center by "kesintisiz yol,
+//! ray", road and rail alike.
 //!
 //! Each step [`index`] sorts every finished drop-off: whether it writes to the main stock (a town
 //! center, or within `main_radius` of one: [`Depots::main`], what `depot::is_main` reads), and
@@ -17,23 +18,23 @@ use gizmo::ai::NavGrid;
 use gizmo::prelude::*;
 use gizmo::rts::{CellRect, Graph, PlacementGrid};
 
-use super::building::SimBuilding;
+use super::building::{SimBuilding, TOWN_CENTER};
 use super::construction::Construction;
 use super::ids::{SimId, SimIndex};
 use super::PlayerId;
 use crate::data::GameData;
 use crate::grid::CELL_SIZE;
 
-/// The town center's kind: the network's roots.
-const TOWN_CENTER: &str = "town_center";
 
-/// This step's drop-offs, sorted (a resource).
+/// This step's drop-offs, sorted, and how far each player's network reaches (a resource).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Depots {
     /// Those that write to their owner's main stock.
     pub main: BTreeSet<SimId>,
     /// Those their owner's roads join to one of its town centers (town centers included).
     pub connected: BTreeSet<SimId>,
+    /// Per player, the road and rail cells joined to one of their town centers.
+    pub reached: BTreeMap<PlayerId, BTreeSet<(i32, i32)>>,
 }
 
 /// A finished building of a road kind paves its cells: fast ground from now on.
@@ -69,6 +70,7 @@ enum Node {
 pub(super) fn index(world: &mut World) {
     let mut main = BTreeSet::new();
     let mut connected = BTreeSet::new();
+    let mut reached: BTreeMap<PlayerId, BTreeSet<(i32, i32)>> = BTreeMap::new();
     {
         let (Some(index), Some(data), Some(grid)) = (world.get_resource::<SimIndex>(), world.get_resource::<GameData>(), world.get_resource::<PlacementGrid>()) else { return };
         let radius = data.rules.main_radius;
@@ -83,8 +85,8 @@ pub(super) fn index(world: &mut World) {
                 continue;
             }
             let def = data.buildings.get(&b.kind);
-            // A bridge carries the road over the water.
-            if def.is_some_and(|d| d.ground_speed.is_some() || d.span.is_some()) {
+            // A bridge carries the road over the water; rails join it as a road does.
+            if def.is_some_and(|d| d.ground_speed.is_some() || d.span.is_some() || d.rail) {
                 roads.entry(b.owner).or_default().extend(cells_of(&grid, b, t.position).cells());
             } else if !b.accepts.is_empty() {
                 depots.push((b.owner, id, cells_of(&grid, b, t.position), t.position, b.kind == TOWN_CENTER));
@@ -130,12 +132,17 @@ pub(super) fn index(world: &mut World) {
             }
             for root in mine.iter().filter(|d| d.4) {
                 for node in graph.reachable(Node::Depot(root.1)) {
-                    if let Node::Depot(id) = node {
-                        connected.insert(id);
+                    match node {
+                        Node::Depot(id) => {
+                            connected.insert(id);
+                        }
+                        Node::Road(x, z) => {
+                            reached.entry(player).or_default().insert((x, z));
+                        }
                     }
                 }
             }
         }
     }
-    world.insert_resource(Depots { main, connected });
+    world.insert_resource(Depots { main, connected, reached });
 }

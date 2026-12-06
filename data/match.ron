@@ -56,7 +56,9 @@
     ),
     regions: (
         flag_radius: 8.0,
-        value: (start: 0.5, normal: 1.0, rich: 1.5),
+        // A region linked to its holder's town center by road, rail or sea is worth 0.25 more
+        // (section 2, "Bağlı bölge").
+        value: (start: 0.5, normal: 1.0, rich: 1.5, linked: 0.25),
         capture: (
             time: 30,
             refill: 10,

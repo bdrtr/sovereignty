@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use gizmo::prelude::*;
 
-use super::building::SimBuilding;
+use super::building::{SimBuilding, TOWN_CENTER};
 use super::economy::Stocks;
 use super::PlayerId;
 
@@ -21,7 +21,7 @@ pub struct Outcome {
 pub(super) fn step(world: &mut World) {
     let players: Vec<PlayerId> = world.get_resource::<Stocks>().map(|s| s.0.keys().copied().collect()).unwrap_or_default();
     let standing: BTreeSet<PlayerId> =
-        world.query::<&SimBuilding>().iter().filter(|b| b.kind == "town_center").map(|b| b.owner).collect();
+        world.query::<&SimBuilding>().iter().filter(|b| b.kind == TOWN_CENTER).map(|b| b.owner).collect();
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     let Some(mut outcome) = world.get_resource_mut::<Outcome>() else { return };
     for player in players {

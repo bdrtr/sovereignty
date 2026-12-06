@@ -72,6 +72,8 @@ mod capture_tests;
 #[cfg(test)]
 mod sovereignty_tests;
 #[cfg(test)]
+mod link_tests;
+#[cfg(test)]
 mod fleet_tests;
 #[cfg(test)]
 mod shore_fire_tests;
@@ -262,6 +264,7 @@ pub fn step(world: &mut World) {
 
     // Which drop-offs write to the main stock, and which roads join to a town center, this step.
     roads::index(world);
+    region::link(world);
     worker::step(world);
     packing::step(world);
     construction::step(world);

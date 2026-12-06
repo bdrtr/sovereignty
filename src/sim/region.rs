@@ -6,13 +6,29 @@
 //! normal one 1, a rich one 1.5 (on a gold mine or a trade route).
 //!
 //! A start region is its player's from the start and the others are no one's; soldiers take them
-//! at their flag points (`sim::capture`). What holding them gives comes in the items after these.
+//! at their flag points (`sim::capture`).
+//!
+//! **Linked** (section 2, "Bağlı bölge"): a held region its holder's network joins to one of their
+//! town centers — a road or rail cell of theirs in it that their roads and rails join to a town
+//! center (`roads::Depots::reached`), a drop-off of theirs so joined, or a harbour of theirs in it
+//! while another of theirs is at home (by a town center, or joined to one by road): the sea route
+//! "iki Liman arası". The region a town center of its holder stands in is not linked — it is the
+//! town center's own, worth what its kind is (section 8's "4 regions in the Empire age, about 19
+//! minutes" counts no bonus there). A linked region is worth the rules' `linked` more. Every map
+//! so far has one sea, so any two harbours share it; separate seas would need their own check.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 
 use gizmo::prelude::*;
+use gizmo::rts::{CellRect, PlacementGrid};
 
+use super::building::{SimBuilding, TOWN_CENTER};
+use super::construction::Construction;
+use super::ids::SimIndex;
+use super::roads::Depots;
 use super::{PlayerId, Scenario};
+use crate::data::GameData;
 use crate::data::RegionRules;
 use crate::grid::CELL_SIZE;
 
@@ -52,6 +68,8 @@ pub struct Region {
     /// it unworn; worn down by another side; filled by whoever takes it while no one holds it.
     pub claim: Option<PlayerId>,
     pub amount: f32,
+    /// Linked to its holder's town center this step (see the module's head).
+    pub linked: bool,
 }
 
 /// Every region of the match, and which one each cell of the map is in (a resource).
@@ -75,7 +93,7 @@ impl Regions {
             .map(|p| (p.base, RegionKind::Start(p.player), Some(p.player)))
             .chain(scenario.map.regions.iter().map(|r| (Vec2::new(r.at.0, r.at.1), if r.rich { RegionKind::Rich } else { RegionKind::Normal }, None)))
             .enumerate()
-            .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner, claim: owner, amount: if owner.is_some() { 1.0 } else { 0.0 } })
+            .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner, claim: owner, amount: if owner.is_some() { 1.0 } else { 0.0 }, linked: false })
             .collect();
         list.truncate(u8::MAX as usize);
         let half = scenario.map.half_extent();
@@ -113,13 +131,15 @@ impl Regions {
         &mut self.list[id.0 as usize]
     }
 
-    /// What `id` is worth while held, by the rules.
+    /// What `id` is worth while held, by the rules: by its kind, and more while linked.
     pub fn value(&self, id: RegionId, rules: &RegionRules) -> f32 {
-        match self.get(id).kind {
+        let r = self.get(id);
+        let kind = match r.kind {
             RegionKind::Start(_) => rules.value.start,
             RegionKind::Normal => rules.value.normal,
             RegionKind::Rich => rules.value.rich,
-        }
+        };
+        kind + if r.linked { rules.value.linked } else { 0.0 }
     }
 
     /// Who holds each region and how its flag point stands, for the state hash.
@@ -128,6 +148,57 @@ impl Regions {
             (r.id, r.owner, r.claim, r.amount.to_bits()).hash(h);
         }
     }
+}
+
+/// Marks the held regions linked to their holder's town center (see the module's head). After
+/// `roads::index`, which it reads.
+pub(super) fn link(world: &mut World) {
+    let Some(mut regions) = world.remove_resource::<Regions>() else { return };
+    let mut reached: BTreeSet<(PlayerId, RegionId)> = BTreeSet::new();
+    let mut homes: BTreeSet<(PlayerId, RegionId)> = BTreeSet::new();
+    if let (Some(depots), Some(grid), Some(data), Some(index)) =
+        (world.get_resource::<Depots>(), world.get_resource::<PlacementGrid>(), world.get_resource::<GameData>(), world.get_resource::<SimIndex>())
+    {
+        for (player, cells) in &depots.reached {
+            for &(x, z) in cells {
+                let c = grid.centre_of(CellRect { x, z, width: 1, depth: 1 });
+                if let Some(id) = regions.at(Vec2::new(c.x, c.z)) {
+                    reached.insert((*player, id));
+                }
+            }
+        }
+        let buildings = world.query::<(&SimBuilding, &Transform)>();
+        let sites = world.query::<&Construction>();
+        // Per player: the regions of their harbours, and whether any harbour is at home.
+        let mut harbours: BTreeMap<PlayerId, (Vec<RegionId>, bool)> = BTreeMap::new();
+        for (id, e) in index.iter() {
+            let Some((b, t)) = buildings.get(e) else { continue };
+            let Some(here) = regions.at(Vec2::new(t.position.x, t.position.z)) else { continue };
+            if sites.get(e).is_some() {
+                continue;
+            }
+            if b.kind == TOWN_CENTER {
+                homes.insert((b.owner, here));
+            }
+            if depots.connected.contains(&id) {
+                reached.insert((b.owner, here));
+            }
+            if data.buildings.get(&b.kind).is_some_and(|d| d.shore && !d.accepts.is_empty()) {
+                let entry = harbours.entry(b.owner).or_default();
+                entry.0.push(here);
+                entry.1 |= depots.main.contains(&id) || depots.connected.contains(&id);
+            }
+        }
+        for (player, (at, home)) in harbours {
+            if home {
+                reached.extend(at.into_iter().map(|id| (player, id)));
+            }
+        }
+    }
+    for r in &mut regions.list {
+        r.linked = r.owner.is_some_and(|o| reached.contains(&(o, r.id)) && !homes.contains(&(o, r.id)));
+    }
+    world.insert_resource(regions);
 }
 
 /// The region whose centre is nearest `p` (the first listed of equals).

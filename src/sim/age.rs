@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use gizmo::prelude::*;
 
-use super::building::SimBuilding;
+use super::building::{SimBuilding, TOWN_CENTER};
 use super::construction::Construction;
 use super::ids::SimIndex;
 use super::production::{Job, ProductionQueue};
@@ -62,8 +62,6 @@ pub fn unmet(world: &World, player: PlayerId, def: &AgeDef) -> Option<Unmet> {
     })
 }
 
-/// The town center's kind: every player has one, so it counts toward no requirement.
-const TOWN_CENTER: &str = "town_center";
 
 /// The kinds of `player`'s finished buildings.
 fn finished_kinds(world: &World, player: PlayerId) -> BTreeSet<String> {

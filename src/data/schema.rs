@@ -582,6 +582,8 @@ pub struct RegionValues {
     pub start: f32,
     pub normal: f32,
     pub rich: f32,
+    /// Added while the region is linked to its holder's town center (section 2, "Bağlı bölge").
+    pub linked: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]

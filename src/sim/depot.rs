@@ -9,15 +9,13 @@
 
 use gizmo::prelude::*;
 
-use super::building::SimBuilding;
+use super::building::{SimBuilding, TOWN_CENTER};
 use super::construction::Construction;
 use super::economy::{Stock, Stocks, MICRO};
 use super::ids::{SimId, SimIndex};
 use super::PlayerId;
 use crate::data::{GameData, Resource};
 
-/// The town center's kind: drop-offs near it write to the main stock.
-const TOWN_CENTER: &str = "town_center";
 
 /// What a local store holds (a component on drop-offs away from the town center).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

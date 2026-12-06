@@ -175,6 +175,13 @@ reads from above), rock only on the steepest ground, dirt under and 1.5 m around
 within 2.5 m of water. Known faults: the rock's flat stones read a little like paving; the dirt round a
 building barely shows outside its walls; with a single grass the open ground reads hazy from high up.
 
+**The fog of war** (`src/view/fog.rs`): ground never seen is near black (the colour × 0.04, the
+shape still there), ground seen before is grey (× 0.41), what is in sight is daylight; the edge is
+blurred over a few metres. Another player's building remembered out of sight is a **ghost**: frozen
+as last seen, its colours multiplied by a cool pale cast (0.6, 0.68, 0.9) so it reads as a memory.
+Known fault: a multiply cannot take the colour out, so the cast is faint under the fog; a true
+desaturation needs a shader (polish).
+
 **Water** is not a model either: `src/view/water.rs` lays it as sheets along the shore and the
 river's banks, and `src/view/water.wgsl` (a surface of the game's own, lit by the engine as its own
 materials are) moves it. Its colours are the palette's: the shallows its shallow water, lighter at

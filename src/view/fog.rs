@@ -6,8 +6,9 @@
 //!   (`IsHidden`), they cannot be clicked, boxed, ringed or given a bar either.
 //! - another player's buildings are drawn once the viewer has seen them, and then go on being drawn
 //!   as last seen in explored ground — a **ghost**: frozen, not brought up to date (its
-//!   construction, its damage) until it is seen again. One destroyed out of sight stays as a ghost
-//!   until its place is seen.
+//!   construction, its damage) until it is seen again, and in a cool pale cast, a memory rather
+//!   than what stands there now. One destroyed out of sight stays as a ghost until its place is
+//!   seen.
 //!
 //! The viewer's own things are never hidden.
 
@@ -82,6 +83,7 @@ pub(super) fn keep_ghost(world: &mut World, id: SimId, view: Entity) -> bool {
         return false;
     }
     world.add_component(view, Ghost { min, max });
+    super::models::ghost(world, view, true);
     true
 }
 
@@ -136,8 +138,9 @@ pub fn update(world: &mut World) {
         }
     }
 
-    // What to hide and show.
+    // What to hide and show, and which buildings are memories.
     let mut hide: Vec<(Entity, bool)> = Vec::new();
+    let mut ghosts: Vec<(Entity, bool)> = Vec::new();
     let mut seen: Vec<SimId> = Vec::new();
     {
         let remembered = world.get_resource::<Remembered>().expect("inserted above");
@@ -160,6 +163,7 @@ pub fn update(world: &mut World) {
                     if visible {
                         seen.push(b.id);
                     }
+                    ghosts.push((view, !visible));
                     visible || remembered.0.contains(&b.id)
                 }
             } else {
@@ -172,6 +176,9 @@ pub fn update(world: &mut World) {
     }
     if let Some(mut r) = world.get_resource_mut::<Remembered>() {
         r.0.extend(seen);
+    }
+    for (view, on) in ghosts {
+        super::models::ghost(world, view, on);
     }
     for (view, hidden) in hide {
         if hidden {

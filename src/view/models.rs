@@ -462,6 +462,63 @@ fn tint(world: &mut World, body: Entity, owner: Vec4) -> bool {
     tinted
 }
 
+/// What a ghost's colours are multiplied by: a cool, pale cast, so a building remembered out of
+/// sight reads as a memory under the fog's grey, not as one standing there now.
+const GHOST: Vec4 = Vec4::new(0.6, 0.68, 0.9, 1.0);
+
+/// A model drawn as a ghost: each part's colour before, to put back when it is seen again.
+#[derive(Clone, Debug)]
+struct GhostLook(Vec<(Entity, Vec4)>);
+gizmo::core::impl_component!(GhostLook);
+
+/// Draws the view `root`'s model as a ghost (`on`) or as itself. False while the model is not built
+/// and tinted yet: asked again next frame.
+pub(super) fn ghost(world: &mut World, root: Entity, on: bool) -> bool {
+    let was = world.query::<&GhostLook>().get(root).cloned();
+    match (on, was) {
+        (true, Some(_)) | (false, None) => true,
+        (false, Some(GhostLook(parts))) => {
+            for (part, colour) in parts {
+                if let Some(mut m) = world.query_mut::<&mut Material>().get_mut(part) {
+                    m.albedo = colour;
+                }
+            }
+            world.remove_component::<GhostLook>(root);
+            true
+        }
+        (true, None) => {
+            let Some(model) = world.query::<&ModelBody>().get(root).copied() else { return true };
+            if !model.tinted {
+                return false;
+            }
+            let parts: Vec<Entity> = {
+                let children = world.query::<&Children>();
+                let materials = world.query::<&Material>();
+                let mut found = Vec::new();
+                let mut stack = vec![model.body];
+                while let Some(e) = stack.pop() {
+                    if materials.get(e).is_some() {
+                        found.push(e);
+                    }
+                    if let Some(c) = children.get(e) {
+                        stack.extend(c.0.iter().copied());
+                    }
+                }
+                found
+            };
+            let mut kept = Vec::with_capacity(parts.len());
+            for part in parts {
+                if let Some(mut m) = world.query_mut::<&mut Material>().get_mut(part) {
+                    kept.push((part, m.albedo));
+                    m.albedo *= GHOST;
+                }
+            }
+            world.add_component(root, GhostLook(kept));
+            true
+        }
+    }
+}
+
 /// An angle in -π..π.
 fn wrap(a: f32) -> f32 {
     (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI

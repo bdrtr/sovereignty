@@ -18,7 +18,7 @@
 
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Arazi dokuları: çimen, toprak, kaya, kum, kar yok (3 harita için) — `tools/blender/ground.py` paletten 5 döşenebilir doku (çimen, kuru çimen, toprak, kaya, kum); `view::ground` motorun katmanlı zemininde kuralla boyuyor: kuru çimen lekeler ve yamaçlarda, kaya yalnız en dikte, toprak binaların altında, kum suyun 2,5 m yakınında; `docs/art/style-guide.md` "The ground" (2026-12-06). *Bilinen kusurlar orada.*
-- [ ] `[TASARIM]` Sis görünümü: siyah, gri, hayalet bina stili — *kısmen (2026-12-06):* keşfedilmemiş neredeyse siyah (taban 0,04), keşfedilmiş gri (105/255), kenar 3×3 iki kez bulanık; hayalet şimdilik binanın sisle karartılmış hali. Kalan: hayaletin kendi görünümü (soluk/renksiz).
+- [x] `[TASARIM]` Sis görünümü: siyah, gri, hayalet bina stili — keşfedilmemiş neredeyse siyah (taban 0,04), keşfedilmiş gri (105/255), kenar 3×3 iki kez bulanık; hayalet bina son görüldüğü gibi donuk ve soğuk, solgun bir tonda (`view::models::ghost`, renkler ×(0,6, 0,68, 0,9)), görülünce asıl rengine dönüyor (2026-12-06). *Kusur: gerçek renksizleştirme gölgelendirici ister, ton çarpımı hafif kalıyor — cila (7. faz).*
 
 ---
 

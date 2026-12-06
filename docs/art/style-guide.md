@@ -180,6 +180,20 @@ the plume. The game draws a unit in its owner's nation's dress when the nation h
 kind. Known faults: the worker's *külah* is small enough to read as a knob from afar; the
 standard bearer still carries the common square banner.
 
+![The nations' ships, a nation to a row: Ottomans, Byzantium, England, Mongols](nation-ships.png)
+
+**The ships** are the common hulls (`blockout.SHIPS`: they float, z = 0 their waterline) under each
+nation's rigging (`tools/blender/ships_nations.py`, `blockout.Rigging`, seven ships into each
+nation's folder): a pattern over every sail in the player's colour, a little proud of both faces,
+and the nation's flag at the masthead.
+
+| nation | sails | flag |
+|---|---|---|
+| Ottomans | white stripes down the square sails, a white band along the lateens | a long swallow-tailed flag under a gilded *alem* |
+| Byzantium | a gold cross on the square sails, a purple hem along the lateens | a *labarum*: a square banner from a crossbar, a gilded ball |
+| England | a white cross the breadth of the square sails, a white band across the lateens | a long tapering pennant, white at the hoist |
+| Mongols | dark battens across every sail, as their junks' | a *tuğ*: a black horsetail under a gilded point |
+
 ![The nations' own soldiers and super units](special-units.png)
 
 **The nations' own soldiers and super units** (`tools/blender/units_special.py`, eight units, each

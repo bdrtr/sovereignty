@@ -721,23 +721,49 @@ def mast(b: Builder, x, foot, height, radius=0.08):
     b.cylinder(radius, height, (x, 0, foot + height / 2), "dark_timber", segments=5, top=radius * 0.7)
 
 
-def square_sail(b: Builder, x, top, width, drop, swatch=PLAYER):
-    """A square sail across the ship hung from a yard at `top`, bellied a little forward."""
+@dataclass(frozen=True)
+class Rigging:
+    """What a nation's ships fly over the common hulls: a pattern drawn over each sail in the
+    player's colour and the flag at the masthead (design document: "ulusa göre yelken deseni ve
+    sancak"). The pattern parts are a little thicker than the sail, so they show on both faces.
+
+    `square(b, x, top, width, drop)`: over a square sail hung from a yard at `top`, its face at `x`;
+    `lateen(b, a, f, foot, height)`: over a lateen sail from `a` (aft) to `f` along its foot at
+    `foot`, its peak `height` above it; `flag(b, x, top, size)`: at the masthead `top` of the mast
+    at `x`, `size` the common pennant's."""
+    square: Callable = _nothing
+    lateen: Callable = _nothing
+    flag: Callable = lambda b, x, top, size: b.box((size[0], 0.04, size[1]), (x - size[0] / 2, 0, top - size[1] / 2), PLAYER)  # noqa: E731
+    #: The atlas the ships sample: a nation's own swatches are only in its atlas.
+    nation: str | None = None
+
+
+#: Every nation's ships until it has its own rigging (`ships_nations.py`).
+COMMON_RIGGING = Rigging()
+
+
+def square_sail(b: Builder, x, top, width, drop, swatch=PLAYER, r: Rigging = COMMON_RIGGING):
+    """A square sail across the ship hung from a yard at `top`, bellied a little forward; a sail in
+    the player's colour carries the rigging's pattern."""
     b.box((0.12, width + 0.3, 0.1), (x, 0, top), "dark_timber")  # the yard
     b.box((0.08, width, drop), (x + 0.1, 0, top - drop / 2 - 0.05), swatch)
+    if swatch == PLAYER:
+        r.square(b, x + 0.1, top - 0.05, width, drop)
 
 
-def lateen(b: Builder, x, foot, length, height, swatch=PLAYER):
+def lateen(b: Builder, x, foot, length, height, swatch=PLAYER, r: Rigging = COMMON_RIGGING):
     """A lateen sail along the ship: a triangle on a long slanted yard, its peak aft."""
     a, f = x - length * 0.55, x + length * 0.45
     b.prism([(a, foot), (f, foot + 0.2), (a + length * 0.12, foot + height)], 0.05, (0, 0, 0), swatch)
     rise = math.degrees(math.atan2(height - 0.2, length * 0.9))
     b.box((length * 1.15, 0.08, 0.08), ((a + f) / 2 + length * 0.05, 0, foot + height / 2 + 0.1), "dark_timber", rot=(0, -rise, 0))
+    if swatch == PLAYER:
+        r.lateen(b, a, f, foot, height)
 
 
-def pennant(b: Builder, x, top, size=(0.7, 0.35)):
-    """A flag in the player's colour at a masthead, streaming aft."""
-    b.box((size[0], 0.04, size[1]), (x - size[0] / 2, 0, top - size[1] / 2), PLAYER)
+def pennant(b: Builder, x, top, size=(0.7, 0.35), r: Rigging = COMMON_RIGGING):
+    """The flag at a masthead, streaming aft: the player's pennant, or the nation's own."""
+    r.flag(b, x, top, size)
 
 
 def oars(b: Builder, count, x0, x1, half_beam, deck):
@@ -752,26 +778,26 @@ def barrel(b: Builder, at, swatch="raw_wood", r=0.22, h=0.5):
     b.cylinder(r, h, at, swatch, segments=6)
 
 
-def fishing_boat(b):
+def fishing_boat(b, r: Rigging = COMMON_RIGGING):
     # An open boat with a lateen sail and a net heaped in the stern; 3.6 m.
     with b.at(turn=-90):
         deck = ship(b, 3.6, 1.4, 0.75, 0.3, sheer=0.25)
         mast(b, 0.35, deck, 2.6, 0.06)
-        lateen(b, 0.4, deck + 0.5, 2.6, 2.1)
+        lateen(b, 0.4, deck + 0.5, 2.6, 2.1, r=r)
         b.box((0.9, 0.8, 0.22), (-1.0, 0, deck + 0.12), "felt")  # the net
         b.box((0.4, 0.5, 0.2), (0.9, 0, deck + 0.1), "raw_wood")  # the catch basket
         for i, x in enumerate((-0.5, 0.0)):
             b.box((0.1, 0.9, 0.06), (x, 0, deck + 0.18 + 0.02 * i), "dark_timber")  # thwarts
-        pennant(b, 0.35, deck + 2.6, (0.45, 0.22))
+        pennant(b, 0.35, deck + 2.6, (0.45, 0.22), r=r)
 
 
-def transport(b):
+def transport(b, r: Rigging = COMMON_RIGGING):
     # A broad, flat barge with a square sail, an awning over its hold amidships and a ramp
     # drawn up at the bow; 5.6 m.
     with b.at(turn=-90):
         deck = ship(b, 5.6, 2.4, 0.95, 0.35, sheer=0.2)
         mast(b, 0.3, deck, 3.6, 0.09)
-        square_sail(b, 0.3, deck + 3.4, 2.2, 1.9)
+        square_sail(b, 0.3, deck + 3.4, 2.2, 1.9, r=r)
         b.box((2.0, 1.7, 0.06), (-1.2, 0, deck + 1.3), PLAYER)  # the awning
         for x in (-2.1, -0.3):
             for y in (-0.8, 0.8):
@@ -779,10 +805,10 @@ def transport(b):
         b.box((0.9, 1.5, 0.08), (2.35, 0, deck + 0.55), "raw_wood", rot=(0, -55, 0))  # the ramp
         for x, y in ((1.3, -0.6), (1.5, 0.5)):
             b.box((0.5, 0.5, 0.45), (x, y, deck + 0.25), "raw_wood")
-        pennant(b, 0.3, deck + 3.6)
+        pennant(b, 0.3, deck + 3.6, r=r)
 
 
-def trade_ship(b):
+def trade_ship(b, r: Rigging = COMMON_RIGGING):
     # A round-hulled merchant ship, high at both ends, one square sail, crates and barrels in her
     # waist and a raised deck aft; 5.4 m.
     with b.at(turn=-90):
@@ -790,18 +816,19 @@ def trade_ship(b):
         wales(b, 5.4, 2.3, 1.3, 0.45, deck - 0.05, 0.5)
         b.box((1.3, 1.9, 0.5), (-1.9, 0, deck + 0.25), "raw_wood")  # the stern deck
         b.box((1.3, 2.0, 0.08), (-1.9, 0, deck + 0.52), "dark_timber")
+        b.box((1.34, 1.94, 0.2), (-1.9, 0, deck + 0.4), PLAYER)  # the stern deck's painted rail
         mast(b, 0.4, deck, 4.0, 0.1)
-        square_sail(b, 0.4, deck + 3.7, 2.4, 2.1)
+        square_sail(b, 0.4, deck + 3.7, 2.4, 2.1, r=r)
         b.box((0.1, 2.4, 0.4), (0.52, 0, deck + 2.4), "felt")  # a band across her sail
         for x, y in ((0.9, -0.5), (1.3, 0.45), (-0.4, 0.5)):
             b.box((0.55, 0.55, 0.5), (x, y, deck + 0.25), "raw_wood")
         for x, y in ((-0.5, -0.5), (1.7, -0.3)):
             barrel(b, (x, y, deck + 0.25))
         b.box((0.35, 0.35, 0.3), (-0.4, 0.5, deck + 0.65), "gold_trim")  # a chest of the trade's gold
-        pennant(b, 0.4, deck + 4.0)
+        pennant(b, 0.4, deck + 4.0, r=r)
 
 
-def galley(b):
+def galley(b, r: Rigging = COMMON_RIGGING):
     # A long, low war galley: a bronze ram at her bow, six oars a side, a lateen sail and an awning
     # over her stern; 7 m.
     with b.at(turn=-90):
@@ -809,16 +836,16 @@ def galley(b):
         b.cylinder(0.1, 0.9, (3.55, 0, -0.16), "gold_trim", rot=(0, 90, 0), segments=5, top=0.03)  # the ram, under the water
         oars(b, 6, -2.0, 1.8, 0.75, deck)
         mast(b, 0.6, deck, 3.4, 0.07)
-        lateen(b, 0.7, deck + 0.8, 3.8, 2.6)
+        lateen(b, 0.7, deck + 0.8, 3.8, 2.6, r=r)
         b.box((1.2, 1.3, 0.05), (-2.6, 0, deck + 1.1), PLAYER)  # the stern awning
         for y in (-0.55, 0.55):
             b.box((0.06, 0.06, 1.1), (-3.1, y, deck + 0.55), "dark_timber")
             b.box((0.06, 0.06, 1.1), (-2.1, y, deck + 0.55), "dark_timber")
         b.box((0.9, 0.1, 0.5), (-3.4, 0.6, deck - 0.1), "dark_timber", rot=(0, 30, 0))  # the steering oar
-        pennant(b, 0.6, deck + 3.4)
+        pennant(b, 0.6, deck + 3.4, r=r)
 
 
-def fire_ship(b):
+def fire_ship(b, r: Rigging = COMMON_RIGGING):
     # A small, quick galley with a bronze siphon at her bow, a brazier and pots of fire on her
     # deck; 4.8 m.
     with b.at(turn=-90):
@@ -832,11 +859,11 @@ def fire_ship(b):
         for x, y in ((-0.4, -0.4), (-0.4, 0.4), (-0.9, 0.0)):
             barrel(b, (x, y, deck + 0.2), "dark_timber", 0.18, 0.4)  # pots of pitch
         mast(b, 0.1, deck, 2.6, 0.06)
-        lateen(b, 0.1, deck + 0.7, 3.0, 2.2)
-        pennant(b, 0.1, deck + 2.6, (0.5, 0.25))
+        lateen(b, 0.1, deck + 0.7, 3.0, 2.2, r=r)
+        pennant(b, 0.1, deck + 2.6, (0.5, 0.25), r=r)
 
 
-def siege_ship(b):
+def siege_ship(b, r: Rigging = COMMON_RIGGING):
     # A broad, heavy ship carrying a throwing engine on her deck, stones beside it, a mast and a
     # square sail forward; 6.4 m.
     with b.at(turn=-90):
@@ -852,11 +879,11 @@ def siege_ship(b):
         for x, y in ((0.0, -0.6), (0.3, -0.25), (0.1, 0.55)):
             b.ball(0.24, (x, y, deck + 0.24), "grey_ashlar")  # stones
         mast(b, 1.5, deck, 3.6, 0.09)
-        square_sail(b, 1.5, deck + 3.4, 2.2, 1.8)
-        pennant(b, 1.5, deck + 3.6)
+        square_sail(b, 1.5, deck + 3.4, 2.2, 1.8, r=r)
+        pennant(b, 1.5, deck + 3.6, r=r)
 
 
-def galleon(b):
+def galleon(b, r: Rigging = COMMON_RIGGING):
     # The great sailing warship: a high forecastle and a higher sterncastle, three masts, square
     # sails, and a row of gunports down each side; 8 m.
     with b.at(turn=-90):
@@ -864,6 +891,7 @@ def galleon(b):
         wales(b, 8.0, 2.8, 1.6, 0.55, deck - 0.35, 0.7)
         b.box((2.0, 2.4, 1.0), (-2.6, 0, deck + 0.5), "raw_wood")  # the sterncastle
         b.box((2.1, 2.5, 0.1), (-2.6, 0, deck + 1.05), "dark_timber")
+        b.box((2.06, 2.46, 0.3), (-2.6, 0, deck + 0.82), PLAYER)  # the sterncastle's painted band
         b.box((1.4, 1.8, 0.6), (2.5, 0, deck + 0.55), "raw_wood")  # the forecastle
         b.box((1.5, 1.9, 0.1), (2.5, 0, deck + 0.9), "dark_timber")
         b.box((1.8, 0.1, 0.1), (4.4, 0, deck + 0.9), "dark_timber", rot=(0, -20, 0))  # the bowsprit
@@ -873,9 +901,9 @@ def galleon(b):
                 b.box((0.3, 0.06, 0.24), (x, side * k * 1.4, deck - 0.3), "iron")  # gunports
         for x, h, w, top in ((1.6, 4.6, 2.0, 0.6), (0.0, 5.6, 2.4, 0.0), (-2.6, 4.0, 1.4, 1.1)):
             mast(b, x, deck + top, h, 0.1)
-            square_sail(b, x, deck + top + h * 0.9, w, h * 0.42)
-            square_sail(b, x, deck + top + h * 0.45, w * 1.15, h * 0.3, "felt")
-        pennant(b, 0.0, deck + 5.6, (1.0, 0.45))
+            square_sail(b, x, deck + top + h * 0.9, w, h * 0.42, r=r)
+            square_sail(b, x, deck + top + h * 0.45, w * 1.15, h * 0.3, "felt", r=r)
+        pennant(b, 0.0, deck + 5.6, (1.0, 0.45), r=r)
         b.box((0.08, 0.06, 0.06), (-3.6, 0, deck + 1.1), "gold_trim")
         b.box((0.06, 1.8, 0.18), (-3.65, 0, deck + 0.6), "gold_trim")  # the stern's gilded rail
 
@@ -927,6 +955,14 @@ def build_unit(name: str, d: Dress = COMMON):
         UNITS[name](builder)
     else:
         UNITS[name](builder, d)
+    return builder.to_object(name)
+
+
+def build_ship(name: str, r: Rigging = COMMON_RIGGING):
+    """Ship `name` flying rigging `r`, sampling its nation's atlas (the shared one in the common
+    rigging)."""
+    builder = Builder(r.nation)
+    SHIPS[name](builder, r)
     return builder.to_object(name)
 
 

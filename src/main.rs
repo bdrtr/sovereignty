@@ -2,6 +2,9 @@
 //! `sovereignty --bench [units] [--ships n] [--headless]` opens it with about 150 units fighting
 //! (or about `units`; with `--ships`, on the coast with two fleets of `n` ships in all fighting too)
 //! and reports the frame rate; `--headless` plays it without a window, the game's own work alone.
+//! `sovereignty --night [matches] [--minutes m] [--out dir] [--threads n]` plays that many
+//! computer-against-computer matches headless (100, of up to 45 minutes, into `target/night`)
+//! and writes their records for the balance report; it fails on any error logged, as `--test` does.
 //!
 //! The window opens on the match settings. `--map coast` picks the coast test map there first
 //! (`duel`, `river` the others); `--map plateau` (or `steppe`, or `coast` with `--size`) a map made
@@ -17,8 +20,19 @@ fn main() {
     if std::env::args().any(|a| a == "--test") {
         gizmo::simple::run_self_test(sovereignty::selftest::run);
     }
-    gizmo::core::logger::install_console_subscriber();
     let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--night") {
+        let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1));
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).max(1);
+        let night = sovereignty::night::Night {
+            matches: args.get(i + 1).and_then(|n| n.parse().ok()).unwrap_or(100),
+            minutes: value("--minutes").and_then(|m| m.parse().ok()).unwrap_or(sovereignty::night::MINUTES),
+            out: value("--out").map_or_else(|| "target/night".into(), Into::into),
+            threads: value("--threads").and_then(|n| n.parse().ok()).unwrap_or(threads),
+        };
+        gizmo::simple::run_self_test(|| sovereignty::night::run(&night));
+    }
+    gizmo::core::logger::install_console_subscriber();
     let run = match args.iter().position(|a| a == "--bench") {
         // `--bench 600`: about that many units instead of 150.
         Some(i) => {

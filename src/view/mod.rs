@@ -9,11 +9,14 @@
 //! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it): a model plays its death,
 //! a box tips over. Ships ride a swell, and one that is lost goes down by the head ([`fleet`]).
 //! Arrows fly as thin
-//! shafts with a short trail, and a blow or an arrow that lands throws sparks ([`effects`]).
+//! shafts with a short trail, and riders, siege and carts raise dust as they move ([`trails`]); a
+//! blow or an arrow that lands throws sparks, and dust rises where a unit falls, a building is
+//! finished or collapses ([`effects`]); a building below a third of its hit points burns ([`fire`]).
 
 pub mod camera;
 mod decor;
 mod effects;
+mod fire;
 mod fleet;
 mod models;
 mod placeholder;
@@ -25,6 +28,7 @@ pub mod ground;
 pub mod regions;
 mod ruin;
 mod scene;
+mod trails;
 mod water;
 
 use std::collections::BTreeMap;
@@ -155,13 +159,23 @@ pub fn sync(world: &mut World, dt: f32) {
         // A destroyed building falls apart where it stood.
         let fell = world.query::<(&ruin::BuildingKind, &Transform)>().get(view).map(|(k, t)| (k.0.clone(), t.position));
         if let Some((kind, at)) = fell {
-            ruin::fall(world, at, &kind);
+            if let Some(side) = ruin::fall(world, at, &kind) {
+                effects::burst(world, at, effects::Burst::Collapsed(side));
+            }
         }
         if world.query::<&UnitView>().get(view).is_some() && !sheltered.contains(&id) {
-            // A ship goes down; anything else lies where it fell.
+            // A ship goes down; anything else lies where it fell. Dust or spray where it is seen.
+            let at = world.query::<&Transform>().get(view).map(|t| t.position);
+            let shown = world.query::<&gizmo::core::component::IsHidden>().get(view).is_none();
             if fleet::sink(world, view) {
+                if let Some(at) = at.filter(|_| shown) {
+                    effects::burst(world, at, effects::Burst::Sank);
+                }
                 leave(world, view, now + fleet::WRECK_SECONDS * u64::from(HZ));
             } else {
+                if let Some(at) = at.filter(|_| shown) {
+                    effects::burst(world, at, effects::Burst::Fell);
+                }
                 fall(world, view, now + CORPSE_SECONDS * u64::from(HZ));
             }
         } else {
@@ -170,6 +184,8 @@ pub fn sync(world: &mut World, dt: f32) {
         tracing::trace!(id = id.0, "view removed");
     }
     effects::update(world);
+    fire::update(world);
+    trails::update(world);
     let buried: Vec<Entity> = world.query::<(Entity, &Corpse)>().iter().filter(|(_, c)| c.until <= now).map(|(e, _)| e).collect();
     for e in buried {
         if let Some(e) = world.live(e) {
@@ -327,7 +343,12 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         }
     }
     if matches!(what, Shown::Projectile(_)) {
-        world.add_component(world.live(root).expect("just spawned"), effects::arrow_trail());
+        trails::attach(world, root, trails::Trail::Arrow);
+    }
+    if let Shown::Unit(unit) = what {
+        if world.get_resource::<GameData>().is_some_and(|d| trails::dusty(&d, &unit.kind)) {
+            trails::attach(world, root, trails::Trail::Dust);
+        }
     }
     if let Some(colour) = ring {
         world.add_component(world.live(root).expect("just spawned"), RingColour(colour));

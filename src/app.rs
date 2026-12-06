@@ -76,7 +76,7 @@ pub enum Opponents {
     /// Computer players (`ai`), their personalities picked by the match's starting state.
     Computers,
     /// No one: they stand as they start, ordered only by what a test sends (the self-test's
-    /// checks of the simulation itself).
+    /// checks of the simulation itself) or the match's scripted raids (the bench's battle).
     Nobody,
 }
 
@@ -286,8 +286,8 @@ struct Setting {
 
 /// How a window's match begins.
 pub enum Start {
-    /// At once, on this scenario.
-    Now(Scenario),
+    /// At once, on this scenario, against these opponents.
+    Now(Scenario, Opponents),
     /// Once the match settings are chosen, the map first picked as this one.
     Settings(MapChoice),
 }
@@ -318,8 +318,8 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
         scene.world.insert_resource(stats);
     }
     match start {
-        Start::Now(scenario) => {
-            start_match(scene.world, files, scenario).expect("the scenario was validated against this data");
+        Start::Now(scenario, opponents) => {
+            start_match_against(scene.world, files, scenario, *opponents).expect("the scenario was validated against this data");
             hud::spawn(scene.world, fonts, &scenario.map);
         }
         Start::Settings(map) => set_up_match(scene.world, files, fonts, map),
@@ -364,7 +364,7 @@ pub fn run_windowed(map: Option<MapChoice>, nations: Option<Vec<String>>) -> Res
                 Some(map) => map.scenario(files.get()).map_err(|e| e.to_string())?,
                 None => Scenario::test_duel(),
             };
-            Start::Now(scenario.with_nations(&n))
+            Start::Now(scenario.with_nations(&n), Opponents::Computers)
         }
         None => Start::Settings(map.unwrap_or_else(|| MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() })),
     };
@@ -386,7 +386,7 @@ pub fn run_window(files: DataFiles, start: Start, stats: Option<FrameStats>) -> 
 /// [`run_window`], and `then` on the world once the scene is built: a bench's orders, through
 /// the command queue.
 pub fn run_window_then(files: DataFiles, start: Start, stats: Option<FrameStats>, then: impl FnOnce(&mut World) + 'static) -> Result<(), Box<dyn std::error::Error>> {
-    if let Start::Now(scenario) = &start {
+    if let Start::Now(scenario, _) = &start {
         scenario.validate(files.get())?;
     }
     let mut files = Some(files);

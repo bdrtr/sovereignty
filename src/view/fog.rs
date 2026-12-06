@@ -61,6 +61,11 @@ fn known(world: &World, min: Vec2, max: Vec2) -> SightState {
     sight.0.state_over(usize::from(p.0), min, max)
 }
 
+/// Whether the viewer sees the ground at `at` now: always without a sight grid.
+pub(super) fn sees(world: &World, at: Vec2) -> bool {
+    known(world, at, at) == SightState::Visible
+}
+
 fn footprint(b: &SimBuilding, t: &Transform) -> (Vec2, Vec2) {
     let c = Vec2::new(t.position.x, t.position.z);
     (c - b.footprint * 0.5, c + b.footprint * 0.5)

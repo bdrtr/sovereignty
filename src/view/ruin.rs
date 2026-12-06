@@ -51,11 +51,12 @@ struct Rubble {
 }
 
 /// A building of `kind` that stood at `at` falls apart — unless nothing of it stands up to fall:
-/// a farm (walked over) goes as a field does, whether destroyed or run out.
-pub(super) fn fall(world: &mut World, at: Vec3, kind: &str) {
-    let Some(data) = world.get_resource::<GameData>().map(|d| d.clone()) else { return };
-    let Some(def) = data.buildings.get(kind).filter(|d| !d.walkable) else { return };
-    let Some((x, z)) = def.footprint else { return };
+/// a farm (walked over) goes as a field does, whether destroyed or run out. The longer side of what
+/// fell, metres, if anything did.
+pub(super) fn fall(world: &mut World, at: Vec3, kind: &str) -> Option<f32> {
+    let data = world.get_resource::<GameData>().map(|d| d.clone())?;
+    let def = data.buildings.get(kind).filter(|d| !d.walkable)?;
+    let (x, z) = def.footprint?;
     ready(world);
     let longer = x.max(z);
     let height = (longer * HEIGHT_PER_METRE).clamp(LEAST_HEIGHT, GREATEST_HEIGHT);
@@ -78,6 +79,7 @@ pub(super) fn fall(world: &mut World, at: Vec3, kind: &str) {
         Explosion { force_radius: reach, force: BLAST_PUSH, damage: f32::MAX / 4.0, damage_radius: reach, falloff: ExplosionFalloff::None, ..Default::default() },
     ));
     tracing::debug!(%kind, pieces, "building falls apart");
+    Some(longer)
 }
 
 /// The physics world and the ground the rubble lands on, the first time (a sinking ship's water

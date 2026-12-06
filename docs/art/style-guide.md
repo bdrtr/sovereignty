@@ -148,6 +148,21 @@ rubble (`src/view/ruin.rs`) — a block of its footprint broken by the engine's 
 grey for an armoured building or one of the Empire Age or later, timber brown for the rest, settling on the ground and gone in
 4 s.
 
+**Effects** are the engine's particles, drawn only where the viewer sees and never fed back into
+the simulation. They give off their own light and blend over one another, so they are kept few
+and small: many large ones wash out to one pale glow. A building below a third of its hit points
+(its `_damaged2` state) burns (`src/view/fire.rs`): small orange-red tongues of flame low on it and
+a dark smoke column rising and swelling above, in one place on a small building and up to three
+over a large one, out once it is repaired above a third. Riders, siege engines, carts and caravans
+raise the dry ground's tan dust behind them while they move (`src/view/trails.rs`), and every arrow
+has its short pale trail. Bursts (`src/view/effects.rs`): sparks where a blow lands on a unit,
+timber-and-plaster chips on a building, a puff of dust where a unit falls, a ring of dust when a
+building is finished, a large cloud where one collapses, sea spray where a ship goes down. Known
+faults: the flames are round sprites, a glow more than tongues; the dust of a fall is faint on
+green grass.
+
+![A town center below a third of its hit points burning, in the game](fire.png)
+
 ![The resource nodes: oak, pine, plane tree, gold mine, berry bush, deer](resource-nodes.png)
 
 **Resource nodes** (`tools/blender/nodes.py`) are every nation's: the shared atlas, the shared

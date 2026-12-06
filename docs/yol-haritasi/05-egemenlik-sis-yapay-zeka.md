@@ -17,7 +17,7 @@
 - [x] `[OYUN]` Yükseklik bonusu: tepedeki birlik %25 fazla vurur — `sim::ground`: zemin artık motorun `HeightField`'ı (simülasyon düzlemde, yükseklik yanında bir alan; görünüm onu çiziyor, imleç onda seçiyor), Düello haritasında iki ayna tepe (5 m), bina tabanını düzlüyor; vuran, vurduğundan en az 2 m yüksekteyse ×1,25 (darbe ve ok); `data/match.ron` `high_ground`; testler `sim::ground` (2026-12-06). *"Tepede"nin kaç metre olduğunu belge söylemiyor: 2 m (bir hücre) seçildi.*
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Arazi dokuları: çimen, toprak, kaya, kum, kar yok (3 harita için)
+- [x] `[TASARIM]` Arazi dokuları: çimen, toprak, kaya, kum, kar yok (3 harita için) — `tools/blender/ground.py` paletten 5 döşenebilir doku (çimen, kuru çimen, toprak, kaya, kum); `view::ground` motorun katmanlı zemininde kuralla boyuyor: kuru çimen lekeler ve yamaçlarda, kaya yalnız en dikte, toprak binaların altında, kum suyun 2,5 m yakınında; `docs/art/style-guide.md` "The ground" (2026-12-06). *Bilinen kusurlar orada.*
 - [ ] `[TASARIM]` Sis görünümü: siyah, gri, hayalet bina stili
 
 ---

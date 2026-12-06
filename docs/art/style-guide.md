@@ -165,6 +165,16 @@ edges cut out by alpha; the stone road flagstones in running bond between dark k
 faults: a bend is two strips crossing, square, not a curve; the bridge has no look yet (it comes
 with water, phase 4).
 
+**The ground** is not a model: `src/view/ground.rs` draws the simulation's height field as one
+smooth-shaded mesh on the engine's layered ground, sampling five textures `tools/blender/ground.py`
+makes from the terrain swatches (512 px, tiling both ways, laid every 6 m): grass, dry grass, dirt,
+rock and sand. Flat colour, wide soft patches and small tufts or pebbles; each stays near its swatch,
+within the 0.35 saturation (the script's output is checked by eye and by its largest saturation:
+grass 0.345). The view paints them by rule: dry grass in wide patches and on a hill's sides (so a hill
+reads from above), rock only on the steepest ground, dirt under and 1.5 m around what is built, sand
+within 2.5 m of water. Known faults: the rock's flat stones read a little like paving; the dirt round a
+building barely shows outside its walls; with a single grass the open ground reads hazy from high up.
+
 **Water** is not a model either: `src/view/water.rs` lays it as sheets along the shore and the
 river's banks, and `src/view/water.wgsl` (a surface of the game's own, lit by the engine as its own
 materials are) moves it. Its colours are the palette's: the shallows its shallow water, lighter at

@@ -34,6 +34,7 @@ use crate::data::{Colour, GameData};
 use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimProjectile, SimResource, SimUnit, HZ};
 
 pub use models::Models;
+pub use ground::GroundLook;
 pub use scene::spawn_scene;
 pub use water::{WaterSurface, WATER_WGSL};
 

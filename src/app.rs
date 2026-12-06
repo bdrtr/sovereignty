@@ -262,6 +262,10 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
         Ok(surface) => scene.world.insert_resource(view::WaterSurface(surface)),
         Err(error) => tracing::error!(%error, "the water's surface was refused: the water is drawn still"),
     }
+    match scene.renderer.add_ground_surface("ground", &view::ground::surface()) {
+        Ok(surface) => scene.world.insert_resource(view::GroundLook(surface)),
+        Err(error) => tracing::error!(%error, "the ground's surface was refused: the ground is drawn plain"),
+    }
     let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
         scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
     });

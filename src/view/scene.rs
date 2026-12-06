@@ -16,7 +16,7 @@ pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: 
             Vec4::new(0.2, 0.2, 0.2, 1.0)
         }
     };
-    super::ground::spawn(world, ground);
+    super::ground::spawn(world, map, ground);
     super::water::spawn(world, map, palette);
     // A warm afternoon sun.
     world.spawn_bundle((

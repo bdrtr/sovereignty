@@ -1,0 +1,73 @@
+// The computer opponent's strategy layer (design document, section 12, "Strateji puanları").
+// Once every `think_every` seconds each of the six priorities is scored from what the player
+// knows, 0 to 1, and the highest is pursued. A priority's score is its considerations' curves
+// multiplied (gizmo::ai's utility brain: one at 0 rules the priority out), then multiplied by the
+// personality's lean.
+//
+// From the document: the villager targets (20, 35, 50, 50) and the once-a-second weighing. Every
+// other number here is chosen (2026-12-06), to be tuned by the night AI–AI report: the base's
+// reach, the memory, the curves and the personalities' leans.
+(
+    think_every: 1.0,
+    villager: "villager",
+    villagers: {Tribal: 20, Kingdom: 35, Empire: 50, Sovereignty: 50},
+    base_radius: 40.0,
+    low_stock: 300,
+    memory: 60.0,
+    loss_window: 60.0,
+    loss_scale: 5,
+    points_span: 0.1,
+    attack_rest: 180.0,
+    sticky: 0.05,
+    priorities: {
+        // Villagers short of the age's target, idle ones, resources running out.
+        Economy: [
+            (input: VillagerShortfall, curve: Linear(m: 0.9, b: 0.1), weight: 1.0),
+            (input: IdleVillagers, curve: Linear(m: 0.4, b: 0.6), weight: 1.0),
+            (input: Depleted, curve: Linear(m: 0.4, b: 0.6), weight: 1.0),
+        ],
+        // A rival army seen stronger than its own, a long time since it went to war, an economy
+        // that stands.
+        Army: [
+            (input: EnemyArmy, curve: Linear(m: 0.6, b: 0.4), weight: 1.0),
+            (input: SinceAttack, curve: Linear(m: 0.7, b: 0.3), weight: 1.0),
+            (input: VillagerShortfall, curve: Linear(m: -0.8, b: 1.0), weight: 1.0),
+        ],
+        // Regions to take, points behind, an army to take them with, an economy that stands.
+        Regions: [
+            (input: OpenRegions, curve: Linear(m: 0.6, b: 0.2), weight: 1.0),
+            (input: PointsBehind, curve: Linear(m: 0.6, b: 0.4), weight: 1.0),
+            (input: OwnArmy, curve: Linear(m: 0.6, b: 0.4), weight: 1.0),
+            (input: VillagerShortfall, curve: Linear(m: -0.8, b: 1.0), weight: 1.0),
+        ],
+        // Rivals in the base, and losses.
+        Defence: [
+            (input: Threat, curve: Logistic(k: 12.0, c: 0.2), weight: 1.0),
+            (input: Losses, curve: Linear(m: 0.5, b: 0.5), weight: 1.0),
+        ],
+        // The price in hand, the requirements in place, the villagers there, a rival ahead, a safe
+        // base.
+        Age: [
+            (input: AgeAffordable, curve: Linear(m: 0.7, b: 0.3), weight: 1.0),
+            (input: AgeReady, curve: Linear(m: 1.0, b: 0.0), weight: 1.0),
+            (input: VillagerShortfall, curve: Linear(m: -0.9, b: 1.0), weight: 1.0),
+            (input: RivalAhead, curve: Linear(m: 0.3, b: 0.7), weight: 1.0),
+            (input: BaseSafe, curve: Linear(m: 0.5, b: 0.5), weight: 1.0),
+        ],
+        // In the wonder's age (else ruled out), its price in hand, a safe base, the villagers there.
+        Wonder: [
+            (input: WonderAffordable, curve: Linear(m: 0.8, b: 0.2), weight: 1.0),
+            (input: BaseSafe, curve: Logistic(k: 10.0, c: 0.5), weight: 1.0),
+            (input: VillagerShortfall, curve: Linear(m: -1.0, b: 1.0), weight: 1.0),
+        ],
+    },
+    // Section 12, "Kişilikler": the conqueror (Fatih) leans to the army and attack, the architect
+    // (Mimar) to the economy and the wonder, the raider (Akıncı) to early raids, the guardian
+    // (Muhafız) to defence and holding regions.
+    personalities: {
+        "conqueror": {Economy: 0.85, Army: 1.0, Regions: 0.9, Defence: 0.9, Age: 0.85, Wonder: 0.7},
+        "architect": {Economy: 1.0, Army: 0.8, Regions: 0.85, Defence: 0.9, Age: 0.95, Wonder: 1.0},
+        "raider": {Economy: 0.85, Army: 1.0, Regions: 0.95, Defence: 0.85, Age: 0.8, Wonder: 0.7},
+        "guardian": {Economy: 0.9, Army: 0.8, Regions: 1.0, Defence: 1.0, Age: 0.9, Wonder: 0.85},
+    },
+)

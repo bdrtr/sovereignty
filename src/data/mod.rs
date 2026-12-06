@@ -5,6 +5,7 @@
 //! and checks them against each other — a duplicate id, a building that trains a unit that does
 //! not exist. A bad file fails with its path, line and column.
 
+pub mod ai;
 mod error;
 pub mod maps;
 pub mod palette;
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 
+pub use ai::AiRules;
 pub use error::DataError;
 pub use maps::MapRules;
 pub use palette::{Colour, Palette};
@@ -34,11 +36,15 @@ pub struct GameData {
     pub palette: Palette,
     /// The map generator's sizes and templates (`maps.ron`); none without the file.
     pub maps: MapRules,
+    /// The computer opponent's rules (`ai/strategy.ron`); none without the file, and then no
+    /// computer opponent plays.
+    pub ai: Option<AiRules>,
 }
 
 impl GameData {
     /// Reads `units.ron`, `buildings.ron`, `resources.ron`, `match.ron` and `palette.ron`
-    /// (required), `techs.ron` and `nations/*.ron` (when present) from `dir`.
+    /// (required), `techs.ron`, `ages.ron`, `maps.ron`, `nations/*.ron` and `ai/strategy.ron`
+    /// (when present) from `dir`.
     pub fn load(dir: &Path) -> Result<Self, DataError> {
         let units_file = dir.join("units.ron");
         let buildings_file = dir.join("buildings.ron");
@@ -48,6 +54,7 @@ impl GameData {
         let rules_file = dir.join("match.ron");
         let ages_file = dir.join("ages.ron");
         let maps_file = dir.join("maps.ron");
+        let ai_file = dir.join("ai").join("strategy.ron");
 
         let units: Vec<UnitDef> = read_ron(&units_file)?;
         let buildings: Vec<BuildingDef> = read_ron(&buildings_file)?;
@@ -57,6 +64,7 @@ impl GameData {
         let ages: Vec<AgeDef> = if ages_file.exists() { read_ron(&ages_file)? } else { Vec::new() };
         let palette: Palette = read_ron(&palette_file)?;
         let maps: MapRules = if maps_file.exists() { read_ron(&maps_file)? } else { MapRules::default() };
+        let ai: Option<AiRules> = if ai_file.exists() { Some(read_ron(&ai_file)?) } else { None };
         if let Some(problem) = palette.problem() {
             return Err(invalid(&palette_file, problem));
         }
@@ -93,6 +101,7 @@ impl GameData {
             rules,
             palette,
             maps,
+            ai,
         };
         data.check_units(&units_file)?;
         data.check_resources(&resources_file)?;
@@ -102,6 +111,7 @@ impl GameData {
         data.check_ages(&ages_file)?;
         data.check_nations(&nation_files)?;
         data.check_maps(&maps_file)?;
+        data.check_ai(&ai_file)?;
         Ok(data)
     }
 
@@ -383,6 +393,17 @@ impl GameData {
     /// claim the same thing as their own.
     /// Every size's bases on the map and as many as its players; every template's numbers in order
     /// and its kinds in the data.
+    fn check_ai(&self, file: &Path) -> Result<(), DataError> {
+        let Some(ai) = &self.ai else { return Ok(()) };
+        if let Some(problem) = ai.problem() {
+            return Err(invalid(file, problem));
+        }
+        if !self.units.values().any(|u| u.tags.contains(&ai.villager)) {
+            return Err(invalid(file, format!("no unit is tagged \"{}\", the villager tag", ai.villager)));
+        }
+        Ok(())
+    }
+
     fn check_maps(&self, file: &Path) -> Result<(), DataError> {
         let m = &self.maps;
         for (name, s) in &m.sizes {
@@ -476,6 +497,7 @@ impl NationDef {
 pub fn files(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron", "maps.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
     files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
+    files.extend([dir.join("ai").join("strategy.ron")].into_iter().filter(|p| p.exists()));
     files
 }
 

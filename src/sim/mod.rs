@@ -127,7 +127,7 @@ use std::hash::{Hash, Hasher};
 use gizmo::physics::Velocity;
 use gizmo::prelude::*;
 
-pub use building::SimBuilding;
+pub use building::{SimBuilding, TOWN_CENTER};
 pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
 pub use command::{Command, CommandKind, CommandQueue};
 pub use economy::{population, Population, Stock, Stocks};
@@ -289,15 +289,6 @@ pub fn replace_data(world: &mut World, mut data: GameData) {
         tracing::warn!(orphaned = done.orphaned, "units whose kind is no longer in units.ron keep their old stats");
     }
     tracing::info!(units = done.units, nodes = done.nodes, step = world.get_resource::<SimClock>().map_or(0, |c| c.step), "game data replaced");
-}
-
-/// Runs as many steps as `frame_dt` holds; returns how many ran.
-pub fn advance(world: &mut World, frame_dt: f32) -> u32 {
-    let steps = world.get_resource_mut::<SimClock>().map_or(0, |mut clock| clock.take_steps(frame_dt));
-    for _ in 0..steps {
-        step(world);
-    }
-    steps
 }
 
 /// One step.

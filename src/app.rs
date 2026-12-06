@@ -70,15 +70,20 @@ pub fn load_data_from(dir: &Path) -> Result<DataFiles, DataError> {
     Ok(files)
 }
 
-/// Builds a match and its scene in `world`, seen by the scenario's first player, and keeps the
-/// data files watched. Needs no window or GPU.
+/// Builds a match and its scene in `world`, seen and played by the scenario's first player, the
+/// others computer players (their personalities picked by the match's starting state), and keeps
+/// the data files watched. Needs no window or GPU.
 pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> Result<(), StartError> {
     let data = files.get().clone();
     let palette = data.palette.clone();
     sim::setup(world, data, scenario)?;
     world.insert_resource(files);
     let first = scenario.players.first();
-    world.insert_resource(Viewer { player: first.map_or(sim::PlayerId(0), |p| p.player) });
+    let viewer = first.map_or(sim::PlayerId(0), |p| p.player);
+    world.insert_resource(Viewer { player: viewer });
+    let computers: Vec<sim::PlayerId> = scenario.players.iter().map(|p| p.player).filter(|p| *p != viewer).collect();
+    let seed = sim::state_hash(world);
+    crate::ai::start(world, &computers, seed);
     let camera = RtsCamera::new(first.map_or(Vec2::ZERO, |p| p.base), scenario.map.half_extent());
     view::spawn_scene(world, &scenario.map, &palette, &camera);
     world.insert_resource(camera);
@@ -142,7 +147,12 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     orders.orders.extend(hud::minimap::order(world, &minimap, queued));
     control::apply(world, &orders);
     lap(&mut parts, 0);
-    sim::advance(world, dt);
+    // Each step, the computer players think first: their orders are due as a player's are.
+    let steps = world.get_resource_mut::<sim::SimClock>().map_or(0, |mut clock| clock.take_steps(dt));
+    for _ in 0..steps {
+        crate::ai::think(world);
+        sim::step(world);
+    }
     lap(&mut parts, 1);
     view::sync(world, dt);
     lap(&mut parts, 2);

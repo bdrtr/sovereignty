@@ -89,6 +89,7 @@ mod transport_tests;
 pub mod transport;
 #[cfg(test)]
 mod landing_tests;
+pub mod region;
 mod scenario;
 mod unit;
 pub mod victory;
@@ -156,6 +157,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(Rails::default());
     world.insert_resource(scenario.map.nav_grid());
     world.insert_resource(scenario.map.placement_grid());
+    world.insert_resource(region::Regions::of(scenario));
     // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's
     // speed).
     world.insert_resource(data.clone());
@@ -313,6 +315,9 @@ pub fn state_hash(world: &World) -> u64 {
     }
     if let Some(prices) = world.get_resource::<Prices>() {
         prices.hash(&mut h);
+    }
+    if let Some(regions) = world.get_resource::<region::Regions>() {
+        regions.hash_into(&mut h);
     }
     let Some(index) = world.get_resource::<SimIndex>() else { return h.finish() };
     let units = world.query::<(&SimUnit, &Transform)>();

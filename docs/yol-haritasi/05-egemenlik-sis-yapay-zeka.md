@@ -24,7 +24,7 @@
 
 ## Hafta 3–4: Bölgeler ve Egemenlik
 
-- [ ] `[OYUN]` Bölge sistemi: bölge sınırları, sancak noktası (8 m), değer (1 / 1,5 / 0,5)
+- [x] `[OYUN]` Bölge sistemi: bölge sınırları, sancak noktası (8 m), değer (1 / 1,5 / 0,5) — `sim::region`: her hücre en yakın merkezin bölgesi (Voronoi, 2 m ızgara); 1v1 test haritalarında 7 bölge (2 başlangıç + 5 tarafsız, ayna simetrik, ortada bir zengin); değerler ve 8 m `data/match.ron`'da; sınırlar ve kesik sancak halkası `view::regions`'ta (2026-12-06). Yerler testin, harita üreticisine kadar.
 - [ ] `[OYUN]` Ele geçirme: 30 sn, ek askerle ×3'e kadar, Sancaktar ×2, çekişmeli durum, 10 sn'de geri dolma, köylü ve kuşatma alamaz
 - [ ] `[OYUN]` Başlangıç bölgesi: Merkez ayaktayken alınamaz
 - [ ] `[OYUN]` EP akışı: bölge değeri × çağ çarpanı + harika +3/sn

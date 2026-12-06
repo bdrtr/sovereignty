@@ -1,0 +1,201 @@
+//! The map's regions (design document, section 8): every player's start region about their base,
+//! and the neutral regions between, each with its flag point at its centre. A region is every cell
+//! of the 2 m grid nearer its centre than any other's (ties to the region listed first), so its
+//! borders follow from the centres alone and every machine draws the same ones. What a region is
+//! worth while held is the match rules' (`data/match.ron`, `regions`): a start region 0.5, a
+//! normal one 1, a rich one 1.5 (on a gold mine or a trade route).
+//!
+//! Capturing them, and what holding them gives, come in the items after this one; for now a start
+//! region is its player's from the start and the others are no one's.
+
+use std::hash::{Hash, Hasher};
+
+use gizmo::prelude::*;
+
+use super::{PlayerId, Scenario};
+use crate::data::RegionRules;
+use crate::grid::CELL_SIZE;
+
+/// A region of the map: its index in [`Regions`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RegionId(pub u8);
+
+/// What kind of region it is, and so what it is worth.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RegionKind {
+    /// A player's start region, about their base.
+    Start(PlayerId),
+    /// A neutral region.
+    Normal,
+    /// A rich one: on a gold mine or a trade route.
+    Rich,
+}
+
+/// A neutral region of a map: where its centre (and flag point) is, world `(x, z)`, and whether it
+/// is rich.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NeutralRegion {
+    pub at: (f32, f32),
+    pub rich: bool,
+}
+
+/// One region.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Region {
+    pub id: RegionId,
+    /// Its centre and flag point, world `(x, z)`.
+    pub centre: Vec2,
+    pub kind: RegionKind,
+    /// Who holds it, if anyone.
+    pub owner: Option<PlayerId>,
+}
+
+/// Every region of the match, and which one each cell of the map is in (a resource).
+#[derive(Clone, Debug)]
+pub struct Regions {
+    pub list: Vec<Region>,
+    /// The region of each cell, row by row from the map's north-west corner.
+    of_cell: Vec<RegionId>,
+    /// Cells along an edge.
+    cells: usize,
+    half: f32,
+}
+
+impl Regions {
+    /// The regions of `scenario`: a start region at each player's base, held by them, then the
+    /// map's neutral ones.
+    pub fn of(scenario: &Scenario) -> Self {
+        let mut list: Vec<Region> = scenario
+            .players
+            .iter()
+            .map(|p| (p.base, RegionKind::Start(p.player), Some(p.player)))
+            .chain(scenario.map.regions.iter().map(|r| (Vec2::new(r.at.0, r.at.1), if r.rich { RegionKind::Rich } else { RegionKind::Normal }, None)))
+            .enumerate()
+            .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner })
+            .collect();
+        list.truncate(u8::MAX as usize);
+        let half = scenario.map.half_extent();
+        let cells = (scenario.map.size / CELL_SIZE).round() as usize;
+        let mut of_cell = Vec::with_capacity(cells * cells);
+        for row in 0..cells {
+            for col in 0..cells {
+                let p = Vec2::new(-half + (col as f32 + 0.5) * CELL_SIZE, -half + (row as f32 + 0.5) * CELL_SIZE);
+                of_cell.push(nearest(&list, p));
+            }
+        }
+        Self { list, of_cell, cells, half }
+    }
+
+    /// The region world `(x, z)` `at` is in; `None` off the map.
+    pub fn at(&self, at: Vec2) -> Option<RegionId> {
+        let col = ((at.x + self.half) / CELL_SIZE).floor();
+        let row = ((at.y + self.half) / CELL_SIZE).floor();
+        if col < 0.0 || row < 0.0 || col as usize >= self.cells || row as usize >= self.cells {
+            return None;
+        }
+        Some(self.of_cell[row as usize * self.cells + col as usize])
+    }
+
+    /// Half the map's edge, metres: the regions cover `-half..half` in x and z.
+    pub fn half_extent(&self) -> f32 {
+        self.half
+    }
+
+    pub fn get(&self, id: RegionId) -> &Region {
+        &self.list[id.0 as usize]
+    }
+
+    /// What `id` is worth while held, by the rules.
+    pub fn value(&self, id: RegionId, rules: &RegionRules) -> f32 {
+        match self.get(id).kind {
+            RegionKind::Start(_) => rules.value.start,
+            RegionKind::Normal => rules.value.normal,
+            RegionKind::Rich => rules.value.rich,
+        }
+    }
+
+    /// Who holds each region, for the state hash.
+    pub fn hash_into<H: Hasher>(&self, h: &mut H) {
+        for r in &self.list {
+            r.id.hash(h);
+            r.owner.hash(h);
+        }
+    }
+}
+
+/// The region whose centre is nearest `p` (the first listed of equals).
+fn nearest(list: &[Region], p: Vec2) -> RegionId {
+    let mut best = (f32::INFINITY, RegionId(0));
+    for r in list {
+        let d = r.centre.distance_squared(p);
+        if d < best.0 {
+            best = (d, r.id);
+        }
+    }
+    best.1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::GameData;
+
+    fn rules() -> RegionRules {
+        GameData::load(&crate::data::default_dir()).expect("repository data loads").rules.regions
+    }
+
+    #[test]
+    fn the_duel_has_seven_regions_two_held_from_the_start() {
+        let regions = Regions::of(&Scenario::test_duel());
+        assert_eq!(regions.list.len(), 7, "section 9: 2 start + 5 neutral on a 1v1 map");
+        let held: Vec<_> = regions.list.iter().filter_map(|r| r.owner).collect();
+        assert_eq!(held, vec![PlayerId(0), PlayerId(1)]);
+        for p in &Scenario::test_duel().players {
+            let id = regions.at(p.base).unwrap();
+            assert_eq!(regions.get(id).kind, RegionKind::Start(p.player), "a base is in its own start region");
+        }
+    }
+
+    #[test]
+    fn each_region_is_the_cells_nearest_its_centre() {
+        let regions = Regions::of(&Scenario::test_duel());
+        for r in &regions.list {
+            assert_eq!(regions.at(r.centre), Some(r.id), "its own centre");
+        }
+        for (x, z) in [(-79.0, -79.0), (0.0, 30.0), (60.0, -10.0), (79.0, 79.0)] {
+            let p = Vec2::new(x, z);
+            let id = regions.at(p).unwrap();
+            let d = regions.get(id).centre.distance(p);
+            assert!(regions.list.iter().all(|r| r.centre.distance(p) >= d - CELL_SIZE), "{p} in {id:?}");
+        }
+        assert_eq!(regions.at(Vec2::new(80.5, 0.0)), None, "off the map");
+    }
+
+    #[test]
+    fn a_region_is_worth_what_the_rules_say_its_kind_is() {
+        let (rules, regions) = (rules(), Regions::of(&Scenario::test_duel()));
+        let worth: Vec<f32> = regions.list.iter().map(|r| regions.value(r.id, &rules)).collect();
+        assert_eq!(worth.iter().filter(|v| **v == rules.value.start).count(), 2);
+        assert_eq!(worth.iter().filter(|v| **v == rules.value.rich).count(), 1, "the centre");
+        assert_eq!(worth.iter().filter(|v| **v == rules.value.normal).count(), 4);
+        assert_eq!((rules.value.start, rules.value.normal, rules.value.rich), (0.5, 1.0, 1.5), "section 8");
+    }
+
+    #[test]
+    fn every_test_map_mirrors_its_regions_between_the_players() {
+        for (name, make) in Scenario::MAPS {
+            let scenario = make();
+            let regions = Regions::of(&scenario);
+            let (a, b) = (scenario.players[0].base, scenario.players[1].base);
+            // What each player is nearest to, by kind, is the same for both.
+            let mut near: [Vec<(u32, bool)>; 2] = Default::default();
+            for r in regions.list.iter().filter(|r| !matches!(r.kind, RegionKind::Start(_))) {
+                near[0].push(((r.centre.distance(a) * 10.0).round() as u32, r.kind == RegionKind::Rich));
+                near[1].push(((r.centre.distance(b) * 10.0).round() as u32, r.kind == RegionKind::Rich));
+            }
+            near.iter_mut().for_each(|n| n.sort());
+            assert_eq!(near[0], near[1], "{name}");
+            assert_eq!(regions.list.len(), 7, "{name}");
+        }
+    }
+}

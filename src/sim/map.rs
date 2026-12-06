@@ -16,6 +16,7 @@
 use gizmo::ai::{NavGrid, Surface};
 use gizmo::prelude::*;
 
+use super::region::NeutralRegion;
 use crate::grid::CELL_SIZE;
 
 /// The ground a match is played on.
@@ -27,6 +28,8 @@ pub struct MapSpec {
     pub sea: Option<Sea>,
     /// A river across the map, if it has one.
     pub river: Option<River>,
+    /// Its neutral regions; each player's start region is about their base (`sim::region`).
+    pub regions: &'static [NeutralRegion],
 }
 
 /// A river across a map from its west edge to its east: shallow water, but at its fords.
@@ -118,15 +121,47 @@ impl Sea {
     }
 }
 
+/// The test maps' neutral regions: five on each, as section 9 gives a 1v1 map (seven with the two
+/// start regions), placed so that both players stand alike toward them. The document gives the
+/// count, not the places; these are a test's, until the map generator (phase 5, 2026-12-06).
+///
+/// The duel, its bases in the north-west and south-east corners, mirrored through the centre: the
+/// centre rich, the other two corners, and the middles of the north and south edges.
+const DUEL_REGIONS: &[NeutralRegion] = &[
+    NeutralRegion { at: (0.0, 0.0), rich: true },
+    NeutralRegion { at: (48.0, 48.0), rich: false },
+    NeutralRegion { at: (-48.0, -48.0), rich: false },
+    NeutralRegion { at: (0.0, 56.0), rich: false },
+    NeutralRegion { at: (0.0, -56.0), rich: false },
+];
+/// The coast, its bases north and south on the land, mirrored across z = 0: the land between
+/// them rich, the two western corners, and two by the shore.
+const COAST_REGIONS: &[NeutralRegion] = &[
+    NeutralRegion { at: (-16.0, 0.0), rich: true },
+    NeutralRegion { at: (-60.0, 44.0), rich: false },
+    NeutralRegion { at: (-60.0, -44.0), rich: false },
+    NeutralRegion { at: (20.0, 24.0), rich: false },
+    NeutralRegion { at: (20.0, -24.0), rich: false },
+];
+/// The river, its bases north and south of it, mirrored across z = 0: the ford rich, held by
+/// whoever holds the crossing, and two each side, west and east.
+const RIVER_REGIONS: &[NeutralRegion] = &[
+    NeutralRegion { at: (-53.0, 0.0), rich: true },
+    NeutralRegion { at: (-52.0, 30.0), rich: false },
+    NeutralRegion { at: (-52.0, -30.0), rich: false },
+    NeutralRegion { at: (52.0, 26.0), rich: false },
+    NeutralRegion { at: (52.0, -26.0), rich: false },
+];
+
 impl MapSpec {
     /// The 1v1 map: 160 × 160 m (design document, section 9), all land.
-    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None };
+    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, regions: DUEL_REGIONS };
 
     /// The 1v1 coast test map: the duel's 160 m with a sea along the east edge. The document gives
     /// the map type, not its measures: the shore about 34 m east of the centre, wandering 4 m in
     /// and out every 70 m of coast, then 10 m of shallows and some 30 m of deep water (phase 4,
     /// 2026-12-03).
-    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }), river: None };
+    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }), river: None, regions: COAST_REGIONS };
 
     /// The 1v1 river test map, for the bridge: the duel's 160 m cut in two from west to east by a
     /// river 8 m wide, wandering 3 m north and south every 60 m, waded at one ford 6 m long in the
@@ -136,6 +171,7 @@ impl MapSpec {
         size: 160.0,
         sea: None,
         river: Some(River { course: 0.0, width: 8.0, wander: 3.0, bend: 60.0, fords: &[(-56.0, -50.0)] }),
+        regions: RIVER_REGIONS,
     };
 
     pub fn half_extent(&self) -> f32 {

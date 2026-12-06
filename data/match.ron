@@ -41,6 +41,8 @@
     // The balance price (100 gold a lot) and a caravan's gold a metre (0.4: a trip between markets
     // 100 m apart brings 40) are not in the document; set in phase 2 (2026-11-30).
     market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4),
+    // Section 8: the flag point's 8 m, and what a held region is worth.
+    regions: (flag_radius: 8.0, value: (start: 0.5, normal: 1.0, rich: 1.5)),
     // Phase 1's scripted opponent (roadmap: waves at minutes 3, 6 and 9). What each brings was set
     // in phase 1 (2026-11-29), to be tuned by playing.
     waves: [

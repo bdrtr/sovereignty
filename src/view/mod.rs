@@ -18,6 +18,7 @@ mod models;
 mod placeholder;
 mod logistics;
 mod roads;
+mod regions;
 mod ruin;
 mod scene;
 mod water;
@@ -203,6 +204,7 @@ pub fn sync(world: &mut World, dt: f32) {
     models::cargo(world);
     roads::update(world);
     logistics::update(world);
+    regions::update(world);
     models::update(world, dt);
 }
 

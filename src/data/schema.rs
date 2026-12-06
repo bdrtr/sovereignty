@@ -517,6 +517,8 @@ pub struct MatchRules {
     pub waves: Vec<Wave>,
     /// The market's barter and the caravans' trade (section 2).
     pub market: MarketRules,
+    /// The regions (section 8).
+    pub regions: RegionRules,
     /// Drop-offs within this many metres of their owner's town center write to the main stock;
     /// farther ones keep what is brought as a local store (section 2, "Lojistik").
     pub main_radius: f32,
@@ -527,6 +529,26 @@ pub struct MatchRules {
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade
 /// moves the price 3% — what is bought dearer, what is sold cheaper — and the price drifts back
 /// to balance over 60 seconds").
+/// The regions (section 8, "Bölge ele geçirme").
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegionRules {
+    /// How far from a region's centre its flag point reaches, metres.
+    pub flag_radius: f32,
+    /// What a region is worth while held, by its kind.
+    pub value: RegionValues,
+}
+
+/// What a region is worth while held (section 8: "normal bölge 1, zengin bölge 1,5, oyuncunun
+/// başlangıç bölgesi 0,5").
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegionValues {
+    pub start: f32,
+    pub normal: f32,
+    pub rich: f32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MarketRules {

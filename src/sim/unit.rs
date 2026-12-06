@@ -74,10 +74,13 @@ fn body(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3, id: SimId) 
         Transform::new(at),
         GlobalTransform::default(),
         Velocity::default(),
-        agent,
         SimUnit { id, owner, kind: def.id.clone() },
         PrevPosition(at),
     ));
+    // A unit on rails is moved by its owner's rail traffic (`super::rails`), not by an agent.
+    if !def.rails {
+        world.add_component(entity, agent);
+    }
     world.add_component(entity, Health::full(super::modifiers::max_hp(world, owner, &def.id).unwrap_or(def.hp)));
     if let Some(carry) = def.carry {
         world.add_component(entity, Worker::new(carry));

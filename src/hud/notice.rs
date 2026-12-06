@@ -55,6 +55,7 @@ fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) ->
         NoticeKind::NotBuilt => "Not built yet".into(),
         NoticeKind::PlaceTaken => "Something is in the way".into(),
         NoticeKind::NeedsHouse => "Population limit reached: build a house".into(),
+        NoticeKind::NeedsRail => "Lay rails up to the station: the wagon waits for them".into(),
         NoticeKind::NeedsKindsOf { age, count } => format!("Advancing needs {} different kinds of {} buildings", number(count), age_name(age)),
         NoticeKind::NeedsNamed { age } => format!("The {} needs {}", age_name(age), data.map_or_else(|| "more first".into(), |d| named(d, age))),
         NoticeKind::Advanced { who, age } => {

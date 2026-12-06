@@ -132,3 +132,164 @@ fn a_rail_piece_destroyed_cuts_the_line() {
     let rails = world.get_resource::<Rails>().unwrap();
     assert!(rails.of(ME).unwrap().route(cells[0], cells[PIECES as usize - 1]).is_some(), "joined again");
 }
+
+/// Two finished stations of the first player's on one row east of its town center — one beside it
+/// (writing to the main stock), one `apart` metres farther (a local store) — and a single line of
+/// finished rail along their south sides, from the near one's west corner to the far one's east:
+/// the line's two ends are their platforms. The stations' ids, and the line's cells.
+fn line_between(world: &mut World, apart: f32) -> (SimId, SimId, Vec<(i32, i32)>) {
+    let tc = town_center(world);
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let near_at = tc + Vec3::new(16.0, 0.0, 0.0);
+    let (near, _) = building::spawn(world, &data.buildings["station"], ME, near_at).expect("open ground");
+    let (far, _) = building::spawn(world, &data.buildings["station"], ME, near_at + Vec3::new(apart, 0.0, 0.0)).expect("open ground");
+    let (cells, centres) = {
+        let grid = world.get_resource::<PlacementGrid>().unwrap();
+        let rect = |id: SimId| {
+            let e = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+            grid.footprint_at(world.query::<&Transform>().get(e).unwrap().position, (3, 3))
+        };
+        let (a, b) = (rect(near), rect(far));
+        let cells: Vec<(i32, i32)> = (a.x..b.x + b.width as i32).map(|x| (x, a.z - 1)).collect();
+        let centres: Vec<Vec3> = cells.iter().map(|&(x, z)| grid.centre_of(CellRect { x, z, width: 1, depth: 1 })).collect();
+        (cells, centres)
+    };
+    for c in centres {
+        let e = building::spawn(world, &data.buildings["wagon_rail"], ME, c).unwrap_or_else(|e| panic!("rail at {c}: {e:?}")).1;
+        rails::lay(world, e);
+    }
+    (near, far, cells)
+}
+
+fn town_center(world: &World) -> Vec3 {
+    let buildings = world.query::<&SimBuilding>();
+    let transforms = world.query::<&Transform>();
+    let index = world.get_resource::<SimIndex>().unwrap();
+    let found = index.iter().find_map(|(_, e)| buildings.get(e).filter(|b| b.owner == ME && b.kind == "town_center").and(transforms.get(e)).map(|t| t.position));
+    found.unwrap()
+}
+
+fn entity(world: &World, id: SimId) -> Entity {
+    world.get_resource::<SimIndex>().unwrap().entity(id).unwrap()
+}
+
+/// A horse wagon of the first player's out at `station`, as if trained there.
+fn wagon(world: &mut World, station: SimId) -> (SimId, Entity) {
+    let def = world.get_resource::<GameData>().unwrap().units["horse_wagon"].clone();
+    let at = world.query::<&Transform>().get(entity(world, station)).unwrap().position;
+    let id = unit::spawn(world, &def, ME, at);
+    let e = entity(world, id);
+    assert!(rails::board(world, ME, e, entity(world, station)), "the station has a platform");
+    (id, e)
+}
+
+fn fill(world: &mut World, station: SimId, gold: u64) {
+    let e = entity(world, station);
+    world.add_component(e, depot::Store { held: Stock { gold: gold * economy::MICRO, ..Stock::default() } });
+}
+
+/// Whether `at` is on the line: over one of its cells, on the row's middle.
+fn on_line(world: &World, cells: &[(i32, i32)], at: Vec3) -> bool {
+    let grid = world.get_resource::<PlacementGrid>().unwrap();
+    let c = grid.cell_at(at);
+    cells.contains(&c) && (grid.centre_of(CellRect { x: c.0, z: c.1, width: 1, depth: 1 }).z - at.z).abs() < 1e-3
+}
+
+#[test]
+fn a_station_trains_its_wagon_onto_the_rails_and_without_rails_it_waits() {
+    let mut world = world(Scenario::NATION, Age::Empire);
+    let (near, _, cells) = line_between(&mut world, 40.0);
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let south = town_center(&world) + Vec3::new(0.0, 0.0, -24.0);
+    let lone = building::spawn(&mut world, &data.buildings["station"], ME, south).expect("open ground").0;
+    for station in [near, lone] {
+        order(&mut world, CommandKind::Train { building: station, unit: "horse_wagon".into() });
+    }
+    run(&mut world, 31 * HZ);
+    let wagons: Vec<Vec3> = {
+        let units = world.query::<(&SimUnit, &Transform)>();
+        units.iter().filter(|(u, _)| u.kind == "horse_wagon").map(|(_, t)| t.position).collect()
+    };
+    assert_eq!(wagons.len(), 1, "only the station with rails beside it lets its wagon out");
+    assert!(on_line(&world, &cells, wagons[0]), "out on the rails: {}", wagons[0]);
+    assert!(world.get_resource::<Notices>().unwrap().latest(ME).is_some_and(|n| n.kind == NoticeKind::NeedsRail), "the player is told why the other waits");
+}
+
+/// A wagon given a route from the far station to the near one hauls what is there home along the
+/// rails, every step on them; at about section 2's rate — 4.7 a second over 100 m, less the 3 s
+/// it stands unloading, which the table leaves out.
+#[test]
+fn a_wagon_hauls_between_two_stations_along_the_rails_at_the_documents_rate() {
+    let mut world = world(Scenario::NATION, Age::Empire);
+    let (near, far, cells) = line_between(&mut world, 100.0);
+    fill(&mut world, far, 1500);
+    let (id, e) = wagon(&mut world, near);
+    order(&mut world, CommandKind::Haul { units: vec![id], from: far, to: Some(near) });
+    let gold = |world: &World| world.get_resource::<Stocks>().unwrap().0[&ME].gold / economy::MICRO;
+    let start = gold(&world);
+    let (mut first, mut last, mut off) = (None, (0u32, start), 0);
+    for s in 0..6 * 60 * HZ {
+        step(&mut world);
+        if !on_line(&world, &cells, world.query::<&Transform>().get(e).unwrap().position) {
+            off += 1;
+        }
+        let g = gold(&world);
+        if g > last.1 {
+            first.get_or_insert((s, g));
+            last = (s, g);
+        }
+    }
+    assert_eq!(off, 0, "never off the rails");
+    let (s0, g0) = first.expect("it delivered");
+    let rate = (last.1 - g0) as f32 / ((last.0 - s0) as f32 / HZ as f32);
+    assert!((last.1 - start) % 150 == 0 && last.1 - start >= 1200, "loads of 150: {}", last.1 - start);
+    assert!((4.0..=4.8).contains(&rate), "{rate} gold a second");
+}
+
+/// Two wagons on the one line, set off from its two ends to haul the same way: on the single line
+/// one waits at its end for the other to come through; they never come nearer than the gap
+/// between platforms; both deliver.
+#[test]
+fn two_wagons_on_a_single_line_never_meet() {
+    let mut world = world(Scenario::NATION, Age::Empire);
+    let (near, far, cells) = line_between(&mut world, 60.0);
+    fill(&mut world, far, 1500);
+    let (a, ea) = wagon(&mut world, near);
+    let (b, eb) = wagon(&mut world, far);
+    order(&mut world, CommandKind::Haul { units: vec![a, b], from: far, to: Some(near) });
+    let gap = world.get_resource::<GameData>().unwrap().rules.rail_gap;
+    let (ends, mut closest) = ((cells[0], cells[cells.len() - 1]), f32::MAX);
+    let before = world.get_resource::<Stocks>().unwrap().0[&ME].gold;
+    for _ in 0..3 * 60 * HZ {
+        step(&mut world);
+        let (pa, pb) = (world.query::<&Transform>().get(ea).unwrap().position, world.query::<&Transform>().get(eb).unwrap().position);
+        let grid = world.get_resource::<PlacementGrid>().unwrap();
+        let at_end = |p: Vec3| [ends.0, ends.1].contains(&grid.cell_at(p));
+        if !at_end(pa) && !at_end(pb) {
+            closest = closest.min(pa.distance(pb));
+        }
+    }
+    let delivered = (world.get_resource::<Stocks>().unwrap().0[&ME].gold - before) / economy::MICRO;
+    assert!(closest >= gap - 0.01, "{closest} m apart at the nearest");
+    assert!(delivered >= 150 * 6, "both hauled: {delivered}");
+}
+
+/// Sent somewhere off the rails, a wagon runs to the rail nearest it and stops there; killed, it
+/// leaves the line free.
+#[test]
+fn a_wagon_sent_off_the_rails_goes_to_the_nearest_rail() {
+    let mut world = world(Scenario::NATION, Age::Empire);
+    let (near, _, cells) = line_between(&mut world, 40.0);
+    let (id, e) = wagon(&mut world, near);
+    let target = world.get_resource::<PlacementGrid>().unwrap().centre_of(CellRect { x: cells[10].0, z: cells[10].1 - 6, width: 1, depth: 1 });
+    order(&mut world, CommandKind::Move { units: vec![id], to: Vec2::new(target.x, target.z) });
+    run(&mut world, 15 * HZ);
+    let at = world.query::<&Transform>().get(e).unwrap().position;
+    assert_eq!(world.get_resource::<PlacementGrid>().unwrap().cell_at(at), cells[10], "on the rail nearest where it was sent");
+    world.query_mut::<&mut Health>().get_mut(e).unwrap().hp = 0.0;
+    run(&mut world, 2);
+    let (other, oe) = wagon(&mut world, near);
+    order(&mut world, CommandKind::Move { units: vec![other], to: Vec2::new(target.x, target.z) });
+    run(&mut world, 15 * HZ);
+    assert_eq!(world.get_resource::<PlacementGrid>().unwrap().cell_at(world.query::<&Transform>().get(oe).unwrap().position), cells[10], "the line free of the one gone");
+}

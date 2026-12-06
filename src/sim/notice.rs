@@ -32,6 +32,8 @@ pub enum NoticeKind {
     AtLimit { limit: u32 },
     /// A unit is trained but the population cap has no room: it waits at the door.
     NeedsHouse,
+    /// A unit that runs on rails is trained but its building has no rails beside it: it waits.
+    NeedsRail,
     /// Advancing needs finished buildings of `count` different kinds of `age` first.
     NeedsKindsOf { age: Age, count: u32 },
     /// Advancing into `age` needs the buildings or the technology its data names.

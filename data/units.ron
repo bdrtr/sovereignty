@@ -538,6 +538,27 @@
         // Section 2 gives no training time: set in phase 2 (2026-11-30).
         train_time: 30,
     ),
+    (
+        id: "horse_wagon",
+        name: "Horse Wagon",
+        description: "Hauls 150 along the rails between two stations, back and forth: give it a route with a right click on the station to load at, then the one to unload at. It runs on rails and nowhere else.",
+        // Section 2: Age III, at the station, 80 wood and 60 gold, 150 hit points, carries 150 at
+        // 7 m/s on rails alone.
+        age: Empire,
+        cost: (wood: 80, gold: 60),
+        hp: 150,
+        speed: 7.0,
+        radius: 1.1,
+        sight: 8,
+        tags: ["carrier"],
+        haul: 150,
+        load_time: 3,
+        // As the ox cart (not in the document).
+        unload_time: 3,
+        rails: true,
+        // Section 2 gives no training time: the ox cart's (phase 4, 2026-12-06).
+        train_time: 30,
+    ),
     // A Mongol building packed up (section 6), on its way to be set up again: not trained, it is
     // what packing makes. It bears the building's share of hit points and gives it back. Its own
     // hit points, speed and armour the document does not give: the ox cart's speed, twice its hit

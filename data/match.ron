@@ -35,6 +35,8 @@
     // Section 2: drop-offs within 30 m of the town center write to the main stock; farther ones
     // are local stores.
     main_radius: 30,
+    // Not in the document (phase 4, 2026-12-06): a wagon's length and a little more.
+    rail_gap: 4,
     // The market (section 2): lots of 100, each trade moving the price 3%, back to balance in 60 s.
     // The balance price (100 gold a lot) and a caravan's gold a metre (0.4: a trip between markets
     // 100 m apart brings 40) are not in the document; set in phase 2 (2026-11-30).

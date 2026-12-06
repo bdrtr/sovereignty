@@ -213,6 +213,9 @@ pub struct UnitDef {
     /// others); left out for what goes on land.
     #[serde(default)]
     pub water: Option<Draught>,
+    /// It runs on its owner's rails and nowhere else (section 2: the horse wagon, "yalnız rayda").
+    #[serde(default)]
+    pub rails: bool,
     /// It trades between two of its owner's buildings of this id (a caravan between markets, a
     /// trade ship between harbours), bringing gold home for the distance.
     #[serde(default)]
@@ -512,6 +515,8 @@ pub struct MatchRules {
     /// Drop-offs within this many metres of their owner's town center write to the main stock;
     /// farther ones keep what is brought as a local store (section 2, "Lojistik").
     pub main_radius: f32,
+    /// How far apart wagons on rails keep, centre to centre, metres.
+    pub rail_gap: f32,
 }
 
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade

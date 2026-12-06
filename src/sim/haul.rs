@@ -6,7 +6,9 @@
 //! unloading its `unload_time`, standing; at an empty source it waits for the source to fill; at a
 //! full end it waits for room. A transport ship hauls the same way between stores on the shore
 //! (section 2: "200 resources or 10 units"): it loads and unloads from the water, takes no route
-//! with units aboard, and takes no units with a route or a load.
+//! with units aboard, and takes no units with a route or a load. A horse wagon hauls the same way
+//! between stores with rails beside them, running along its owner's rails ([`super::rails`]) and
+//! loading and unloading at their platforms.
 
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
@@ -21,6 +23,27 @@ use crate::data::Resource;
 
 /// How close to a store's footprint a carrier counts as there, metres.
 const ARRIVED: f32 = 1.5;
+
+/// How a carrier goes from store to store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way {
+    /// Walking on land.
+    Land,
+    /// Sailing: it loads and unloads from the water.
+    Afloat,
+    /// Running on its owner's rails: it loads and unloads at the platform.
+    Rails,
+}
+
+fn way(world: &World, cart: Entity) -> Way {
+    if super::rails::on_rails(world, cart) {
+        Way::Rails
+    } else if super::combat::afloat(world, cart) {
+        Way::Afloat
+    } else {
+        Way::Land
+    }
+}
 
 /// A carrier: what it hauls at most, its route, and its load (a component).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -55,8 +78,8 @@ impl Hauler {
 /// Gives `unit` (a carrier of `owner`'s) its route: load at `from`, unload at `to` (or the nearest
 /// main drop-off). Nothing happens if `from` is not one of the owner's stores.
 pub(super) fn route(world: &mut World, owner: PlayerId, unit: Entity, from: SimId, to: Option<SimId>) {
-    let afloat = super::combat::afloat(world, unit);
-    let store = |id: SimId| depot::depot(world, owner, id).filter(|&e| reaches(world, afloat, e));
+    let way = way(world, unit);
+    let store = |id: SimId| depot::depot(world, owner, id).filter(|&e| reaches(world, way, e));
     if store(from).is_none() {
         return;
     }
@@ -77,10 +100,14 @@ pub(super) fn busy(world: &World, unit: Entity) -> bool {
     world.query::<&Hauler>().get(unit).is_some_and(|h| h.from.is_some() || h.load.is_some())
 }
 
-/// Whether a carrier (a ship when `afloat`) loads and unloads at `building`: a ship only at a store
-/// on the shore.
-fn reaches(world: &World, afloat: bool, building: Entity) -> bool {
-    !afloat || world.query::<&SimBuilding>().get(building).is_some_and(|b| world.get_resource::<crate::data::GameData>().is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.shore)))
+/// Whether a carrier going its `way` loads and unloads at `building`: a ship only at a store on
+/// the shore, a wagon only at one with rails beside it.
+fn reaches(world: &World, way: Way, building: Entity) -> bool {
+    match way {
+        Way::Land => true,
+        Way::Afloat => world.query::<&SimBuilding>().get(building).is_some_and(|b| world.get_resource::<crate::data::GameData>().is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.shore))),
+        Way::Rails => super::rails::platform(world, building).is_some(),
+    }
 }
 
 /// Any other order ends the route (the load stays on the cart).
@@ -118,10 +145,10 @@ pub(super) fn step(world: &mut World) {
             continue;
         }
         let at = world.query::<&Transform>().get(cart).map_or(Vec3::ZERO, |t| t.position);
-        let afloat = super::combat::afloat(world, cart);
+        let way = way(world, cart);
         match h.load {
             None => {
-                if !arrived(world, from, at, afloat) {
+                if !arrived(world, cart, from, at, way) {
                     walk_to(world, cart, from);
                     continue;
                 }
@@ -134,8 +161,8 @@ pub(super) fn step(world: &mut World) {
                 }
             }
             Some((resource, amount)) => {
-                let Some(to) = destination(world, owner, &h, at, afloat) else { continue };
-                if !arrived(world, to, at, afloat) {
+                let Some(to) = destination(world, owner, &h, at, way) else { continue };
+                if !arrived(world, cart, to, at, way) {
                     walk_to(world, cart, to);
                     continue;
                 }
@@ -160,13 +187,12 @@ pub fn ends(world: &World, cart: Entity) -> Option<(Entity, Entity)> {
     let (h, owner) = world.query::<(&Hauler, &SimUnit)>().get(cart).map(|(h, u)| (*h, u.owner))?;
     let from = depot::depot(world, owner, h.from?)?;
     let at = world.query::<&Transform>().get(cart).map_or(Vec3::ZERO, |t| t.position);
-    Some((from, destination(world, owner, &h, at, super::combat::afloat(world, cart))?))
+    Some((from, destination(world, owner, &h, at, way(world, cart))?))
 }
 
 /// Where `h` unloads: its named end if it is still one of `owner`'s stores, else the owner's
-/// drop-off writing to the main stock nearest `at` (ties by id) — for a ship (`afloat`), one on
-/// the shore.
-fn destination(world: &World, owner: PlayerId, h: &Hauler, at: Vec3, afloat: bool) -> Option<Entity> {
+/// drop-off writing to the main stock nearest `at` (ties by id) that it reaches going its `way`.
+fn destination(world: &World, owner: PlayerId, h: &Hauler, at: Vec3, way: Way) -> Option<Entity> {
     if let Some(to) = h.to.and_then(|t| depot::depot(world, owner, t)) {
         return Some(to);
     }
@@ -174,17 +200,20 @@ fn destination(world: &World, owner: PlayerId, h: &Hauler, at: Vec3, afloat: boo
     let buildings = world.query::<(&SimBuilding, &Transform)>();
     let found = index
         .iter()
-        .filter_map(|(id, _)| depot::depot(world, owner, id).filter(|e| depot::is_main(world, *e) && reaches(world, afloat, *e)).map(|e| (id, e)))
+        .filter_map(|(id, _)| depot::depot(world, owner, id).filter(|e| depot::is_main(world, *e) && reaches(world, way, *e)).map(|e| (id, e)))
         .filter_map(|(id, e)| buildings.get(e).map(|(b, t)| (id, e, b.distance_to(t.position, at))))
         .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
         .map(|(_, e, _)| e);
     found
 }
 
-/// Whether a carrier at `at` is at `building` — a ship (`afloat`) stops on the water before the
-/// pier, a cell farther out.
-fn arrived(world: &World, building: Entity, at: Vec3, afloat: bool) -> bool {
-    let slack = if afloat { crate::grid::CELL_SIZE } else { 0.0 };
+/// Whether `cart`, at `at`, is at `building` — a ship stops on the water before the pier, a cell
+/// farther out; a wagon stands at its platform.
+fn arrived(world: &World, cart: Entity, building: Entity, at: Vec3, way: Way) -> bool {
+    if way == Way::Rails {
+        return super::rails::platform(world, building).is_some_and(|c| super::rails::standing_at(world, cart, c));
+    }
+    let slack = if way == Way::Afloat { crate::grid::CELL_SIZE } else { 0.0 };
     world.query::<(&SimBuilding, &Transform)>().get(building).is_some_and(|(b, t)| b.distance_to(t.position, at) <= STAND_OFF + ARRIVED + slack)
 }
 
@@ -194,8 +223,15 @@ fn set_load(world: &mut World, cart: Entity, load: Option<(Resource, u64)>) {
     }
 }
 
-/// Walks the cart to `building`'s nearest side, unless it is already going there.
+/// Walks the cart to `building`'s nearest side, unless it is already going there; a wagon runs to
+/// its platform.
 fn walk_to(world: &mut World, cart: Entity, building: Entity) {
+    if super::rails::on_rails(world, cart) {
+        if let Some(platform) = super::rails::platform(world, building) {
+            super::rails::send(world, cart, platform);
+        }
+        return;
+    }
     let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else { return };
     let from = world.query::<&Transform>().get(cart).map_or(centre, |t| t.position);
     let spot = b.stand_spot(centre, from);

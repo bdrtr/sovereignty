@@ -36,6 +36,7 @@
 
 mod autopilot;
 mod coast;
+mod rails;
 mod river;
 mod economist;
 
@@ -75,9 +76,10 @@ pub fn run() -> bool {
     let nations = nation_choice(&dir);
     let coast = coast::coast(&dir);
     let river = river::river(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations && coast && river;
+    let rail = rails::rails(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations && coast && river && rail;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {}, coast map {}, river map {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {}, coast map {}, river map {}, rail line {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -91,6 +93,7 @@ pub fn run() -> bool {
         verdict(nations),
         verdict(coast),
         verdict(river),
+        verdict(rail),
         verdict(passed)
     );
     passed

@@ -16,6 +16,7 @@ use super::garrison;
 use super::packing;
 use super::haul;
 use super::march;
+use super::rails;
 use super::notice::{self, NoticeKind};
 use super::worker::{self, Worker};
 use super::ids::{SimId, SimIndex};
@@ -363,7 +364,12 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 worker::drop_task(world, e);
                 combat::disengage(world, e);
             }
-            march::order(world, &own, *to);
+            // A wagon goes along its rails, to the rail nearest where it was sent.
+            let (wagons, walkers): (Vec<Entity>, Vec<Entity>) = own.iter().partition(|&&e| rails::on_rails(world, e));
+            for e in wagons {
+                rails::send_toward(world, e, *to);
+            }
+            march::order(world, &walkers, *to);
         }
         CommandKind::Stop { .. } => {
             for e in own {

@@ -186,8 +186,11 @@ fn unit_facts(def: &UnitDef) -> Vec<String> {
     }
     fight.push(format!("armour {}/{}", def.armor.melee, def.armor.pierce));
     fight.push(format!("{} HP", def.hp));
-    fight.push(format!("speed {}", def.speed));
+    fight.push(if def.rails { format!("speed {} on rails, nowhere else", def.speed) } else { format!("speed {}", def.speed) });
     let mut lines = vec![fight.join(" · ")];
+    if let Some(haul) = def.haul {
+        lines.push(format!("hauls {haul}"));
+    }
     if let Some(a) = &def.attack {
         if !a.bonuses.is_empty() {
             let bonuses: Vec<String> = a.bonuses.iter().map(|b| format!("+{} against {}", b.amount, b.against)).collect();

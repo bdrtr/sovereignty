@@ -23,8 +23,9 @@ Order: right-click the ground to move, a tree or bush to gather, a foundation to
 Groups: Ctrl + 1–9 stores the selection, 1–9 brings it back
 Idle villager: . (full stop) selects the next one
 Logistics: L shows ox cart routes, which depots feed the main stock, and how full stores are
-Ox carts, transports: right-click one of your stores to haul from it, Shift + right-click
-           the one to unload at; drag a road from end to end, a bridge from bank to bank
+Ox carts, transports, wagons: right-click one of your stores to haul from it, Shift +
+           right-click the one to unload at; drag a road or rails from end to end, a bridge
+           from bank to bank; a wagon loads at a station with rails beside it
 
 Command grid (bottom right), by its keys:
    R T Y U    build: house, barracks, lumber camp, town center

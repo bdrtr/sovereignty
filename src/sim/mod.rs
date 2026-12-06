@@ -260,6 +260,8 @@ pub fn step(world: &mut World) {
     siege::step(world);
     victory::step(world);
     movement(world);
+    // Wagons run on their rails, not as agents: put where the rail traffic has them.
+    rails::step(world);
 
     if let Some(mut clock) = world.get_resource_mut::<SimClock>() {
         clock.step += 1;

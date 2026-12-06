@@ -185,6 +185,24 @@
         menu: (page: Logistics, slot: 3),
     ),
     (
+        id: "station",
+        name: "Station",
+        description: "The end of a rail line and a local store for every resource, 1,500 in all. It trains the horse wagon, which hauls along the rails from one station to another.",
+        // Section 2: Age III, 200 wood and 100 gold, a store of 1,500, trains the horse wagon. Its
+        // hit points, building time and size the document does not give: a granary's and a little
+        // more (phase 4, 2026-12-06). Rails touching any side of it are its platform.
+        age: Empire,
+        cost: (wood: 200, gold: 100),
+        hp: 1200,
+        build_time: 50,
+        footprint: (6, 6),
+        accepts: [Food, Wood, Gold],
+        capacity: 1500,
+        sight: 6,
+        trains: ["horse_wagon"],
+        menu: (page: Logistics, slot: 4),
+    ),
+    (
         id: "wooden_fence",
         name: "Wooden Fence",
         description: "An early barrier, laid as a line: drag from where it starts to where it ends.",

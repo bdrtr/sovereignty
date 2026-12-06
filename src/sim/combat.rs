@@ -640,6 +640,7 @@ fn bury(world: &mut World) -> usize {
             super::garrison::release(world, entity);
         } else if let Some(u) = world.query::<&SimUnit>().get(entity).cloned() {
             tracing::debug!(step, id = id.0, unit = %u.kind, owner = u.owner.0, "unit killed");
+            super::rails::leave(world, u.owner, id);
             // Whoever was aboard goes down with it (section 7).
             let aboard = world.query::<&super::garrison::Garrison>().get(entity).map_or(0, |g| g.0.len());
             if aboard > 0 {
@@ -820,6 +821,7 @@ mod tests {
             limit: None,
             heal_on_kill: None,
             water: None,
+            rails: false,
             trades_at: None,
             trade_gold: None,
             hold: None,

@@ -68,7 +68,8 @@ pub struct ProductionQueue {
     /// The last unit queued here, the one repeat mode trains (the building's first unit if none
     /// has been queued yet).
     pub last: Option<String>,
-    /// The first item is trained and waits for room under the population cap.
+    /// The first item is trained and waits — for room under the population cap, or for rails
+    /// beside the building (a unit on rails); the player has been told.
     pub housed: bool,
     /// How many units have come out: each steps out a little beside the one before.
     pub trained: u32,
@@ -376,8 +377,25 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
         }
         return;
     }
+    // A unit on rails comes out on the building's platform, and waits for one.
+    let platform = def.rails.then(|| super::rails::platform(world, entity));
+    if platform == Some(None) {
+        if !queue.housed {
+            tracing::debug!(building = id.0, owner = owner.0, unit = %front, "trained, waiting for rails");
+            super::notice::tell(world, owner, super::notice::NoticeKind::NeedsRail);
+            if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
+                q.housed = true;
+            }
+        }
+        return;
+    }
     let door = if def.water.is_some() { quay(world, entity, &def, queue.rally, queue.trained) } else { door(world, entity, queue.rally, queue.trained) };
     let unit_id = unit::spawn(world, &def, owner, door);
+    if def.rails {
+        if let Some(unit) = world.get_resource::<SimIndex>().and_then(|i| i.entity(unit_id)) {
+            super::rails::board(world, owner, unit, entity);
+        }
+    }
     if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
         q.items.pop_front();
         q.progress = 0;

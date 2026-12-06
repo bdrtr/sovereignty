@@ -138,6 +138,9 @@ impl GameData {
             if u.trade_gold.is_some_and(|g| g <= 0.0) || (u.trade_gold.is_some() && u.trades_at.is_none()) {
                 return Err(invalid(file, format!("\"{}\": trade_gold is above zero, and only a trader's", u.id)));
             }
+            if u.rails && (u.water.is_some() || u.haul.is_none()) {
+                return Err(invalid(file, format!("\"{}\" runs on rails: a carrier, and no ship", u.id)));
+            }
             if let Some(h) = &u.hold {
                 if u.water.is_none() || h.capacity == 0 || h.landing <= 0.0 {
                     return Err(invalid(file, format!("\"{}\": a hold is a ship's, with a capacity and a landing time above zero", u.id)));
@@ -562,7 +565,7 @@ mod tests {
             std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
         }
         // Rules that name nothing, so the empty units.ron below is the only thing wrong.
-        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30)").unwrap();
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4)").unwrap();
         std::fs::write(dir.join("units.ron"), "[]").unwrap();
         std::fs::write(
             dir.join("buildings.ron"),
@@ -581,7 +584,7 @@ mod tests {
         for f in ["palette.ron", "resources.ron"] {
             std::fs::copy(default_dir().join(f), dir.join(f)).unwrap();
         }
-        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30)").unwrap();
+        std::fs::write(dir.join("match.ron"), "(starting_stock: (), pop_cap: 1, start_buildings: [], start_units: [], start_nodes: [], build_speedup: 0.75, foundation_hp: 0.1, queue_limit: 5, market: (lot: 100, price: 100, slip: 0.03, recovery: 60, gold_per_metre: 0.4), main_radius: 30, rail_gap: 4)").unwrap();
         std::fs::write(dir.join("units.ron"), r#"[(id: "boat", name: "Boat", age: Tribal, cost: (), hp: 1, speed: 1, radius: 1, sight: 1, water: Shallow, train_time: 1)]"#).unwrap();
         let building = |shore: bool| format!(r#"[(id: "yard", name: "Yard", age: Tribal, cost: (), hp: 1, build_time: 1, footprint: (4, 4), shore: {shore}, trains: ["boat"])]"#);
         std::fs::write(dir.join("buildings.ron"), building(false)).unwrap();

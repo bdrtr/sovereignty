@@ -65,6 +65,9 @@
         wagons: 2,
         rail_builders: 4,
     ),
+    // Chosen 2026-12-06: five fishing boats with a shore within 50 m, four warships while a sea
+    // region is not its own.
+    naval: (harbour: "harbour", boat: "fishing_boat", boats: 5, dockyard: "dockyard", warships: 4, shore_within: 50.0),
     // Chosen 2026-12-06: two to four riders go raiding.
     raid: (tag: "cavalry", party: 4, least: 2),
     not_army: ["scout"],

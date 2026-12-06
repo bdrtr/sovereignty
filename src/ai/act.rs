@@ -38,6 +38,8 @@ pub struct Campaign {
     /// The raid under way ([`super::raid`]): what it is after, and who.
     pub raid_target: Option<SimId>,
     pub raiders: Vec<SimId>,
+    /// The step its fleet was last given an order ([`super::naval`]).
+    pub fleet_ordered_at: Option<u64>,
 }
 
 /// What the steps are carried out with.

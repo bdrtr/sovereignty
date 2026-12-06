@@ -207,6 +207,21 @@ pub struct ArmyMix {
     pub counters: Vec<Counter>,
 }
 
+/// What a computer player does at sea (section 12, "Lojistik ve deniz"): with a shore within
+/// `shore_within` metres of its town center, a `harbour` and `boats` of the `boat` fishing; from
+/// the `dockyard`'s age, warships to hold the sea regions — up to `warships` while some are not
+/// its own, and as many as the rivals' it knows of.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NavalRules {
+    pub harbour: String,
+    pub boat: String,
+    pub boats: u32,
+    pub dockyard: String,
+    pub warships: u32,
+    pub shore_within: f32,
+}
+
 /// A small party of riders sent at the rivals' logistics it knows of (section 12): up to `party`
 /// soldiers with the `tag`, none with fewer than `least`; a raid is under way until its target is
 /// gone or forgotten, or its riders are.
@@ -297,6 +312,7 @@ pub struct PlanRules {
     pub mix: ArmyMix,
     pub logistics: LogisticsRules,
     pub raid: RaidRules,
+    pub naval: NavalRules,
     /// Units with any of these tags are not trained as the army (scouts scout), nor counted as
     /// the rivals' army to be answered.
     pub not_army: Vec<String>,
@@ -356,6 +372,14 @@ impl PlanRules {
         }
         if lg.carriers == 0 || lg.most == 0 || lg.out_to <= self.reach || lg.around <= 0.0 || lg.wagons == 0 || lg.rail_builders == 0 {
             return Some("logistics: carriers and most above zero, out_to beyond reach, around above zero".into());
+        }
+        let nv = &self.naval;
+        let shore_trains = |b: &str, u: &str| data.buildings.get(b).is_some_and(|d| d.shore && d.trains.iter().any(|t| t == u));
+        if !shore_trains(&nv.harbour, &nv.boat) || !data.buildings.get(&nv.dockyard).is_some_and(|d| d.shore && !d.trains.is_empty()) {
+            return Some(format!("naval: \"{}\" is no shore building training \"{}\", or \"{}\" none training warships", nv.harbour, nv.boat, nv.dockyard));
+        }
+        if nv.boats == 0 || nv.shore_within <= 0.0 {
+            return Some("naval: boats and shore_within above zero".into());
         }
         if self.raid.least == 0 || self.raid.party < self.raid.least || !data.units.values().any(|u| u.tags.contains(&self.raid.tag)) {
             return Some(format!("raid: a party of at least one, no smaller than its least, of units tagged \"{}\"", self.raid.tag));

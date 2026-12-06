@@ -22,6 +22,25 @@ pub fn spot_out(world: &World, data: &GameData, kind: &str, near: Vec2, reach: f
     free(world, data, kind, near, reach, |_| true)
 }
 
+/// Room on the shore for a building of `kind` (half its ground wet) nearest `near`, out to
+/// `within` metres, a ring of 3 m at a time.
+pub fn spot_shore(world: &World, data: &GameData, kind: &str, near: Vec2, within: f32) -> Option<Vec2> {
+    let (w, d) = data.buildings.get(kind)?.footprint?;
+    let size = ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32);
+    let grid = world.get_resource::<PlacementGrid>()?;
+    let rings = (within / 3.0).ceil() as u32;
+    (1..=rings).find_map(|ring| {
+        let r = ring as f32 * 3.0;
+        (0..24).find_map(|k| {
+            let angle = (k as f32 * 15.0).to_radians();
+            let at = near + Vec2::new(r * angle.cos(), r * angle.sin());
+            let cells = grid.footprint_at(Vec3::new(at.x, 0.0, at.y), size);
+            let c = grid.centre_of(cells);
+            grid.fits(cells, gizmo::rts::Footing::Shore).then_some(Vec2::new(c.x, c.z))
+        })
+    })
+}
+
 fn free(world: &World, data: &GameData, kind: &str, near: Vec2, reach: f32, keep: impl Fn(Vec2) -> bool) -> Option<Vec2> {
     let (w, d) = data.buildings.get(kind)?.footprint?;
     // A cell of room on every side, so paths stay open.
@@ -45,14 +64,15 @@ pub fn worked(own: &Own) -> Vec<SimId> {
     own.villagers.iter().filter_map(|v| if let Task::ToNode(n) | Task::Gathering(n) = v.task { Some(n) } else { None }).collect()
 }
 
-/// The nodes of `resource` it may work, `(id, where, kind)`, in index order: the map's, and its
-/// own farms' fields.
+/// The nodes of `resource` its villagers may work, `(id, where, kind)`, in index order: the
+/// map's on land (fish are boats' work), and its own farms' fields.
 fn nodes(world: &World, own: &Own, resource: Resource) -> Vec<(SimId, Vec2, SimResource)> {
     let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let afloat = |kind: &str| world.get_resource::<GameData>().is_some_and(|d| d.resources.get(kind).is_some_and(|r| r.water.is_some()));
     let nodes = world.query::<(&SimResource, &Transform)>();
     index
         .iter()
-        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.resource == resource && n.farm.is_none_or(|f| f.1 == own.player)).map(|(n, t)| (id, Vec2::new(t.position.x, t.position.z), n.clone())))
+        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.resource == resource && n.farm.is_none_or(|f| f.1 == own.player) && !afloat(&n.kind)).map(|(n, t)| (id, Vec2::new(t.position.x, t.position.z), n.clone())))
         .collect()
 }
 

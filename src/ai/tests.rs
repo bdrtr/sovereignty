@@ -586,3 +586,39 @@ fn a_computer_player_that_sees_a_rivals_cart_sends_a_few_riders_to_raid_it_and_t
     run(&mut world, 40);
     assert!(world.get_resource::<SimIndex>().unwrap().entity(cart).is_none(), "the cart is gone");
 }
+
+#[test]
+fn on_the_coast_a_computer_player_fishes_from_a_harbour_and_from_the_second_age_takes_a_sea_region_with_warships() {
+    let data = data();
+    let mut world = World::new();
+    sim::setup(&mut world, data.clone(), &Scenario::coast_duel()).unwrap();
+    let rules = data.ai.as_ref().unwrap().plan.clone();
+    let plenty = 5000 * sim::economy::MICRO;
+    world.get_resource_mut::<sim::Stocks>().unwrap().0.insert(COMPUTER, sim::Stock { food: plenty, wood: plenty, gold: plenty });
+    super::start(&mut world, &[COMPUTER], 5);
+    let boats = |w: &World| {
+        w.query::<(&SimUnit, &sim::Worker)>().iter().filter(|(u, wk)| u.owner == COMPUTER && u.kind == rules.naval.boat && matches!(wk.task, sim::Task::Gathering(_) | sim::Task::ToNode(_))).count()
+    };
+    let mut progress = String::new();
+    for minute in 1..=4 {
+        run(&mut world, 60);
+        progress += &format!("\n{minute} min: {} boats fishing", boats(&world));
+    }
+    assert!(boats(&world) >= 3, "boats fishing from a harbour: {progress}");
+    let own = Own::of(&world, COMPUTER, "villager").unwrap();
+    assert!(own.has(&rules.naval.harbour), "a harbour");
+    assert!(own.villagers.iter().all(|v| v.node_at.is_none_or(|n| world.query::<(&sim::SimResource, &Transform)>().iter().all(|(r, t)| Vec2::new(t.position.x, t.position.z) != n || !r.kind.starts_with("fish")))), "no villager sent to fish");
+
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Kingdom);
+    for minute in 5..=12 {
+        run(&mut world, 60);
+        let own = Own::of(&world, COMPUTER, "villager").unwrap();
+        let control = super::naval::sea_control(&world, &own).unwrap();
+        let ships = own.soldiers.iter().filter(|s| data.unit(&s.kind).is_some_and(|u| u.water.is_some())).count();
+        progress += &format!("\n{minute} min: {ships} warships, sea control {control}");
+        if control > 0.0 {
+            return;
+        }
+    }
+    panic!("no sea region taken: {progress}");
+}

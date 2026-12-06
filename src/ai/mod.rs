@@ -5,7 +5,8 @@
 //! ([`economy`]), villagers trained whatever is pursued, the army made of what answers the
 //! rivals' soldiers it has seen ([`army`]); what lies beyond its base is worked from outposts
 //! ([`logistics`]) joined home by rail in the third age ([`rails`]), and the rivals' carriers and
-//! lines are raided ([`raid`]); the unit layer drives each soldier every step ([`units`]). The
+//! lines are raided ([`raid`]); on a coast it fishes and holds the sea ([`naval`]); the unit layer
+//! drives each soldier every step ([`units`]). The
 //! first minutes follow the nation's opening in place of a plan ([`opening`]).
 //!
 //! It plays as a player does: it reads the simulation, through its own sight ([`perception`]),
@@ -17,6 +18,7 @@ pub mod act;
 pub mod army;
 pub mod economy;
 pub mod logistics;
+pub mod naval;
 pub mod opening;
 pub mod orders;
 pub mod own;
@@ -227,5 +229,6 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     let rivals: Vec<Vec2> = ai.memory.buildings.values().copied().collect();
     logistics::run(world, data, &own, p, &wanted.into_iter().map(|(r, _)| r).collect::<Vec<_>>(), &rivals, &mut orders);
     rails::run(world, data, &own, p, &mut ai.rails, &mut orders);
+    naval::run(&ctx, &mut ai.campaign, &mut orders);
     orders.given
 }

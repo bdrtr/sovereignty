@@ -523,6 +523,8 @@ pub struct MatchRules {
     pub sovereignty: SovereigntyRules,
     /// Supply (section 2, "İkmal").
     pub supply: SupplyRules,
+    /// Winning and losing (section 8, "Kazanma koşulları").
+    pub victory: VictoryRules,
     /// Drop-offs within this many metres of their owner's town center write to the main stock;
     /// farther ones keep what is brought as a local store (section 2, "Lojistik").
     pub main_radius: f32,
@@ -533,6 +535,18 @@ pub struct MatchRules {
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade
 /// moves the price 3% — what is bought dearer, what is sold cheaper — and the price drifts back
 /// to balance over 60 seconds").
+/// Winning and losing (section 8): a player with none of `keeps` and no soldier is conquered; a
+/// finished wonder standing `wonder_hold` seconds wins.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VictoryRules {
+    /// The buildings that keep a player in the match (every town center and castle).
+    pub keeps: Vec<String>,
+    /// Units with any of these tags are no soldiers, even with an attack.
+    pub not_soldiers: Vec<String>,
+    pub wonder_hold: f32,
+}
+
 /// Supply (section 2, "İkmal", to be tested): an army longer than `after` seconds where no supply
 /// reaches strikes `attack` as hard, and no building heals it.
 #[derive(Clone, Debug, PartialEq, Deserialize)]

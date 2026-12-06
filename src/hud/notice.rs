@@ -61,6 +61,10 @@ fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) ->
         NoticeKind::Advanced { who, age } => format!("{} advanced to the {}", name(who, viewer, data), age_name(age)),
         NoticeKind::RegionTaken { who } => format!("{} took a region", name(who, viewer, data)),
         NoticeKind::RegionLost => "A region of yours was neutralised".into(),
+        NoticeKind::WonderStanding { who } => {
+            let minutes = data.map_or(5.0, |d| d.rules.victory.wonder_hold / 60.0);
+            format!("{} finished a wonder: standing {minutes} minutes, it wins", name(who, viewer, data))
+        }
     }
 }
 

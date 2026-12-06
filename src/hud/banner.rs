@@ -6,7 +6,8 @@ use gizmo::renderer::components::TextAnchor;
 use gizmo::renderer::text::FontId;
 
 use super::{label, node, place, set_text, WOOD};
-use crate::sim::{Outcome, SimClock, HZ};
+use crate::data::GameData;
+use crate::sim::{Outcome, PlayerId, SimClock, Victory, HZ};
 use crate::view::Viewer;
 
 const WIDTH: f32 = 520.0;
@@ -49,14 +50,21 @@ impl Banner {
 }
 
 /// Whether the viewer has won (true) or lost (false), and why; `None` while the match goes on.
-fn end_for(world: &World) -> Option<(bool, &'static str)> {
+fn end_for(world: &World) -> Option<(bool, String)> {
     let viewer = world.get_resource::<Viewer>()?.player;
     let outcome = world.get_resource::<Outcome>()?;
-    if outcome.defeated.contains(&viewer) {
-        Some((false, "Your town center has fallen"))
-    } else if outcome.winner == Some(viewer) {
-        Some((true, "The enemy's town center has fallen"))
-    } else {
-        None
-    }
+    let data = world.get_resource::<GameData>();
+    let target = data.as_ref().map_or(0, |d| d.rules.sovereignty.target);
+    let name = |p: PlayerId| data.as_ref().and_then(|d| d.palette.players.get(usize::from(p.0))).map_or(format!("Player {}", p.0 + 1), |c| c.name.clone());
+    let won = outcome.winner == Some(viewer);
+    let why = match (outcome.winner, outcome.how) {
+        (Some(_), Some(Victory::Conquest)) | (None, _) if outcome.defeated.contains(&viewer) => "Your town centers, castles and soldiers are gone".to_string(),
+        (Some(_), Some(Victory::Conquest)) => "Every enemy town center, castle and soldier is gone".to_string(),
+        (Some(w), Some(Victory::Sovereignty)) if w == viewer => format!("You reached {target} sovereignty"),
+        (Some(w), Some(Victory::Sovereignty)) => format!("{} reached {target} sovereignty", name(w)),
+        (Some(w), Some(Victory::Wonder)) if w == viewer => "Your wonder stood".to_string(),
+        (Some(w), Some(Victory::Wonder)) => format!("{}'s wonder stood", name(w)),
+        _ => return None,
+    };
+    Some((won, why))
 }

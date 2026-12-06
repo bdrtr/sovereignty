@@ -80,6 +80,8 @@ mod sea_region_tests;
 #[cfg(test)]
 mod supply_tests;
 #[cfg(test)]
+mod victory_tests;
+#[cfg(test)]
 mod fleet_tests;
 #[cfg(test)]
 mod shore_fire_tests;
@@ -124,7 +126,7 @@ pub use economy::{population, Population, Stock, Stocks};
 pub use farm::Reseeds;
 pub use combat::{Combat, SimProjectile, Stance};
 pub use construction::{Construction, Refused};
-pub use victory::Outcome;
+pub use victory::{Outcome, Victory};
 pub use notice::{Notice, NoticeKind, Notices};
 pub use health::Health;
 pub use production::{Job, ProductionQueue, Rally};
@@ -344,6 +346,9 @@ pub fn state_hash(world: &World) -> u64 {
     }
     if let Some(points) = world.get_resource::<sovereignty::Sovereignty>() {
         points.hash_into(&mut h);
+    }
+    if let Some(outcome) = world.get_resource::<Outcome>() {
+        outcome.hash_into(&mut h);
     }
     let Some(index) = world.get_resource::<SimIndex>() else { return h.finish() };
     let units = world.query::<(&SimUnit, &Transform)>();

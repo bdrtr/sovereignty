@@ -44,6 +44,8 @@ pub enum NoticeKind {
     RegionTaken { who: PlayerId },
     /// Not a refusal: a region the player told held is no one's now.
     RegionLost,
+    /// Not a refusal: `who` has finished a wonder, which wins if it stands (told to everyone).
+    WonderStanding { who: PlayerId },
 }
 
 /// One notice: to whom, when (the step), what.

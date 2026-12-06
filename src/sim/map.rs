@@ -128,29 +128,33 @@ impl Sea {
 /// The duel, its bases in the north-west and south-east corners, mirrored through the centre: the
 /// centre rich, the other two corners, and the middles of the north and south edges.
 const DUEL_REGIONS: &[NeutralRegion] = &[
-    NeutralRegion { at: (0.0, 0.0), rich: true },
-    NeutralRegion { at: (48.0, 48.0), rich: false },
-    NeutralRegion { at: (-48.0, -48.0), rich: false },
-    NeutralRegion { at: (0.0, 56.0), rich: false },
-    NeutralRegion { at: (0.0, -56.0), rich: false },
+    NeutralRegion { at: (0.0, 0.0), rich: true, sea: false },
+    NeutralRegion { at: (48.0, 48.0), rich: false, sea: false },
+    NeutralRegion { at: (-48.0, -48.0), rich: false, sea: false },
+    NeutralRegion { at: (0.0, 56.0), rich: false, sea: false },
+    NeutralRegion { at: (0.0, -56.0), rich: false, sea: false },
 ];
 /// The coast, its bases north and south on the land, mirrored across z = 0: the land between
-/// them rich, the two western corners, and two by the shore.
+/// them rich, the two western corners, and two by the shore; and on the deep water two sea regions,
+/// one before each base (section 8: "kıyı ve takımada haritalarında 2–4 deniz bölgesi"; a strait
+/// needs a map with two shores, which the map templates bring).
 const COAST_REGIONS: &[NeutralRegion] = &[
-    NeutralRegion { at: (-16.0, 0.0), rich: true },
-    NeutralRegion { at: (-60.0, 44.0), rich: false },
-    NeutralRegion { at: (-60.0, -44.0), rich: false },
-    NeutralRegion { at: (20.0, 24.0), rich: false },
-    NeutralRegion { at: (20.0, -24.0), rich: false },
+    NeutralRegion { at: (-16.0, 0.0), rich: true, sea: false },
+    NeutralRegion { at: (-60.0, 44.0), rich: false, sea: false },
+    NeutralRegion { at: (-60.0, -44.0), rich: false, sea: false },
+    NeutralRegion { at: (20.0, 24.0), rich: false, sea: false },
+    NeutralRegion { at: (20.0, -24.0), rich: false, sea: false },
+    NeutralRegion { at: (62.0, 40.0), rich: false, sea: true },
+    NeutralRegion { at: (62.0, -40.0), rich: false, sea: true },
 ];
 /// The river, its bases north and south of it, mirrored across z = 0: the ford rich, held by
 /// whoever holds the crossing, and two each side, west and east.
 const RIVER_REGIONS: &[NeutralRegion] = &[
-    NeutralRegion { at: (-53.0, 0.0), rich: true },
-    NeutralRegion { at: (-52.0, 30.0), rich: false },
-    NeutralRegion { at: (-52.0, -30.0), rich: false },
-    NeutralRegion { at: (52.0, 26.0), rich: false },
-    NeutralRegion { at: (52.0, -26.0), rich: false },
+    NeutralRegion { at: (-53.0, 0.0), rich: true, sea: false },
+    NeutralRegion { at: (-52.0, 30.0), rich: false, sea: false },
+    NeutralRegion { at: (-52.0, -30.0), rich: false, sea: false },
+    NeutralRegion { at: (52.0, 26.0), rich: false, sea: false },
+    NeutralRegion { at: (52.0, -26.0), rich: false, sea: false },
 ];
 
 impl MapSpec {

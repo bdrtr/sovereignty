@@ -45,14 +45,18 @@ pub enum RegionKind {
     Normal,
     /// A rich one: on a gold mine or a trade route.
     Rich,
+    /// A sea region (section 8, "Deniz bölgeleri"): its flag point a buoy tower that only
+    /// warships take; the holder's fishing boats in it fish faster.
+    Sea,
 }
 
-/// A neutral region of a map: where its centre (and flag point) is, world `(x, z)`, and whether it
-/// is rich.
+/// A neutral region of a map: where its centre (and flag point) is, world `(x, z)`, whether it is
+/// rich, and whether it is a sea region (its flag point a buoy tower on the water).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NeutralRegion {
     pub at: (f32, f32),
     pub rich: bool,
+    pub sea: bool,
 }
 
 /// One region.
@@ -91,7 +95,11 @@ impl Regions {
             .players
             .iter()
             .map(|p| (p.base, RegionKind::Start(p.player), Some(p.player)))
-            .chain(scenario.map.regions.iter().map(|r| (Vec2::new(r.at.0, r.at.1), if r.rich { RegionKind::Rich } else { RegionKind::Normal }, None)))
+            .chain(scenario.map.regions.iter().map(|r| (Vec2::new(r.at.0, r.at.1), match (r.sea, r.rich) {
+                    (true, _) => RegionKind::Sea,
+                    (false, true) => RegionKind::Rich,
+                    (false, false) => RegionKind::Normal,
+                }, None)))
             .enumerate()
             .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner, claim: owner, amount: if owner.is_some() { 1.0 } else { 0.0 }, linked: false })
             .collect();
@@ -138,6 +146,7 @@ impl Regions {
             RegionKind::Start(_) => rules.value.start,
             RegionKind::Normal => rules.value.normal,
             RegionKind::Rich => rules.value.rich,
+            RegionKind::Sea => rules.value.sea,
         };
         kind + if r.linked { rules.value.linked } else { 0.0 }
     }
@@ -147,6 +156,21 @@ impl Regions {
         for r in &self.list {
             (r.id, r.owner, r.claim, r.amount.to_bits()).hash(h);
         }
+    }
+}
+
+/// `rate`, a worker's at a node of `kind` standing at `at`, with what a sea region of the worker's
+/// `owner` adds there: their fishing in it is the rules' `sea_fishing` faster (section 8, "içindeki
+/// balıkçılara +%25 verim"). Fishing is working a node that lies on the water; a sea region's cells
+/// may take in some shore, whose trees it does not speed.
+pub(super) fn fishing(world: &World, owner: PlayerId, kind: &str, at: Vec3, rate: u64) -> u64 {
+    let (Some(regions), Some(data)) = (world.get_resource::<Regions>(), world.get_resource::<GameData>()) else { return rate };
+    let afloat = data.resources.get(kind).is_some_and(|r| r.water.is_some());
+    let held = afloat && regions.at(Vec2::new(at.x, at.z)).map(|id| regions.get(id)).is_some_and(|r| r.kind == RegionKind::Sea && r.owner == Some(owner));
+    if held {
+        (rate as f64 * f64::from(data.rules.regions.sea_fishing)).round() as u64
+    } else {
+        rate
     }
 }
 
@@ -273,7 +297,8 @@ mod tests {
             }
             near.iter_mut().for_each(|n| n.sort());
             assert_eq!(near[0], near[1], "{name}");
-            assert_eq!(regions.list.len(), 7, "{name}");
+            let land = regions.list.iter().filter(|r| r.kind != RegionKind::Sea).count();
+            assert_eq!(land, 7, "{name}: section 9's seven on land");
         }
     }
 }

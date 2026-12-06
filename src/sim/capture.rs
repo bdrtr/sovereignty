@@ -9,6 +9,8 @@
 //! - no one on it: the meter fills back to the holder in `refill` seconds, or, held by no one,
 //!   empties in as long.
 //!
+//! A sea region's buoy tower is taken alike, by warships alone, one each (section 8).
+//!
 //! A side's factor on capturing (the holy banner's 25%) speeds its filling and its wearing alike,
 //! not the refill. What takes points is the rules' tags (soldiers; not villagers, siege engines or
 //! ships). A start
@@ -29,9 +31,13 @@ use super::unit::SimUnit;
 use super::{PlayerId, SimClock};
 use crate::data::{CaptureRules, GameData, Stat, UnitDef};
 
-/// What `def` counts as on a flag point, in soldiers: 0 if it takes none.
-pub fn weight(def: &UnitDef, rules: &CaptureRules) -> f32 {
+/// What `def` counts as on a flag point, in soldiers: 0 if it takes none. A sea region's buoy
+/// tower is taken by what `sea_by` names, one each; a land point by the soldiers.
+pub fn weight(def: &UnitDef, rules: &CaptureRules, sea: bool) -> f32 {
     let has = |t: &String| def.tags.contains(t);
+    if sea {
+        return if rules.sea_by.iter().any(has) { 1.0 } else { 0.0 };
+    }
     if !rules.by.iter().any(has) || rules.never.iter().any(has) {
         return 0.0;
     }
@@ -57,7 +63,8 @@ pub(super) fn step(world: &mut World) {
             if regions.get(id).centre.distance(at) > radius {
                 continue;
             }
-            let w = data.unit(&unit.kind).map_or(0.0, |def| weight(def, &rules));
+            let sea = regions.get(id).kind == RegionKind::Sea;
+            let w = data.unit(&unit.kind).map_or(0.0, |def| weight(def, &rules, sea));
             if w > 0.0 {
                 *on.entry(id).or_default().entry(unit.owner).or_default() += w;
             }

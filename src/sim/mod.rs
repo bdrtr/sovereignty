@@ -76,6 +76,8 @@ mod link_tests;
 #[cfg(test)]
 mod tax_tests;
 #[cfg(test)]
+mod sea_region_tests;
+#[cfg(test)]
 mod fleet_tests;
 #[cfg(test)]
 mod shore_fire_tests;

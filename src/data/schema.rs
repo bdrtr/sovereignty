@@ -558,6 +558,8 @@ pub struct RegionRules {
     pub tax: f32,
     /// The factor on it while the region is linked (section 2, "Bağlı bölge": 25% more).
     pub linked_tax: f32,
+    /// The factor on the holder's fishing in a sea region of theirs (section 8: "+%25 verim").
+    pub sea_fishing: f32,
 }
 
 /// Taking a flag point (section 8, "Bölge ele geçirme", 2–5).
@@ -576,6 +578,9 @@ pub struct CaptureRules {
     pub never: Vec<String>,
     /// What a unit with one of these tags counts as, in soldiers; one otherwise.
     pub counts: Vec<(String, f32)>,
+    /// A unit with any of these tags takes a sea region's buoy tower, and only such a one (section
+    /// 8: "yalnız savaş gemileri").
+    pub sea_by: Vec<String>,
 }
 
 /// What a region is worth while held (section 8: "normal bölge 1, zengin bölge 1,5, oyuncunun
@@ -586,6 +591,8 @@ pub struct RegionValues {
     pub start: f32,
     pub normal: f32,
     pub rich: f32,
+    /// A sea region's (section 8: "Değeri 1'dir").
+    pub sea: f32,
     /// Added while the region is linked to its holder's town center (section 2, "Bağlı bölge").
     pub linked: f32,
 }

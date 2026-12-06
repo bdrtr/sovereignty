@@ -58,7 +58,9 @@
         flag_radius: 8.0,
         // A region linked to its holder's town center by road, rail or sea is worth 0.25 more
         // (section 2, "Bağlı bölge").
-        value: (start: 0.5, normal: 1.0, rich: 1.5, linked: 0.25),
+        // A sea region is worth 1, and its holder's fishing boats in it fish 25% faster (section 8).
+        value: (start: 0.5, normal: 1.0, rich: 1.5, sea: 1.0, linked: 0.25),
+        sea_fishing: 1.25,
         // Section 8: a held region pays 0.5 gold a second, 25% more linked (section 2).
         tax: 0.5,
         linked_tax: 1.25,
@@ -69,6 +71,8 @@
             by: ["infantry", "cavalry", "archer"],
             never: ["villager", "siege", "ship"],
             counts: [("standard_bearer", 2)],
+            // A sea region's buoy tower: warships only.
+            sea_by: ["warship"],
         ),
     ),
     // Phase 1's scripted opponent (roadmap: waves at minutes 3, 6 and 9). What each brings was set

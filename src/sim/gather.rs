@@ -72,7 +72,7 @@ pub(super) fn gathering(world: &mut World, unit: Entity, node: SimId) {
     let Some((resource, rate, kind, at)) = world
         .query::<(&SimResource, &Transform)>()
         .get(entity)
-        .map(|(n, t)| (n.resource, super::modifiers::gather_rate(world, owner, &tags, n), n.kind.clone(), t.position))
+        .map(|(n, t)| (n.resource, super::region::fishing(world, owner, &n.kind, t.position, super::modifiers::gather_rate(world, owner, &tags, n)), n.kind.clone(), t.position))
     else {
         return next_node(world, unit);
     };

@@ -8,7 +8,7 @@
 
 ## Hafta 1–2: Arazi, sis ve mini harita
 
-- [ ] `[MOTOR #8]` `Terrain`'i genişlet: boyanabilir zemin (`dunya`daki arazi gölgelendiricisinden), bina için düzleştirme (yükseklik, kodda üretme ve `terrain_collider` zaten var)
+- [x] `[MOTOR #8]` `Terrain`'i genişlet: boyanabilir zemin (`dunya`daki arazi gölgelendiricisinden), bina için düzleştirme (yükseklik, kodda üretme ve `terrain_collider` zaten var) — Gizmo `d80f5cfb`: yeni `gizmo-terrain` (çizimsiz, sunucuda da çalışır: `HeightField`, `flatten` ile taban düzleme + yumuşak geçiş bandı, `GroundPaint` 5 katman), `gizmo-renderer::ground` + `ground.wgsl` (dunya'dan genelleştirildi), demo `zemin --test`, STATUS ve CAPABILITY_GAPS §C16bg (2026-12-06). *Yapılmadı: döndürülmüş taban, parçalı zemin, kaydetme; 1 m aralıkta yeniden yükleme takılıyor (indeksli `MeshData` önerildi).*
 - [ ] `[MOTOR #6]` 3B savaş sisi: oyuncu başına görüş ızgarası (2 m) ve üç durum (keşfedilmemiş / keşfedilmiş / görünür); ızgarayı motordaki `FogOfWar` çizimine bağla (çizim 2026-11-27'den beri var)
 - [ ] `[MOTOR #6]` Görünmeyen birimleri çizmeme; keşfedilmiş alanda binaların "hayalet" kopyası
 - [ ] `[MOTOR #7]` Mini harita bileşeni: simgeler, sis, bölge renkleri, tıkla/dokun → kamera oraya (viewport'lu kamera ve çalışırken boyanan sprite üstüne)

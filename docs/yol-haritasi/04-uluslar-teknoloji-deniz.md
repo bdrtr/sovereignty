@@ -83,8 +83,8 @@
 
 ## Hafta 10–11: Raylar ve toparlama
 
-- [ ] `[MOTOR #15]` Ray hareketi: hat grafiği, makas, blok sinyali (vagonlar çarpışmaz)
-- [ ] `[MOTOR #15]` Demo + `--test`, belgeler güncellendi
+- [x] `[MOTOR #15]` Ray hareketi: hat grafiği, makas, blok sinyali (vagonlar çarpışmaz) — 2026-12-06, Gizmo `c8f5fc3b`, `gizmo::rts::rail`. `RailNetwork`: 2 m ızgaraya hücre hücre döşenen ray; üç-dört yolun buluştuğu ya da hattın bittiği yer düğüm (makas, kavşak, peron), aralarındaki parçalar; hat boyunca en kısa yol. `RailTraffic`: vagon rotasının kalanını gideceği yönle bir kerede ayırır (blok sinyali); karşı yönde ayrılmış parçaya giremeyen durduğu yerde bekler — tek hatta biri ucunda öbürünü bekler; aynı yöne gidenler araya mesafe koyar; makastan bir yönde geçenler onu tutar, başka yönden gelen mesafe kadar önünde bekler. `set_passes` (oyunun Makas teknolojisi): ikisi de geçebiliyorsa birbirini beklemez. Yolun ortasında başka yere gönderilen vagon önündeki makasa kadar gider, oradan döner; önünde ray sökülürse boşluktan önceki son parçada durur. Deterministik. 10 test
+- [x] `[MOTOR #15]` Demo + `--test`, belgeler güncellendi — `ray`: dört istasyon, tek hatlar, 16 vagon; `--test` 180 sn'de hiçbir vagonun raydan çıkmadığını, hareket eden iki vagonun 4 m'den yaklaşmadığını, kilitlenme olmadığını (her vagon en az 2 sefer: 143 sefer), makasın sefer sayısını artırdığını (267) ve iki koşunun aynı olduğunu denetler. CAPABILITY_GAPS §C16bf, STATUS. Kalan (oyunun işi değilse sonra): birkaç vagonluk tren, hızlanma/yavaşlama, oyuncunun koyduğu sinyaller
 - [ ] `[OYUN]` Vagon Rayı döşeme (yol aracını genişlet), parça başına 150 can, yıkılabilir
 - [ ] `[OYUN]` İstasyon (1.500 depo), Atlı Vagon (150 kapasite, 7 m/sn)
 - [ ] `[OYUN]` Makas ve Demir Ray teknolojileri

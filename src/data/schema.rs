@@ -523,6 +523,8 @@ pub struct MatchRules {
     pub sovereignty: SovereigntyRules,
     /// Supply (section 2, "İkmal").
     pub supply: SupplyRules,
+    /// High ground (section 9).
+    pub high_ground: HighGroundRules,
     /// Winning and losing (section 8, "Kazanma koşulları").
     pub victory: VictoryRules,
     /// Drop-offs within this many metres of their owner's town center write to the main stock;
@@ -545,6 +547,15 @@ pub struct VictoryRules {
     /// Units with any of these tags are no soldiers, even with an attack.
     pub not_soldiers: Vec<String>,
     pub wonder_hold: f32,
+}
+
+/// High ground (section 9): a unit standing at least `above` metres higher than what it strikes
+/// strikes `attack` times as hard.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HighGroundRules {
+    pub above: f32,
+    pub attack: f32,
 }
 
 /// Supply (section 2, "İkmal", to be tested): an army longer than `after` seconds where no supply

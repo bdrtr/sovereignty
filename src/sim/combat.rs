@@ -379,7 +379,8 @@ impl Look {
 #[allow(clippy::too_many_arguments)]
 fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, target: SimId, target_entity: Entity, at: Vec3, target_at: Vec3) {
     let Some(attack) = &def.attack else { return };
-    let amount = damage(world, attack, &def.tags, target_entity);
+    // Harder from the hill (section 9).
+    let amount = damage(world, attack, &def.tags, target_entity) * super::ground::high_ground(world, Vec2::new(at.x, at.z), Vec2::new(target_at.x, target_at.z));
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     let Some(me) = world.query::<&SimUnit>().get(unit).map(|u| u.id) else { return };
     match attack.kind {

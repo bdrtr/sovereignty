@@ -14,7 +14,7 @@
 - [ ] `[MOTOR #7]` Mini harita bileşeni: simgeler, sis, bölge renkleri, tıkla/dokun → kamera oraya (viewport'lu kamera ve çalışırken boyanan sprite üstüne)
 - [ ] `[MOTOR]` Demolar + `--test`, belgeler güncellendi
 - [ ] `[OYUN]` Görüş yarıçapları (veriden), yükseklikte +2 m, saniyede 5 güncelleme
-- [ ] `[OYUN]` Yükseklik bonusu: tepedeki birlik %25 fazla vurur
+- [x] `[OYUN]` Yükseklik bonusu: tepedeki birlik %25 fazla vurur — `sim::ground`: zemin artık motorun `HeightField`'ı (simülasyon düzlemde, yükseklik yanında bir alan; görünüm onu çiziyor, imleç onda seçiyor), Düello haritasında iki ayna tepe (5 m), bina tabanını düzlüyor; vuran, vurduğundan en az 2 m yüksekteyse ×1,25 (darbe ve ok); `data/match.ron` `high_ground`; testler `sim::ground` (2026-12-06). *"Tepede"nin kaç metre olduğunu belge söylemiyor: 2 m (bir hücre) seçildi.*
 
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Arazi dokuları: çimen, toprak, kaya, kum, kar yok (3 harita için)

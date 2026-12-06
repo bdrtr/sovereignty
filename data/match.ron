@@ -47,6 +47,9 @@
     // ×3)" — how much each adds is read as one soldier's worth); the standard bearer counts as two;
     // an empty point fills back in 10 s; villagers and siege engines take nothing (nor ships, priests
     // and carriers, which are not soldiers).
+    // Section 9: a unit on the hill strikes 25% harder. How much higher counts as "on the hill"
+    // the document does not say: 2 m, a grid cell (2026-12-06).
+    high_ground: (above: 2.0, attack: 1.25),
     // Section 8, "Kazanma koşulları": conquered with no town center, castle or soldier left; a
     // wonder standing five minutes wins.
     victory: (keeps: ["town_center", "castle"], not_soldiers: ["villager"], wonder_hold: 300),

@@ -8,6 +8,9 @@
 //! every machine has the same heights. A building that stands on the ground (not a road, a farm or
 //! anything else walked over) levels its footprint to the mean of the ground under it, sloping back
 //! to the ground around over [`FALLOFF`]; the changed heights are in the state's hash.
+//!
+//! The rules on it: a unit striking from the rules' height above what it strikes strikes harder
+//! ([`high_ground`]).
 
 use std::hash::{Hash, Hasher};
 
@@ -48,6 +51,13 @@ pub fn field(map: &MapSpec) -> HeightField {
 /// The ground's height at `at`, `(x, z)`; 0 without a field.
 pub fn height(world: &World, at: Vec2) -> f32 {
     world.get_resource::<HeightField>().map_or(0.0, |f| f.height_at(at.x, at.y))
+}
+
+/// The factor on a blow or an arrow from `from` at `to`, `(x, z)`: the rules' when `from` stands
+/// at least the rules' height above `to`, 1 otherwise.
+pub fn high_ground(world: &World, from: Vec2, to: Vec2) -> f32 {
+    let Some(rules) = world.get_resource::<crate::data::GameData>().map(|d| d.rules.high_ground) else { return 1.0 };
+    if height(world, from) - height(world, to) >= rules.above { rules.attack } else { 1.0 }
 }
 
 /// Levels a building's footprint, `size` metres about `centre`, to the mean of the ground under it.
@@ -103,5 +113,49 @@ mod tests {
             assert!((height(&world, p) - level).abs() < 1e-4, "level under the house at {p}");
         }
         assert_ne!(crate::sim::state_hash(&world), before);
+    }
+
+    #[test]
+    fn a_unit_on_the_hill_strikes_a_quarter_harder_and_not_the_other_way() {
+        let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        let mut world = World::new();
+        setup(&mut world, data, &Scenario::test_duel()).expect("the duel sets up");
+        let (top, foot) = (Vec2::new(20.0, 24.0), Vec2::new(40.0, 24.0));
+        assert!((high_ground(&world, top, foot) - 1.25).abs() < 1e-6);
+        assert_eq!(high_ground(&world, foot, top), 1.0, "uphill");
+        assert_eq!(high_ground(&world, foot, foot + Vec2::X), 1.0, "level");
+        // Half-way down is not high enough above the foot: 5 m × (1 − ¾)² ≈ 0.3 m.
+        assert_eq!(high_ground(&world, Vec2::new(32.0, 24.0), foot), 1.0);
+    }
+
+    /// The arrow an archer at `from` looses at a villager of the other side's at `to`: its damage.
+    fn arrow(from: Vec2, to: Vec2) -> f32 {
+        use crate::sim::{step, unit, PlayerId, SimIndex, SimProjectile};
+        let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        data.rules.waves.clear();
+        let mut world = World::new();
+        setup(&mut world, data, &Scenario::test_duel()).expect("the duel sets up");
+        let (archer, villager) = {
+            let d = world.get_resource::<GameData>().unwrap();
+            (d.units["archer"].clone(), d.units["villager"].clone())
+        };
+        unit::spawn(&mut world, &archer, PlayerId(0), Vec3::new(from.x, 0.0, from.y));
+        let id = unit::spawn(&mut world, &villager, PlayerId(1), Vec3::new(to.x, 0.0, to.y));
+        let target = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+        world.add_component(target, gizmo::prelude::Velocity::default());
+        for _ in 0..200 {
+            step(&mut world);
+            if let Some(p) = world.query::<&SimProjectile>().iter().next() {
+                return p.damage;
+            }
+        }
+        panic!("no arrow loosed");
+    }
+
+    #[test]
+    fn an_archer_on_the_hill_looses_a_quarter_harder_arrows() {
+        let up = arrow(Vec2::new(20.0, 24.0), Vec2::new(28.0, 24.0));
+        let flat = arrow(Vec2::new(-40.0, 0.0), Vec2::new(-32.0, 0.0));
+        assert!((up - flat * 1.25).abs() < 1e-4, "{up} against {flat}");
     }
 }

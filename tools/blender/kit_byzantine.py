@@ -39,6 +39,8 @@ WALL = 0.45
 #: The pale stone bands across a storey of brick, (centre, height): the plinth, two courses, the
 #: course under the eaves.
 BANDS = ((0.18, 0.36), (1.1, 0.24), (1.85, 0.24), (2.66, 0.28))
+#: A provincial wall's: only the plinth and the course under the eaves, the brick plain between.
+PLAIN = (BANDS[0], BANDS[-1])
 #: How far in front of a wall's face its frames and openings stand: clear of the bands.
 FACE = WALL / 2 + 0.04
 
@@ -87,10 +89,10 @@ def _arched(b, width, spring, z, frame=STONE, y=-FACE):
 
 # --- walls -------------------------------------------------------------------------------------------
 
-def _banded(b, width=BAY, height=STOREY, depth=WALL, body=BRICK, band=STONE):
-    """A block of `body` with the bands of `band` across it that fit its height."""
+def _banded(b, width=BAY, height=STOREY, depth=WALL, body=BRICK, band=STONE, bands=BANDS):
+    """A block of `body` with the `bands` of `band` across it that fit its height."""
     b.box((width, depth, height), (0, 0, height / 2), body)
-    for z, h in BANDS:
+    for z, h in bands:
         if z + h / 2 <= height + 0.01:
             b.box((width + 0.02, depth + 0.04, h), (0, 0, z), band)
 
@@ -111,6 +113,24 @@ def wall_door(b):
     """A banded bay with a round-arched door in a marble frame."""
     _banded(b)
     _arched(b, 1.05, 1.45, 0.0, frame=MARBLE)
+
+
+def wall_plain(b):
+    """A provincial bay: plain brick on a stone plinth under a stone eaves course."""
+    _banded(b, bands=PLAIN)
+
+
+def wall_plain_window(b):
+    """A plain brick bay with a small round-arched window, its arch turned in brick."""
+    _banded(b, bands=PLAIN)
+    _arched(b, 0.6, 0.65, 1.05, frame=BRICK)
+
+
+def wall_plain_door(b):
+    """A plain brick bay with a round-arched timber door under a brick arch."""
+    _banded(b, bands=PLAIN)
+    b.prism(round_arch(1.0, 1.35), 0.05, (0, -FACE - 0.01, 0.0), WOOD)
+    b.prism(arch_ring(0.5, 0.64, 1.35), 0.06, (0, -FACE - 0.02, 0.0), BRICK)
 
 
 def wall_trifora(b):
@@ -202,6 +222,31 @@ def gable_roof(b, width=4.0, depth=4.0, rise=None, eave=0.4, swatch=TILE):
     b.box((2 * w + 0.04, 0.22, 0.12), (0, 0, rise + 0.03), swatch)  # the ridge
     for y in (-d + 0.04, d - 0.04):
         b.box((2 * w, 0.08, 0.12), (0, y, -drop), DARK)  # eave boards
+
+
+def hip_roof(b, width=4.0, depth=4.0, rise=None, eave=0.4, swatch=TILE):
+    """A low hipped tile roof over a `width` x `depth` block, its ridge along the longer side,
+    overhanging `eave`. Set it on the walls' top."""
+    rise = min(width, depth) * 0.3 if rise is None else rise
+    w, d = width / 2 + eave, depth / 2 + eave
+    drop = rise * eave / (min(width, depth) / 2)
+    r = abs(w - d)
+    if r < 0.05:  # square: a pyramid
+        verts = [(-w, -d, -drop), (w, -d, -drop), (w, d, -drop), (-w, d, -drop), (0, 0, rise)]
+        faces = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (3, 2, 1, 0)]
+    elif w > d:
+        verts = [(-w, -d, -drop), (w, -d, -drop), (w, d, -drop), (-w, d, -drop), (-r, 0, rise), (r, 0, rise)]
+        faces = [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4), (3, 2, 1, 0)]
+    else:
+        verts = [(-w, -d, -drop), (w, -d, -drop), (w, d, -drop), (-w, d, -drop), (0, -r, rise), (0, r, rise)]
+        faces = [(0, 1, 4), (2, 3, 5), (1, 2, 5, 4), (3, 0, 4, 5), (3, 2, 1, 0)]
+    b.mesh(verts, faces, swatch)
+    b.box((2 * w, 0.08, 0.1), (0, -d + 0.04, -drop), DARK)  # the eave board at the front
+
+
+def hip_roof_square(b):
+    """A hipped roof over a 4 x 4 m house."""
+    hip_roof(b, 4.0, 4.0)
 
 
 def gable_roof_square(b):
@@ -552,8 +597,9 @@ def cart(b):
 PIECES = {
     f.__name__: f
     for f in (
-        wall, wall_window, wall_door, wall_trifora, wall_blind_arch, wall_ashlar, wall_corner, cornice,
-        column, arcade, balcony, stairs, gable_roof_square, gable_roof_long, tower_roof, lean_to,
+        wall, wall_window, wall_door, wall_plain, wall_plain_window, wall_plain_door, wall_trifora,
+        wall_blind_arch, wall_ashlar, wall_corner, cornice,
+        column, arcade, balcony, stairs, gable_roof_square, gable_roof_long, hip_roof_square, tower_roof, lean_to,
         barrel_vault, drum, dome_tile, dome_lead, dome_great, half_dome, apse, narthex, cross,
         land_wall, outer_wall, tower_square, tower_octagonal, gate, watchtower,
         honorific_column, phiale, well_head, market_stall, awning, banner_pole,

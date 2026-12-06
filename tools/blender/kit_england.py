@@ -74,7 +74,7 @@ def pointed_arch(width, spring, segments=4):
 
 def _opening(b, width, spring, z, frame=ASHLAR, y=-FACE, depth=0.05):
     """A pointed opening on a wall's face: dark, in a frame of `frame`."""
-    b.prism(pointed_arch(width + 0.24, spring), depth, (0, y - 0.01, z - 0.06), frame)
+    b.prism(pointed_arch(width + 0.24, spring), depth, (0, y - 0.01, max(0.0, z - 0.06)), frame)  # not into the ground
     b.prism(pointed_arch(width, spring), depth, (0, y - 0.03, z), DARK)
 
 
@@ -535,6 +535,60 @@ def hay_cart(b):
         b.ball(0.85, (0, 0, 0), HAY)
 
 
+# --- light pieces for the buildings: the same looks for fewer triangles ------------------------
+
+def ashlar_window(b):
+    """An ashlar bay with a square-headed two-light window under a hood mould: a hall's or a
+    town house's window, not the church's lancet."""
+    ashlar_wall(b)
+    y = -STONE_WALL / 2 - 0.03
+    b.box((1.0, 0.06, 1.0), (0, y, 1.75), GREY)
+    for x in (-0.21, 0.21):
+        b.box((0.34, 0.08, 0.8), (x, y - 0.02, 1.75), DARK)
+    b.box((1.2, 0.14, 0.1), (0, y - 0.02, 2.32), GREY)
+
+
+def stockade(b, length=BAY, height=2.2, stake=0.4):
+    """A run of palisade `length` along X: its sharpened stakes as one zigzag-topped plank wall, a
+    rail behind — a long fence for a fraction of the round stakes' triangles."""
+    n = max(1, round(length / stake))
+    s = length / n
+    outline = [(-length / 2, 0.0), (length / 2, 0.0)]
+    for k in range(n, 0, -1):
+        x1 = -length / 2 + s * k
+        outline += [(x1, height), (x1 - s / 2, height + 0.4)]
+    outline.append((-length / 2, height))
+    b.prism(outline, 0.24, (0, 0, 0), WOOD)
+    b.box((length, 0.1, 0.14), (0, 0.17, height * 0.75), DARK)
+
+
+def shield(b):
+    """A heater shield in the owner's colour with a gilded bar, hung on a wall's face: 0.7 m."""
+    b.prism([(0.0, -0.45), (0.3, -0.12), (0.35, 0.3), (-0.35, 0.3), (-0.3, -0.12)], 0.05, (0, 0, 0), PLAYER)
+    b.box((0.5, 0.06, 0.1), (0, -0.02, 0.08), GOLD)
+
+
+def turret(b, radius=1.0, height=4.0):
+    """A small drum turret under a slate cone and the owner's pennon: a yard gate's, a wall's corner,
+    a coast's — the drum tower's silhouette for a fraction of its triangles."""
+    b.cylinder(radius * 1.14, 0.8, (0, 0, 0.4), GREY, segments=10, top=radius, caps=False)
+    b.cylinder(radius, height, (0, 0, height / 2), ASHLAR, segments=10)
+    b.cylinder(radius * 1.08, 0.2, (0, 0, height - 0.1), GREY, segments=10, caps=False)
+    b.box((0.1, 0.05, 0.6), (0, -radius - 0.01, height * 0.55), DARK)
+    b.cylinder(radius * 1.15, radius * 1.7, (0, 0, height + radius * 0.85), SLATE, segments=10, top=0.03)
+    top = height + radius * 1.7
+    b.box((0.04, 0.04, 1.0), (0, 0, top + 0.4), IRON)
+    b.prism([(0, 0), (0.8, 0.05), (0.55, 0.2), (0.8, 0.35), (0, 0.4)], 0.03, (0.02, 0, top + 0.5), PLAYER)
+
+
+def pennon(b, height=5.0):
+    """A swallow-tailed pennon in the owner's colour on a tall pole, a gilded knop."""
+    b.cylinder(0.05, height, (0, 0, height / 2), DARK, segments=5)
+    z = height - 0.8
+    b.prism([(0, 0), (1.3, 0.05), (0.9, 0.35), (1.3, 0.65), (0, 0.7)], 0.04, (0.05, 0, z), PLAYER)
+    b.cylinder(0.1, 0.25, (0, 0, height + 0.1), GOLD, segments=4, top=0.01)
+
+
 #: Every piece by name, in sheet order.
 PIECES = {
     f.__name__: f
@@ -544,6 +598,7 @@ PIECES = {
         chimney, dormer, lean_to, rose_window, pinnacle, spire, church_tower, nave_bay, west_front,
         motte, palisade, timber_keep, curtain_wall, drum_tower, drum_roof, square_keep, gatehouse,
         watchtower, market_cross, well, banner_pole, oak_tree, elm_tree, hedge, haystack, barrels, hay_cart,
+        ashlar_window, stockade, shield, turret, pennon,
     )
 }
 

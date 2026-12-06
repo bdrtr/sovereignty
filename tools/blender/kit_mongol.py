@@ -1,12 +1,14 @@
-"""The Mongol architecture kit: about forty pieces the nation's camps are assembled from.
+"""The Mongol architecture kit: about fifty pieces the nation's camps are assembled from.
 
 Round felt gers on lattice walls, roped and trimmed in blue and red, with painted orange doors and
 crown rings; horsehair *tug* standards; corrals, carts and the ger carried whole on a wagon; a
 palisade of sharpened stakes in the imperial age; the khan's great tent with a gilded crown as the
 wonder (docs/art/moodboards.md, "Mongols": the silhouette is **the round tent and the tall tug**).
-They never turn to stone: gers grow larger and richer. Every piece samples the Mongol atlas
-(`atlas_mongol.png`), stands on z = 0 with its front to -Y, and is built at its own origin, so a
-building places pieces with `Builder.at`:
+Their homes never turn to stone: gers grow larger and richer. What must stand for good — a fortress,
+a foundry, a temple, a port — is built as Karakorum and the Yuan built it: rammed earth walls,
+timber halls with red pillars under grey glazed tile, a white stupa. Every piece samples the
+Mongol atlas (`atlas_mongol.png`), stands on z = 0 with its front to -Y, and is built at its own
+origin, so a building places pieces with `Builder.at`:
 
     from blockout import Builder
     import kit_mongol as kit
@@ -593,6 +595,165 @@ def steppe_tree(b):
     b.cylinder(1.3, 0.6, (0.2, 0.2, 3.6), "leaf_dark", segments=7, top=0.6)
 
 
+def horse(b, coat="horse_bay"):
+    """A steppe horse standing in a corral, head to the front (-Y): stocky, short-legged, a dark
+    mane and tail. One mesh, no skeleton: a prop, not a unit."""
+    b.box((0.5, 1.7, 0.66), (0, 0.05, 1.42), coat)
+    for x in (-0.16, 0.16):
+        for y in (-0.6, 0.68):
+            b.box((0.13, 0.13, 1.12), (x, y, 0.56), coat)
+    b.box((0.28, 0.34, 0.8), (0, -0.92, 1.86), coat, rot=(35, 0, 0))
+    b.box((0.24, 0.56, 0.26), (0, -1.28, 2.12), coat, rot=(-15, 0, 0))
+    b.box((0.08, 0.5, 0.16), (0, -0.88, 2.12), HAIR, rot=(35, 0, 0))  # the mane
+    b.box((0.1, 0.12, 0.7), (0, 0.95, 1.3), HAIR, rot=(25, 0, 0))
+
+
+def prayer_flags(b, start=(-2.0, 0.0, 2.4), end=(2.0, 0.0, 1.6), n=7):
+    """A string of prayer flags from `start` to `end`: blue, white, red, green and yellow cloths on
+    a rope, as the Buddhist Mongols hung them from their temples and ovoos."""
+    dx, dy, dz = (end[i] - start[i] for i in range(3))
+    run = math.hypot(dx, dy)
+    yaw, pitch = math.degrees(math.atan2(dy, dx)), math.degrees(math.atan2(dz, run))
+    length = math.hypot(run, dz)
+    mid = tuple((start[i] + end[i]) / 2 for i in range(3))
+    b.box((length, 0.03, 0.03), mid, ROPE, rot=(0, -pitch, yaw))
+    colours = (BLUE, WHITE, RED, GREEN, GOLD)
+    for k in range(n):
+        t = (k + 0.5) / n
+        at = (start[0] + dx * t, start[1] + dy * t, start[2] + dz * t - 0.18)
+        b.box((0.26, 0.02, 0.32), at, colours[k % len(colours)], rot=(0, 0, yaw))
+
+
+# --- what the khans built: Karakorum's walls and the Yuan's halls ---------------------------------
+# Where a building must stand for good — a fortress, a foundry, a temple, a port — the Mongols built
+# as the craftsmen they brought from the conquered cities built: rammed earth walls, timber halls
+# on stone plinths with red pillars and painted beams, under grey glazed tile.
+
+TILE = "lead_dome"
+#: Rammed earth, as Karakorum's walls and the Yuan's: the loess of the steppe.
+EARTH = "felt"
+
+
+def pavilion_roof(b, width=4.0, depth=3.0, rise=1.4, eave=0.5, flare=0.3, swatch=TILE):
+    """A hipped roof of glazed tile in the Chinese manner: its eaves sag to the middle of each side
+    and sweep up at the corners; a ridge along the longer side (a point over a square) with gilt
+    ends. Over a `width` x `depth` block, set on the walls' top."""
+    w, d = width / 2 + eave, depth / 2 + eave
+    rx, ry = max(0.0, (width - depth) / 2), max(0.0, (depth - width) / 2)
+    verts = [(-w, -d, flare), (0, -d, 0), (w, -d, flare), (w, 0, 0), (w, d, flare), (0, d, 0), (-w, d, flare), (-w, 0, 0)]
+    c0, m0, c1, m1, c2, m2, c3, m3 = range(8)
+    verts += [(-rx, -ry, rise), (rx, ry, rise)]
+    r0, r1 = 8, 9
+    if rx > 0:
+        faces = [(c0, m0, c1, r1, r0), (c1, m1, c2, r1), (c2, m2, c3, r0, r1), (c3, m3, c0, r0)]
+    elif ry > 0:
+        faces = [(c0, m0, c1, r0), (c1, m1, c2, r1, r0), (c2, m2, c3, r1), (c3, m3, c0, r0, r1)]
+    else:
+        verts = verts[:9]
+        faces = [(c0, m0, c1, r0), (c1, m1, c2, r0), (c2, m2, c3, r0), (c3, m3, c0, r0)]
+    faces.append((m3, c3, m2, c2, m1, c1, m0, c0))  # the soffit, seen from below
+    b.mesh(verts, faces, swatch)
+    if rx > 0 or ry > 0:
+        along = rx > 0
+        length = 2 * (rx or ry) + 0.3
+        b.box((length, 0.18, 0.2) if along else (0.18, length, 0.2), (0, 0, rise + 0.05), IRON)
+        for s in (-1, 1):
+            at = (s * length / 2, 0, rise + 0.2) if along else (0, s * length / 2, rise + 0.2)
+            b.box((0.16, 0.16, 0.4), at, GOLD, rot=(0, -s * 20, 0) if along else (s * 20, 0, 0))
+    else:
+        b.cylinder(0.14, 0.5, (0, 0, rise + 0.2), GOLD, segments=5, top=0.03)
+
+
+def timber_hall(b, width=6.0, depth=4.0, height=2.6, rise=None, door=True):
+    """A Yuan timber hall: whitewashed walls on a stone plinth, red pillars along the front under
+    a beam painted blue and gilt, lattice windows, an orange door, a tiled pavilion roof."""
+    p = 0.4
+    b.box((width + 0.6, depth + 0.6, p), (0, 0, p / 2), STONE)
+    b.box((width, depth, height), (0, 0, p + height / 2), WHITE)
+    n = max(2, round(width / 2.0)) + 1
+    y = -depth / 2 - 0.12
+    for i in range(n):
+        x = -width / 2 + width * i / (n - 1)
+        b.cylinder(0.15, height, (x, y, p + height / 2), RED, segments=6)
+        if 0 < i < n - 1 and abs(x) > 0.6:
+            b.box((0.8, 0.06, 0.9), (x - math.copysign(width / (n - 1) / 2, x), -depth / 2 - 0.03, p + height * 0.55), DARK)
+    b.box((width + 0.2, 0.2, 0.32), (0, y, p + height - 0.16), BLUE)
+    b.box((width + 0.22, 0.22, 0.07), (0, y, p + height - 0.36), GOLD)
+    if door:
+        b.box((1.2, 0.1, 1.9), (0, -depth / 2 - 0.04, p + 0.95), DOOR)
+        b.box((0.9, 0.12, 1.7), (0, -depth / 2 - 0.05, p + 0.85), RED)
+    with b.at((0, 0, p + height)):
+        pavilion_roof(b, width, depth, rise if rise is not None else min(width, depth) * 0.42, eave=0.55)
+
+
+def earth_wall(b, length=BAY, height=3.0):
+    """A stretch of rammed earth wall, `length` along X: a stone footing, merlons on its front, a
+    tile coping."""
+    b.box((length, 0.9, height), (0, 0, height / 2), EARTH)
+    b.box((length + 0.02, 0.96, 0.35), (0, 0, 0.175), STONE)
+    b.box((length + 0.04, 1.0, 0.12), (0, 0, height + 0.06), TILE)
+    n = max(1, round(length / 1.0))
+    for k in range(n):
+        b.box((0.5, 0.24, 0.45), (-length / 2 + length * (k + 0.5) / n, -0.38, height + 0.34), EARTH)
+
+
+def corner_tower(b, size=2.8, height=4.2):
+    """A square bastion of rammed earth, battered, with a little pavilion on its top under a tile
+    roof and the owner's pennant."""
+    r = size / math.sqrt(2)
+    b.cylinder(r, height, (0, 0, height / 2), EARTH, segments=4, top=r * 0.88, rot=(0, 0, 45))
+    b.cylinder(r * 1.01, 0.35, (0, 0, 0.175), STONE, segments=4, rot=(0, 0, 45))
+    top = size * 0.88
+    b.box((top + 0.1, top + 0.1, 0.14), (0, 0, height + 0.07), TILE)
+    for x in (-top / 2 + 0.2, top / 2 - 0.2):
+        for y in (-top / 2 + 0.2, top / 2 - 0.2):
+            b.cylinder(0.1, 1.4, (x, y, height + 0.84), RED, segments=4)
+    with b.at((0, 0, height + 1.5)):
+        pavilion_roof(b, top - 0.2, top - 0.2, rise=0.9, eave=0.35, flare=0.25)
+    b.cylinder(0.04, 1.6, (top / 2 - 0.2, -top / 2 + 0.2, height + 2.6), DARK, segments=4)
+    b.box((0.7, 0.04, 0.45), (top / 2 + 0.15, -top / 2 + 0.2, height + 3.15), PLAYER)
+
+
+def gate_tower(b, width=6.0):
+    """A walled town's gate: a rammed earth gatehouse with its passage, a hall on its top under a
+    double tile roof, the owner's plaque over the gate."""
+    h = 3.6
+    b.box((width, 3.0, h), (0, 0, h / 2), EARTH)
+    b.box((width + 0.04, 3.06, 0.4), (0, 0, 0.2), STONE)
+    b.box((2.0, 3.1, 2.5), (0, 0, 1.25), DARK)  # the passage
+    b.box((2.3, 3.08, 0.25), (0, 0, 2.62), RED)
+    b.box((1.3, 0.06, 0.6), (0, -1.55, 3.15), PLAYER)  # the plaque
+    b.box((width + 0.1, 3.1, 0.14), (0, 0, h + 0.07), TILE)
+    with b.at((0, 0, h - 0.4)):
+        timber_hall(b, width - 1.6, 1.9, 1.5, rise=0.5, door=False)
+    with b.at((0, 0, h + 1.5 + 0.6)):
+        pavilion_roof(b, width - 2.6, 1.3, rise=0.9, eave=0.4, flare=0.25)
+
+
+def stupa(b):
+    """A white stupa of the Tibetan Buddhism the Yuan khans took up, as Kublai's at Dadu: a
+    stepped white plinth, the bell of its body over a lotus base, a gilt spire of rings under a
+    parasol, 7.5 m."""
+    b.box((3.8, 3.8, 0.14), (0, 0, 0.07), STONE)
+    b.box((3.6, 3.6, 0.7), (0, 0, 0.42), WHITE)
+    b.box((2.9, 2.9, 0.5), (0, 0, 1.02), WHITE)
+    b.box((2.94, 2.94, 0.1), (0, 0, 1.3), RED)
+    b.cylinder(1.25, 0.5, (0, 0, 1.6), WHITE, segments=12, top=0.95)  # the lotus base
+    b.cylinder(1.0, 0.25, (0, 0, 1.97), GOLD, segments=12, top=1.15, caps=False)
+    b.cylinder(1.15, 1.0, (0, 0, 2.6), WHITE, segments=12, top=1.55)  # the bell, widening upward
+    b.dome(1.55, (0, 0, 3.1), WHITE, segments=12, rings=2, rise=0.7, lantern=0.55)
+    b.box((0.7, 0.1, 0.8), (0, -1.38, 2.75), RED, rot=(-14, 0, 0))  # the niche
+    b.box((0.5, 0.12, 0.6), (0, -1.42, 2.72), GOLD, rot=(-14, 0, 0))
+    b.box((1.1, 1.1, 0.45), (0, 0, 4.0), WHITE)  # the harmika
+    b.box((1.2, 1.2, 0.1), (0, 0, 4.27), GOLD)
+    b.cylinder(0.5, 2.3, (0, 0, 5.47), GOLD, segments=8, top=0.16)  # the spire of rings
+    for z in (4.9, 5.5, 6.1):
+        b.cylinder(0.5 - 0.33 * (z - 4.32) / 2.3 + 0.04, 0.08, (0, 0, z), DOOR, segments=8, caps=False)
+    b.cylinder(0.75, 0.3, (0, 0, 6.75), GOLD, segments=8, top=0.2)  # the parasol
+    b.ball(0.18, (0, 0, 7.05), GOLD)
+    b.cylinder(0.03, 0.5, (0, 0, 7.4), GOLD, segments=4, top=0.0)
+
+
 #: Every piece by name, in sheet order.
 PIECES = {
     f.__name__: f
@@ -603,7 +764,8 @@ PIECES = {
         tug_black, tug_white, tug_ring, banner_pole, ovoo,
         corral_fence, corral_gate, hitching_line, palisade, palisade_post, palisade_gate, watch_platform, stake_barrier,
         firepit, drying_rack, archery_target, weapon_rack, saddle_rack, hay_pile, water_trough,
-        canopy, trade_goods, platform, felt_mat, steppe_tree,
+        canopy, trade_goods, platform, felt_mat, steppe_tree, horse, prayer_flags,
+        pavilion_roof, timber_hall, earth_wall, corner_tower, gate_tower, stupa,
     )
 }
 

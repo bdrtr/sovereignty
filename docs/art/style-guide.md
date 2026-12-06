@@ -78,6 +78,56 @@ alike. The kingdom town center's fountain stands in the yard's corner, three qua
 the gateway it first covered. Known fault: stone-banded walls read as steps from behind. A wall made of bays is stretched or narrowed to its length (`Builder.at`'s
 `scale`), and a building is centred on its footprint by its bounds.
 
+**The other three nations' buildings** are the same set from their own kits
+(`tools/blender/{byzantine,mongol,england}_buildings.py`, the same command line and checks): the
+six tribal kinds in both ages, the four kingdom kinds, the castle, the foundry, the temple (theirs
+where the Ottomans have the külliye), the wonder, the harbour, the dockyard, the coastal tower, and
+the nation's own building — 24 each, every one with its two damaged states (2026-12-06).
+
+![The Byzantine buildings](byzantine-buildings.png)
+![The Byzantine buildings of the later ages, the thema fort and the shore](byzantine-empire-buildings.png)
+
+- **Byzantium.** Tribal is plain brick under hip roofs (the kit's `wall_plain` bays: only the
+  plinth and the eaves course in stone); kingdom puts the stone bands on, a second storey, lead
+  domes and the *labarum*. The castle is the Theodosian land walls in small, octagonal towers round
+  a keep; the temple a cross-in-square church under its tiled dome; the wonder Hagia Sophia's great
+  dome and half-dome over a narthex, a porphyry column before it; the *thema* fort tile-roofed
+  corner towers round a court; the dockyard the vaulted sheds of a *neorion*. Known faults: the
+  castle reads as one stone lump from above, its keep filling the court; the temple's tiled dome is
+  orange on orange roofs; the kingdom house and mill share a body (the olive crusher and the vines
+  tell them apart); the wonder's walls are plain, its gallery windows given up to the budget; the
+  dockyard's vaults are smooth.
+
+![The Mongol buildings](mongol-buildings.png)
+![The Mongol buildings of the later ages, the ordu and the shore](mongol-empire-buildings.png)
+
+- **The Mongols.** A camp, not a town: tribal is white gers among props (a log stack, a quern and
+  sacks, a rock heap, racks and targets), kingdom blue and red gers with appliqué on timber decks,
+  gilded crowns and more standards. Where the Yuan built to stay — the castle, the foundry, the
+  shore — rammed-earth walls and red-pillared timber halls under grey tile with upturned corners
+  (new kit pieces); the temple a white stupa as Kublai's at Dadu, under prayer flags; the wonder the
+  khan's great tent on a plinth; the *ordu* the khan's ger on its great wagon between four
+  standards. Known faults: the economy camps are a white ger each and tell apart by small props
+  only; on the tribal house the player colour is a thin band; the *ordu* is close to the kingdom
+  town center from above; grey tile dominates the later buildings; the coastal tower is a plain
+  block; the wonder's deck is empty, its budget spent.
+
+![The English buildings](england-buildings.png)
+![The English buildings of the later ages, the motte and the shore](england-empire-buildings.png)
+
+- **England.** Tribal is a Saxon village — a thatched hall in a palisade, cottages gable-on, a post
+  mill; kingdom a Norman and later town — ashlar and flint under jettied timber storeys and slate,
+  a tower mill, a manor with its tower. The castle is four drum towers with slate cones round a
+  keep; the temple a parish church with its spire and lychgate; the wonder a cathedral, west front
+  and rose window, its crossing spire 30 m tall; the motte a timber keep on its mound. Known faults:
+  slate fronts read as flat boards from the camera; the kingdom town center and barracks are the
+  same hall (the tower and the turrets tell them apart); the mill's sails read as planks; the
+  motte's palisade ring and the wonder's flying buttresses are too fine to see; the cathedral reads
+  slate-blue from above.
+
+Across all three, the shared damage (`damage.py`): which faces fall is luck, so a first state can
+show little but soot, and a tower losing its walls leaves its merlons and banner in the air.
+
 ![Damaged states: whole, below 66%, below 33%](ottoman-damage.png)
 
 **Damaged states** (design document, section 10): below 66% of its hit points a building is drawn as
@@ -137,7 +187,7 @@ against the prop budget, saves `assets/source/kits/ottoman.blend` and renders th
 
 ![The Mongol architecture kit](mongol-kit.png)
 
-The Mongol kit (`tools/blender/kit_mongol.py`: 42 pieces) never turns to stone: gers of four sizes
+The Mongol kit (`tools/blender/kit_mongol.py`: 50 pieces) never turns to stone: gers of four sizes
 (white, red, blue with white appliqué, the chief's in blue with red) and the khan's great tent in
 two tiers under a gilded crown — the wonder, held to the building budget, the rest to the prop
 one; a ger going up (lattice, roof poles, crown ring) for foundations; the ger carried whole on a
@@ -150,7 +200,7 @@ inside the felt. Known fault: the ger door's gold bars read as a ladder up close
 
 ![The Byzantine architecture kit](byzantine-kit.png)
 
-The Byzantine kit (`tools/blender/kit_byzantine.py`: 42 pieces) is brick banded with pale stone at
+The Byzantine kit (`tools/blender/kit_byzantine.py`: 46 pieces) is brick banded with pale stone at
 the same heights on every storey (plinth, two courses, the course under the eaves), so walls laid
 side by side carry their stripes on unbroken; the capital's ashlar has the stripes the other way
 round, and the land walls and their towers are pale stone with brick courses. Openings are round
@@ -166,7 +216,7 @@ front slope; on the sheet the half-dome stands behind the eight-sided tower.
 
 ![The English architecture kit](england-kit.png)
 
-The English kit (`tools/blender/kit_england.py`: 41 pieces, `atlas_england.png`) has two faces,
+The English kit (`tools/blender/kit_england.py`: 46 pieces, `atlas_england.png`) has two faces,
 early and late. Early: half-timbered bays — near-black oak sills, posts, rails and raking braces over
 ochre daub — with a leaded window, a plank door and a jettied upper storey; steep thick thatch with a
 ridge roll, a dormer, a lean-to on posts; flint walling with ashlar quoins; the motte (a turfed mound

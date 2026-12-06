@@ -137,7 +137,7 @@
         walkable: true,
         ground_speed: 1.25,
         indestructible: true,
-        menu: (page: Economy, slot: 8),
+        menu: (page: Logistics, slot: 0),
     ),
     (
         id: "stone_road",
@@ -152,7 +152,7 @@
         walkable: true,
         ground_speed: 1.5,
         indestructible: true,
-        menu: (page: Economy, slot: 9),
+        menu: (page: Logistics, slot: 1),
     ),
     (
         id: "bridge",
@@ -165,7 +165,24 @@
         footprint: (4, 4),
         span: 12,
         walkable: true,
-        menu: (page: Imperial, slot: 10),
+        menu: (page: Logistics, slot: 2),
+    ),
+    (
+        id: "wagon_rail",
+        name: "Wagon Rail",
+        description: "Wooden rails on sleepers: the horse wagon runs on them and nowhere else. Drag from where it starts to where it ends; it goes round what is in the way. Each piece can be destroyed.",
+        // Section 2: Age III, 4 wood and 2 gold for every 2 m, 150 hit points a piece; laid at 6 s
+        // a piece.
+        age: Empire,
+        cost: (wood: 4, gold: 2),
+        hp: 150,
+        build_time: 6,
+        footprint: (2, 2),
+        line: true,
+        walkable: true,
+        rail: true,
+        tags: ["rail"],
+        menu: (page: Logistics, slot: 3),
     ),
     (
         id: "wooden_fence",

@@ -105,7 +105,7 @@ pub(super) fn queue(world: &mut World, player: PlayerId, mill: SimId, count: u32
             return Err(Refused::NotAMill);
         }
         let farm = data.buildings.values().find(|d| d.field.is_some()).ok_or(Refused::NotAMill)?.id.clone();
-        let one = Stock::from_cost(super::modifiers::price(world, player, &farm));
+        let one = super::modifiers::exact_price(world, player, &farm);
         Stock { food: one.food * u64::from(count), wood: one.wood * u64::from(count), gold: one.gold * u64::from(count) }
     };
     if world.query::<&Construction>().get(entity).is_some() {

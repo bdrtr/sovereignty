@@ -242,22 +242,35 @@ pub(super) fn max_hp(world: &World, player: PlayerId, kind: &str) -> Option<f32>
     Some((hp + m.as_ref().map_or(0.0, |m| m.bonus(player, &tags, Stat::Hp))) * m.map_or(1.0, |m| m.factor(player, &tags, Stat::Hp)))
 }
 
-/// What `id` — a unit, a building or a technology — costs `player`: its data's, times its cost
-/// factor, each resource rounded to the nearest whole; nothing for what is not in the data.
+/// What `id` — a unit, a building or a technology — costs `player`, as shown: its data's, times
+/// its cost factor, each resource rounded to the nearest whole; nothing for what is not in the
+/// data. What is paid is [`exact_price`].
 pub fn price(world: &World, player: PlayerId, id: &str) -> Cost {
-    let Some(data) = world.get_resource::<GameData>() else { return Cost::default() };
+    let Some((cost, factor)) = cost_and_factor(world, player, id) else { return Cost::default() };
+    let scaled = |n: u32| (f64::from(n) * f64::from(factor)).round() as u32;
+    Cost { food: scaled(cost.food), wood: scaled(cost.wood), gold: scaled(cost.gold) }
+}
+
+/// What `player` pays for `id`: [`price`] to the micro-unit, not rounded to the whole — a
+/// discount on a small price is paid in full (England's rail: 1.5 gold a piece, not 2).
+pub fn exact_price(world: &World, player: PlayerId, id: &str) -> super::Stock {
+    let Some((cost, factor)) = cost_and_factor(world, player, id) else { return super::Stock::default() };
+    let scaled = |n: u32| (f64::from(n) * f64::from(factor) * MICRO as f64).round() as u64;
+    super::Stock { food: scaled(cost.food), wood: scaled(cost.wood), gold: scaled(cost.gold) }
+}
+
+/// `id`'s cost in the data and `player`'s factor on it.
+fn cost_and_factor(world: &World, player: PlayerId, id: &str) -> Option<(Cost, f32)> {
+    let data = world.get_resource::<GameData>()?;
     let (cost, tags) = if let Some(u) = data.unit(id) {
         (u.cost, unit_tags(u))
     } else if let Some(b) = data.buildings.get(id) {
         (b.cost, building_tags(b))
-    } else if let Some(t) = data.techs.get(id) {
-        (t.cost, tags_of(id, &t.tags))
     } else {
-        return Cost::default();
+        let t = data.techs.get(id)?;
+        (t.cost, tags_of(id, &t.tags))
     };
-    let factor = world.get_resource::<Modifiers>().map_or(1.0, |m| m.factor(player, &tags, Stat::Cost));
-    let scaled = |n: u32| (f64::from(n) * f64::from(factor)).round() as u32;
-    Cost { food: scaled(cost.food), wood: scaled(cost.wood), gold: scaled(cost.gold) }
+    Some((cost, world.get_resource::<Modifiers>().map_or(1.0, |m| m.factor(player, &tags, Stat::Cost))))
 }
 
 /// A worker's rate at `node`, micro-units a step: the node's, times the worker's factor for that

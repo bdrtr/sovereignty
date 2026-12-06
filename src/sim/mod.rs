@@ -38,6 +38,9 @@ mod march;
 pub mod modifiers;
 pub mod nation;
 pub mod packing;
+pub mod rails;
+#[cfg(test)]
+mod rail_tests;
 #[cfg(test)]
 mod nation_tests;
 #[cfg(test)]
@@ -110,6 +113,7 @@ pub use modifiers::Modifiers;
 pub use tech::Researched;
 pub use age::Ages;
 pub use market::Prices;
+pub use rails::Rails;
 pub use trade::Trader;
 pub use depot::Store;
 pub use haul::{ends as route_ends, Hauler};
@@ -147,6 +151,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(Modifiers::default());
     world.insert_resource(Ages::default());
     world.insert_resource(Prices::default());
+    world.insert_resource(Rails::default());
     world.insert_resource(scenario.map.nav_grid());
     world.insert_resource(scenario.map.placement_grid());
     // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's

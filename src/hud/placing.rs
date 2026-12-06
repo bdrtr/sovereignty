@@ -49,7 +49,9 @@ fn line_cost(world: &World) -> Option<String> {
     let data = world.get_resource::<GameData>()?;
     let kind = data.buildings.keys().nth(placing.kind as usize)?;
     let viewer = world.get_resource::<crate::view::Viewer>().map_or(crate::sim::PlayerId(0), |v| v.player);
-    let one = crate::sim::modifiers::price(world, viewer, kind);
-    let all = Cost { food: one.food * pieces, wood: one.wood * pieces, gold: one.gold * pieces };
+    // Each piece paid exactly; the whole line shown to the nearest whole.
+    let one = crate::sim::modifiers::exact_price(world, viewer, kind);
+    let whole = |micro: u64| ((micro * u64::from(pieces)) as f64 / crate::sim::economy::MICRO as f64).round() as u32;
+    let all = Cost { food: whole(one.food), wood: whole(one.wood), gold: whole(one.gold) };
     Some(format!("{pieces} {}: {}", if pieces == 1 { "piece" } else { "pieces" }, describe::price(all)))
 }

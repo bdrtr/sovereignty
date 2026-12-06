@@ -184,6 +184,7 @@ pub fn grid(world: &World) -> Grid {
                 if imperial {
                     g[0][2] = slot(0, 2, Action::Page(Some(BuildMenu::Imperial)), "castle", "Imperial buildings".into(), false);
                 }
+                g[0][3] = slot(0, 3, Action::Page(Some(BuildMenu::Logistics)), "stone_road", "Roads and rails".into(), false);
                 g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
             }
             Some(page) => {
@@ -428,8 +429,8 @@ fn start_placing(world: &mut World, building: &str) {
             // A bridge: dragged from one bank to the other, as wide as its footprint.
             let gizmo::rts::Footing::Across { longest } = def.footing() else { return };
             Placing::span(kind, (w / CELL_SIZE).round() as u32, longest)
-        } else if def.ground_speed.is_some() {
-            // A road: along the shortest way round what is in it.
+        } else if def.ground_speed.is_some() || def.rail {
+            // A road or rails: along the shortest way round what is in it.
             Placing::route(kind)
         } else if def.line {
             Placing::line(kind)

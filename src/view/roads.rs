@@ -1,5 +1,5 @@
-//! Roads as the player sees them: the finished pieces of each road kind drawn as one network of
-//! ribbons (`gizmo`'s `MeshData::ribbon`), a strip along each straight run of pieces of the same
+//! Roads and rails as the player sees them: the finished pieces of each road kind, and of rail,
+//! drawn as one network of ribbons (`gizmo`'s `MeshData::ribbon`), a strip along each straight run of pieces of the same
 //! kind, so a road runs on through its bends and junctions rather than as a row of tiles.
 //! Rebuilt when the set of finished pieces changes. The map is flat for now: the ribbons lie on
 //! y = 0.
@@ -29,6 +29,7 @@ pub(super) struct RoadViews {
 fn look(kind: &str) -> (f32, &'static str) {
     match kind {
         "stone_road" => (2.0, "road_stone.png"),
+        "wagon_rail" => (1.6, "road_rail.png"),
         _ => (1.9, "road_track.png"),
     }
 }
@@ -44,7 +45,7 @@ pub(super) fn update(world: &mut World) {
         let sites = world.query::<&Construction>();
         let mut out: BTreeMap<String, BTreeSet<(i32, i32)>> = BTreeMap::new();
         for (e, b, t) in buildings.iter() {
-            if sites.get(e).is_none() && data.buildings.get(&b.kind).is_some_and(|d| d.ground_speed.is_some()) {
+            if sites.get(e).is_none() && data.buildings.get(&b.kind).is_some_and(|d| d.ground_speed.is_some() || d.rail) {
                 out.entry(b.kind.clone()).or_default().insert(grid.cell_at(t.position));
             }
         }

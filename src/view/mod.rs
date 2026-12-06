@@ -259,6 +259,11 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
             }
             // A road piece is drawn by `roads` as part of its network, and is not picked.
             Shown::Building(b) if data.buildings.get(&b.kind).is_some_and(|d| d.ground_speed.is_some()) => (None, None, Vec::new()),
+            // A rail piece is drawn by `roads` too, but it can be struck: picked over its cell.
+            Shown::Building(b) if data.buildings.get(&b.kind).is_some_and(|d| d.rail) => {
+                let kind = BUILDING_KINDS + place(data.buildings.keys(), &b.kind);
+                (Some(Selectable::click_only(kind, b.footprint.max_element() * 0.5, 0.15)), Some(owner_colour(b.owner)), Vec::new())
+            }
             // A bridge lies low over the water.
             Shown::Building(b) if data.buildings.get(&b.kind).is_some_and(|d| d.span.is_some()) => {
                 let kind = BUILDING_KINDS + place(data.buildings.keys(), &b.kind);

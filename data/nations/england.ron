@@ -3,8 +3,7 @@
 //
 // Not here yet, each waiting for what it acts on:
 // - towers of stone from Age II: phase 4, the stone tower;
-// - navy (warships +1 range, dockyard 20% faster), mining tradition (wagon rail 25% cheaper) and
-//   Industrial Age bonuses: later.
+// - navy (warships +1 range, dockyard 20% faster) and Industrial Age bonuses: later.
 (
     id: "england",
     name: "England",
@@ -23,6 +22,8 @@
         // "Çiftlikler %25 ucuz ve %15 hızlı toplanır."
         Multiply(tag: "farm", stat: Cost, by: 0.75),
         Multiply(tag: "villager", stat: FarmGatherRate, by: 1.15),
+        // "Maden geleneği: Vagon Rayı %25 ucuz."
+        Multiply(tag: "rail", stat: Cost, by: 0.75),
     ],
     // "Okçu hattı Çağ II'den itibaren her çağda +1 menzil kazanır (IV'te +3)."
     age_bonuses: [

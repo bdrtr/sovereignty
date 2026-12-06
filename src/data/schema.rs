@@ -344,6 +344,11 @@ pub struct BuildingDef {
     /// Cannot be attacked (section 2: "tracks and stone roads cannot be destroyed").
     #[serde(default)]
     pub indestructible: bool,
+    /// Rails for the horse wagon (section 2: "Vagon Rayı … Yalnız Atlı Vagon gider"): laid like a
+    /// road along the shortest way round what is in it, each finished piece joining its owner's
+    /// rail network, the only ground the wagon runs on. Walked over like open ground.
+    #[serde(default)]
+    pub rail: bool,
     /// A market: it barters, and its caravans trade between markets.
     #[serde(default)]
     pub trades: bool,
@@ -399,9 +404,10 @@ pub enum BuildMenu {
     Economy,
     /// Barracks and the other training buildings, towers, walls.
     Military,
-    /// The empire age's and later: the castle, the university, stone defences, the wonder; and the
-    /// bridge, while the economy page has no room.
+    /// The empire age's and later: the castle, the university, stone defences, the wonder.
     Imperial,
+    /// What carries goods and armies: roads, the bridge, rails and the station.
+    Logistics,
 }
 
 /// A building's place in a build menu: its page and its slot, 0 to [`MenuPlace::SLOTS`] − 1 in

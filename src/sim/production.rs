@@ -170,8 +170,8 @@ pub(super) fn upgrade(world: &mut World, player: PlayerId, building: SimId) -> R
             Some(age) if age > super::age::of(world, player) => return Err(Refused::TooEarly),
             Some(_) => {}
         }
-        let price = super::modifiers::price(world, player, &to);
-        (to, Stock::from_cost(price))
+        let price = super::modifiers::exact_price(world, player, &to);
+        (to, price)
     };
     let queue = world.query::<&ProductionQueue>().get(entity).cloned().unwrap_or_default();
     if queue.items.iter().any(|j| matches!(j, Job::Upgrade(_))) {
@@ -238,7 +238,7 @@ pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: 
         if let Some(limit) = at_limit(world, player, unit) {
             return Err(Refused::AtLimit(limit));
         }
-        (Stock::from_cost(super::modifiers::price(world, player, unit)), data.rules.queue_limit as usize)
+        (super::modifiers::exact_price(world, player, unit), data.rules.queue_limit as usize)
     };
     if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
         return Err(Refused::Full);
@@ -259,7 +259,7 @@ pub(super) fn research(world: &mut World, player: PlayerId, building: SimId, tec
         let kind = world.query::<&SimBuilding>().get(entity).map(|b| b.kind.clone()).ok_or(Refused::NotABuilding)?;
         let def = data.techs.get(tech).ok_or(Refused::DoesNotTrain)?;
         super::tech::may_research(world, player, &kind, def).map_err(Refused::Research)?;
-        (Stock::from_cost(super::modifiers::price(world, player, tech)), data.rules.queue_limit as usize)
+        (super::modifiers::exact_price(world, player, tech), data.rules.queue_limit as usize)
     };
     if world.query::<&ProductionQueue>().get(entity).map_or(0, |q| q.items.len()) >= limit {
         return Err(Refused::Full);
@@ -319,7 +319,7 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
         };
         let last = queue.last.clone().or_else(first).filter(|u| at_limit(world, owner, u).is_none());
         if let (true, Some(last)) = (queue.repeat, last) {
-            let cost = world.get_resource::<GameData>().is_some_and(|d| d.unit(&last).is_some()).then(|| Stock::from_cost(super::modifiers::price(world, owner, &last)));
+            let cost = world.get_resource::<GameData>().is_some_and(|d| d.unit(&last).is_some()).then(|| super::modifiers::exact_price(world, owner, &last));
             if cost.is_some_and(|cost| super::economy::charge(world, owner, &cost).is_ok()) {
                 if let Some(mut q) = world.query_mut::<&mut ProductionQueue>().get_mut(entity) {
                     q.items.push_back(Job::Unit(last));

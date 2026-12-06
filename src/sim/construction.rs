@@ -11,7 +11,7 @@ use gizmo::prelude::*;
 
 use super::building::{self, Blocked, SimBuilding, STAND_OFF};
 use super::clock::HZ;
-use super::economy::{Stock, Stocks, MICRO};
+use super::economy::{Stocks, MICRO};
 use super::health::Health;
 use super::ids::{SimId, SimIndex};
 use super::worker::{position, set_task, standing, stop, walk, Task, Worker, AT_SPOT};
@@ -73,7 +73,7 @@ pub(super) fn place_sized(world: &mut World, player: PlayerId, kind: &str, at: V
             return Err(Refused::Taken);
         }
     }
-    let cost = Stock::from_cost(super::modifiers::price(world, player, kind));
+    let cost = super::modifiers::exact_price(world, player, kind);
     let have = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
     if !have.covers(&cost) {
         return Err(Refused::CannotAfford(have.shortfall(&cost)));
@@ -193,6 +193,7 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
     super::farm::grow(world, entity);
     super::roads::pave(world, entity);
     super::bridge::open(world, entity);
+    super::rails::lay(world, entity);
     let builders: Vec<Entity> =
         world.query::<(Entity, &Worker)>().iter().filter(|(_, w)| w.task == Task::Build(id)).map(|(e, _)| e).collect();
     // On to the next of the owner's foundations close by (the rest of a fence), else to gather.

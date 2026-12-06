@@ -159,7 +159,12 @@ fn building_facts(data: &GameData, def: &BuildingDef) -> String {
     if let Some(span) = def.span {
         facts.push(format!("crosses up to {span} m of water"));
     }
-    facts.push(format!("{} HP", def.hp));
+    if def.rail {
+        facts.push("a horse wagon runs on it".into());
+        facts.push(format!("{} HP a piece", def.hp));
+    } else {
+        facts.push(format!("{} HP", def.hp));
+    }
     if def.armor.melee != 0.0 || def.armor.pierce != 0.0 {
         facts.push(format!("armour {}/{}", def.armor.melee, def.armor.pierce));
     }

@@ -9,8 +9,9 @@ swatches only (data/palette.ron), so a palette change reaches the roads too.
     blender --background --factory-startup --python tools/blender/roads.py
 
 Writes assets/textures/road_track.png (dirt, two wheel ruts, a strip of grass between them, ragged
-grass edges cut out by alpha) and assets/textures/road_stone.png (flagstones in running bond
-between kerbs).
+grass edges cut out by alpha), assets/textures/road_stone.png (flagstones in running bond
+between kerbs) and assets/textures/road_rail.png (a wagonway, section 10: two wooden rails on
+sleepers over a bed of beaten earth, where the horse walks).
 """
 
 import sys
@@ -126,6 +127,38 @@ def stone() -> np.ndarray:
     return np.dstack([np.clip(img, 0, 1), np.ones((ALONG, ACROSS))])
 
 
+def rail() -> np.ndarray:
+    rng = np.random.default_rng(SEED + 2)
+    u = (np.arange(ACROSS) + 0.5) / ACROSS
+    v = (np.arange(ALONG) + 0.5) / ALONG
+    uu, vv = np.meshgrid(u, v)
+    dirt, sleeper, beam = rgb("dirt"), rgb("dark_timber"), rgb("raw_wood")
+    # The bed: beaten earth, darker where the hooves wear it down the middle, ragged at its edges.
+    worn = 1 - 0.10 * (1 - smooth(0.0, 0.18, np.abs(uu - 0.5)))
+    img = dirt[None, None, :] * (0.92 * worn)[..., None]
+    left = 0.06 + 0.03 * tiling_noise(rng, ALONG)[:, None]
+    right = 0.94 - 0.03 * tiling_noise(rng, ALONG)[:, None]
+    alpha = (np.minimum(uu - left, right - uu) > 0).astype(float)
+    # Sleepers across, four to a tile (one every 0.8 m on a 1.6 m bed), each a shade of its own,
+    # lit from the top.
+    for k in range(4):
+        v0 = k / 4 + 0.03
+        across = (np.abs(uu - 0.5) < 0.40 + 0.01 * rng.standard_normal())
+        along = ((vv - v0) % 1.0) < 0.075
+        on = across & along
+        shade = rng.uniform(0.9, 1.05) * (1.04 - 0.10 * (((vv - v0) % 1.0) / 0.075))
+        img[on] = (sleeper[None, :] * shade[on][:, None])
+        alpha[on] = 1.0
+    # Two rails along, of lighter wood, a highlight on their top edge.
+    for centre in (0.28, 0.72):
+        d = uu - centre
+        on = np.abs(d) < 0.035
+        shade = 1.08 - 0.25 * ((d + 0.035) / 0.07)
+        img[on] = beam[None, :] * shade[on][:, None]
+        alpha[on] = 1.0
+    return np.dstack([np.clip(img, 0, 1), alpha])
+
+
 def save(name: str, pixels: np.ndarray) -> Path:
     image = bpy.data.images.new(name, ACROSS, ALONG, alpha=True)
     # Blender's rows start at the bottom; v = 0 is the top row of the file, either way it tiles.
@@ -141,3 +174,4 @@ def save(name: str, pixels: np.ndarray) -> Path:
 if __name__ == "__main__":
     save("road_track", track())
     save("road_stone", stone())
+    save("road_rail", rail())

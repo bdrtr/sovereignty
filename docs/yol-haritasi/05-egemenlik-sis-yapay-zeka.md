@@ -79,4 +79,7 @@
 - [ ] Üç kazanma koşulu da test edildi
 - [ ] Gece AI–AI raporu üretiliyor; hiçbir ulus %40'ın altında veya %60'ın üstünde değil
 - [ ] `[MOTOR #6]`, `#7`, `#8` motorda yayında, testleri geçiyor
+- [ ] *04'ten ertelendi (sahip meşgul, 2026-12-06):* sahip her ulusla birer maç oynar (toplam 4), "her ulus farklı hissettiriyor mu?" notlarını yazar
+- [ ] *04'ten ertelendi:* sahip Kıyı haritasında bir kara–deniz maçı oynar
+- [ ] *03'ten, 04 üzerinden ertelendi:* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`'deki denge denemeleri)
 - [ ] Karar: proje devam mı? (Gerekirse bu noktada PC + web erken sürümü GitHub'da yayımlanabilir)

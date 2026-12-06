@@ -77,7 +77,13 @@ pub enum Blocked {
 /// whole cells, so it snaps (`gizmo_rts::PlacementGrid::footprint_at`) — at full health, marks its
 /// cells taken and blocks them for pathfinding.
 pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: Vec3) -> Result<(SimId, Entity), Blocked> {
-    let (w, d) = def.footprint.ok_or(Blocked::NoFootprint)?;
+    spawn_sized(world, def, owner, at, None)
+}
+
+/// The same, its footprint `(x, z)` metres `size` where given (a bridge, as long as its crossing)
+/// rather than its data's.
+pub(super) fn spawn_sized(world: &mut World, def: &BuildingDef, owner: PlayerId, at: Vec3, size: Option<Vec2>) -> Result<(SimId, Entity), Blocked> {
+    let (w, d) = size.map(|s| (s.x, s.y)).or(def.footprint).ok_or(Blocked::NoFootprint)?;
     let size = ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32);
     let (cells, centre) = {
         let grid = world.get_resource::<PlacementGrid>().expect("sim::setup inserts the PlacementGrid");

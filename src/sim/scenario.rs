@@ -91,8 +91,20 @@ impl Scenario {
         }
     }
 
+    /// The 1v1 river test map: the river between the two bases, mirrored across it, some 48 m from
+    /// it each.
+    pub fn river_duel() -> Self {
+        Scenario {
+            map: MapSpec::RIVER,
+            players: vec![
+                PlayerStart { player: PlayerId(0), base: Vec2::new(0.0, 48.0), nation: Self::NATION.into() },
+                PlayerStart { player: PlayerId(1), base: Vec2::new(0.0, -48.0), nation: Self::NATION.into() },
+            ],
+        }
+    }
+
     /// The names a match can be asked for by (`--map`), with its scenario.
-    pub const MAPS: [(&'static str, MakeScenario); 2] = [("duel", Scenario::test_duel), ("coast", Scenario::coast_duel)];
+    pub const MAPS: [(&'static str, MakeScenario); 3] = [("duel", Scenario::test_duel), ("coast", Scenario::coast_duel), ("river", Scenario::river_duel)];
 
     /// The scenario named `name` among [`MAPS`](Self::MAPS).
     pub fn named(name: &str) -> Option<Self> {

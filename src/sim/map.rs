@@ -1,10 +1,13 @@
 //! The ground a match is played on: a square centred on the world origin, flat, and on a coast map a
 //! sea along its east edge (design document, section 9's map types: "Kıyı: haritanın bir yanı
-//! deniz").
+//! deniz"); on a river map a river across it from west to east, waded at its fords ("Nehir Boyu:
+//! haritayı ikiye bölen nehir, … sığ geçit").
 //!
 //! The sea is shallows along the shore, then deep water out to the edge (section 7: shallow water
 //! for the fishing boat, the transport and the galley; deep water for the galleon and the siege
-//! ship). Its shore wanders in and out along the coast. Which ground a cell is — land, shallows or
+//! ship). Its shore wanders in and out along the coast. A river is shallow water all along (section 7:
+//! "sığ sularda ve nehirlerde yalnız Balıkçı, Nakliye ve Kadırga gider"), walked across only at a
+//! ford, or over a bridge. Which ground a cell is — land, shallows or
 //! deep water — is decided once, at its centre, with nothing but adding and multiplying, so every
 //! machine lays out the same map; pathfinding reads it ([`MapSpec::nav_grid`]: only boats cross
 //! water) and so does placement ([`MapSpec::placement_grid`]: only sea buildings stand on water,
@@ -22,6 +25,50 @@ pub struct MapSpec {
     pub size: f32,
     /// A sea along the east edge, if the map has one.
     pub sea: Option<Sea>,
+    /// A river across the map, if it has one.
+    pub river: Option<River>,
+}
+
+/// A river across a map from its west edge to its east: shallow water, but at its fords.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct River {
+    /// Where it runs on average, world z, metres.
+    pub course: f32,
+    /// How wide it is, metres.
+    pub width: f32,
+    /// How far it wanders north and south of its course, metres.
+    pub wander: f32,
+    /// The length of river over which it wanders out and back, metres.
+    pub bend: f32,
+    /// Where it is waded: stretches of it, world x from and to, metres.
+    pub fords: &'static [(f32, f32)],
+}
+
+impl River {
+    /// The river's middle, world z, at `x`.
+    pub fn middle_at(&self, x: f32) -> f32 {
+        self.course + self.wander * wave(x, self.bend)
+    }
+
+    /// The ground at world `(x, z)`: the river's, or `None` off it.
+    pub fn surface_at(&self, x: f32, z: f32) -> Option<Surface> {
+        if (z - self.middle_at(x)).abs() >= self.width * 0.5 {
+            None
+        } else if self.fords.iter().any(|&(from, to)| (from..to).contains(&x)) {
+            Some(Surface::Ford)
+        } else {
+            Some(Surface::Shallow)
+        }
+    }
+}
+
+/// A smooth wave between −1 and 1 along `at`, out and back every `period`: a triangle wave smoothed
+/// to an S at each turn. No `sin`, whose last bit may differ between machines.
+fn wave(at: f32, period: f32) -> f32 {
+    let t = (at / period).rem_euclid(1.0);
+    let tri = (2.0 * t - 1.0).abs();
+    let s = tri * tri * (3.0 - 2.0 * tri);
+    2.0 * s - 1.0
 }
 
 /// A sea along a map's east edge (+x): land to the west of its shore, then shallows, then deep
@@ -41,12 +88,7 @@ pub struct Sea {
 impl Sea {
     /// The shore's x at `z`: its line, moved in and out by a smooth wave of period `bay`.
     pub fn shore_at(&self, z: f32) -> f32 {
-        // A triangle wave smoothed to an S at each turn: no `sin`, whose last bit may differ
-        // between machines.
-        let t = (z / self.bay).rem_euclid(1.0);
-        let tri = (2.0 * t - 1.0).abs();
-        let s = tri * tri * (3.0 - 2.0 * tri);
-        self.shore + self.wander * (2.0 * s - 1.0)
+        self.shore + self.wander * wave(z, self.bay)
     }
 
     /// Where the shallows give way to deep water at `z`.
@@ -78,13 +120,23 @@ impl Sea {
 
 impl MapSpec {
     /// The 1v1 map: 160 × 160 m (design document, section 9), all land.
-    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None };
+    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None };
 
     /// The 1v1 coast test map: the duel's 160 m with a sea along the east edge. The document gives
     /// the map type, not its measures: the shore about 34 m east of the centre, wandering 4 m in
     /// and out every 70 m of coast, then 10 m of shallows and some 30 m of deep water (phase 4,
     /// 2026-12-03).
-    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }) };
+    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }), river: None };
+
+    /// The 1v1 river test map, for the bridge: the duel's 160 m cut in two from west to east by a
+    /// river 8 m wide, wandering 3 m north and south every 60 m, waded at one ford 6 m long in the
+    /// west. The document gives the map type, and section 9's Nehir Boyu (three fords, bridge
+    /// places) is phase 7's; these measures are a test's (phase 4, 2026-12-06).
+    pub const RIVER: MapSpec = MapSpec {
+        size: 160.0,
+        sea: None,
+        river: Some(River { course: 0.0, width: 8.0, wander: 3.0, bend: 60.0, fords: &[(-56.0, -50.0)] }),
+    };
 
     pub fn half_extent(&self) -> f32 {
         self.size * 0.5
@@ -95,9 +147,12 @@ impl MapSpec {
         (self.size / CELL_SIZE).round() as i32
     }
 
-    /// The ground at world `(x, z)`: land on a map without a sea.
+    /// The ground at world `(x, z)`: land on a map without water.
     pub fn surface_at(&self, x: f32, z: f32) -> Surface {
-        self.sea.map_or(Surface::Land, |s| s.surface_at(x, z))
+        match self.sea.map(|s| s.surface_at(x, z)) {
+            Some(Surface::Land) | None => self.river.and_then(|r| r.surface_at(x, z)).unwrap_or(Surface::Land),
+            Some(water) => water,
+        }
     }
 
     /// Every cell's centre, world `(x, z)`.
@@ -186,5 +241,30 @@ mod tests {
         // A soldier sent across the sea goes no farther than the shore.
         let to = nav.find_path(Vec3::new(0.0, 0.0, 0.0), Vec3::new(60.0, 0.0, 0.0));
         assert!(to.is_none_or(|p| p.iter().all(|w| map.surface_at(w.x, w.z) == Surface::Land)), "a land path never wets its feet");
+    }
+
+    /// The river cuts the map in two: walked across only at its ford, sailed by a boat all along,
+    /// never by a galleon, built on by no one.
+    #[test]
+    fn the_river_is_waded_at_its_ford_and_sailed_all_along() {
+        let map = MapSpec::RIVER;
+        let river = map.river.unwrap();
+        for x in [-79.0, -30.0, 0.0, 15.0, 45.0, 79.0] {
+            let middle = river.middle_at(x);
+            assert!((-3.0..=3.0).contains(&middle), "it wanders within its 3 m: {middle} at {x}");
+            assert_eq!(map.surface_at(x, middle + 4.1), Surface::Land);
+            assert_eq!(map.surface_at(x, middle - 4.1), Surface::Land);
+            assert_eq!(map.surface_at(x, middle), Surface::Shallow);
+        }
+        assert_eq!(map.surface_at(-53.0, river.middle_at(-53.0)), Surface::Ford);
+        let nav = map.nav_grid();
+        let walk = nav.find_path(Vec3::new(0.0, 0.0, -30.0), Vec3::new(0.0, 0.0, 30.0)).expect("across at the ford");
+        assert!(walk.iter().all(|w| matches!(map.surface_at(w.x, w.z), Surface::Land | Surface::Ford)), "dry feet but at the ford");
+        assert!(walk.iter().any(|w| map.surface_at(w.x, w.z) == Surface::Ford), "by the ford");
+        let sail = |travel: Travel| nav.walkable_as(nav.world_to_grid(Vec3::new(40.0, 0.0, river.middle_at(40.0))), Mover::new(travel, None));
+        assert!(sail(Travel::ShallowDraught) && !sail(Travel::DeepDraught) && !sail(Travel::Land));
+        let place = map.placement_grid();
+        let (cx, cz) = place.cell_at(Vec3::new(40.0, 0.0, river.middle_at(40.0)));
+        assert!(!place.is_free(CellRect { x: cx, z: cz, width: 1, depth: 1 }), "nothing built on it");
     }
 }

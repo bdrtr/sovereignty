@@ -156,6 +156,9 @@ fn building_facts(data: &GameData, def: &BuildingDef) -> String {
         let whom = if h.only.is_empty() { "units".to_string() } else { h.only.iter().map(|t| format!("{}s", t.replace('_', " "))).collect::<Vec<_>>().join(", ") };
         facts.push(format!("mends {whom} {} HP a second within {} m", h.rate, h.range));
     }
+    if let Some(span) = def.span {
+        facts.push(format!("crosses up to {span} m of water"));
+    }
     facts.push(format!("{} HP", def.hp));
     if def.armor.melee != 0.0 || def.armor.pierce != 0.0 {
         facts.push(format!("armour {}/{}", def.armor.melee, def.armor.pierce));

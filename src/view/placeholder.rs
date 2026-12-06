@@ -55,6 +55,28 @@ pub fn building_body(footprint: Vec2, timber: Vec4, owner: Vec4) -> Vec<Part> {
     ]
 }
 
+/// How high a bridge's deck lies, metres: its top.
+pub const DECK_HEIGHT: f32 = 0.7;
+
+/// A bridge: a timber deck the length of its footprint and a little narrower, over the water, a
+/// low rail along each long side, and its owner's colour on the rails' four ends.
+pub fn deck_body(footprint: Vec2, timber: Vec4, owner: Vec4) -> Vec<Part> {
+    let along_x = footprint.x >= footprint.y;
+    let (length, width) = if along_x { (footprint.x, footprint.y) } else { (footprint.y, footprint.x) };
+    // Lengthwise, up and crosswise, back into x, y and z: for a place and for a half extent alike.
+    let at = |l: f32, y: f32, w: f32| if along_x { Vec3::new(l, y, w) } else { Vec3::new(w, y, l) };
+    let (deck, rail) = (0.15, 0.3);
+    let side = width * 0.45 - 0.1;
+    let mut parts = vec![part(at(0.0, DECK_HEIGHT - deck, 0.0), at(length * 0.5, deck, width * 0.45), "standard_cube", timber)];
+    for w in [-side, side] {
+        parts.push(part(at(0.0, DECK_HEIGHT + rail, w), at(length * 0.5, rail, 0.1), "standard_cube", timber));
+        for l in [-1.0, 1.0] {
+            parts.push(part(at(l * (length * 0.5 - 0.2), DECK_HEIGHT + 2.0 * rail + 0.1, w), Vec3::splat(0.2), "standard_cube", owner));
+        }
+    }
+    parts
+}
+
 /// The colours a resource node is drawn in.
 pub struct NodeColours {
     pub wood: Vec4,

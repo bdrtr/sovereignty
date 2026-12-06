@@ -13,6 +13,9 @@
 //! 4. combat, sight, regions and victory *(phases 1–4)*.
 
 pub mod age;
+mod bridge;
+#[cfg(test)]
+mod bridge_tests;
 mod building;
 mod clock;
 pub mod combat;

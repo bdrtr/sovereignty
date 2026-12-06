@@ -631,6 +631,7 @@ fn bury(world: &mut World) -> usize {
             if let Some(cells) = cells {
                 super::building::free_ground(world, &b, cells);
             }
+            super::bridge::close(world, entity);
             super::farm::remove_field(world, id);
             plunder(world, entity, &b);
             tracing::debug!(step, id = id.0, building = %b.kind, owner = b.owner.0, "building destroyed");

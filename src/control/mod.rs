@@ -270,10 +270,19 @@ fn selected_packed(world: &World, building: &str) -> Option<SimId> {
     found
 }
 
-/// The line laid: a `BuildLine` command for the selected workers, a piece on each cell.
+/// The line laid: a `BuildLine` command for the selected workers, a piece on each cell — or, for a
+/// bridge, a `BuildSpan` over its one rectangle.
 fn build_line(world: &World, laid: &LineConfirmed) -> Option<CommandKind> {
-    let building = world.get_resource::<GameData>()?.buildings.keys().nth(laid.kind as usize)?.clone();
+    let data = world.get_resource::<GameData>()?;
+    let (building, def) = data.buildings.iter().nth(laid.kind as usize).map(|(k, d)| (k.clone(), d))?;
     let grid = world.get_resource::<PlacementGrid>()?;
+    if def.span.is_some() {
+        let cells = *laid.cells.first()?;
+        let at = grid.centre_of(cells);
+        let size = Vec2::new(cells.width as f32, cells.depth as f32) * grid.cell;
+        let units = selected_workers(world);
+        return (!units.is_empty()).then_some(CommandKind::BuildSpan { units, building, at: Vec2::new(at.x, at.z), size });
+    }
     let at: Vec<Vec2> = laid.cells.iter().map(|c| grid.centre_of(*c)).map(|p| Vec2::new(p.x, p.z)).collect();
     let units = selected_workers(world);
     (!units.is_empty() && !at.is_empty()).then_some(CommandKind::BuildLine { units, building, at })

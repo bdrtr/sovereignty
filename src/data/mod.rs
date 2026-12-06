@@ -256,6 +256,10 @@ impl GameData {
             if let Some(unit) = b.trains.iter().find(|u| self.units.get(*u).is_some_and(|d| !d.train_time.is_some_and(|s| s > 0.0))) {
                 return Err(invalid(file, format!("\"{}\" trains \"{unit}\", which has no train_time above zero in units.ron", b.id)));
             }
+            // A bridge is one building across the water, as wide as its footprint.
+            if b.span.is_some() && (b.line || b.shore || b.ground_speed.is_some() || !b.footprint.is_some_and(|(x, z)| x == z) || !b.walkable) {
+                return Err(invalid(file, format!("\"{}\" spans water: it must be walkable, with a square footprint, and neither a line, a road nor on the shore", b.id)));
+            }
             // A ship comes out on the water: only a building that stands on it trains one.
             if let Some(unit) = b.trains.iter().find(|u| self.units.get(*u).is_some_and(|d| d.water.is_some()) && !b.shore) {
                 return Err(invalid(file, format!("\"{}\" trains the ship \"{unit}\" but does not stand on the shore", b.id)));

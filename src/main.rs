@@ -3,7 +3,7 @@
 //! `units`) and reports the frame rate; `--headless` plays it without a window, the game's own work
 //! alone. `sovereignty --nations mongol,england` skips choosing the nations: the player plays the
 //! first, the opponent the second. `sovereignty --map coast` plays on the coast test map instead
-//! of the duel's (`duel`).
+//! of the duel's (`duel`), `--map river` on the river test map.
 //!
 //! Logging goes through the engine's console subscriber: `GIZMO_LOG` (or `RUST_LOG`) picks the
 //! level — `error`, `warn` (the default), `info`, `debug`, `trace`, `off`.

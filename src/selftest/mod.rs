@@ -36,6 +36,7 @@
 
 mod autopilot;
 mod coast;
+mod river;
 mod economist;
 
 use std::path::{Path, PathBuf};
@@ -73,9 +74,10 @@ pub fn run() -> bool {
     let fifteen = economy_match(&dir);
     let nations = nation_choice(&dir);
     let coast = coast::coast(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations && coast;
+    let river = river::river(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && nations && coast && river;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {}, coast map {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, nation choice {}, coast map {}, river map {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -88,6 +90,7 @@ pub fn run() -> bool {
         verdict(fifteen),
         verdict(nations),
         verdict(coast),
+        verdict(river),
         verdict(passed)
     );
     passed

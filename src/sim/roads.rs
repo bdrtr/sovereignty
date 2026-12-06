@@ -1,6 +1,7 @@
 //! Roads (design document, section 2): tracks and stone roads, laid a cell at a time. A finished
 //! piece makes its cell fast ground for every unit on it (`NavGrid::set_speed_world`, each unit by
-//! its road affinity), and joins its owner's road network.
+//! its road affinity), and joins its owner's road network; so does a bridge ([`super::bridge`]),
+//! all its cells.
 //!
 //! Each step [`index`] sorts every finished drop-off: whether it writes to the main stock (a town
 //! center, or within `main_radius` of one: [`Depots::main`], what `depot::is_main` reads), and
@@ -82,7 +83,8 @@ pub(super) fn index(world: &mut World) {
                 continue;
             }
             let def = data.buildings.get(&b.kind);
-            if def.is_some_and(|d| d.ground_speed.is_some()) {
+            // A bridge carries the road over the water.
+            if def.is_some_and(|d| d.ground_speed.is_some() || d.span.is_some()) {
                 roads.entry(b.owner).or_default().extend(cells_of(&grid, b, t.position).cells());
             } else if !b.accepts.is_empty() {
                 depots.push((b.owner, id, cells_of(&grid, b, t.position), t.position, b.kind == TOWN_CENTER));

@@ -52,6 +52,12 @@ pub enum Refused {
 /// Lays a foundation of `kind` for `player` as near `at` as the grid allows and takes its cost
 /// from the player's stock.
 pub(super) fn place(world: &mut World, player: PlayerId, kind: &str, at: Vec2) -> Result<(SimId, Entity), Refused> {
+    place_sized(world, player, kind, at, None)
+}
+
+/// The same, its footprint `(x, z)` metres `size` where given: a bridge, as long as its crossing
+/// and as wide as its data's footprint (refused otherwise, as not fitting there).
+pub(super) fn place_sized(world: &mut World, player: PlayerId, kind: &str, at: Vec2, size: Option<Vec2>) -> Result<(SimId, Entity), Refused> {
     let (def, foundation_hp) = {
         let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
         (data.buildings.get(kind).cloned().ok_or(Refused::Unknown)?, data.rules.foundation_hp)
@@ -61,12 +67,18 @@ pub(super) fn place(world: &mut World, player: PlayerId, kind: &str, at: Vec2) -
         Some(age) if super::age::of(world, player) < age => return Err(Refused::TooEarly),
         Some(_) => {}
     }
+    if let Some(size) = size {
+        let wide = def.footprint.map(|(x, _)| x).ok_or(Refused::NoFootprint)?;
+        if def.span.is_none() || size.min_element() != wide {
+            return Err(Refused::Taken);
+        }
+    }
     let cost = Stock::from_cost(super::modifiers::price(world, player, kind));
     let have = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
     if !have.covers(&cost) {
         return Err(Refused::CannotAfford(have.shortfall(&cost)));
     }
-    let (id, entity) = building::spawn(world, &def, player, Vec3::new(at.x, 0.0, at.y)).map_err(|b| match b {
+    let (id, entity) = building::spawn_sized(world, &def, player, Vec3::new(at.x, 0.0, at.y), size).map_err(|b| match b {
         Blocked::NoFootprint => Refused::NoFootprint,
         Blocked::Taken => Refused::Taken,
     })?;
@@ -180,6 +192,7 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
     tracing::debug!(step, building = %kind, owner, id = id.0, "building finished");
     super::farm::grow(world, entity);
     super::roads::pave(world, entity);
+    super::bridge::open(world, entity);
     let builders: Vec<Entity> =
         world.query::<(Entity, &Worker)>().iter().filter(|(_, w)| w.task == Task::Build(id)).map(|(e, _)| e).collect();
     // On to the next of the owner's foundations close by (the rest of a fence), else to gather.

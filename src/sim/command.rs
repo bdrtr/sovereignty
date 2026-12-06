@@ -40,6 +40,10 @@ pub enum CommandKind {
     /// order, paying for each — stopping where the stock runs out — and set the workers among
     /// `units` to build them, the first first.
     BuildLine { units: Vec<SimId>, building: String, at: Vec<Vec2> },
+    /// Lay a foundation of `building` (a bridge) `size` `(x, z)` metres, as long as its crossing,
+    /// as near world `(x, z)` `at` as the grid allows, paying for it, and set the workers among
+    /// `units` to build it.
+    BuildSpan { units: Vec<SimId>, building: String, at: Vec2, size: Vec2 },
     /// Set the workers among `units` to build `site`, one of the player's foundations.
     Construct { units: Vec<SimId>, site: SimId },
     /// Queue a `unit` (id in `data/units.ron`) at `building`, paying for it.
@@ -284,6 +288,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     | CommandKind::Gather { units, .. }
     | CommandKind::Build { units, .. }
     | CommandKind::BuildLine { units, .. }
+    | CommandKind::BuildSpan { units, .. }
     | CommandKind::Trade { units, .. }
     | CommandKind::Haul { units, .. }
     | CommandKind::Garrison { units, .. }
@@ -396,24 +401,8 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 }
             }
         }
-        CommandKind::Build { building, at, .. } => match construction::place(world, command.player, building, *at) {
-            Ok((site, _)) => {
-                tracing::debug!(step = command.step, player = command.player.0, building = %building, site = site.0, "foundation laid");
-                set_to_build(world, &own, site);
-            }
-            // The player's screen showed a free, affordable spot; under latency it may no longer be.
-            Err(refused) => {
-                tracing::debug!(step = command.step, player = command.player.0, building = %building, ?refused, "foundation not laid");
-                let kind = match refused {
-                    construction::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
-                    construction::Refused::Taken => Some(NoticeKind::PlaceTaken),
-                    construction::Refused::Unknown | construction::Refused::NoFootprint | construction::Refused::TooEarly => None,
-                };
-                if let Some(kind) = kind {
-                    notice::tell(world, command.player, kind);
-                }
-            }
-        },
+        CommandKind::Build { building, at, .. } => lay(world, command, &own, building, *at, None),
+        CommandKind::BuildSpan { building, at, size, .. } => lay(world, command, &own, building, *at, Some(*size)),
         CommandKind::BuildLine { building, at, .. } => {
             let (mut first, mut laid) = (None, 0usize);
             for spot in at {
@@ -470,6 +459,30 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             march::order(world, &rest, *at);
         }
         CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::Ungarrison { .. } | CommandKind::Pack { .. } | CommandKind::SetUp { .. } => {}
+    }
+}
+
+/// Lays a foundation of `building` at `at` (`size` metres where given: a bridge) for the command's
+/// player, and sets the workers among `own` to build it; a refusal the player should hear of is
+/// told.
+fn lay(world: &mut World, command: &Command, own: &[Entity], building: &str, at: Vec2, size: Option<Vec2>) {
+    match construction::place_sized(world, command.player, building, at, size) {
+        Ok((site, _)) => {
+            tracing::debug!(step = command.step, player = command.player.0, building = %building, site = site.0, "foundation laid");
+            set_to_build(world, own, site);
+        }
+        // The player's screen showed a free, affordable spot; under latency it may no longer be.
+        Err(refused) => {
+            tracing::debug!(step = command.step, player = command.player.0, building = %building, ?refused, "foundation not laid");
+            let kind = match refused {
+                construction::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                construction::Refused::Taken => Some(NoticeKind::PlaceTaken),
+                construction::Refused::Unknown | construction::Refused::NoFootprint | construction::Refused::TooEarly => None,
+            };
+            if let Some(kind) = kind {
+                notice::tell(world, command.player, kind);
+            }
+        }
     }
 }
 

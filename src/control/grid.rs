@@ -424,7 +424,11 @@ fn start_placing(world: &mut World, building: &str) {
         let Some(def) = data.buildings.get(building) else { return };
         let Some((w, d)) = def.footprint else { return };
         let kind = data.buildings.keys().position(|k| k == building).expect("found above") as u32;
-        if def.ground_speed.is_some() {
+        if def.span.is_some() {
+            // A bridge: dragged from one bank to the other, as wide as its footprint.
+            let gizmo::rts::Footing::Across { longest } = def.footing() else { return };
+            Placing::span(kind, (w / CELL_SIZE).round() as u32, longest)
+        } else if def.ground_speed.is_some() {
             // A road: along the shortest way round what is in it.
             Placing::route(kind)
         } else if def.line {

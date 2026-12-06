@@ -370,12 +370,21 @@ pub struct BuildingDef {
     /// yarısı suda olmalı"); every other building stands on dry land.
     #[serde(default)]
     pub shore: bool,
+    /// A bridge (section 2: "Nehri geçer"): laid by a drag from one bank of the water to the other,
+    /// across at most this many metres of it, as one building as long as the crossing — its
+    /// footprint, square, is how wide it is. Over the water, its cells are walked; boats still pass
+    /// under.
+    #[serde(default)]
+    pub span: Option<f32>,
 }
 
 impl BuildingDef {
-    /// The ground it needs under its footprint: the shore for a sea building, else dry land.
+    /// The ground it needs under its footprint: across the water for a bridge, the shore for a sea
+    /// building, else dry land.
     pub fn footing(&self) -> gizmo::rts::Footing {
-        if self.shore {
+        if let Some(span) = self.span {
+            gizmo::rts::Footing::Across { longest: (span / crate::grid::CELL_SIZE).floor() as u32 }
+        } else if self.shore {
             gizmo::rts::Footing::Shore
         } else {
             gizmo::rts::Footing::Land
@@ -390,7 +399,8 @@ pub enum BuildMenu {
     Economy,
     /// Barracks and the other training buildings, towers, walls.
     Military,
-    /// The empire age's and later: the castle, the university, stone defences, the wonder.
+    /// The empire age's and later: the castle, the university, stone defences, the wonder; and the
+    /// bridge, while the economy page has no room.
     Imperial,
 }
 

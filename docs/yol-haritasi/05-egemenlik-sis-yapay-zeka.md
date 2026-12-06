@@ -68,18 +68,18 @@
 - [x] `[TEST]` Gece AI–AI betiği: 100 maç, `--test` modu ile — *2026-12-06:* `sovereignty --night [maç] [--minutes] [--out] [--threads]` (`src/night/`): pencere ve çizim olmadan doğrudan simülasyon + yapay zekâ, iki bilgisayar oyuncusu, farklı uluslar (her sıralı çift sırayla, yani her ulus her rakibe iki koltuktan da), haritalar şablonlardan sırayla (plato, bozkır, kıyı; 1v1, maç sırası tohum), en çok 45 dakika; `--test` gibi günlüğe düşen her hatada başarısız. Kayıtlar `matches.ron`'a (uluslar, kişilikler, kazanan, nasıl, süre, çağ dakikaları, EP). `scripts/night.sh` derleyip `target/night/<tarih>/`'e yazıyor; her gece için crontab satırı betiğin başında. 100 maç 8 iş parçacığında 7,3 dakika; aynı maç her seferinde aynı. Testler: eşleştirme (her çift, her şablon eşit), bir maçın kaydı ve iki kez aynı oynanması.
 - [x] `[TEST]` Rapor: ulus başına kazanma oranı, ortalama maç süresi, çağ geçiş dakikaları — *2026-12-06:* `night::report`, kayıtların yanına `report.md`: ulus başına kazanma oranı (kazanansız maç iki tarafa yarım; hedef %45–55 ve kapının %40–60 bandı işaretli, bant dışı uluslar uyarı), ortalama maç süresi, ulus başına çağ dakikaları (kaç oyuncunun ulaştığıyla), ayrıca koltuk, kişilik ve harita × ulus kırılımı. İlk rapor (100 maç): Bizans %37 ve İngiltere %62 bant dışında, Moğol %53, Osmanlı %49; 96 maç EP ile, 4 fetihle, ortalama 31,9 dk; Krallık 6,8–9,9. dk (Moğol en geç), İmparatorluk ~24–29. dk ve oyuncuların yarısıyla üçte ikisi arası; Egemenlik Çağı'na yalnız bir oyuncu.
 - [x] `[TEST]` Raporla ilk denge turu (RON'dan) — *2026-12-06:* altı ölçüm (100–200 maç; 200 maçta ulus başına ±5 puan), ayrıntı `docs/measurements.md`'de. Sonuç: Bizans %48, İngiltere %51, Moğol %56, Osmanlı %45 (önce %37 / %62 / %53 / %49). Tutulanlar: İngiltere çiftlikleri %15 ucuz ve %5 hızlı (**belgede %25 ve %15 — sahibin onayına**), Bizans açılışı 10 değil 11 köylüyle çağ atlıyor, Moğol açılışının milisleri çağ atlamadan sonra. Bizans bölge vergisi/ucuz birlikleri ve Moğol av hızı denendi, etkisiz çıktı, geri alındı. Rapordan öğrenilen: İmparatorluk'a daha sık ulaşan kazanıyor, onu da yiyecek belirliyor. Rapor dışında kalan: bilgisayar sur, kule kurmuyor ve ticaret yapmıyor (Bizans bonuslarının çoğu boşta); açılışın çağ atlamadan sonraki adımları 5. dakikadan sonra oynanmıyor.
-- [ ] `[TEST]` Yapay zekâya karşı 5 tam maç oyna, notları al
+- [ ] `[TEST]` Yapay zekâya karşı 5 tam maç oyna, notları al — *06'nın kapısına ertelendi (sahip meşgul, 2026-12-07).*
 
 ---
 
 ## Kapı — Dikey dilim kapısı (06'ya geçmeden önce)
 
-- [ ] Yapay zekâya karşı başından sonuna 20–25 dakikalık tam maç oynanıyor
-- [ ] Bu maçta tüm sistemler çalışıyor: ekonomi, lojistik, çağlar, uluslar, donanma, bölgeler, EP, sis, mini harita
-- [ ] Üç kazanma koşulu da test edildi
-- [ ] Gece AI–AI raporu üretiliyor; hiçbir ulus %40'ın altında veya %60'ın üstünde değil
-- [ ] `[MOTOR #6]`, `#7`, `#8` motorda yayında, testleri geçiyor
-- [ ] *04'ten ertelendi (sahip meşgul, 2026-12-06):* sahip her ulusla birer maç oynar (toplam 4), "her ulus farklı hissettiriyor mu?" notlarını yazar
-- [ ] *04'ten ertelendi:* sahip Kıyı haritasında bir kara–deniz maçı oynar
-- [ ] *03'ten, 04 üzerinden ertelendi:* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`'deki denge denemeleri)
+- [ ] Yapay zekâya karşı başından sonuna 20–25 dakikalık tam maç oynanıyor — *06'nın kapısına ertelendi (2026-12-07). Kanıt olarak şimdilik: gece koşusunda 200 bilgisayar–bilgisayar maçı hatasız sonuna kadar oynanıyor, ortalama 32 dk.*
+- [ ] Bu maçta tüm sistemler çalışıyor: ekonomi, lojistik, çağlar, uluslar, donanma, bölgeler, EP, sis, mini harita — *06'nın kapısına ertelendi (2026-12-07).*
+- [x] Üç kazanma koşulu da test edildi — 2026-12-07: `sim::victory_tests` (fetih: `conquest_takes_every_town_center_and_every_soldier`, EP: `the_first_to_the_target_wins_on_sovereignty`, harika: `a_wonder_standing_five_minutes_wins_and_everyone_is_told`); gece koşusunda bilgisayarlar 195 maçı EP ile, 5'ini fetihle kazanıyor (harikaya 45 dakikada varan olmadı).
+- [x] Gece AI–AI raporu üretiliyor; hiçbir ulus %40'ın altında veya %60'ın üstünde değil — 2026-12-07: `scripts/night.sh`, 200 maç: Bizans %48, İngiltere %51, Moğol %56, Osmanlı %45 (ilk denge turundan sonra; İngiltere çiftlik değerleri belgeden farklı, sahibin onayına bağlı).
+- [x] `[MOTOR #6]`, `#7`, `#8` motorda yayında, testleri geçiyor — 2026-12-07: Gizmo `62d6bdf7`, `9e6568c0`, `d80f5cfb`; `gizmo-rts` (63), `gizmo-terrain` (22 + 3) ve `gizmo-renderer` zemin testleri (5) geçiyor.
+- [ ] *04'ten ertelendi (sahip meşgul, 2026-12-06), 06'ya taşındı (2026-12-07):* sahip her ulusla birer maç oynar (toplam 4), "her ulus farklı hissettiriyor mu?" notlarını yazar
+- [ ] *04'ten ertelendi, 06'ya taşındı (2026-12-07):* sahip Kıyı haritasında bir kara–deniz maçı oynar
+- [ ] *03'ten, 04 ve 05 üzerinden 06'ya ertelendi:* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`'deki denge denemeleri)
 - [ ] Karar: proje devam mı? (Gerekirse bu noktada PC + web erken sürümü GitHub'da yayımlanabilir)

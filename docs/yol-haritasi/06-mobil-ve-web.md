@@ -62,3 +62,9 @@
 - [ ] Dokunmatik kontrollerle tam maç oynandı (sadece telefonla, fare olmadan)
 - [ ] Web sürümü VPS'te açılıyor, tarayıcıda tam maç oynandı
 - [ ] Google Play iç test kanalına APK yüklendi
+- [ ] *05'ten ertelendi (sahip meşgul, 2026-12-07):* sahip yapay zekâya karşı 5 tam maç oynar, notlarını yazar
+- [ ] *05'ten ertelendi:* yapay zekâya karşı başından sonuna 20–25 dakikalık tam maç oynanıyor; bu maçta tüm sistemler çalışıyor (ekonomi, lojistik, çağlar, uluslar, donanma, bölgeler, EP, sis, mini harita)
+- [ ] *04'ten, 05 üzerinden ertelendi:* sahip her ulusla birer maç oynar (toplam 4), "her ulus farklı hissettiriyor mu?" notlarını yazar
+- [ ] *04'ten, 05 üzerinden ertelendi:* sahip Kıyı haritasında bir kara–deniz maçı oynar
+- [ ] *03'ten, 04 ve 05 üzerinden ertelendi:* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`)
+- [ ] *05'ten:* sahip, ilk denge turunda İngiltere çiftliklerinin belgedeki değerlerden (%25 ucuz, %15 hızlı) %15 ve %5'e çekilmesini onaylar ya da geri aldırır (`docs/measurements.md`)

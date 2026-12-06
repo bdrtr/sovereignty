@@ -64,13 +64,16 @@ pub fn spawn(world: &mut World, map: &MapSpec, palette: &Palette) {
     let half = map.half_extent();
     let colours = Colours::of(palette);
     if let Some(sea) = map.sea {
-        let inland = |p: Vec3| sea.shore_at(p.z) - p.x;
-        let out = |p: Vec3| p.x - sea.shore_at(p.z);
-        sand(world, &colours, sheet((-half, half), LIFT[0], |z| sea.shore_at(z) - BEACH, |z| sea.shore_at(z).min(half)), &inland, BEACH);
-        let shallows = sheet((-half, half), LIFT[1], |z| sea.shore_at(z).min(half), |z| sea.deep_at(z).min(half));
-        water(world, Waters::Sea, shallows, &out, &|_, d| colours.shallows(d / sea.shallows));
-        let deep = sheet((-half, half), LIFT[2], |z| sea.deep_at(z).min(half), |_| half);
-        water(world, Waters::Sea, deep, &out, &|_, d| colours.deep(d - sea.shallows));
+        // The east sea's sheets, and on a map with a sea on both sides their mirror in the west.
+        for &side in sea.sides() {
+            let inland = |p: Vec3| sea.shore_at(p.z) - p.x * side;
+            let out = |p: Vec3| p.x * side - sea.shore_at(p.z);
+            sand(world, &colours, mirrored(sheet((-half, half), LIFT[0], |z| sea.shore_at(z) - BEACH, |z| sea.shore_at(z).min(half)), side), &inland, BEACH);
+            let shallows = mirrored(sheet((-half, half), LIFT[1], |z| sea.shore_at(z).min(half), |z| sea.deep_at(z).min(half)), side);
+            water(world, Waters::Sea, shallows, &out, &|_, d| colours.shallows(d / sea.shallows));
+            let deep = mirrored(sheet((-half, half), LIFT[2], |z| sea.deep_at(z).min(half), |_| half), side);
+            water(world, Waters::Sea, deep, &out, &|_, d| colours.deep(d - sea.shallows));
+        }
     }
     if let Some(river) = map.river {
         // A sheet from `a` to `b` metres off the river's middle, laid along x: its z made x, its x
@@ -171,6 +174,19 @@ fn sheet(along: (f32, f32), lift: f32, from: impl Fn(f32) -> f32, to: impl Fn(f3
         out.extend([v(a0, z0), v(a1, z1), v(b0, z0), v(b0, z0), v(a1, z1), v(b1, z1)]);
     }
     out
+}
+
+/// A sheet as it is (`side` 1), or mirrored east to west (−1), each triangle wound back to face up.
+fn mirrored(mut vertices: Vec<Vertex>, side: f32) -> Vec<Vertex> {
+    if side < 0.0 {
+        for v in &mut vertices {
+            v.position[0] = -v.position[0];
+        }
+        for t in vertices.chunks_mut(3) {
+            t.swap(1, 2);
+        }
+    }
+    vertices
 }
 
 /// A sheet laid along x instead of z: x and z swapped, and each triangle wound back to face up (the

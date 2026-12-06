@@ -46,7 +46,7 @@
 ## Hafta 5–6: Haritalar ve yapay zekâ temeli
 
 - [x] `[OYUN]` Harita üretici: şablon + tohum, ayna simetri, kaynak yerleşimi — `sim::mapgen` (`data/maps.ron`): SplitMix64 tamsayı zarı, `sin` yok, aynı tohum her makinede aynı harita; 1v1/2v2'de yarım tur, 4 kişide çeyrek tur döndürme, kıyıda kuzey–güney ayna; tarafsız sancak noktaları (tek kalan ortada, merkeze en yakınlar zengin), deniz bölgeleri derin suda, tepeler, orman kümeleri, her tarafsız noktada av, zengin bölgede 3.000'lik maden; `--map plateau --size 2v2 --seed 42`; testler `mapgen_tests` (2026-12-06).
-- [x] `[OYUN]` Anadolu Yaylası, Bozkır, Kıyı şablonları; 1v1 / 2v2 / 4 kişilik boyutlar — `data/maps.ron`: 160/220/260 m, 5/7/9 tarafsız bölge; yayla alçak tepeli ve ormanlı, bozkır düz, avı bol, ağacı az, kıyıda 2 deniz bölgesi. *Kıyı 4 kişilik yok: bir yanı deniz olan harita dördüne adil olamaz (seçildi, 2026-12-06; sahip isterse değişir).*
+- [x] `[OYUN]` Anadolu Yaylası, Bozkır, Kıyı şablonları; 1v1 / 2v2 / 4 kişilik boyutlar — `data/maps.ron`: 160/220/260 m, 5/7/9 tarafsız bölge; yayla alçak tepeli ve ormanlı, bozkır düz, avı bol, ağacı az, kıyıda 2 deniz bölgesi. Kıyı 4 kişilikte deniz iki yanda (doğu ve aynası batı), harita iki eksende aynalı, her oyuncu kıyıya eşit uzaklıkta, her çeyrekte bir deniz bölgesi (sahibin kararı, 2026-12-06).
 - [ ] `[OYUN]` Maç ayarları ekranı: harita, boyut, ulus, EP hedefi, harika zaferi, başlangıç çağı, nüfus sınırı
 - [ ] `[OYUN]` Yapay zekâ strateji katmanı (utility AI, saniyede 1): ekonomi, ordu, bölge, savunma, çağ, harika puanları
 - [ ] `[OYUN]` Plan katmanı (GOAP): hedef → bina, birlik, teknoloji sırası

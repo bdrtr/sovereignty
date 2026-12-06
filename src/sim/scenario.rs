@@ -178,18 +178,23 @@ impl Scenario {
 
     /// Where the sea's nodes of one kind go, on its `draught`'s water midway out: `per_player`
     /// before each base, [`SEA_NODE_SPACING`] apart along the coast and centred on the base's line;
-    /// and `across` spread evenly along the whole coast. None on a map without a sea.
+    /// and `across` spread evenly along each coast (on a map with a sea on both sides, a base's on
+    /// the sea it is near). None on a map without a sea.
     pub fn sea_positions(&self, nodes: &crate::data::SeaNodes, draught: crate::data::Draught) -> Vec<Vec3> {
         let Some(sea) = self.map.sea else { return Vec::new() };
         let half = self.map.half_extent();
-        let mut zs: Vec<f32> = Vec::new();
+        // Where along the coast, and on which side's sea.
+        let mut zs: Vec<(f32, f32)> = Vec::new();
         for start in &self.players {
             let n = nodes.per_player as f32;
-            zs.extend((0..nodes.per_player).map(|i| start.base.y + (i as f32 - (n - 1.0) * 0.5) * SEA_NODE_SPACING));
+            let side = sea.side_of(start.base.x);
+            zs.extend((0..nodes.per_player).map(|i| (start.base.y + (i as f32 - (n - 1.0) * 0.5) * SEA_NODE_SPACING, side)));
         }
         let n = nodes.across as f32;
-        zs.extend((0..nodes.across).map(|i| -half + self.map.size * (i as f32 + 0.5) / n));
-        zs.into_iter().map(|z| Vec3::new(sea.middle_of(draught, z, half), 0.0, z)).collect()
+        for &side in sea.sides() {
+            zs.extend((0..nodes.across).map(|i| (-half + self.map.size * (i as f32 + 0.5) / n, side)));
+        }
+        zs.into_iter().map(|(z, side)| Vec3::new(sea.middle_of(draught, z, half) * side, 0.0, z)).collect()
     }
 
     /// Where a starting fleet lies before `base`, a ship for each of `draughts` and in its order:
@@ -213,7 +218,7 @@ impl Scenario {
                     let z = base.y + (column as f32 - (columns as f32 - 1.0) * 0.5) * FLEET_SPACING;
                     let from = sea.shore_at(z);
                     let x = from + (half - from) * (row as f32 + 0.5) / rows as f32;
-                    (Vec3::new(x, 0.0, z), x > sea.deep_at(z) + FLEET_SPACING * 0.5)
+                    (Vec3::new(x * sea.side_of(base.x), 0.0, z), x > sea.deep_at(z) + FLEET_SPACING * 0.5)
                 })
                 .collect();
             if places.iter().filter(|(_, deep)| *deep).count() >= deep_ships {

@@ -7,7 +7,8 @@
 //! - **turned** about the centre: half a turn for two players or two teams, a quarter turn at a
 //!   time for four for themselves;
 //! - **mirrored** north to south, for a map with a sea along its east edge (a coast), which a turn
-//!   would put on the other side.
+//!   would put on the other side; for four, mirrored east to west as well, the sea along both
+//!   edges, each player near one of them.
 //!
 //! The bases' places are the size's (`data/maps.ron`); then, in that order, the neutral flag
 //! points (one in the middle when their count leaves one over, on the symmetry's centre or axis;
@@ -44,10 +45,12 @@ const SHRINKS: u32 = 6;
 pub enum MapError {
     UnknownTemplate(String),
     UnknownSize(String),
-    /// The template is mirrored and the size has no mirrored bases (a coast for four).
+    /// The template is mirrored and the size has no mirrored bases.
     NotAtThisSize { template: String, size: String },
-    /// The size's bases turn neither twice nor four times.
+    /// The size's bases are copied neither twice nor four times.
     Symmetry(String),
+    /// A coast for four, and the template does not say where its two shores run.
+    TwoSeas(String),
     /// The neutral regions do not share out among the symmetry's parts with at most one over.
     Regions(String),
     /// No room was found for a flag point even at a shorter distance.
@@ -60,7 +63,8 @@ impl std::fmt::Display for MapError {
             MapError::UnknownTemplate(t) => write!(f, "no map template \"{t}\" in maps.ron"),
             MapError::UnknownSize(s) => write!(f, "no map size \"{s}\" in maps.ron"),
             MapError::NotAtThisSize { template, size } => write!(f, "the \"{template}\" template has no map for \"{size}\""),
-            MapError::Symmetry(s) => write!(f, "size \"{s}\": its bases must turn two or four times"),
+            MapError::Symmetry(s) => write!(f, "size \"{s}\": its bases must be copied two or four times"),
+            MapError::TwoSeas(t) => write!(f, "template \"{t}\": a coast for four needs its sea's shore_with_two"),
             MapError::Regions(s) => write!(f, "size \"{s}\": its neutral regions do not share out evenly"),
             MapError::NoRoom(what) => write!(f, "no room on the map for {what}"),
         }
@@ -111,15 +115,14 @@ impl Dice {
 enum Symmetry {
     /// Turned about the centre, two or four times.
     Turned(u32),
-    /// Mirrored north to south.
-    Mirrored,
+    /// Mirrored north to south, and for four east to west as well.
+    Mirrored(u32),
 }
 
 impl Symmetry {
     fn parts(self) -> u32 {
         match self {
-            Symmetry::Turned(n) => n,
-            Symmetry::Mirrored => 2,
+            Symmetry::Turned(n) | Symmetry::Mirrored(n) => n,
         }
     }
 
@@ -128,7 +131,8 @@ impl Symmetry {
         match self {
             Symmetry::Turned(4) => vec![p, Vec2::new(-p.y, p.x), -p, Vec2::new(p.y, -p.x)],
             Symmetry::Turned(_) => vec![p, -p],
-            Symmetry::Mirrored => vec![p, Vec2::new(p.x, -p.y)],
+            Symmetry::Mirrored(4) => vec![p, Vec2::new(p.x, -p.y), Vec2::new(-p.x, p.y), -p],
+            Symmetry::Mirrored(_) => vec![p, Vec2::new(p.x, -p.y)],
         }
     }
 }
@@ -149,14 +153,14 @@ pub fn generate(data: &GameData, template: &str, size: &str, seed: u64) -> Resul
     if bases.is_empty() {
         return Err(MapError::NotAtThisSize { template: template.into(), size: size.into() });
     }
-    let symmetry = if t.mirrored {
-        Symmetry::Mirrored
-    } else {
-        match s.players / bases.len() as u32 {
-            n @ (2 | 4) => Symmetry::Turned(n),
-            _ => return Err(MapError::Symmetry(size.into())),
-        }
+    let symmetry = match (s.players / bases.len() as u32, t.mirrored) {
+        (n @ (2 | 4), false) => Symmetry::Turned(n),
+        (n @ (2 | 4), true) => Symmetry::Mirrored(n),
+        _ => return Err(MapError::Symmetry(size.into())),
     };
+    if symmetry == Symmetry::Mirrored(4) && t.sea.is_some_and(|s| s.shore_with_two.is_none()) {
+        return Err(MapError::TwoSeas(template.into()));
+    }
     let mut maker = Maker::new(data, t, s, symmetry, seed);
     maker.bases(bases);
     maker.flag_points(size)?;
@@ -188,7 +192,8 @@ struct Maker<'a> {
 impl<'a> Maker<'a> {
     fn new(data: &'a GameData, template: &'a MapTemplate, size: &'a MapSize, symmetry: Symmetry, seed: u64) -> Self {
         let half = size.size * 0.5;
-        let sea = template.sea.map(|s| Sea { shore: s.shore * half, shallows: s.shallows, wander: s.wander, bay: s.bay });
+        let two = symmetry == Symmetry::Mirrored(4);
+        let sea = template.sea.map(|s| Sea { shore: if two { s.shore_with_two.unwrap_or(s.shore) } else { s.shore } * half, shallows: s.shallows, wander: s.wander, bay: s.bay, west: two });
         Self { data, template, size, symmetry, dice: Dice(seed), half, sea, bases: Vec::new(), regions: Vec::new(), hills: Vec::new(), forests: Vec::new(), nodes: Vec::new() }
     }
 
@@ -249,9 +254,9 @@ impl<'a> Maker<'a> {
         let mut points: Vec<Vec2> = Vec::new();
         if middle == 1 {
             let centre = match self.symmetry {
-                Symmetry::Turned(_) => Some(Vec2::ZERO),
+                Symmetry::Turned(_) | Symmetry::Mirrored(4) => Some(Vec2::ZERO),
                 // On the axis, on land, clear of the bases.
-                Symmetry::Mirrored => {
+                Symmetry::Mirrored(_) => {
                     let reach = self.half - self.layout().edge;
                     let mut found = None;
                     for _ in 0..TRIES {
@@ -300,7 +305,7 @@ impl<'a> Maker<'a> {
         let (Some(sea), Some(rules)) = (self.sea, self.template.sea) else { return };
         let radius = self.flag_radius();
         let gap = self.layout().region_gap;
-        for _ in 0..rules.regions / self.symmetry.parts() {
+        for _ in 0..rules.regions.div_ceil(self.symmetry.parts()) {
             let taken: Vec<Vec2> = self.regions.iter().map(|r| Vec2::new(r.at.0, r.at.1)).chain(self.bases.iter().copied()).collect();
             let reach = self.half - self.layout().edge;
             let fits = |m: &Self, q: Vec2| {

@@ -51,7 +51,8 @@ fn every_map_has_its_sizes_players_and_regions() {
             let land = map.map.regions.iter().filter(|r| !r.sea).count() as u32;
             let sea = map.map.regions.iter().filter(|r| r.sea).count() as u32;
             assert_eq!(land, size.neutral, "{t} {s} {seed}: section 9's neutral regions");
-            assert_eq!(sea, template.sea.map_or(0, |s| s.regions), "{t} {s} {seed}");
+            let parts = size.players / if template.mirrored { size.mirrored.len() } else { size.turned.len() } as u32;
+            assert_eq!(sea, template.sea.map_or(0, |s| s.regions.div_ceil(parts) * parts), "{t} {s} {seed}: rounded up to one a part");
             assert_eq!(map.map.sea.is_some(), template.sea.is_some());
         }
     }
@@ -68,6 +69,7 @@ fn whatever_is_laid_has_its_copy_and_keeps_its_distances() {
             // The copy of a place: a half turn, a quarter turn for four bases from one, or the
             // mirror north to south.
             let four = !template.mirrored && data.maps.sizes[&s].turned.len() == 1 && map.players.len() == 4;
+            // A mirrored map's north-south mirror is one of its copies whether it is made of two or four.
             let copy = |p: Vec2| match (template.mirrored, four) {
                 (true, _) => Vec2::new(p.x, -p.y),
                 (false, true) => Vec2::new(-p.y, p.x),
@@ -115,7 +117,8 @@ fn each_player_has_a_rich_region_near_the_centre_with_a_mine_of_3000() {
     let mine = &data.maps.neutral.rich_mine;
     for (t, s) in every(&data) {
         let map = generate(&data, &t, &s, 11).unwrap();
-        let parts = if data.maps.templates[&t].mirrored { 2 } else { map.players.len() / data.maps.sizes[&s].turned.len() };
+        let size = &data.maps.sizes[&s];
+        let parts = map.players.len() / if data.maps.templates[&t].mirrored { size.mirrored.len() } else { size.turned.len() };
         let rich: Vec<Vec2> = map.map.regions.iter().filter(|r| r.rich).map(|r| Vec2::new(r.at.0, r.at.1)).collect();
         assert_eq!(rich.len(), parts, "{t} {s}: one rich region for each copy");
         for r in rich {
@@ -127,9 +130,30 @@ fn each_player_has_a_rich_region_near_the_centre_with_a_mine_of_3000() {
 }
 
 #[test]
-fn a_coast_for_four_is_not_made_and_an_unknown_name_is_said() {
+fn a_coast_for_four_has_the_sea_on_both_sides_and_every_player_as_near_it() {
     let data = data();
-    assert_eq!(generate(&data, "coast", "4", 1), Err(MapError::NotAtThisSize { template: "coast".into(), size: "4".into() }));
+    let map = generate(&data, "coast", "4", 1).unwrap();
+    let sea = map.map.sea.expect("a coast");
+    assert!(sea.west, "the sea along both edges");
+    let half = map.map.half_extent();
+    assert_ne!(map.map.surface_at(-half + 1.0, 0.0), gizmo::ai::Surface::Land, "water in the west");
+    assert_ne!(map.map.surface_at(half - 1.0, 0.0), gizmo::ai::Surface::Land, "and in the east");
+    // Every base the same distance from its shore.
+    let to_shore: Vec<f32> = map.players.iter().map(|p| sea.shore_at(p.base.y) - p.base.x * sea.side_of(p.base.x)).collect();
+    assert!(to_shore.iter().all(|d| (d - to_shore[0]).abs() < 1e-3 && *d > 30.0), "{to_shore:?}");
+    assert_eq!(map.map.regions.iter().filter(|r| r.sea).count(), 4, "a sea region in each quarter");
+    // Each base's fish lie on its own side's water.
+    let scenario = map.clone();
+    let fish = data.rules.sea_nodes.first().expect("match.ron lays fish");
+    let draught = data.resources[&fish.kind].water.unwrap();
+    for at in scenario.sea_positions(fish, draught) {
+        assert_ne!(scenario.map.surface_at(at.x, at.z), gizmo::ai::Surface::Land, "fish at {at} on the water");
+    }
+}
+
+#[test]
+fn an_unknown_name_is_said() {
+    let data = data();
     assert_eq!(generate(&data, "moon", "1v1", 1), Err(MapError::UnknownTemplate("moon".into())));
     assert_eq!(generate(&data, "plateau", "9v9", 1), Err(MapError::UnknownSize("9v9".into())));
 }

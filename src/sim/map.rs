@@ -82,7 +82,11 @@ fn wave(at: f32, period: f32) -> f32 {
 }
 
 /// A sea along a map's east edge (+x): land to the west of its shore, then shallows, then deep
-/// water out to the edge.
+/// water out to the edge — and, when `west`, the same sea mirrored along its west edge (a coast
+/// for four, each player as near the water as the others).
+///
+/// Its shore wanders the same north and south of the middle (`|z|`), so a map mirrored north to
+/// south has the same coast on both sides.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sea {
     /// Where the shore runs on average, world x, metres.
@@ -93,12 +97,26 @@ pub struct Sea {
     pub wander: f32,
     /// The length of coast over which it wanders out and back, metres.
     pub bay: f32,
+    /// The same sea along the west edge too, mirrored.
+    pub west: bool,
 }
 
 impl Sea {
     /// The shore's x at `z`: its line, moved in and out by a smooth wave of period `bay`.
     pub fn shore_at(&self, z: f32) -> f32 {
-        self.shore + self.wander * wave(z, self.bay)
+        self.shore + self.wander * wave(z.abs(), self.bay)
+    }
+
+    /// Which way from the land the sea nearest `x` lies: east (1), or west (−1) on a map with a
+    /// sea on both sides and `x` west of the middle. A place on the east sea's water, its x times
+    /// this, is the same place on the sea `x` is near.
+    pub fn side_of(&self, x: f32) -> f32 {
+        if self.west && x < 0.0 { -1.0 } else { 1.0 }
+    }
+
+    /// The sides it lies along: east, and west when it does.
+    pub fn sides(&self) -> &'static [f32] {
+        if self.west { &[1.0, -1.0] } else { &[1.0] }
     }
 
     /// Where the shallows give way to deep water at `z`.
@@ -118,6 +136,7 @@ impl Sea {
 
     /// The ground at world `(x, z)`.
     pub fn surface_at(&self, x: f32, z: f32) -> Surface {
+        let x = x * self.side_of(x);
         if x < self.shore_at(z) {
             Surface::Land
         } else if x < self.deep_at(z) {
@@ -178,7 +197,7 @@ impl MapSpec {
     /// the map type, not its measures: the shore about 34 m east of the centre, wandering 4 m in
     /// and out every 70 m of coast, then 10 m of shallows and some 30 m of deep water (phase 4,
     /// 2026-12-03).
-    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }), river: None, regions: Cow::Borrowed(COAST_REGIONS), hills: Cow::Borrowed(&[]) };
+    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0, west: false }), river: None, regions: Cow::Borrowed(COAST_REGIONS), hills: Cow::Borrowed(&[]) };
 
     /// The 1v1 river test map, for the bridge: the duel's 160 m cut in two from west to east by a
     /// river 8 m wide, wandering 3 m north and south every 60 m, waded at one ford 6 m long in the

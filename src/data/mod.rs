@@ -387,9 +387,9 @@ impl GameData {
                 if bases.iter().any(|(x, z)| x.abs() >= 1.0 || z.abs() >= 1.0) {
                     return Err(invalid(file, format!("size \"{name}\": a {how} base lies off the map (shares of the half extent, below 1)")));
                 }
-                let copies = if how == "mirrored" { 2 } else { s.players / (bases.len() as u32).max(1) };
-                if !bases.is_empty() && bases.len() as u32 * copies != s.players {
-                    return Err(invalid(file, format!("size \"{name}\": {} {how} bases do not make {} players", bases.len(), s.players)));
+                let copies = s.players / (bases.len() as u32).max(1);
+                if !bases.is_empty() && (bases.len() as u32 * copies != s.players || !matches!(copies, 2 | 4)) {
+                    return Err(invalid(file, format!("size \"{name}\": {} {how} bases copied twice or four times do not make {} players", bases.len(), s.players)));
                 }
             }
             if s.turned.is_empty() {
@@ -401,7 +401,7 @@ impl GameData {
             if !range(t.hills.radius) || !range(t.hills.height) || !range(t.forests.radius) || t.forests.trees.0 > t.forests.trees.1 {
                 return Err(invalid(file, format!("template \"{name}\": a range is (least, most)")));
             }
-            if t.sea.is_some_and(|s| !(0.0..1.0).contains(&s.shore) || s.shallows <= 0.0 || s.bay <= 0.0) {
+            if t.sea.is_some_and(|s| !(0.0..1.0).contains(&s.shore) || s.shore_with_two.is_some_and(|w| !(0.0..1.0).contains(&w)) || s.shallows <= 0.0 || s.bay <= 0.0) {
                 return Err(invalid(file, format!("template \"{name}\": its shore is a share of the half extent, its shallows and bays above zero")));
             }
         }

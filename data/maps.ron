@@ -9,9 +9,10 @@
         "1v1": (size: 160, players: 2, neutral: 5, turned: [(-0.6, 0.6)], mirrored: [(-0.2, 0.6)]),
         // Teams west and east: the two listed bases one team, their turns the other.
         "2v2": (size: 220, players: 4, neutral: 7, turned: [(-0.6, 0.6), (-0.6, -0.6)], mirrored: [(-0.6, 0.62), (0.05, 0.3)]),
-        // Everyone for themselves: one base turned a quarter at a time. No coast at this size: a
-        // sea on one side cannot be fair to four.
-        "4": (size: 260, players: 4, neutral: 9, turned: [(-0.6, 0.6)]),
+        // Everyone for themselves: one base turned a quarter at a time; on a coast, one base
+        // mirrored north to south and east to west, the sea along both edges, so each player is as
+        // near the water as the others (the owner's call, 2026-12-06).
+        "4": (size: 260, players: 4, neutral: 9, turned: [(-0.6, 0.6)], mirrored: [(-0.3, 0.6)]),
     },
     // Chosen (2026-12-06): a base's own nodes reach 22 m (match.ron), so nothing else comes within
     // 28 m; flag points 34 m apart, so two rings of 8 m never crowd; nothing on the map's last
@@ -44,14 +45,15 @@
             game: 7,
         ),
         // "Kıyı: haritanın bir yanı deniz; kıyı boyunca balık sığlıkları ve 2 deniz bölgesi."
-        // Its fish are match.ron's sea nodes.
+        // Its fish are match.ron's sea nodes. For four the sea lies along both edges, each shore
+        // 0.62 of the half extent out, the land 160 m wide; one sea region on each side's half.
         "coast": (
             name: "Coast",
             mirrored: true,
             hills: (count: 2, radius: (10.0, 14.0), height: (2.0, 4.0)),
             forests: (count: 6, trees: (6, 10), radius: (5.0, 8.0)),
             game: 4,
-            sea: Some((shore: 0.42, shallows: 10.0, wander: 4.0, bay: 70.0, regions: 2)),
+            sea: Some((shore: 0.42, shore_with_two: Some(0.62), shallows: 10.0, wander: 4.0, bay: 70.0, regions: 2)),
         ),
     },
 )

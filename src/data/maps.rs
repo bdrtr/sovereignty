@@ -32,8 +32,9 @@ pub struct MapSize {
     /// one turned `players` times (everyone for themselves) or several turned twice (teams, each
     /// listed base's turn its opponent).
     pub turned: Vec<(f32, f32)>,
-    /// The bases a map mirrored north to south is made from (a coast's), the same way; a size
-    /// without them has no mirrored maps.
+    /// The bases a map mirrored north to south is made from (a coast's), the same way: one base
+    /// mirrored twice for two, or once mirrored four times (east to west too, a sea on both sides)
+    /// for four; a size without them has no mirrored maps.
     #[serde(default)]
     pub mirrored: Vec<(f32, f32)>,
 }
@@ -121,10 +122,14 @@ pub struct Forests {
 pub struct SeaRules {
     /// Where its shore runs, as a share of the half extent east of the centre.
     pub shore: f32,
+    /// Where each shore runs on a map for four, the sea along both edges (east, and west mirrored),
+    /// the same way; a template without it has no coast for four.
+    #[serde(default)]
+    pub shore_with_two: Option<f32>,
     /// Shallows, metres wide; how far the shore wanders, and over how much coast, metres.
     pub shallows: f32,
     pub wander: f32,
     pub bay: f32,
-    /// Sea regions on its deep water.
+    /// Sea regions on its deep water, rounded up to one in each part the map is copied into.
     pub regions: u32,
 }

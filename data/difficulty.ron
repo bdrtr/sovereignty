@@ -1,0 +1,10 @@
+// The computer opponents' difficulty levels (design document, section 12, "Zorluk seviyeleri").
+// From the document's table: reaction time in seconds, and the gathering factor (above 1 shown to
+// the player). Medium chooses counters and takes regions, as the computer opponent does; easy,
+// hard and sultan, with their behaviours, come in phase 7.
+(
+    default: "medium",
+    levels: {
+        "medium": (name: "Medium", reaction: 1.5, gather: 1.0),
+    },
+)

@@ -132,9 +132,11 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
                 }
             }
             Act::Advance => {
+                // Its price is kept back while its town centers are busy too: what they train
+                // after does not eat it.
                 let Some(next) = age::next(ctx.data, own.age) else { continue };
-                if let Some(tc) = own.centres().find(|c| c.jobs.is_empty()) {
-                    if orders.pay(next.cost) {
+                if orders.pay(next.cost) {
+                    if let Some(tc) = own.centres().find(|c| c.jobs.is_empty()) {
                         orders.give(CommandKind::Advance { building: tc.id }, &[]);
                     }
                 }

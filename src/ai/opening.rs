@@ -63,13 +63,15 @@ impl Run {
         }
     }
 
-    /// Moves past the steps done; `true` once the opening is over, its steps done or its time up.
+    /// Moves past the steps done; `true` once the opening is over, its steps done or its time up —
+    /// but for an advance in hand, which it sees through (every opening reaches for the next age).
     pub fn go_on(&mut self, own: &Own, researched: &dyn Fn(&str) -> bool, step: u64) -> bool {
         while self.at < self.steps.len() && self.done(own, researched) {
             tracing::debug!(step, player = own.player.0, done = ?self.steps[self.at], "computer player's opening step done");
             self.at += 1;
         }
-        self.at >= self.steps.len() || step >= self.until
+        let advancing = matches!(self.steps.get(self.at), Some(OpeningStep::Advance));
+        self.at >= self.steps.len() || (step >= self.until && !advancing)
     }
 
     /// What the step in hand asks for now, if anything (a villager count or a split asks nothing:

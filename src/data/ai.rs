@@ -1,5 +1,5 @@
 //! The computer opponent's rules (design document section 12, "Yapay zekâ rakip"):
-//! `data/ai/strategy.ron` says how often it weighs its priorities, what it counts, how each of the
+//! `data/ai/strategy.ron` says what it counts, how each of the
 //! six priorities is scored from what it knows, and how a personality leans; `data/ai/plan.ron`
 //! what each priority reaches for and how the plan is carried out. `ai` reads them; the simulation
 //! never does.
@@ -87,8 +87,6 @@ pub struct Consideration {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StrategyRules {
-    /// How often the strategy layer weighs its priorities, seconds.
-    pub think_every: f32,
     /// The unit tag that makes a villager.
     pub villager: String,
     /// What it remembers of the rivals' logistics, as raid targets (section 12: "Rakibin
@@ -128,8 +126,8 @@ pub struct StrategyRules {
 impl StrategyRules {
     /// What is wrong with the rules, if anything.
     pub fn problem(&self) -> Option<String> {
-        if self.think_every <= 0.0 || self.base_radius <= 0.0 || self.memory < 0.0 || self.loss_window <= 0.0 || self.attack_rest <= 0.0 {
-            return Some("think_every, base_radius, loss_window and attack_rest are above zero, memory not below".into());
+        if self.base_radius <= 0.0 || self.memory < 0.0 || self.loss_window <= 0.0 || self.attack_rest <= 0.0 {
+            return Some("base_radius, loss_window and attack_rest are above zero, memory not below".into());
         }
         if self.loss_scale == 0 || !(0.0..1.0).contains(&self.sticky) || !(self.points_span > 0.0 && self.points_span <= 1.0) {
             return Some("loss_scale is above zero, sticky a share below 1, points_span a share above 0".into());

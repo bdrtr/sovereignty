@@ -140,3 +140,29 @@ fn with_the_raids_off_no_wave_comes_even_after_a_reload() {
 fn data_with_waves() -> GameData {
     GameData::load(&crate::data::default_dir()).expect("repository data loads")
 }
+
+#[test]
+fn computer_players_gather_at_their_difficultys_rate_and_a_level_the_data_lacks_is_refused() {
+    let mut data = data();
+    let medium = MatchSettings::of(&data).level(&data).cloned().expect("a default level");
+    assert_eq!((medium.reaction, medium.gather), (1.5, 1.0), "medium: 1.5 s reaction, ×1.0 gathering (section 12's table)");
+    let villager = modifiers::unit_tags(data.unit("villager").unwrap());
+    let rate = |w: &World, p: PlayerId| w.get_resource::<modifiers::Modifiers>().unwrap().factor(p, &villager, crate::data::Stat::GatherRate);
+
+    // Medium: no advantage.
+    let world = duel(MatchSettings { computers: vec![THEM], ..MatchSettings::of(&data) });
+    assert_eq!((rate(&world, ME), rate(&world, THEM)), (1.0, 1.0));
+
+    // A level with one: its computer players alone have it.
+    data.difficulty.levels.insert("sultan".into(), crate::data::Difficulty { name: "Sultan".into(), reaction: 0.25, gather: 1.2 });
+    let mut world = World::new();
+    let sultan = MatchSettings { computers: vec![THEM], difficulty: Some("sultan".into()), ..MatchSettings::of(&data) };
+    setup(&mut world, data.clone(), &Scenario::test_duel().with_settings(sultan)).unwrap();
+    assert_eq!(rate(&world, ME), 1.0, "not the player's");
+    assert!((rate(&world, THEM) - 1.2).abs() < 1e-6, "the computer player's: {}", rate(&world, THEM));
+
+    let refused = Scenario::test_duel().with_settings(MatchSettings { computers: vec![THEM], difficulty: Some("godlike".into()), ..MatchSettings::of(&data) }).validate(&data);
+    assert_eq!(refused, Err(SetupError::Settings(SettingsError::NoSuchDifficulty("godlike".into()))));
+    data.difficulty.default = "godlike".into();
+    assert!(data.difficulty.problem().is_some(), "a default that is no level is refused with difficulty.ron");
+}

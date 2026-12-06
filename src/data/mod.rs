@@ -6,6 +6,7 @@
 //! not exist. A bad file fails with its path, line and column.
 
 pub mod ai;
+pub mod difficulty;
 mod error;
 pub mod maps;
 pub mod palette;
@@ -17,6 +18,7 @@ use std::path::{Path, PathBuf};
 use serde::de::DeserializeOwned;
 
 pub use ai::{AiData, Opening, OpeningStep, PlanRules, StrategyRules, UnitRules};
+pub use difficulty::{Difficulties, Difficulty};
 pub use error::DataError;
 pub use maps::MapRules;
 pub use palette::{Colour, Palette};
@@ -36,6 +38,9 @@ pub struct GameData {
     pub palette: Palette,
     /// The map generator's sizes and templates (`maps.ron`); none without the file.
     pub maps: MapRules,
+    /// The computer opponents' difficulty levels (`difficulty.ron`); none without the file, and
+    /// then no computer opponent plays.
+    pub difficulty: Difficulties,
     /// The computer opponent's rules (`ai/strategy.ron` and `ai/plan.ron`); none without them,
     /// and then no computer opponent plays.
     pub ai: Option<AiData>,
@@ -54,6 +59,7 @@ impl GameData {
         let rules_file = dir.join("match.ron");
         let ages_file = dir.join("ages.ron");
         let maps_file = dir.join("maps.ron");
+        let difficulty_file = dir.join("difficulty.ron");
         let ai_file = dir.join("ai").join("strategy.ron");
         let plan_file = dir.join("ai").join("plan.ron");
         let units_rules_file = dir.join("ai").join("units.ron");
@@ -66,6 +72,13 @@ impl GameData {
         let ages: Vec<AgeDef> = if ages_file.exists() { read_ron(&ages_file)? } else { Vec::new() };
         let palette: Palette = read_ron(&palette_file)?;
         let maps: MapRules = if maps_file.exists() { read_ron(&maps_file)? } else { MapRules::default() };
+        let difficulty: Difficulties = if difficulty_file.exists() { read_ron(&difficulty_file)? } else { Difficulties::default() };
+        if let Some(problem) = difficulty_file.exists().then(|| difficulty.problem()).flatten() {
+            return Err(invalid(&difficulty_file, problem));
+        }
+        if ai_file.exists() && !difficulty_file.exists() {
+            return Err(invalid(&difficulty_file, "the computer opponent's difficulty levels are missing beside its strategy"));
+        }
         let ai: Option<AiData> = match (ai_file.exists(), plan_file.exists()) {
             (true, true) => Some(AiData { strategy: read_ron(&ai_file)?, plan: read_ron(&plan_file)?, units: read_ron(&units_rules_file)?, openings: read_openings(dir)? }),
             (false, false) => None,
@@ -108,6 +121,7 @@ impl GameData {
             rules,
             palette,
             maps,
+            difficulty,
             ai,
         };
         data.check_units(&units_file)?;
@@ -524,7 +538,7 @@ impl NationDef {
 
 /// Every file [`GameData::load`] reads from `dir`, as it stands now: what to watch for changes.
 pub fn files(dir: &Path) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron", "maps.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
+    let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron", "maps.ron", "difficulty.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
     files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
     files.extend(["strategy.ron", "plan.ron", "units.ron"].iter().map(|f| dir.join("ai").join(f)).filter(|p| p.exists()));
     files.extend(ron_files_in(&dir.join("ai").join("openings")).unwrap_or_default());

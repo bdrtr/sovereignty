@@ -1,14 +1,17 @@
 //! The match's settings (design document, section 8, "Maç ayarları"): the sovereignty target or
-//! none, whether a standing wonder wins, the age every player starts in and the population cap.
+//! none, whether a standing wonder wins, the age every player starts in, the population cap, and
+//! which players the computer plays and at what difficulty.
 //! Chosen before the match, part of its [`Scenario`](super::Scenario), and fixed from then on: a
 //! resource the simulation reads, hashed into the state.
 //!
 //! The target and the cap are written over the data's rules at the start, and again over every
 //! data file reloaded while the match runs, so the rest of the simulation reads them where it
 //! always has; so are the scripted raids, taken out when they are off. Whether sovereignty and a
-//! wonder win, `sim::victory` asks here.
+//! wonder win, `sim::victory` asks here. A difficulty's gathering factor is given its computer
+//! players at the start, as a technology's would be (`sim::setup`); its reaction, `ai` reads.
 
-use crate::data::{Age, GameData};
+use super::PlayerId;
+use crate::data::{Age, Difficulty, GameData};
 
 /// One match's settings (a resource).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -24,6 +27,10 @@ pub struct MatchSettings {
     /// Whether phase 1's scripted raids (the rules' waves) come: not where computer players play
     /// the opponents.
     pub raids: bool,
+    /// The players the computer plays (`ai`), at `difficulty` (an id in `data/difficulty.ron`;
+    /// `None`: its default).
+    pub computers: Vec<PlayerId>,
+    pub difficulty: Option<String>,
 }
 
 /// Why a match cannot be played with these settings.
@@ -33,6 +40,8 @@ pub enum SettingsError {
     Zero,
     /// An age the data has no definition of (beyond the first).
     NoSuchAge(Age),
+    /// Computer players at a difficulty the data has no level of.
+    NoSuchDifficulty(String),
 }
 
 impl std::fmt::Display for SettingsError {
@@ -40,14 +49,21 @@ impl std::fmt::Display for SettingsError {
         match self {
             SettingsError::Zero => write!(f, "a match's sovereignty target and population cap must be above 0"),
             SettingsError::NoSuchAge(age) => write!(f, "a match cannot start in the {age:?} age: ages.ron has no such age"),
+            SettingsError::NoSuchDifficulty(id) => write!(f, "computer players cannot play at \"{id}\": difficulty.ron has no such level"),
         }
     }
 }
 
 impl MatchSettings {
-    /// The rules' own: their target, a wonder wins, the first age, their cap, their raids.
+    /// The rules' own: their target, a wonder wins, the first age, their cap, their raids; no
+    /// computer players.
     pub fn of(data: &GameData) -> Self {
-        Self { target: Some(data.rules.sovereignty.target), wonder_victory: true, start_age: Age::Tribal, pop_cap: data.rules.pop_cap, raids: true }
+        Self { target: Some(data.rules.sovereignty.target), wonder_victory: true, start_age: Age::Tribal, pop_cap: data.rules.pop_cap, raids: true, computers: Vec::new(), difficulty: None }
+    }
+
+    /// The level the computer players play at, in `data`.
+    pub fn level<'a>(&self, data: &'a GameData) -> Option<&'a Difficulty> {
+        data.difficulty.level(self.difficulty.as_deref())
     }
 
     /// Whether `data` can play a match with these settings.
@@ -57,6 +73,9 @@ impl MatchSettings {
         }
         if self.start_age != Age::Tribal && !data.ages.values().any(|a| a.age == self.start_age) {
             return Err(SettingsError::NoSuchAge(self.start_age));
+        }
+        if !self.computers.is_empty() && self.level(data).is_none() {
+            return Err(SettingsError::NoSuchDifficulty(self.difficulty.clone().unwrap_or_else(|| data.difficulty.default.clone())));
         }
         Ok(())
     }

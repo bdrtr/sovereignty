@@ -311,7 +311,7 @@ fn a_computer_player_alone_reaches_the_kingdom_age_in_ten_minutes_losing_no_one_
 }
 
 #[test]
-fn every_nation_plays_its_opening_its_camps_up_and_ten_villagers_by_the_fifth_minute_the_mongols_with_militia() {
+fn every_nation_plays_its_opening_its_camps_up_and_ten_villagers_by_the_fifth_minute_the_mongols_with_militia_and_sees_its_advance_through() {
     let data = data();
     assert_eq!(data.ai.as_ref().unwrap().openings.keys().collect::<Vec<_>>(), data.nations.keys().collect::<Vec<_>>(), "an opening for every nation");
     for nation in data.nations.keys() {
@@ -330,8 +330,15 @@ fn every_nation_plays_its_opening_its_camps_up_and_ten_villagers_by_the_fifth_mi
         if nation == "mongol" {
             assert!(own.units.get("militia").copied().unwrap_or(0) >= 3, "{nation}: raiders by now");
         }
-        run(&mut world, 30);
+        // Its time up, it sees its advance through, then the plan layer takes over.
+        let mut seconds = 0;
+        while world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].opening.is_some() && seconds < 4 * 60 {
+            run(&mut world, 10);
+            seconds += 10;
+        }
+        let own = Own::of(&world, COMPUTER, "villager").unwrap();
         assert!(world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].opening.is_none(), "{nation}: the plan layer has taken over");
+        assert!(own.age >= crate::data::Age::Kingdom || own.advancing(), "{nation}: its opening ended advancing, {} s past its time", seconds);
     }
 }
 
@@ -622,3 +629,22 @@ fn on_the_coast_a_computer_player_fishes_from_a_harbour_and_from_the_second_age_
     }
     panic!("no sea region taken: {progress}");
 }
+
+#[test]
+fn a_computer_player_weighs_once_every_reaction_time_of_its_difficulty() {
+    let (mut world, _) = skirmish(&[("militia", COMPUTER, Vec2::new(0.0, 0.0))]);
+    let reaction = world.get_resource::<GameData>().unwrap().difficulty.level(None).unwrap().reaction;
+    let next = |w: &World| w.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].next;
+    let mut weighed = Vec::new();
+    for _ in 0..200 {
+        let before = next(&world);
+        think(&mut world);
+        sim::step(&mut world);
+        if next(&world) != before {
+            weighed.push(before);
+        }
+    }
+    let gaps: Vec<u64> = weighed.windows(2).map(|w| w[1] - w[0]).collect();
+    assert!(gaps.len() >= 4 && gaps.iter().all(|g| *g == (reaction * sim::HZ as f32).round() as u64), "weighed {gaps:?} steps apart");
+}
+

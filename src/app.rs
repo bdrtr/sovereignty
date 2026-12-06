@@ -91,9 +91,12 @@ pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> 
 pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scenario, opponents: Opponents) -> Result<(), StartError> {
     let data = files.get().clone();
     let palette = data.palette.clone();
-    // Computer players take the scripted raids' place.
+    // Computer players take the scripted raids' place: every player but the first.
     let scenario = &match opponents {
-        Opponents::Computers => scenario.clone().with_settings(sim::settings::MatchSettings { raids: false, ..scenario.settings.clone().unwrap_or_else(|| sim::settings::MatchSettings::of(&data)) }),
+        Opponents::Computers => {
+            let computers = scenario.players.iter().skip(1).map(|p| p.player).collect();
+            scenario.clone().with_settings(sim::settings::MatchSettings { raids: false, computers, ..scenario.settings.clone().unwrap_or_else(|| sim::settings::MatchSettings::of(&data)) })
+        }
         Opponents::Nobody => scenario.clone(),
     };
     sim::setup(world, data, scenario)?;
@@ -101,8 +104,7 @@ pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scena
     let first = scenario.players.first();
     let viewer = first.map_or(sim::PlayerId(0), |p| p.player);
     world.insert_resource(Viewer { player: viewer });
-    if opponents == Opponents::Computers {
-        let computers: Vec<sim::PlayerId> = scenario.players.iter().map(|p| p.player).filter(|p| *p != viewer).collect();
+    if let Some(computers) = scenario.settings.as_ref().map(|s| s.computers.clone()).filter(|c| !c.is_empty()) {
         let seed = sim::state_hash(world);
         crate::ai::start(world, &computers, seed);
     }

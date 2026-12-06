@@ -1,14 +1,13 @@
 // The computer opponent's strategy layer (design document, section 12, "Strateji puanları").
-// Once every `think_every` seconds each of the six priorities is scored from what the player
-// knows, 0 to 1, and the highest is pursued. A priority's score is its considerations' curves
-// multiplied (gizmo::ai's utility brain: one at 0 rules the priority out), then multiplied by the
-// personality's lean.
+// At each weighing (every reaction time of its difficulty, `data/difficulty.ron`) each of the
+// six priorities is scored from what the player knows, 0 to 1, and the highest is pursued. A
+// priority's score is its considerations' curves multiplied (gizmo::ai's utility brain: one at 0
+// rules the priority out), then multiplied by the personality's lean.
 //
-// From the document: the villager targets (20, 35, 50, 50) and the once-a-second weighing. Every
-// other number here is chosen (2026-12-06), to be tuned by the night AI–AI report: the base's
-// reach, the memory, the army assumed out of sight, the curves and the personalities' leans.
+// From the document: the villager targets (20, 35, 50, 50). Every other number here is chosen
+// (2026-12-06), to be tuned by the night AI–AI report: the base's reach, the memory, the army
+// assumed out of sight, the curves and the personalities' leans.
 (
-    think_every: 1.0,
     villager: "villager",
     // The rivals' logistics remembered as raid targets: carriers, and these buildings.
     carrier: "carrier",

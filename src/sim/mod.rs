@@ -220,6 +220,10 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
         // Before anything of theirs stands: what spawns reads it (a tower's hit points).
         nation::start(world, start.player);
         age::start_in(world, start.player, settings.start_age);
+        if let Some(level) = settings.level(&data).filter(|l| settings.computers.contains(&start.player) && l.gather != 1.0) {
+            tracing::info!(player = start.player.0, difficulty = %level.name, gather = level.gather, "a computer player gathers at its difficulty's rate");
+            modifiers::apply(world, start.player, &crate::data::Effect::Multiply { tag: modifiers::ANY_UNIT.into(), stat: crate::data::Stat::GatherRate, by: level.gather });
+        }
         let start_units: Vec<&String> = rules.start_units.iter().chain(&nation.starting_units).collect();
         let centre = Vec3::new(start.base.x, 0.0, start.base.y);
         for kind in &rules.start_buildings {

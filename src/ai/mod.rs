@@ -86,8 +86,8 @@ fn mix(seed: u64) -> u64 {
 }
 
 /// Makes `players` computer players of the match set up in `world`, each with a personality the
-/// `seed` picks (section 12, "Kişilikler": one a match). Without the rules (`data/ai/`) none
-/// plays, and that is an error.
+/// `seed` picks (section 12, "Kişilikler": one a match), at the match's difficulty. Without the
+/// rules (`data/ai/`) or the difficulty's level none plays, and that is an error.
 pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
     let Some(rules) = world.get_resource::<GameData>().and_then(|d| d.ai.clone()) else {
         if !players.is_empty() {
@@ -95,6 +95,11 @@ pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
         }
         return;
     };
+    let Some(level) = reaction_level(world) else {
+        tracing::error!(players = players.len(), "no computer player plays: the match's difficulty is not in data/difficulty.ron");
+        return;
+    };
+    tracing::info!(difficulty = %level.name, reaction = level.reaction, gather = level.gather, "computer players' difficulty");
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     let ids: Vec<&String> = rules.strategy.personalities.keys().collect();
     let mut ais = BTreeMap::new();
@@ -128,7 +133,15 @@ pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
     world.insert_resource(units::Minds::default());
 }
 
-/// Before a simulation step: each computer player whose time has come weighs its priorities,
+/// The match's difficulty level.
+fn reaction_level(world: &World) -> Option<crate::data::Difficulty> {
+    let data = world.get_resource::<GameData>()?;
+    let id = world.get_resource::<crate::sim::settings::MatchSettings>().and_then(|s| s.difficulty.clone());
+    data.difficulty.level(id.as_deref()).cloned()
+}
+
+/// Before a simulation step: each computer player whose time has come (every reaction time of the
+/// match's difficulty: section 12, "Zorluk seviyeleri") weighs its priorities,
 /// plans for the one it pursues and gives its orders, due this step; then every computer soldier
 /// ticks its behaviour tree.
 pub fn think(world: &mut World) {
@@ -136,8 +149,9 @@ pub fn think(world: &mut World) {
     let data = world.get_resource::<GameData>().map(|d| d.clone());
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     let mut given = Vec::new();
-    if let Some((data, rules)) = data.as_ref().and_then(|d| d.ai.as_ref().map(|r| (d, r))) {
-        let every = ((rules.strategy.think_every * HZ as f32).round() as u64).max(1);
+    let level = reaction_level(world);
+    if let Some((data, rules, level)) = data.as_ref().and_then(|d| d.ai.as_ref().map(|r| (d, r))).zip(level).map(|((d, r), l)| (d, r, l)) {
+        let every = ((level.reaction * HZ as f32).round() as u64).max(1);
         for (&player, ai) in ais.0.iter_mut().filter(|(_, a)| step >= a.next) {
             ai.next = step + every;
             given.extend(weigh_and_act(world, data, rules, player, ai, step).into_iter().map(|kind| Command { player, step, kind }));

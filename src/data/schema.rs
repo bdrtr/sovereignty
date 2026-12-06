@@ -549,7 +549,8 @@ pub struct Wave {
 /// matches what carries it among its `tags`, and what has it as its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
 pub enum Stat {
-    /// Walking speed of the units carrying the tag.
+    /// Speed of the units carrying the tag, metres a second: added (Iron Rail's 2), and a factor
+    /// taken after what is added.
     Speed,
     /// What the workers carrying the tag carry in one load.
     Carry,
@@ -614,6 +615,9 @@ pub enum Stat {
     /// Whether the arrows of the units carrying the tag follow their target and never miss, added:
     /// above 0 they do (the archers' thumb ring).
     Homing,
+    /// Whether the units on rails carrying the tag pass those coming the other way, added: above 0
+    /// they do, and two that both do never wait for one another on a single line (the switch).
+    Passes,
     /// The population the units carrying the tag take, a factor rounded to a whole number
     /// (Devşirme's 0: janissaries take none).
     Population,

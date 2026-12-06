@@ -145,7 +145,7 @@ pub(super) fn apply(world: &mut World, player: PlayerId, effect: &Effect) {
     world.insert_resource(m);
     // What stands on the field already.
     match effect {
-        Effect::Multiply { stat: Stat::Speed, .. } => refresh_speeds(world, player),
+        Effect::Multiply { stat: Stat::Speed, .. } | Effect::Add { stat: Stat::Speed, .. } => refresh_speeds(world, player),
         Effect::Multiply { stat: Stat::Hp, .. } | Effect::Add { stat: Stat::Hp, .. } => refresh_hp(world, player),
         Effect::Add { tag, stat: Stat::Amount, amount } => enrich_nodes(world, tag, *amount),
         Effect::Convert { from, to } => convert_units(world, player, from, to),
@@ -214,8 +214,9 @@ fn enrich_nodes(world: &mut World, kind: &str, amount: f32) {
 pub(super) fn unit_speed(world: &World, player: PlayerId, kind: &str) -> Option<f32> {
     let data = world.get_resource::<GameData>()?;
     let def = data.unit(kind)?;
-    let factor = world.get_resource::<Modifiers>().map_or(1.0, |m| m.factor(player, &unit_tags(def), Stat::Speed));
-    Some(def.speed * factor)
+    let tags = unit_tags(def);
+    let m = world.get_resource::<Modifiers>();
+    Some((def.speed + m.as_ref().map_or(0.0, |m| m.bonus(player, &tags, Stat::Speed))) * m.map_or(1.0, |m| m.factor(player, &tags, Stat::Speed)))
 }
 
 /// How far a unit or building of kind `kind` of `player`'s sees: its data's and what is added.

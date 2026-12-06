@@ -293,3 +293,66 @@ fn a_wagon_sent_off_the_rails_goes_to_the_nearest_rail() {
     run(&mut world, 15 * HZ);
     assert_eq!(world.get_resource::<PlacementGrid>().unwrap().cell_at(world.query::<&Transform>().get(oe).unwrap().position), cells[10], "the line free of the one gone");
 }
+
+/// Two wagons sent from the two ends of a single line to the other: without the switch one waits
+/// at its end for the other to come through; with it (section 7: "Tek hatta karşı yönden gelen
+/// vagonlar birbirini beklemez") they pass on the line and both are through in the time of one.
+#[test]
+fn with_the_switch_wagons_pass_on_a_single_line() {
+    let through = |switch: bool| {
+        let mut world = world(Scenario::NATION, Age::Empire);
+        if switch {
+            tech::complete(&mut world, ME, "switch");
+        }
+        let (near, far, cells) = line_between(&mut world, 60.0);
+        let (a, ea) = wagon(&mut world, near);
+        let (b, eb) = wagon(&mut world, far);
+        let centre = |world: &World, c: (i32, i32)| {
+            let p = world.get_resource::<PlacementGrid>().unwrap().centre_of(CellRect { x: c.0, z: c.1, width: 1, depth: 1 });
+            Vec2::new(p.x, p.z)
+        };
+        let (west, east) = (centre(&world, cells[0]), centre(&world, cells[cells.len() - 1]));
+        order(&mut world, CommandKind::Move { units: vec![a], to: east });
+        order(&mut world, CommandKind::Move { units: vec![b], to: west });
+        let arrived = |world: &World, e: Entity, to: Vec2| {
+            let p = world.query::<&Transform>().get(e).unwrap().position;
+            Vec2::new(p.x, p.z).distance(to) < 0.01
+        };
+        let mut steps = 0;
+        while !(arrived(&world, ea, east) && arrived(&world, eb, west)) && steps < 60 * HZ {
+            step(&mut world);
+            steps += 1;
+        }
+        steps as f32 / HZ as f32
+    };
+    let (waiting, passing) = (through(false), through(true));
+    // 66 m at 7 m/s: about 9.5 s for one.
+    assert!(passing < 11.0, "they pass: both through in {passing} s");
+    assert!(waiting > 18.0, "one after the other: {waiting} s");
+}
+
+#[test]
+fn iron_rail_runs_wagons_at_nine() {
+    let mut world = world(Scenario::NATION, Age::Sovereignty);
+    assert_eq!(modifiers::unit_speed(&world, ME, "horse_wagon"), Some(7.0));
+    tech::complete(&mut world, ME, "iron_rail");
+    assert_eq!(modifiers::unit_speed(&world, ME, "horse_wagon"), Some(9.0), "7 → 9");
+    assert_eq!(modifiers::unit_speed(&world, ME, "ox_cart"), Some(2.0), "the ox cart's rails are no faster");
+    let (near, _, cells) = line_between(&mut world, 40.0);
+    let (id, e) = wagon(&mut world, near);
+    let end = world.get_resource::<PlacementGrid>().unwrap().centre_of(CellRect { x: cells[cells.len() - 1].0, z: cells[0].1, width: 1, depth: 1 });
+    order(&mut world, CommandKind::Move { units: vec![id], to: Vec2::new(end.x, end.z) });
+    run(&mut world, 2 * HZ);
+    let p = world.query::<&Transform>().get(e).unwrap().position;
+    let start = world.get_resource::<PlacementGrid>().unwrap().centre_of(CellRect { x: cells[0].0, z: cells[0].1, width: 1, depth: 1 });
+    assert!((p.x - start.x - 18.0).abs() < 0.5, "18 m in 2 s: {}", p.x - start.x);
+}
+
+/// Axle grease (section 7: "Kâğnı +%15 hız") is the ox cart's, not every carrier's.
+#[test]
+fn axle_grease_is_the_ox_carts_alone() {
+    let mut world = world(Scenario::NATION, Age::Empire);
+    tech::complete(&mut world, ME, "axle_grease");
+    assert!((modifiers::unit_speed(&world, ME, "ox_cart").unwrap() - 2.3).abs() < 1e-4);
+    assert_eq!(modifiers::unit_speed(&world, ME, "horse_wagon"), Some(7.0));
+}

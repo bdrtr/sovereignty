@@ -652,7 +652,8 @@
         building: "granary",
         cost: (food: 100, wood: 75),
         time: 40,
-        effects: [Multiply(tag: "carrier", stat: Speed, by: 1.15)],
+        // Section 7 names the ox cart: not the horse wagon, a carrier too.
+        effects: [Multiply(tag: "ox_cart", stat: Speed, by: 1.15)],
     ),
     (
         id: "big_granary",
@@ -663,6 +664,28 @@
         cost: (wood: 200, gold: 100),
         time: 60,
         effects: [Multiply(tag: "store", stat: Capacity, by: 2.0)],
+    ),
+    // --- Station (section 7, the logistics tree). No times given: 60 s and 80 s, as the
+    // military's in their ages (phase 4, 2026-12-06).
+    (
+        id: "switch",
+        name: "Switch",
+        description: "Passing places along the lines: horse wagons coming the other way on a single line no longer wait for one another.",
+        age: Empire,
+        building: "station",
+        cost: (wood: 150, gold: 100),
+        time: 60,
+        effects: [Add(tag: "horse_wagon", stat: Passes, amount: 1)],
+    ),
+    (
+        id: "iron_rail",
+        name: "Iron Rail",
+        description: "Rails shod with iron: horse wagons run at 9 m/s instead of 7.",
+        age: Sovereignty,
+        building: "station",
+        cost: (wood: 400, gold: 300),
+        time: 80,
+        effects: [Add(tag: "horse_wagon", stat: Speed, amount: 2)],
     ),
     // --- Harbour and Dockyard (section 7, the seafaring tree). No times given: the Tribal Age's
     // 25 s (Double Axe's), then 40, 60 and 80 s as the military's (phase 4, 2026-12-05).

@@ -120,6 +120,7 @@ fn stat_name(stat: Stat) -> &'static str {
         Stat::Population => "population taken",
         Stat::Leads => "shots aimed ahead",
         Stat::Homing => "arrows that never miss",
+        Stat::Passes => "passing on a single line",
     }
 }
 

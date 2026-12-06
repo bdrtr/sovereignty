@@ -10,8 +10,10 @@
 //! `gizmo::rts::RailTraffic` moves it along the network by block signalling — on a single line one
 //! wagon waits at its end for the one coming the other way, and wagons the same way keep
 //! `rail_gap` apart. It stops at a building at the building's platform: the rail cell beside its
-//! footprint where the line ends, else the first in order. Each step, after everything else has moved, the wagons are put where
-//! the traffic has them, their velocity along the rails (which way a view faces them).
+//! footprint where the line ends, else the first in order. Wagons whose owner has the switch pass
+//! one another on a single line rather than wait. Each step, after everything else has moved, the
+//! wagons are put where the traffic has them, their velocity along the rails (which way a view
+//! faces them).
 
 use std::collections::BTreeMap;
 
@@ -180,10 +182,12 @@ pub(super) fn step(world: &mut World) {
         return;
     }
     let speeds: Vec<f32> = wagons.iter().map(|(_, owner, _, kind)| super::modifiers::unit_speed(world, *owner, kind).unwrap_or(0.0)).collect();
+    let passes: Vec<bool> = wagons.iter().map(|(_, owner, _, kind)| passes(world, *owner, kind)).collect();
     let mut rails = world.remove_resource::<Rails>().unwrap_or_default();
-    for ((_, owner, id, _), speed) in wagons.iter().zip(&speeds) {
+    for (((_, owner, id, _), speed), passes) in wagons.iter().zip(&speeds).zip(&passes) {
         if let Some(traffic) = rails.traffic.get_mut(owner) {
             traffic.set_speed(id.0, *speed);
+            traffic.set_passes(id.0, *passes);
         }
     }
     let Rails { nets, traffic } = &mut rails;
@@ -207,6 +211,12 @@ pub(super) fn step(world: &mut World) {
     for (e, at, velocity) in placed {
         put(world, e, at, velocity);
     }
+}
+
+/// Whether `owner`'s units of `kind` pass those coming the other way (the switch).
+fn passes(world: &World, owner: PlayerId, kind: &str) -> bool {
+    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()) else { return false };
+    world.get_resource::<super::Modifiers>().is_some_and(|m| m.bonus(owner, &super::modifiers::unit_tags(&def), crate::data::Stat::Passes) > 0.0)
 }
 
 fn put(world: &mut World, unit: Entity, at: Vec3, velocity: Vec3) {

@@ -1,48 +1,69 @@
 //! The resource strip along the top: food, wood, gold, population (used / cap), idle villagers;
-//! when the next raid comes; the age at the right.
+//! when the next raid comes; at the right the age, in the heading face, and the controls' hint.
+//! Wood with a brass line along its foot. In a window too narrow for all of it the items close up,
+//! then the raid's time and the age go under the strip, each on a small plaque.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
+use gizmo::ui::{BorderRadius, UiRect, Val};
 
-use super::{label, node, place, set_icon, set_text, WOOD};
+use super::{label, panel, place, set_icon, set_text};
 use crate::data::{GameData, Resource};
 use crate::sim::{population, worker, SimClock, Stocks, HZ};
 use crate::view::Viewer;
 
 /// The strip's height, pixels (`tools/ui/wireframe.py`).
-const HEIGHT: f32 = 44.0;
-/// Each item's width: a 32 px icon and its number.
+pub(super) const HEIGHT: f32 = 44.0;
+/// Each item's width at the most and at the least: a 32 px icon and its number.
 const ITEM: f32 = 150.0;
+const ITEM_LEAST: f32 = 112.0;
 const ICON: f32 = 32.0;
 /// What the strip shows, in order, by icon.
 const ITEMS: [&str; 5] = ["food", "wood", "gold", "population", "idle_villager"];
+/// The room at the right: the age, then the controls' hint left of it; and the raid's.
+const AGE: f32 = 180.0;
+const HINT: f32 = 120.0;
+const RAID: f32 = 150.0;
+const EDGE: f32 = 16.0;
+/// A plaque under the strip: its height, and the gap above it.
+const PLAQUE: f32 = 28.0;
+const BELOW: f32 = 6.0;
 
 pub(super) struct Strip {
     panel: Entity,
     items: Vec<(Entity, Entity)>,
     raid: Entity,
+    raid_plaque: Entity,
     age: Entity,
+    age_plaque: Entity,
 }
 
 impl Strip {
-    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
-        let panel = node(world, WOOD, 2.0);
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        let strip = panel(world, 0.0);
+        if let Some(mut s) = world.query_mut::<&mut gizmo::ui::Style>().get_mut(strip) {
+            s.border = UiRect { bottom: Val::Px(2.0), ..UiRect::all(Val::Px(0.0)) };
+        }
+        world.add_component(strip, gizmo::ui::BorderColor(super::BRASS));
+        world.add_component(strip, BorderRadius::all(0.0));
         let items = ITEMS
             .iter()
             .map(|name| {
-                let icon = node(world, Vec4::ZERO, 0.0);
+                let icon = super::node(world, Vec4::ZERO, 0.0);
                 set_icon(world, icon, Some(name));
-                (icon, label(world, font, 18.0, TextAnchor::CenterLeft))
+                (icon, label(world, fonts.body, 18.0, TextAnchor::CenterLeft))
             })
             .collect();
-        let raid = label(world, font, 18.0, TextAnchor::CenterLeft);
-        let age = label(world, font, 18.0, TextAnchor::CenterRight);
-        Self { panel, items, raid, age }
+        let raid_plaque = panel(world, 1.0);
+        let raid = label(world, fonts.body, 17.0, TextAnchor::Center);
+        let age_plaque = panel(world, 1.0);
+        let age = label(world, fonts.heading, 19.0, TextAnchor::CenterRight);
+        Self { panel: strip, items, raid, raid_plaque, age, age_plaque }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
         place(world, self.panel, Vec2::ZERO, Vec2::new(window.x, HEIGHT), true);
+        let layout = Layout::of(window);
         let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
         let stock = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
         let pop = population(world, player);
@@ -55,29 +76,55 @@ impl Strip {
             idle.to_string(),
         ];
         for (i, ((icon, text), value)) in self.items.iter().zip(values).enumerate() {
-            let x = 16.0 + i as f32 * ITEM;
+            let x = EDGE + i as f32 * layout.item;
             place(world, *icon, Vec2::new(x, (HEIGHT - ICON) / 2.0), Vec2::splat(ICON), true);
-            place(world, *text, Vec2::new(x + ICON + 8.0, 0.0), Vec2::new(ITEM - ICON - 16.0, HEIGHT), true);
+            place(world, *text, Vec2::new(x + ICON + 8.0, 0.0), Vec2::new(layout.item - ICON - 12.0, HEIGHT), true);
             set_text(world, *text, &value);
         }
-        // Between the items and the age; in a window too narrow for that, just under the strip at
-        // the left.
         let next = next_raid(world);
-        let between = 16.0 + ITEMS.len() as f32 * ITEM;
-        let raid_at = if between + 200.0 < window.x - 216.0 { Vec2::new(between, 0.0) } else { Vec2::new(16.0, HEIGHT + 4.0) };
         let coming = next.is_some();
-        place(world, self.raid, raid_at, Vec2::new(200.0, if raid_at.y > 0.0 { 24.0 } else { HEIGHT }), coming);
+        let (raid_at, raid_size) = layout.raid;
+        place(world, self.raid, raid_at, raid_size, coming);
+        place(world, self.raid_plaque, raid_at, raid_size, coming && layout.raid_under);
         set_text(world, self.raid, &next.unwrap_or_default());
-        // At the right of the strip; in a window too narrow for the items and it, at the right
-        // under the strip, below the controls hint.
-        let items_end = 16.0 + ITEMS.len() as f32 * ITEM;
-        if items_end < window.x - 216.0 {
-            place(world, self.age, Vec2::new(window.x - 216.0, 0.0), Vec2::new(200.0, HEIGHT), true);
-        } else {
-            place(world, self.age, Vec2::new(window.x - 216.0, HEIGHT + 30.0), Vec2::new(200.0, 24.0), true);
-        }
+        let (age_at, age_size) = layout.age;
+        place(world, self.age, age_at + Vec2::new(0.0, 0.0), age_size - Vec2::new(if layout.age_under { 12.0 } else { 0.0 }, 0.0), true);
+        place(world, self.age_plaque, age_at, age_size, layout.age_under);
         let age = world.get_resource::<crate::view::Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
         set_text(world, self.age, &super::notice::age_name(age));
+    }
+}
+
+/// Where the controls' hint goes: left of the age in the strip, or at the right of it when the age
+/// has gone under it.
+pub(super) fn hint_box(window: Vec2) -> (Vec2, Vec2) {
+    let layout = Layout::of(window);
+    let right = if layout.age_under { window.x - EDGE } else { layout.age.0.x - 12.0 };
+    (Vec2::new(right - HINT, 0.0), Vec2::new(HINT, HEIGHT))
+}
+
+/// Where the strip's parts go in a window this wide.
+struct Layout {
+    item: f32,
+    /// The raid's box, and whether it is on a plaque under the strip.
+    raid: (Vec2, Vec2),
+    raid_under: bool,
+    age: (Vec2, Vec2),
+    age_under: bool,
+}
+
+impl Layout {
+    fn of(window: Vec2) -> Self {
+        let n = ITEMS.len() as f32;
+        let right = AGE + 12.0 + HINT + EDGE;
+        let item = ((window.x - EDGE - right - RAID) / n).clamp(ITEM_LEAST, ITEM);
+        let items_end = EDGE + n * item;
+        let age_under = items_end + HINT + 12.0 + AGE + EDGE > window.x;
+        let raid_under = age_under || items_end + RAID > window.x - right;
+        let plaque = |x: f32, width: f32| (Vec2::new(x, HEIGHT + BELOW), Vec2::new(width, PLAQUE));
+        let raid = if raid_under { plaque(EDGE, RAID) } else { (Vec2::new(items_end, 0.0), Vec2::new(RAID, HEIGHT)) };
+        let age = if age_under { plaque(window.x - EDGE - AGE, AGE) } else { (Vec2::new(window.x - EDGE - AGE, 0.0), Vec2::new(AGE, HEIGHT)) };
+        Self { item, raid, raid_under, age, age_under }
     }
 }
 
@@ -88,4 +135,22 @@ fn next_raid(world: &World) -> Option<String> {
     let at = data.rules.waves.iter().map(|w| w.at).filter(|&at| at > now).min_by(f32::total_cmp)?;
     let left = (at - now).ceil() as u32;
     Some(format!("Raid in {}:{:02}", left / 60, left % 60))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wide_strip_holds_everything_and_a_narrow_one_puts_the_raid_and_the_age_under_it() {
+        let wide = Layout::of(Vec2::new(1920.0, 1080.0));
+        assert_eq!(wide.item, ITEM);
+        assert!(!wide.raid_under && !wide.age_under);
+        assert!(wide.raid.0.x + RAID <= hint_box(Vec2::new(1920.0, 1080.0)).0.x, "the raid clear of the hint");
+        let middling = Layout::of(Vec2::new(948.0, 1028.0));
+        assert!(middling.raid_under && !middling.age_under, "the age still fits at 948 px");
+        assert!(EDGE + 5.0 * middling.item <= hint_box(Vec2::new(948.0, 1028.0)).0.x, "the items clear of the hint");
+        let narrow = Layout::of(Vec2::new(800.0, 600.0));
+        assert!(narrow.age_under && narrow.item == ITEM_LEAST);
+    }
 }

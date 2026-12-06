@@ -4,9 +4,8 @@
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
 
-use super::{label, node, place, set_text, WOOD};
+use super::{ink_label, parchment, place, raise, set_text, OVER};
 use crate::data::{Age, GameData};
 use crate::sim::economy::Shortfall;
 use crate::sim::{NoticeKind, Notices, PlayerId, SimClock, HZ};
@@ -25,8 +24,11 @@ pub(super) struct NoticeLine {
 }
 
 impl NoticeLine {
-    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
-        Self { panel: node(world, WOOD, 1.0), text: label(world, font, 17.0, TextAnchor::Center) }
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        // On parchment: it explains something.
+        let (panel, text) = (parchment(world), ink_label(world, fonts.body, 17.0, TextAnchor::Center));
+        raise(world, &[panel, text], OVER);
+        Self { panel, text }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {

@@ -4,9 +4,8 @@
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
 
-use super::{label, node, place, set_text, WOOD};
+use super::{label, panel, place, set_text};
 use crate::data::GameData;
 use crate::sim::{depot, SimBuilding, Store};
 use crate::view::{SimView, Viewer};
@@ -18,13 +17,13 @@ const ABOVE: f32 = 5.0;
 
 /// A pool of counters, one panel and label each, shown as many as there are stores on screen.
 pub(super) struct StoreCounters {
-    font: FontId,
+    fonts: super::Fonts,
     shown: Vec<(Entity, Entity)>,
 }
 
 impl StoreCounters {
-    pub(super) fn spawn(font: FontId) -> Self {
-        Self { font, shown: Vec::new() }
+    pub(super) fn spawn(fonts: super::Fonts) -> Self {
+        Self { fonts, shown: Vec::new() }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
@@ -53,7 +52,7 @@ impl StoreCounters {
             .filter(|(p, _)| p.x > 0.0 && p.y > 0.0 && p.x < window.x && p.y < window.y)
             .collect();
         while self.shown.len() < on_screen.len() {
-            let pair = (node(world, WOOD, 1.0), label(world, self.font, 15.0, TextAnchor::Center));
+            let pair = (panel(world, 1.0), label(world, self.fonts.body, 15.0, TextAnchor::Center));
             self.shown.push(pair);
         }
         for (i, &(panel, text)) in self.shown.iter().enumerate() {

@@ -39,7 +39,7 @@
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Sancak noktası modeli ve sahibinin renginde ışık sütunu — `tools/blender/nodes.py` `flag_point` (basamaklı sekizgen taş kaide, demir bantlı direk, sahibinin renginde kırlangıç kuyruklu sancak, altın topuz); `view::flag_points`: tutulan noktada finialden yükselen, yukarı solan 24 m'lik katkılı ışık sütunu, el değiştirince yeniden boyanıyor; Merkez'in üstünde durduğu ev bölgesinde ikisi de çizilmiyor (2026-12-06). *Kusurlar style-guide'da.*
 - [x] `[TASARIM]` Deniz şamandıra kulesi — `nodes.py` `buoy_tower`: sahibinin renginde kuşaklı sekizgen ahşap şamandıra, payandalı dört direkli kule, ateş sepetli platform (boğazın gözcü ateşi), kameraya dönük flama; deniz bölgesinin merkezinde gemiler gibi dalgada sallanıyor, tutulunca ışık sütunu (2026-12-06).
-- [ ] `[TASARIM]` Son HUD tasarımı: üst şerit, Egemenlik çubuğu, mini harita çerçevesi, seçim paneli, komut ızgarası
+- [x] `[TASARIM]` Son HUD tasarımı: üst şerit, Egemenlik çubuğu, mini harita çerçevesi, seçim paneli, komut ızgarası — HUD v1 (`docs/art/ui.md`): üstten aydınlık ahşap paneller, pirinç kenar ve içinde koyu çizgi, gölge, köşelerde pirinç bağlantı parçası (`tools/ui/frame.py`); bilgi kutuları (ipucu, uyarı, ulus açıklaması) parşömen üstüne mürekkep; Noto Sans gövde, Noto Serif Bold başlık (çağ, seçilenin adı, maç sonu; OFL, `assets/fonts/`); şeritte çağ ve F1 ipucu sağda, dar pencerede akın süresi ve çağ şeridin altında levhada; Egemenlik yazısı çubuğun panelinde; seçim paneli mini harita ile ızgara arasına sığıyor; boş komut yuvası soluk oyuk, tuş harfi ve sayı koyu rozette (2026-12-06). *Kusurlar: ahşapta damar yok (dokuyu esnetecek dokuz dilim UI motorda yok, cila); yalnız 948 px pencerede görüldü; mobil düzen 06'da.*
 
 ---
 

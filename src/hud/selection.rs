@@ -1,32 +1,44 @@
 //! The selection panel at the bottom centre. One thing selected: its portrait, name, health and
 //! what it is doing — a building's queue (five slots), a unit's attack and stance, a worker's job,
 //! a resource node's store. Several: one icon per kind, with its count.
+//!
+//! It takes the room between the minimap and the command grid, the wireframe's width at the most:
+//! in a narrow window it is narrower, its health bar shorter and the slots that do not fit left
+//! out.
 
 use std::collections::BTreeMap;
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
 use gizmo::rts::Selection;
 
-use super::{label, node, place, set_fill, set_icon, set_text, INK, WOOD};
+use super::{badge, label, node, panel, place, place_badge, set_fill, set_icon, set_text, Fittings, INK};
 use crate::data::{GameData, Resource};
 use crate::sim::production::job_steps;
 use crate::sim::{Combat, Construction, Health, Job, PlayerId, ProductionQueue, SimBuilding, SimResource, SimUnit, Stance, Task, Worker};
 use crate::view::SimView;
 
 const WIDTH: f32 = 560.0;
+/// Narrower than this it would cover the minimap or the grid rather than shrink.
+const LEAST: f32 = 380.0;
+/// Its gap to the minimap and the grid, pixels.
+const SIDE: f32 = 12.0;
+/// Where the name, the bar and the slots begin, right of the portrait; the health's number's
+/// width after the bar.
+const TEXT: f32 = 120.0;
+const NUMBER: f32 = 116.0;
 const HEIGHT: f32 = 170.0;
 const PORTRAIT: f32 = 96.0;
 const SLOT: f32 = 48.0;
 const SLOTS: usize = 8;
 /// The command grid's width, so the panel never covers it.
-const GRID_WIDTH: f32 = super::command_grid::WIDTH;
+const GRID_WIDTH: f32 = super::command_grid::WIDTH + super::command_grid::MARGIN;
 const HEALTHY: Vec4 = Vec4::new(0.0513, 0.4179, 0.0685, 1.0);
 const HURT: Vec4 = Vec4::new(0.5210, 0.0331, 0.0194, 1.0);
 
 pub(super) struct Panel {
     panel: Entity,
+    fittings: Fittings,
     portrait: Entity,
     name: Entity,
     health_back: Entity,
@@ -48,47 +60,66 @@ struct Shown {
 }
 
 impl Panel {
-    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
-        let panel = node(world, WOOD, 2.0);
-        let portrait = node(world, INK, 1.0);
-        let name = label(world, font, 20.0, TextAnchor::CenterLeft);
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        let panel = panel(world, 2.0);
+        let portrait = node(world, INK, 1.5);
+        let name = label(world, fonts.heading, 20.0, TextAnchor::CenterLeft);
         let health_back = node(world, INK, 0.0);
         let health_fill = node(world, HEALTHY, 0.0);
-        let health_text = label(world, font, 14.0, TextAnchor::CenterLeft);
-        let status = label(world, font, 15.0, TextAnchor::CenterLeft);
-        let slots = (0..SLOTS).map(|_| (node(world, INK, 1.0), label(world, font, 14.0, TextAnchor::BottomRight))).collect();
-        Self { panel, portrait, name, health_back, health_fill, health_text, status, slots }
+        let health_text = label(world, fonts.body, 14.0, TextAnchor::CenterLeft);
+        let status = label(world, fonts.body, 15.0, TextAnchor::CenterLeft);
+        let slots = (0..SLOTS).map(|_| (node(world, INK, 1.0), badge(world, fonts.body, 13.0))).collect();
+        let fittings = Fittings::spawn(world, false);
+        Self { panel, fittings, portrait, name, health_back, health_fill, health_text, status, slots }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
         let shown = shown(world);
         let visible = shown.is_some();
         let s = shown.unwrap_or_default();
-        let x = ((window.x - WIDTH) / 2.0).min(window.x - GRID_WIDTH - WIDTH - 12.0).max(super::minimap::right_edge() + 8.0);
+        let (x, width) = span(window);
         let at = Vec2::new(x, window.y - HEIGHT - 8.0);
-        place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), visible);
-        place(world, self.portrait, at + Vec2::new(12.0, 36.0), Vec2::splat(PORTRAIT), visible);
+        place(world, self.panel, at, Vec2::new(width, HEIGHT), visible);
+        self.fittings.place(world, at, Vec2::new(width, HEIGHT), visible);
+        place(world, self.portrait, at + Vec2::new(12.0, 36.0), Vec2::splat(PORTRAIT), visible && s.portrait.is_some());
         set_icon(world, self.portrait, s.portrait.as_deref());
-        place(world, self.name, at + Vec2::new(120.0, 8.0), Vec2::new(420.0, 28.0), visible);
+        let inside = width - TEXT - 12.0;
+        let name_x = if s.portrait.is_some() { TEXT } else { 14.0 };
+        place(world, self.name, at + Vec2::new(name_x, 8.0), Vec2::new(width - name_x - 12.0, 28.0), visible);
         set_text(world, self.name, &s.name);
         let health = s.health.filter(|_| visible);
-        place(world, self.health_back, at + Vec2::new(120.0, 42.0), Vec2::new(300.0, 10.0), health.is_some());
+        let bar = (inside - NUMBER).min(300.0);
+        place(world, self.health_back, at + Vec2::new(TEXT, 42.0), Vec2::new(bar, 10.0), health.is_some());
         let share = health.map_or(0.0, |(hp, max)| (hp / max.max(1.0)).clamp(0.0, 1.0));
-        place(world, self.health_fill, at + Vec2::new(120.0, 42.0), Vec2::new(300.0 * share, 10.0), health.is_some() && share > 0.0);
+        place(world, self.health_fill, at + Vec2::new(TEXT, 42.0), Vec2::new(bar * share, 10.0), health.is_some() && share > 0.0);
         set_fill(world, self.health_fill, HEALTHY.lerp(HURT, 1.0 - share));
-        place(world, self.health_text, at + Vec2::new(428.0, 37.0), Vec2::new(120.0, 20.0), health.is_some());
+        place(world, self.health_text, at + Vec2::new(TEXT + bar + 8.0, 37.0), Vec2::new(NUMBER - 8.0, 20.0), health.is_some());
         set_text(world, self.health_text, &health.map_or(String::new(), |(hp, max)| format!("{} / {}", hp.ceil().max(0.0), max)));
-        place(world, self.status, at + Vec2::new(120.0, 58.0), Vec2::new(430.0, 28.0), visible);
+        place(world, self.status, at + Vec2::new(TEXT, 58.0), Vec2::new(inside, 28.0), visible);
         set_text(world, self.status, &s.status);
         for (i, (slot, count)) in self.slots.iter().enumerate() {
             let filled = s.slots.get(i);
-            let slot_at = at + Vec2::new(120.0 + i as f32 * (SLOT + 6.0), 100.0);
-            place(world, *slot, slot_at, Vec2::splat(SLOT), visible && (filled.is_some() || i < 5 && s.status.starts_with("Training")));
+            // Under the name, beside the portrait; with no portrait (several selected), from the
+            // left edge, as many across as fit.
+            let (first, row) = if s.portrait.is_some() { (TEXT, 100.0) } else { (14.0, 46.0) };
+            let slot_at = at + Vec2::new(first + i as f32 * (SLOT + 6.0), row);
+            let fits = slot_at.x + SLOT <= at.x + width - 10.0;
+            let filled = filled.filter(|_| fits);
+            place(world, *slot, slot_at, Vec2::splat(SLOT), fits && visible && (filled.is_some() || i < 5 && s.status.starts_with("Training")));
             set_icon(world, *slot, filled.map(|(icon, _)| icon.as_str()));
-            place(world, *count, slot_at, Vec2::splat(SLOT - 3.0), visible && filled.is_some());
-            set_text(world, *count, filled.map_or("", |(_, n)| n.as_str()));
+            place_badge(world, *count, slot_at, Vec2::splat(SLOT), filled.map_or("", |(_, n)| n.as_str()), visible && filled.is_some());
         }
     }
+}
+
+/// The panel's left edge and width in a window `window` across: centred, the wireframe's width at
+/// the most, between the minimap and the grid.
+fn span(window: Vec2) -> (f32, f32) {
+    let left = super::minimap::right_edge() + SIDE;
+    let right = window.x - GRID_WIDTH - SIDE;
+    let width = (right - left).clamp(LEAST, WIDTH);
+    let x = ((window.x - width) / 2.0).min(right - width).max(left);
+    (x, width)
 }
 
 /// What the viewer has selected, as the panel shows it; `None` for nothing.
@@ -249,5 +280,20 @@ fn stance_name(stance: Stance) -> &'static str {
         Stance::Defensive => "defensive",
         Stance::StandGround => "standing ground",
         Stance::Passive => "passive",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_panel_keeps_between_the_minimap_and_the_grid() {
+        let (x, width) = span(Vec2::new(1920.0, 1080.0));
+        assert_eq!(width, WIDTH, "full width in a wide window");
+        assert!((x - (1920.0 - WIDTH) / 2.0).abs() < 1e-3, "centred");
+        let window = Vec2::new(948.0, 1028.0);
+        let (x, width) = span(window);
+        assert!(x >= super::super::minimap::right_edge() + SIDE && x + width <= window.x - GRID_WIDTH - SIDE, "{x} {width}");
     }
 }

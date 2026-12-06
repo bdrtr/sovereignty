@@ -1,13 +1,12 @@
 //! The sovereignty bar (design document, section 8; `docs/art/ui.md`): top centre, under the
 //! strip, each player's points as a line in their colour against the target, with a mark where
-//! everyone is warned (75%); under it, the
-//! viewer's points, what they earn a second, and a standing wonder's time left.
+//! everyone is warned (75%); under them, on the same panel, the viewer's points, what they earn a
+//! second, and a standing wonder's time left.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
 
-use super::{label, node, place, set_fill, set_text, PARCHMENT, WOOD};
+use super::{label, node, panel, place, set_fill, set_text, Fittings, PARCHMENT};
 use crate::data::GameData;
 use crate::sim::sovereignty::{rate, Sovereignty};
 use crate::sim::{Outcome, PlayerId, SimClock, Stocks, HZ};
@@ -21,9 +20,13 @@ const TOP: f32 = 52.0;
 const LINE: f32 = 6.0;
 const GAP: f32 = 4.0;
 const INSET: f32 = 18.0;
+/// The line of text under them, and the room above the lines.
+const CAPTION: f32 = 20.0;
+const PAD: f32 = 9.0;
 
 pub(super) struct SovereigntyBar {
     panel: Entity,
+    fittings: Fittings,
     /// Per player: the line's track and its fill.
     lines: Vec<(Entity, Entity)>,
     /// The warning's mark across the lines: made after them, so it is drawn over them.
@@ -32,9 +35,10 @@ pub(super) struct SovereigntyBar {
 }
 
 impl SovereigntyBar {
-    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
-        let panel = node(world, WOOD, 2.0);
-        Self { panel, lines: Vec::new(), warn: None, text: label(world, font, 14.0, TextAnchor::Center) }
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        let panel = panel(world, 2.0);
+        let text = label(world, fonts.body, 14.0, TextAnchor::Center);
+        Self { panel, fittings: Fittings::spawn(world, false), lines: Vec::new(), warn: None, text }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
@@ -57,11 +61,13 @@ impl SovereigntyBar {
             .unwrap_or((1, 1.0, Vec::new()));
         let points: Vec<f64> = world.get_resource::<Sovereignty>().map(|s| players.iter().map(|p| s.of(*p)).collect()).unwrap_or_default();
         let at = Vec2::new((window.x - WIDTH) / 2.0, TOP);
-        // As tall as the lines need, the wireframe's height at the least.
-        let tall = (players.len() as f32 * (LINE + GAP) - GAP + 2.0 * 10.0).max(HEIGHT);
+        // As tall as the lines need (the wireframe's height at the least), and the caption.
+        let bars = (players.len() as f32 * (LINE + GAP) - GAP + 2.0 * PAD).max(HEIGHT - CAPTION);
+        let tall = bars + CAPTION;
         place(world, self.panel, at, Vec2::new(WIDTH, tall), shown);
+        self.fittings.place(world, at, Vec2::new(WIDTH, tall), shown);
         let length = WIDTH - 2.0 * INSET;
-        let top = at.y + (tall - (players.len() as f32 * (LINE + GAP) - GAP)) / 2.0;
+        let top = at.y + (bars - (players.len() as f32 * (LINE + GAP) - GAP)) / 2.0 + 2.0;
         for (i, (track, fill)) in self.lines.clone().into_iter().enumerate() {
             let here = shown && i < players.len();
             let y = top + i as f32 * (LINE + GAP);
@@ -74,7 +80,7 @@ impl SovereigntyBar {
         }
         let lines = players.len() as f32 * (LINE + GAP) - GAP;
         place(world, warn, Vec2::new(at.x + INSET + length * warn_at - 1.0, top - 3.0), Vec2::new(2.0, lines + 6.0), shown);
-        place(world, self.text, Vec2::new(at.x, at.y + tall + 2.0), Vec2::new(WIDTH, 20.0), shown);
+        place(world, self.text, Vec2::new(at.x, at.y + bars - 2.0), Vec2::new(WIDTH, CAPTION), shown);
         let Some(viewer) = viewer else { return };
         let mine = world.get_resource::<Sovereignty>().map_or(0.0, |s| s.of(viewer));
         let mut line = format!("Sovereignty {} / {target}  ·  +{:.1} a second", mine.floor() as u64, rate(world, viewer));

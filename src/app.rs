@@ -246,10 +246,10 @@ impl FrameStats {
 }
 
 /// A match waiting for its nations to be chosen (a resource while the choice is on screen): the
-/// data it will be played on, and the HUD's font.
+/// data it will be played on, and the HUD's faces.
 struct Choosing {
     files: DataFiles,
-    font: gizmo::renderer::text::FontId,
+    fonts: hud::Fonts,
     /// The match to play, its players' nations to be filled in.
     scenario: Scenario,
 }
@@ -262,7 +262,7 @@ pub enum Start {
     ChoosingNations(Scenario),
 }
 
-/// Builds the match's scene on a renderer: the models, the HUD's font and icons, `stats` if the
+/// Builds the match's scene on a renderer: the models, the HUD's faces and icons, `stats` if the
 /// frames are to be measured, and the match as `start` says: at once, or once the nations are
 /// chosen ([`frame`]). The window's setup, and the windowless bench's.
 pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, start: &Start, stats: Option<FrameStats>) {
@@ -276,10 +276,9 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
         Ok(surface) => scene.world.insert_resource(view::GroundLook(surface)),
         Err(error) => tracing::error!(%error, "the ground's surface was refused: the ground is drawn plain"),
     }
-    let font = scene.renderer.load_system_font().unwrap_or_else(|_| {
-        scene.renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
-    });
-    let icons = hud::Icons::load(scene.renderer, &crate::data::root().join("assets/ui/icons"));
+    let root = crate::data::root();
+    let fonts = hud::Fonts::load(scene.renderer, &root.join("assets/fonts"));
+    let icons = hud::Icons::load(scene.renderer, &[&root.join("assets/ui/icons"), &root.join("assets/ui/frame")]);
     let map = match start {
         Start::Now(scenario) | Start::ChoosingNations(scenario) => &scenario.map,
     };
@@ -294,18 +293,18 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     match start {
         Start::Now(scenario) => {
             start_match(scene.world, files, scenario).expect("the scenario was validated against this data");
-            hud::spawn(scene.world, font);
+            hud::spawn(scene.world, fonts);
         }
-        Start::ChoosingNations(scenario) => choose_nations(scene.world, files, font, scenario.clone()),
+        Start::ChoosingNations(scenario) => choose_nations(scene.world, files, fonts, scenario.clone()),
     }
 }
 
 /// Puts the nations' choice on screen, the match on `scenario` to be played on `files` once they are
-/// chosen ([`frame`]), its HUD in `font`.
-pub fn choose_nations(world: &mut World, files: DataFiles, font: gizmo::renderer::text::FontId, scenario: Scenario) {
+/// chosen ([`frame`]), its HUD in `fonts`.
+pub fn choose_nations(world: &mut World, files: DataFiles, fonts: hud::Fonts, scenario: Scenario) {
     let data = files.get().clone();
-    hud::nation_choice::spawn(world, font, &data);
-    world.insert_resource(Choosing { files, font, scenario });
+    hud::nation_choice::spawn(world, fonts, &data);
+    world.insert_resource(Choosing { files, fonts, scenario });
 }
 
 /// A frame of the nations' choice: once they are chosen, the match starts on its scenario with
@@ -313,10 +312,10 @@ pub fn choose_nations(world: &mut World, files: DataFiles, font: gizmo::renderer
 fn choose(world: &mut World) {
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     let Some(nations) = hud::nation_choice::update(world, window) else { return };
-    let Some(Choosing { files, font, scenario }) = world.remove_resource::<Choosing>() else { return };
+    let Some(Choosing { files, fonts, scenario }) = world.remove_resource::<Choosing>() else { return };
     let scenario = scenario.with_nations(&nations);
     match start_match(world, files, &scenario) {
-        Ok(()) => hud::spawn(world, font),
+        Ok(()) => hud::spawn(world, fonts),
         // The nations come from the data the scenario is checked against: never, but said if so.
         Err(e) => tracing::error!(%e, "the match could not start"),
     }

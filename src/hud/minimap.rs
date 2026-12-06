@@ -29,7 +29,7 @@ use crate::view::Viewer;
 /// The canvas, pixels square: shown at its own size, so a pixel is a pixel.
 pub const SIZE: u32 = 200;
 /// Its gap from the window's left and bottom edges, pixels.
-pub const MARGIN: f32 = 8.0;
+pub const MARGIN: f32 = 14.0;
 /// How often it is repainted: as often as the sight changes (`data/match.ron`'s `sight`).
 const PAINTS_A_SECOND: u32 = 5;
 /// How much of a held region's colour lies over the ground (of 255).
@@ -63,11 +63,22 @@ impl MinimapImage {
     }
 }
 
-/// The step it was last painted at, and its frame (a resource).
-struct Painted(Option<u64>, Entity);
+/// The step it was last painted at (a resource).
+struct Painted(Option<u64>);
+
+/// Its frame, a HUD panel with its fittings (a resource).
+struct Frame(Entity, super::Fittings);
+
+impl Frame {
+    fn place(&self, world: &mut World, at: Vec2, size: Vec2) {
+        let (at, size) = (at - FRAME, size + 2.0 * FRAME);
+        super::place(world, self.0, at, size, true);
+        self.1.place(world, at, size, true);
+    }
+}
 
 /// How far its wooden frame stands out round it, pixels.
-const FRAME: f32 = 4.0;
+const FRAME: f32 = 8.0;
 
 /// Where it stands in a window of `window` pixels: its top-left and size.
 fn rect(window: Vec2) -> (Vec2, Vec2) {
@@ -77,7 +88,7 @@ fn rect(window: Vec2) -> (Vec2, Vec2) {
 
 /// The window pixels its right edge reaches, for the panels beside it.
 pub fn right_edge() -> f32 {
-    MARGIN + SIZE as f32
+    MARGIN + SIZE as f32 + FRAME
 }
 
 /// Puts it on screen, its ground painted. Nothing without its image (a windowless run).
@@ -85,14 +96,15 @@ pub(super) fn spawn(world: &mut World, window: Vec2) {
     let Some((image, area, map)) = world.get_resource::<MinimapImage>().map(|m| (m.image, m.area, m.map.clone())) else { return };
     let (at, size) = rect(window);
     // The frame first, so the picture lies over it.
-    let frame = super::node(world, super::WOOD, 3.0);
-    super::place(world, frame, at - FRAME, size + 2.0 * FRAME, true);
+    let frame = Frame(super::panel(world, 3.0), super::Fittings::spawn(world, false));
+    frame.place(world, at, size);
     gizmo::rts::minimap_spawn(world, image, area, at, size);
     let ground = ground(world, &map);
     if let Some(mut minimap) = world.get_resource_mut::<gizmo::rts::Minimap>() {
         minimap.canvas_mut().set_base(ground);
     }
-    world.insert_resource(Painted(None, frame));
+    world.insert_resource(frame);
+    world.insert_resource(Painted(None));
 }
 
 /// The ground's colour at a point: the terrain swatches, the water's by its depth, lighter up a
@@ -123,8 +135,9 @@ pub fn input(world: &mut World) -> MinimapPointer {
     if let Some(window) = world.get_resource::<WindowInfo>().map(|w| Vec2::new(w.width, w.height)) {
         let (at, size) = rect(window);
         gizmo::rts::minimap_place(world, at, size);
-        if let Some(frame) = world.get_resource::<Painted>().map(|p| p.1) {
-            super::place(world, frame, at - FRAME, size + 2.0 * FRAME, true);
+        if let Some(frame) = world.remove_resource::<Frame>() {
+            frame.place(world, at, size);
+            world.insert_resource(frame);
         }
     }
     gizmo::rts::minimap_input(world)
@@ -145,10 +158,10 @@ pub(super) fn update(world: &mut World) {
     }
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     let every = u64::from((HZ / PAINTS_A_SECOND).max(1));
-    let Some(Painted(last, frame)) = world.get_resource::<Painted>().map(|p| Painted(p.0, p.1)) else { return };
+    let Some(last) = world.get_resource::<Painted>().map(|p| p.0) else { return };
     if last.is_none_or(|last| step / every != last / every) {
         gizmo::rts::minimap_paint(world, paint);
-        world.insert_resource(Painted(Some(step), frame));
+        world.insert_resource(Painted(Some(step)));
     }
     gizmo::rts::minimap_show(world);
 }

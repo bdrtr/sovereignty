@@ -3,9 +3,8 @@
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
 
-use super::{label, node, place, set_text, WOOD};
+use super::{label, panel, place, raise, set_text, Fittings, OVER};
 use crate::data::GameData;
 use crate::sim::{Outcome, PlayerId, SimClock, Victory, HZ};
 use crate::view::Viewer;
@@ -15,6 +14,7 @@ const HEIGHT: f32 = 150.0;
 
 pub(super) struct Banner {
     panel: Entity,
+    fittings: Fittings,
     title: Entity,
     line: Entity,
     /// The step the end was first seen at.
@@ -22,13 +22,12 @@ pub(super) struct Banner {
 }
 
 impl Banner {
-    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
-        Self {
-            panel: node(world, WOOD, 3.0),
-            title: label(world, font, 44.0, TextAnchor::Center),
-            line: label(world, font, 18.0, TextAnchor::Center),
-            ended: None,
-        }
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        let panel = panel(world, 3.0);
+        let title = label(world, fonts.heading, 44.0, TextAnchor::Center);
+        let line = label(world, fonts.body, 18.0, TextAnchor::Center);
+        raise(world, &[panel, title, line], OVER);
+        Self { panel, fittings: Fittings::spawn(world, true), title, line, ended: None }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
@@ -41,6 +40,7 @@ impl Banner {
         let at = Vec2::new((window.x - WIDTH) / 2.0, window.y * 0.28);
         let visible = shown.is_some();
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), visible);
+        self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), visible);
         place(world, self.title, at + Vec2::new(0.0, 18.0), Vec2::new(WIDTH, 64.0), visible);
         place(world, self.line, at + Vec2::new(0.0, 92.0), Vec2::new(WIDTH, 32.0), visible);
         let (title, line) = shown.unwrap_or_default();

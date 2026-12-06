@@ -10,7 +10,14 @@
 //! disagree. Only a windowed game has a HUD (a headless run has nothing to draw it with).
 //!
 //! Every node is placed in window pixels each frame, from the window's size, with the wireframe's
-//! numbers: panels of dark wood edged in brass, icons of `assets/ui/icons/`.
+//! numbers. The look (design document, section 10; `docs/art/ui.md`): panels of dark wood, lighter
+//! at the top, edged in brass with a dark line inside it, a soft shadow under them and a brass
+//! fitting on each corner (`assets/ui/frame/`, `tools/ui/frame.py`); what explains something on
+//! parchment in ink; icons of `assets/ui/icons/`; Noto Sans to read, Noto Serif for headings
+//! (`assets/fonts/`).
+//!
+//! Layers: the panels and what is on them (0), their fittings (1), and what opens over the HUD — a
+//! tooltip, the controls, the match's end (2) — with its fittings (3).
 
 mod banner;
 mod command_grid;
@@ -34,7 +41,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, Text, TextAnchor};
 use gizmo::renderer::sprite::{SpriteFilter, SpriteImageId};
 use gizmo::renderer::text::FontId;
-use gizmo::ui::{BackgroundColor, BorderColor, Display, NodeBundle, PositionType, Style, UiRect, Val};
+use gizmo::ui::{BackgroundColor, BackgroundGradient, BorderColor, BorderRadius, BoxShadow, Display, NodeBundle, Outline, PositionType, Style, UiRect, Val, ZIndex};
 
 // The UI takes linear colours; these are the wireframe's sRGB hex values, converted.
 /// Dark wood `#3a2a1c`, the panels' fill (design document, section 10).
@@ -43,8 +50,55 @@ const WOOD: Vec4 = Vec4::new(0.0423, 0.0232, 0.0116, 0.94);
 const BRASS: Vec4 = Vec4::new(0.43415, 0.2664, 0.0953, 1.0);
 /// Parchment `#e8dcc0`, the text.
 const PARCHMENT: Vec4 = Vec4::new(0.8070, 0.7157, 0.5271, 1.0);
-/// Ink `#2b2118`, a slot's fill.
+/// Ink `#2b2118`, a slot's fill, and the text on parchment.
 const INK: Vec4 = Vec4::new(0.0242, 0.0152, 0.0091, 1.0);
+/// A panel's wood at its top `#4a3524` and its bottom `#2a1d12`: lit from above.
+const WOOD_TOP: Vec4 = Vec4::new(0.0685, 0.0356, 0.0185, 0.95);
+const WOOD_BOTTOM: Vec4 = Vec4::new(0.0232, 0.0123, 0.0060, 0.95);
+/// The dark line just inside a panel's brass.
+const INLAY: Vec4 = Vec4::new(0.0090, 0.0050, 0.0025, 0.85);
+/// Under a panel.
+const SHADOW: BoxShadow = BoxShadow { color: Vec4::new(0.0, 0.0, 0.0, 0.5), offset: Vec2::new(0.0, 3.0), blur: 8.0, spread: 0.0 };
+/// A fitting's size on screen, and how far it reaches out past its panel's corner, pixels.
+const FITTING: f32 = 36.0;
+const OVERHANG: f32 = 4.0;
+/// The layers (module documentation); what opens over the HUD has its fittings over it again.
+const FITTINGS: ZIndex = ZIndex(1);
+const OVER: ZIndex = ZIndex(2);
+const OVER_FITTINGS: ZIndex = ZIndex(3);
+
+/// The HUD's two faces: Noto Sans for what is read, Noto Serif for headings (design document,
+/// section 10). Each falls back to the system's face, then to the engine's built-in one, so the
+/// HUD always has letters.
+#[derive(Clone, Copy, Debug)]
+pub struct Fonts {
+    pub body: FontId,
+    pub heading: FontId,
+}
+
+impl Fonts {
+    /// No faces: for a run that draws nothing.
+    pub const NONE: Self = Self { body: FontId::UNRESOLVED, heading: FontId::UNRESOLVED };
+
+    /// `assets/fonts/NotoSans-Regular.ttf` and `NotoSerif-Bold.ttf` from `dir`.
+    pub fn load(renderer: &mut gizmo::renderer::Renderer, dir: &Path) -> Self {
+        let mut fallback = None;
+        let mut face = |renderer: &mut gizmo::renderer::Renderer, file: &str| match renderer.load_font_file(dir.join(file)) {
+            Ok(id) => id,
+            Err(e) => {
+                tracing::warn!(font = file, "font not loaded, the system's used: {e:?}");
+                *fallback.get_or_insert_with(|| {
+                    renderer.load_system_font().unwrap_or_else(|_| {
+                        renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
+                    })
+                })
+            }
+        };
+        let body = face(renderer, "NotoSans-Regular.ttf");
+        let heading = face(renderer, "NotoSerif-Bold.ttf");
+        Self { body, heading }
+    }
+}
 
 /// The icons, loaded by name (a resource).
 #[derive(Default)]
@@ -54,14 +108,22 @@ pub struct Icons(BTreeMap<String, SpriteImageId>);
 const RESEARCH: &str = "research";
 
 impl Icons {
-    /// Every `<name>@64.png` in `dir`, by `<name>`. An icon that does not load is left out and
-    /// warned about: the HUD draws an empty slot for it.
-    pub fn load(renderer: &mut gizmo::renderer::Renderer, dir: &Path) -> Self {
+    /// Every `<name>@64.png` in each of `dirs`, by `<name>`. An icon that does not load is left out
+    /// and warned about: the HUD draws an empty slot for it.
+    pub fn load(renderer: &mut gizmo::renderer::Renderer, dirs: &[&Path]) -> Self {
         let mut icons = BTreeMap::new();
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            tracing::warn!(dir = %dir.display(), "no icon directory; the HUD draws no icons");
-            return Self(icons);
-        };
+        for dir in dirs {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                tracing::warn!(dir = %dir.display(), "no icon directory; the HUD draws none of its icons");
+                continue;
+            };
+            Self::load_from(renderer, entries, &mut icons);
+        }
+        tracing::info!(icons = icons.len(), "HUD icons loaded");
+        Self(icons)
+    }
+
+    fn load_from(renderer: &mut gizmo::renderer::Renderer, entries: std::fs::ReadDir, icons: &mut BTreeMap<String, SpriteImageId>) {
         for path in entries.flatten().map(|e| e.path()) {
             let Some(name) = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix("@64.png")) else { continue };
             match renderer.load_sprite_image_file(&path, SpriteFilter::Linear) {
@@ -71,8 +133,6 @@ impl Icons {
                 Err(e) => tracing::warn!(icon = %path.display(), "icon not loaded: {e:?}"),
             }
         }
-        tracing::info!(icons = icons.len(), "HUD icons loaded");
-        Self(icons)
     }
 
     /// The icon `name`; for a technology, an age or an upgrade without one of its own (named by
@@ -99,19 +159,19 @@ pub struct Hud {
 }
 
 /// Builds the HUD's nodes.
-pub fn spawn(world: &mut World, font: FontId) {
-    let strip = strip::Strip::spawn(world, font);
-    let selection = selection::Panel::spawn(world, font);
-    let grid = command_grid::Panel::spawn(world, font);
-    let banner = banner::Banner::spawn(world, font);
-    let help = help::Help::spawn(world, font);
-    let surrender = surrender::Surrender::spawn(world, font);
-    let sovereignty = sovereignty_bar::SovereigntyBar::spawn(world, font);
-    let notice = notice::NoticeLine::spawn(world, font);
+pub fn spawn(world: &mut World, fonts: Fonts) {
+    let strip = strip::Strip::spawn(world, fonts);
+    let selection = selection::Panel::spawn(world, fonts);
+    let grid = command_grid::Panel::spawn(world, fonts);
+    let banner = banner::Banner::spawn(world, fonts);
+    let help = help::Help::spawn(world, fonts);
+    let surrender = surrender::Surrender::spawn(world, fonts);
+    let sovereignty = sovereignty_bar::SovereigntyBar::spawn(world, fonts);
+    let notice = notice::NoticeLine::spawn(world, fonts);
     let cursor = cursor::Cursor::spawn(world);
-    let data_error = world.spawn_bundle((Text::pinned("", font, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
-    let stores = stores::StoreCounters::spawn(font);
-    let line_cost = placing::LineCost::spawn(world, font);
+    let data_error = world.spawn_bundle((Text::pinned("", fonts.body, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
+    let stores = stores::StoreCounters::spawn(fonts);
+    let line_cost = placing::LineCost::spawn(world, fonts);
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     minimap::spawn(world, window);
     world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, data_error });
@@ -157,6 +217,104 @@ fn node(world: &mut World, fill: Vec4, edge: f32) -> Entity {
     }
     e
 }
+
+/// A panel: dark wood lighter at the top, `edge` pixels of brass round it with a dark line inside
+/// that, slightly rounded, a shadow under it.
+fn panel(world: &mut World, edge: f32) -> Entity {
+    let e = node(world, WOOD, edge);
+    world.add_component(e, BackgroundGradient::vertical(WOOD_TOP, WOOD_BOTTOM));
+    world.add_component(e, BorderRadius::all(3.0));
+    world.add_component(e, SHADOW);
+    if edge > 0.0 {
+        world.add_component(e, Outline { color: INLAY, width: 1.0, offset: -edge - 1.0 });
+    }
+    e
+}
+
+/// A box of parchment edged in brass, for what explains something; its text is ink
+/// ([`ink_label`]).
+fn parchment(world: &mut World) -> Entity {
+    let e = node(world, PARCHMENT_FILL, 1.5);
+    world.add_component(e, BackgroundGradient::vertical(PARCHMENT_FILL, PARCHMENT_SHADE));
+    world.add_component(e, BorderRadius::all(2.0));
+    world.add_component(e, SHADOW);
+    e
+}
+
+/// Parchment `#e8dcc0` a little lighter at the top, `#d6c6a0` at the bottom.
+const PARCHMENT_FILL: Vec4 = Vec4::new(0.8070, 0.7157, 0.5271, 0.97);
+const PARCHMENT_SHADE: Vec4 = Vec4::new(0.6724, 0.5647, 0.3515, 0.97);
+
+/// A text node in ink, for parchment.
+fn ink_label(world: &mut World, font: FontId, size: f32, anchor: TextAnchor) -> Entity {
+    let e = label(world, font, size, anchor);
+    if let Some(mut t) = world.query_mut::<&mut Text>().get_mut(e) {
+        t.color = INK;
+    }
+    e
+}
+
+/// A small dark badge with a number or a key on it, to sit on an icon's corner: over the icon (on
+/// the fittings' layer), so its letters read on any picture.
+fn badge(world: &mut World, font: FontId, size: f32) -> Entity {
+    let e = label(world, font, size, TextAnchor::Center);
+    set_fill(world, e, BADGE);
+    world.add_component(e, BorderRadius::all(3.0));
+    world.add_component(e, FITTINGS);
+    e
+}
+
+/// A badge's fill.
+const BADGE: Vec4 = Vec4::new(0.0150, 0.0090, 0.0050, 0.85);
+
+/// Places badge `e`, showing `text`, in the bottom-right corner of the box at `at`, `size` across.
+fn place_badge(world: &mut World, e: Entity, at: Vec2, size: Vec2, text: &str, shown: bool) {
+    let across = Vec2::new(8.0 + 8.0 * text.chars().count() as f32, 17.0);
+    place(world, e, at + size - across - Vec2::splat(3.0), across, shown && !text.is_empty());
+    set_text(world, e, text);
+}
+
+/// Puts each of `nodes` on `layer` (module documentation).
+fn raise(world: &mut World, nodes: &[Entity], layer: ZIndex) {
+    for &e in nodes {
+        world.add_component(e, layer);
+    }
+}
+
+/// The four brass fittings on a panel's corners, over it.
+struct Fittings([Entity; 4]);
+
+impl Fittings {
+    /// For a panel of the HUD; `over`, for one that opens over it (module documentation).
+    fn spawn(world: &mut World, over: bool) -> Self {
+        Self(std::array::from_fn(|i| {
+            let e = node(world, Vec4::ZERO, 0.0);
+            set_icon(world, e, Some(CORNER));
+            if let Some(mut s) = world.query_mut::<&mut Sprite>().get_mut(e) {
+                // The drawing is the top-left corner's: mirrored for the others.
+                s.flip_x = i % 2 == 1;
+                s.flip_y = i >= 2;
+            }
+            world.add_component(e, if over { OVER_FITTINGS } else { FITTINGS });
+            e
+        }))
+    }
+
+    /// On the corners of the box at `at`, `size` across; smaller on a box too low or too narrow
+    /// for two of them to keep apart.
+    fn place(&self, world: &mut World, at: Vec2, size: Vec2, shown: bool) {
+        let fitting = FITTING.min((size.min_element() + 2.0 * OVERHANG) / 2.0);
+        let far = at + size - Vec2::splat(fitting - OVERHANG);
+        let near = at - Vec2::splat(OVERHANG);
+        let corners = [near, Vec2::new(far.x, near.y), Vec2::new(near.x, far.y), far];
+        for (&e, corner) in self.0.iter().zip(corners) {
+            place(world, e, corner, Vec2::splat(fitting), shown);
+        }
+    }
+}
+
+/// The fitting's drawing, `assets/ui/frame/corner@64.png`, among the icons.
+const CORNER: &str = "corner";
 
 /// A text node: `size` pixel letters, anchored as `anchor` in its box.
 fn label(world: &mut World, font: FontId, size: f32, anchor: TextAnchor) -> Entity {

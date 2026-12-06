@@ -1,15 +1,15 @@
 //! The command grid at the bottom right: the selection's commands as 64 px buttons, each with its
 //! icon and its key. A click does what the key does (`control::grid`). What the stock cannot pay
-//! for is drawn dim; the button under the pointer says above the panel what it is — name, cost,
-//! what it is for and what it does ([`super::describe`]).
+//! for is drawn dim; the button under the pointer says above the panel, on parchment, what it is —
+//! name, cost, what it is for and what it does ([`super::describe`]). A slot with nothing in it is
+//! a faint recess, so the buttons stand out.
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
-use gizmo::renderer::text::FontId;
-use gizmo::ui::{BackgroundColor, BorderColor, ButtonBundle, Clicked, Interaction, PositionType, Style, UiRect, Val};
+use gizmo::ui::{BackgroundColor, BorderColor, BorderRadius, ButtonBundle, Clicked, Interaction, PositionType, Style, UiRect, Val};
 
-use super::{label, node, place, set_fill, set_icon, set_text, BRASS, INK, WOOD};
+use super::{badge, ink_label, panel, parchment, place, place_badge, raise, set_fill, set_icon, set_text, Fittings, BRASS, INK, OVER};
 use super::describe;
 use crate::control::grid::{self, Action, Grid, Slot};
 use crate::data::GameData;
@@ -19,12 +19,17 @@ const GAP: f32 = 6.0;
 const PAD: f32 = 12.0;
 /// The panel's size: four buttons across, three down.
 pub(super) const WIDTH: f32 = 4.0 * BUTTON + 3.0 * GAP + 2.0 * PAD;
+/// Its gap from the window's right and bottom edges, so its fittings show whole.
+pub(super) const MARGIN: f32 = 8.0;
 const HEIGHT: f32 = 3.0 * BUTTON + 2.0 * GAP + 2.0 * PAD;
 const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 /// The fill of a slot whose setting is on (repeat mode, the stance in force).
 const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 /// An icon the stock cannot pay for is drawn at this brightness.
 const DIM: Vec4 = Vec4::new(0.25, 0.25, 0.25, 0.6);
+/// An empty slot: a faint recess in the wood, its brass worn.
+const EMPTY: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.22);
+const EMPTY_EDGE: Vec4 = Vec4::new(0.43415, 0.2664, 0.0953, 0.22);
 /// A tooltip line's height and the tooltip's width, pixels.
 const TIP_LINE: f32 = 21.0;
 const TIP_WIDTH: f32 = 460.0;
@@ -33,14 +38,15 @@ const TIP_CHARS: usize = 50;
 
 pub(super) struct Panel {
     panel: Entity,
+    fittings: Fittings,
     buttons: Vec<(Entity, Entity)>,
     tip_panel: Entity,
     tip: Entity,
 }
 
 impl Panel {
-    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
-        let panel = node(world, WOOD, 2.0);
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        let panel = panel(world, 2.0);
         let buttons = (0..12)
             .map(|_| {
                 let b = world.spawn_bundle(ButtonBundle {
@@ -49,18 +55,22 @@ impl Panel {
                     ..Default::default()
                 });
                 world.add_component(b, BorderColor(BRASS));
-                (b, label(world, font, 14.0, TextAnchor::BottomRight))
+                world.add_component(b, BorderRadius::all(3.0));
+                (b, badge(world, fonts.body, 13.0))
             })
             .collect();
-        let tip_panel = node(world, WOOD, 1.0);
-        let tip = label(world, font, 16.0, TextAnchor::TopLeft);
-        Self { panel, buttons, tip_panel, tip }
+        let fittings = Fittings::spawn(world, false);
+        let tip_panel = parchment(world);
+        let tip = ink_label(world, fonts.body, 16.0, TextAnchor::TopLeft);
+        raise(world, &[tip_panel, tip], OVER);
+        Self { panel, fittings, buttons, tip_panel, tip }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
         let g: Grid = grid::grid(world);
-        let at = Vec2::new(window.x - WIDTH, window.y - HEIGHT);
+        let at = Vec2::new(window.x - WIDTH - MARGIN, window.y - HEIGHT - MARGIN);
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), true);
+        self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), true);
         let mut clicked: Option<Slot> = None;
         let mut tip: Option<String> = None;
         for (i, (button, key)) in self.buttons.iter().enumerate() {
@@ -75,15 +85,21 @@ impl Panel {
                     sprite.color = shade;
                 }
             }
-            place(world, *key, b_at, Vec2::splat(BUTTON - 4.0), slot.is_some());
-            set_text(world, *key, &slot.as_ref().map_or(String::new(), |s| s.key.to_uppercase()));
+            place_badge(world, *key, b_at, Vec2::splat(BUTTON), &slot.as_ref().map_or(String::new(), |s| s.key.to_uppercase()), slot.is_some());
             let hovered = world.query::<&Interaction>().get(*button).is_some_and(|i| *i != Interaction::None);
             let fill = match &slot {
                 Some(s) if s.on => ON,
                 Some(_) if hovered => HOVER,
-                _ => INK,
+                Some(_) => INK,
+                None => EMPTY,
             };
             set_fill(world, *button, fill);
+            let edge = if slot.is_some() { BRASS } else { EMPTY_EDGE };
+            if let Some(mut b) = world.query_mut::<&mut BorderColor>().get_mut(*button) {
+                if b.0 != edge {
+                    b.0 = edge;
+                }
+            }
             if hovered {
                 tip = slot.as_ref().map(|s| tooltip(world, s));
             }
@@ -94,7 +110,7 @@ impl Panel {
         // Above the panel, right-aligned with it; as tall as its lines.
         let lines = tip.as_ref().map_or(1, |t| t.lines().count().max(1));
         let size = Vec2::new(TIP_WIDTH.min(window.x), lines as f32 * TIP_LINE + 12.0);
-        let tip_at = Vec2::new(window.x - size.x, at.y - size.y - 4.0);
+        let tip_at = Vec2::new(window.x - size.x - MARGIN, at.y - size.y - 6.0);
         place(world, self.tip_panel, tip_at, size, tip.is_some());
         place(world, self.tip, tip_at + Vec2::new(10.0, 6.0), size - Vec2::new(20.0, 12.0), tip.is_some());
         set_text(world, self.tip, &tip.unwrap_or_default());

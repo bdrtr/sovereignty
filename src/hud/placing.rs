@@ -5,10 +5,9 @@
 use gizmo::core::input::Input;
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
 use gizmo::rts::{PlacementGrid, Placing};
 
-use super::{describe, label, node, place, set_text, WOOD};
+use super::{describe, label, panel, place, set_text};
 use crate::data::{Cost, GameData};
 
 const WIDTH: f32 = 230.0;
@@ -20,8 +19,8 @@ pub(super) struct LineCost {
 }
 
 impl LineCost {
-    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
-        Self { panel: node(world, WOOD, 1.0), text: label(world, font, 15.0, TextAnchor::Center) }
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        Self { panel: panel(world, 1.0), text: label(world, fonts.body, 15.0, TextAnchor::Center) }
     }
 
     pub(super) fn update(&self, world: &mut World) {

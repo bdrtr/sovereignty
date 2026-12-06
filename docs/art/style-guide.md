@@ -427,6 +427,8 @@ weapon in the hand (`prop.R`) and bend the elbow instead.
 ## Interface
 
 The HUD's layout and sizes: [ui.md](ui.md). The icons and how they are made: [icons.md](icons.md).
+The HUD's look — wood, brass fittings, parchment, the two faces — and its faults: [ui.md, HUD v1](ui.md#hud-v1--the-final-look-phase-5-2026-12-06);
+the fitting is drawn by `tools/ui/frame.py`.
 
 ## Grey boxes
 

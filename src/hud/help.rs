@@ -1,16 +1,17 @@
 //! The controls, on F1: a panel listing every key and click the game answers to, opened and closed
-//! with F1. A hint along the top says it is there.
+//! with F1. A hint in the strip, beside the age, says it is there.
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
 
-use super::{label, node, place, set_text, WOOD};
+use super::{label, panel, place, raise, set_text, Fittings, OVER};
 
 const KEY: &str = "f1";
 const WIDTH: f32 = 700.0;
-const HEIGHT: f32 = 340.0;
+/// A line of the 16 px face, and the room above and below the text, pixels.
+const LINE: f32 = 16.5;
+const PAD: f32 = 18.0;
 
 /// What the panel says: the bindings of `view::camera`, `gizmo::rts` and `control`.
 const CONTROLS: &str = "\
@@ -41,18 +42,20 @@ F1 closes this.";
 pub(super) struct Help {
     hint: Entity,
     panel: Entity,
+    fittings: Fittings,
     text: Entity,
     open: bool,
 }
 
 impl Help {
-    pub(super) fn spawn(world: &mut World, font: FontId) -> Self {
-        let hint = label(world, font, 15.0, TextAnchor::CenterRight);
-        set_text(world, hint, "F1 — controls");
-        let panel = node(world, WOOD, 2.0);
-        let text = label(world, font, 16.0, TextAnchor::TopLeft);
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        let hint = label(world, fonts.body, 15.0, TextAnchor::CenterRight);
+        set_text(world, hint, "F1  Controls");
+        let panel = panel(world, 2.0);
+        let text = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
         set_text(world, text, CONTROLS);
-        Self { hint, panel, text, open: false }
+        raise(world, &[panel, text], OVER);
+        Self { hint, panel, fittings: Fittings::spawn(world, true), text, open: false }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
@@ -61,9 +64,13 @@ impl Help {
             self.open = !self.open;
             tracing::debug!(open = self.open, "controls panel");
         }
-        place(world, self.hint, Vec2::new(window.x - 216.0, 48.0), Vec2::new(200.0, 24.0), !self.open);
-        let at = Vec2::new((window.x - WIDTH) / 2.0, (window.y - HEIGHT) / 2.0);
-        place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), self.open);
-        place(world, self.text, at + Vec2::new(20.0, 18.0), Vec2::new(WIDTH - 40.0, HEIGHT - 36.0), self.open);
+        let (hint_at, hint_size) = super::strip::hint_box(window);
+        place(world, self.hint, hint_at, hint_size, true);
+        // As tall as its lines.
+        let size = Vec2::new(WIDTH, CONTROLS.lines().count() as f32 * LINE + 2.0 * PAD);
+        let at = ((window - size) / 2.0).max(Vec2::ZERO);
+        place(world, self.panel, at, size, self.open);
+        self.fittings.place(world, at, size, self.open);
+        place(world, self.text, at + Vec2::new(20.0, PAD), size - Vec2::new(40.0, 2.0 * PAD), self.open);
     }
 }

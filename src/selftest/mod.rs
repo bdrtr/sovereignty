@@ -1019,7 +1019,7 @@ fn nation_choice(dir: &Path) -> bool {
     };
     let mut world = World::new();
     world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    app::choose_nations(&mut world, files, gizmo::renderer::text::FontId::UNRESOLVED, sim::Scenario::test_duel());
+    app::choose_nations(&mut world, files, crate::hud::Fonts::NONE, sim::Scenario::test_duel());
     let mut run = HeadlessFrames::new(world).add_plugin(UiPlugin);
     // Laid out first, so the buttons have their places.
     run.frame(FRAME_DT, app::frame);

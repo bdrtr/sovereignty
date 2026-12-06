@@ -10,3 +10,4 @@ assets/**/*.blend filter=lfs diff=lfs merge=lfs -text
 
 *.ron text eol=lf
 *.rs text eol=lf
+assets/**/*.ttf filter=lfs diff=lfs merge=lfs -text

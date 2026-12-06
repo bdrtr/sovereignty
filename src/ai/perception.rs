@@ -52,6 +52,15 @@ struct Seen {
     step: u64,
 }
 
+/// A rival's carrier or logistics building as it was last seen: a raid target.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Haulage {
+    pub at: Vec2,
+    step: u64,
+    /// A carrier, which moves on (forgotten as a soldier is), rather than a building.
+    pub carrier: bool,
+}
+
 /// What a computer player carries from one weighing to the next.
 #[derive(Clone, Debug, Default)]
 pub struct Memory {
@@ -59,6 +68,8 @@ pub struct Memory {
     seen: BTreeMap<SimId, Seen>,
     /// The rivals' buildings seen, where, until their place is seen without them.
     pub buildings: BTreeMap<SimId, Vec2>,
+    /// The rivals' carriers and logistics buildings seen (the rules' `carrier` and `haulage`).
+    pub haulage: BTreeMap<SimId, Haulage>,
     /// Its villagers and buildings at the last weighing.
     mine: BTreeSet<SimId>,
     /// How many of them were gone at each weighing, within the window.
@@ -157,6 +168,10 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
         }
         if let Some(u) = units.get(e).filter(|u| u.owner != player) {
             let w = worth(&data, &u.kind);
+            if data.unit(&u.kind).is_some_and(|d| d.tags.contains(&rules.carrier)) {
+                memory.haulage.insert(id, Haulage { at: p, step, carrier: true });
+                sighted.insert(id);
+            }
             if w > 0.0 {
                 memory.seen.insert(id, Seen { kind: u.kind.clone(), strength: w, at: p, step });
                 sighted.insert(id);
@@ -165,8 +180,11 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
                     intruders.push((id, p));
                 }
             }
-        } else if buildings.get(e).is_some_and(|b| b.owner != player) {
+        } else if let Some(b) = buildings.get(e).filter(|b| b.owner != player) {
             memory.buildings.insert(id, p);
+            if rules.haulage.contains(&b.kind) {
+                memory.haulage.insert(id, Haulage { at: p, step, carrier: false });
+            }
             standing.insert(id);
         }
     }
@@ -175,6 +193,10 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
     let keep = (rules.memory * HZ as f32) as u64;
     memory.seen.retain(|id, s| sighted.contains(id) || (step.saturating_sub(s.step) <= keep && seen(s.at) != SightState::Visible));
     memory.buildings.retain(|id, p| standing.contains(id) || seen(*p) != SightState::Visible);
+    memory.haulage.retain(|id, h| {
+        let present = if h.carrier { sighted.contains(id) } else { standing.contains(id) };
+        present || ((!h.carrier || step.saturating_sub(h.step) <= keep) && seen(h.at) != SightState::Visible)
+    });
     let enemy: f32 = memory.seen.values().map(|s| s.strength).sum();
     let mut enemy_units = BTreeMap::new();
     for s in memory.seen.values() {

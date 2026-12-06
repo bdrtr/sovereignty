@@ -562,3 +562,27 @@ fn in_the_third_age_a_computer_player_joins_its_outpost_to_its_base_by_rail_and_
     }
     panic!("no line with its wagons running in ten minutes: {progress}");
 }
+
+#[test]
+fn a_computer_player_that_sees_a_rivals_cart_sends_a_few_riders_to_raid_it_and_the_rest_stay_out_of_it() {
+    // The cart seen by its scout alone; its riders well out of their own sight of it.
+    let (mut world, ids) = skirmish(&[
+        ("ox_cart", HUMAN, Vec2::new(0.0, 0.0)),
+        ("scout", COMPUTER, Vec2::new(5.0, 0.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-34.0, 10.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-35.0, 12.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-36.0, 14.0)),
+    ]);
+    let (cart, riders) = (ids[0], &ids[2..]);
+    run(&mut world, 3);
+    let raid = world.get_resource::<CommandQueue>().unwrap().log.iter().find_map(|c| match &c.kind {
+        CommandKind::Attack { units, target } if c.player == COMPUTER && *target == cart => Some(units.clone()),
+        _ => None,
+    });
+    let raid = raid.expect("a raid on the cart");
+    assert!(raid.len() >= 2 && raid.iter().all(|u| riders.contains(u)), "its riders, not its scout: {raid:?}");
+    let target = world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].campaign.raid_target;
+    assert_eq!(target, Some(cart));
+    run(&mut world, 40);
+    assert!(world.get_resource::<SimIndex>().unwrap().entity(cart).is_none(), "the cart is gone");
+}

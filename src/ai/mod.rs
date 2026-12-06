@@ -3,8 +3,10 @@
 //! chosen into the cheapest order of buildings, units, technologies and orders ([`plan`]), whose
 //! steps that can be taken are carried out ([`act`]) beside the villagers' everyday work
 //! ([`economy`]), villagers trained whatever is pursued, the army made of what answers the
-//! rivals' soldiers it has seen ([`army`]); the unit layer drives each soldier every step
-//! ([`units`]). The first minutes follow the nation's opening in place of a plan ([`opening`]).
+//! rivals' soldiers it has seen ([`army`]); what lies beyond its base is worked from outposts
+//! ([`logistics`]) joined home by rail in the third age ([`rails`]), and the rivals' carriers and
+//! lines are raided ([`raid`]); the unit layer drives each soldier every step ([`units`]). The
+//! first minutes follow the nation's opening in place of a plan ([`opening`]).
 //!
 //! It plays as a player does: it reads the simulation, through its own sight ([`perception`]),
 //! and changes it only through the command queue. [`think`] runs before every simulation step;
@@ -20,6 +22,7 @@ pub mod orders;
 pub mod own;
 pub mod perception;
 pub mod plan;
+pub mod raid;
 pub mod rails;
 pub mod site;
 pub mod strategy;
@@ -56,7 +59,7 @@ pub struct AiPlayer {
     /// The rail line it lays to its outpost, once it has planned one.
     pub rails: Option<rails::Line>,
     memory: Memory,
-    campaign: Campaign,
+    pub campaign: Campaign,
     /// The step it weighs next.
     next: u64,
 }
@@ -214,6 +217,7 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     economy::builders(&own, data, &mut orders);
     economy::houses(world, data, &own, p, &mut orders);
     let villager = data.units.values().find(|u| u.tags.contains(&rules.strategy.villager)).map_or("", |u| u.id.as_str());
+    raid::run(data, &own, p, &ai.memory, ai.priority == Priority::Defence, &mut ai.campaign, &mut orders);
     let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step };
     act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
     economy::workers(world, data, &own, p, shares, &mut orders);

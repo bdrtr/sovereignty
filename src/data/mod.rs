@@ -406,6 +406,12 @@ impl GameData {
         if !self.units.values().any(|u| u.tags.contains(&ai.strategy.villager)) {
             return Err(invalid(file, format!("no unit is tagged \"{}\", the villager tag", ai.strategy.villager)));
         }
+        if !self.units.values().any(|u| u.tags.contains(&ai.strategy.carrier)) {
+            return Err(invalid(file, format!("no unit is tagged \"{}\", the carrier tag", ai.strategy.carrier)));
+        }
+        if let Some(kind) = ai.strategy.haulage.iter().find(|k| !self.buildings.contains_key(*k)) {
+            return Err(invalid(file, format!("haulage: no building \"{kind}\"")));
+        }
         if let Some(problem) = ai.plan.problem(self) {
             return Err(invalid(plan_file, problem));
         }

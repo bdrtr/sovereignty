@@ -91,6 +91,11 @@ pub struct StrategyRules {
     pub think_every: f32,
     /// The unit tag that makes a villager.
     pub villager: String,
+    /// What it remembers of the rivals' logistics, as raid targets (section 12: "Rakibin
+    /// taşıyıcılarını ve ray hatlarını baskın hedefi olarak puanlar"): units with the `carrier`
+    /// tag, and buildings of the `haulage` kinds.
+    pub carrier: String,
+    pub haulage: Vec<String>,
     /// The villagers wanted in each age (section 12: 20, 35, 50, 50).
     pub villagers: BTreeMap<Age, u32>,
     /// How far about a town center of its own the base reaches, metres.
@@ -202,6 +207,17 @@ pub struct ArmyMix {
     pub counters: Vec<Counter>,
 }
 
+/// A small party of riders sent at the rivals' logistics it knows of (section 12): up to `party`
+/// soldiers with the `tag`, none with fewer than `least`; a raid is under way until its target is
+/// gone or forgotten, or its riders are.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RaidRules {
+    pub tag: String,
+    pub party: u32,
+    pub least: u32,
+}
+
 /// How a computer player works what lies beyond its base (section 12, "Lojistik ve deniz"): a
 /// store by a far node, and carriers hauling from it home.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -280,6 +296,7 @@ pub struct PlanRules {
     pub army: ArmyWanted,
     pub mix: ArmyMix,
     pub logistics: LogisticsRules,
+    pub raid: RaidRules,
     /// Units with any of these tags are not trained as the army (scouts scout), nor counted as
     /// the rivals' army to be answered.
     pub not_army: Vec<String>,
@@ -339,6 +356,9 @@ impl PlanRules {
         }
         if lg.carriers == 0 || lg.most == 0 || lg.out_to <= self.reach || lg.around <= 0.0 || lg.wagons == 0 || lg.rail_builders == 0 {
             return Some("logistics: carriers and most above zero, out_to beyond reach, around above zero".into());
+        }
+        if self.raid.least == 0 || self.raid.party < self.raid.least || !data.units.values().any(|u| u.tags.contains(&self.raid.tag)) {
+            return Some(format!("raid: a party of at least one, no smaller than its least, of units tagged \"{}\"", self.raid.tag));
         }
         if !(0.0..=1.0).contains(&self.mix.counter) {
             return Some("mix: counter is a share".into());

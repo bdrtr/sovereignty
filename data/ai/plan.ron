@@ -65,6 +65,8 @@
         wagons: 2,
         rail_builders: 4,
     ),
+    // Chosen 2026-12-06: two to four riders go raiding.
+    raid: (tag: "cavalry", party: 4, least: 2),
     not_army: ["scout"],
     attack_hold: 60.0,
     defended_below: 0.15,

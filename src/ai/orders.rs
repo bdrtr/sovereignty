@@ -55,6 +55,11 @@ impl Orders {
     }
 
     /// Whether `villager` already has an order this weighing.
+    /// Keeps `unit` out of the orders still to be given: it has its own to carry on with.
+    pub fn hold(&mut self, unit: SimId) {
+        self.busy.insert(unit);
+    }
+
     pub fn is_busy(&self, villager: SimId) -> bool {
         self.busy.contains(&villager)
     }

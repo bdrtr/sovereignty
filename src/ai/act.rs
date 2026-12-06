@@ -35,6 +35,9 @@ pub struct Campaign {
     pub regions_wanted: usize,
     /// The step its army was last given an order.
     pub ordered_at: Option<u64>,
+    /// The raid under way ([`super::raid`]): what it is after, and who.
+    pub raid_target: Option<SimId>,
+    pub raiders: Vec<SimId>,
 }
 
 /// What the steps are carried out with.
@@ -50,9 +53,9 @@ pub struct Ctx<'a> {
     pub step: u64,
 }
 
-/// Its land soldiers.
-fn army(ctx: &Ctx) -> Vec<SimId> {
-    ctx.own.soldiers.iter().filter(|s| ctx.data.unit(&s.kind).is_some_and(|d| d.water.is_none())).map(|s| s.id).collect()
+/// Its land soldiers, but those with orders of their own (raiders).
+fn army(ctx: &Ctx, orders: &Orders) -> Vec<SimId> {
+    ctx.own.soldiers.iter().filter(|s| ctx.data.unit(&s.kind).is_some_and(|d| d.water.is_none()) && !orders.is_busy(s.id)).map(|s| s.id).collect()
 }
 
 /// Whether a unit of `kind` is trained as the army: a soldier, not tagged as kept out of it.
@@ -135,7 +138,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
                 }
             }
             Act::Attack => {
-                let units = army(ctx);
+                let units = army(ctx, orders);
                 if units.is_empty() {
                     continue;
                 }
@@ -153,7 +156,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
                 memory.last_war = ctx.step;
             }
             Act::TakeRegion => {
-                let units = army(ctx);
+                let units = army(ctx, orders);
                 if units.is_empty() || !may_order(ctx, campaign) {
                     continue;
                 }
@@ -170,7 +173,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
                 }
             }
             Act::Defend => {
-                let units = army(ctx);
+                let units = army(ctx, orders);
                 if units.is_empty() || !may_order(ctx, campaign) {
                     continue;
                 }

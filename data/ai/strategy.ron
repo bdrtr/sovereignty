@@ -10,6 +10,9 @@
 (
     think_every: 1.0,
     villager: "villager",
+    // The rivals' logistics remembered as raid targets: carriers, and these buildings.
+    carrier: "carrier",
+    haulage: ["granary", "station", "wagon_rail"],
     villagers: {Tribal: 20, Kingdom: 35, Empire: 50, Sovereignty: 50},
     base_radius: 40.0,
     low_stock: 300,

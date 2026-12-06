@@ -9,11 +9,20 @@ use crate::grid::CELL_SIZE;
 use crate::sim::{SimId, SimIndex, SimResource, Task};
 
 /// Free ground for a building of `kind` within `reach` of `near`, a ring at a time from close,
-/// inside the main stock's radius of its base (a drop-off beyond it would keep what it is brought,
-/// and logistics are the next layer's); `None` when nothing is free.
+/// inside the main stock's radius of its base (a drop-off beyond it would keep what it is brought:
+/// an outpost's store is [`spot_out`]'s); `None` when nothing is free.
 pub fn spot(world: &World, data: &GameData, own: &Own, kind: &str, near: Vec2, reach: f32) -> Option<Vec2> {
     let base = own.base()?;
     let within = data.rules.main_radius - 2.0 * CELL_SIZE;
+    free(world, data, kind, near, reach, |spot| base.distance(spot) <= within)
+}
+
+/// Free ground for a building of `kind` within `reach` of `near`, wherever that is.
+pub fn spot_out(world: &World, data: &GameData, kind: &str, near: Vec2, reach: f32) -> Option<Vec2> {
+    free(world, data, kind, near, reach, |_| true)
+}
+
+fn free(world: &World, data: &GameData, kind: &str, near: Vec2, reach: f32, keep: impl Fn(Vec2) -> bool) -> Option<Vec2> {
     let (w, d) = data.buildings.get(kind)?.footprint?;
     // A cell of room on every side, so paths stay open.
     let size = ((w / CELL_SIZE).round() as u32 + 2, (d / CELL_SIZE).round() as u32 + 2);
@@ -26,7 +35,7 @@ pub fn spot(world: &World, data: &GameData, own: &Own, kind: &str, near: Vec2, r
             let cells = grid.footprint_at(Vec3::new(at.x, 0.0, at.y), size);
             let c = grid.centre_of(cells);
             let spot = Vec2::new(c.x, c.z);
-            (grid.is_free(cells) && base.distance(spot) <= within).then_some(spot)
+            (grid.is_free(cells) && keep(spot)).then_some(spot)
         })
     })
 }
@@ -47,11 +56,12 @@ fn nodes(world: &World, own: &Own, resource: Resource) -> Vec<(SimId, Vec2, SimR
         .collect()
 }
 
-/// The node of `resource` nearest `from` within the rules' reach with room for one more (their
-/// `per_node` workers, `per_mine` on gold), ties by id; for food, a field of its own nobody works
-/// first and then wild food within their `wild_food` only. `worked`: the nodes taken, one entry a
+/// The node of `resource` nearest `from` within the rules' reach, or within their logistics'
+/// `around` of one of the outposts' stores `around`, with room for one more (their `per_node`
+/// workers, `per_mine` on gold), ties by id; for food, a field of its own nobody works first and
+/// then wild food within their `wild_food` of `from` only. `worked`: the nodes taken, one entry a
 /// worker.
-pub fn node_for(world: &World, own: &Own, rules: &PlanRules, resource: Resource, from: Vec2, worked: &[SimId]) -> Option<SimId> {
+pub fn node_for(world: &World, own: &Own, rules: &PlanRules, resource: Resource, from: Vec2, around: &[Vec2], worked: &[SimId]) -> Option<SimId> {
     let on = |id: SimId| worked.iter().filter(|w| **w == id).count() as u32;
     let all = nodes(world, own, resource);
     if resource == Resource::Food {
@@ -61,8 +71,9 @@ pub fn node_for(world: &World, own: &Own, rules: &PlanRules, resource: Resource,
     }
     let most = if resource == Resource::Gold { rules.per_mine } else { rules.per_node };
     let reach = if resource == Resource::Food { rules.wild_food } else { rules.reach };
+    let out = |at: Vec2| resource != Resource::Food && around.iter().any(|s| s.distance(at) <= rules.logistics.around);
     all.iter()
-        .filter(|(id, at, n)| n.farm.is_none() && at.distance(from) <= reach && on(*id) < most)
+        .filter(|(id, at, n)| n.farm.is_none() && (at.distance(from) <= reach || out(*at)) && on(*id) < most)
         .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)).then(a.0.cmp(&b.0)))
         .map(|(id, ..)| *id)
 }

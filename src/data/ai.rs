@@ -202,6 +202,25 @@ pub struct ArmyMix {
     pub counters: Vec<Counter>,
 }
 
+/// How a computer player works what lies beyond its base (section 12, "Lojistik ve deniz"): a
+/// store by a far node, and carriers hauling from it home.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LogisticsRules {
+    /// The building raised by a far node (the granary).
+    pub store: String,
+    /// The unit that hauls from it (the ox cart); no outpost is set up before it may be trained.
+    pub carrier: String,
+    /// How many carriers haul from each outpost.
+    pub carriers: u32,
+    /// How many outposts it keeps at most.
+    pub most: u32,
+    /// How far from its town center a node an outpost is set up by may be, metres.
+    pub out_to: f32,
+    /// How far from an outpost's store its villagers are sent to work, metres.
+    pub around: f32,
+}
+
 /// One row of the counter table.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -252,6 +271,7 @@ pub struct PlanRules {
     pub per_mine: u32,
     pub army: ArmyWanted,
     pub mix: ArmyMix,
+    pub logistics: LogisticsRules,
     /// Units with any of these tags are not trained as the army (scouts scout), nor counted as
     /// the rivals' army to be answered.
     pub not_army: Vec<String>,
@@ -295,6 +315,16 @@ impl PlanRules {
                     return Some(format!("no technology \"{t}\""));
                 }
             }
+        }
+        let lg = &self.logistics;
+        if !data.buildings.get(&lg.store).is_some_and(|b| b.capacity.is_some() && b.trains.contains(&lg.carrier)) {
+            return Some(format!("logistics: \"{}\" is no store that trains \"{}\"", lg.store, lg.carrier));
+        }
+        if !data.unit(&lg.carrier).is_some_and(|u| u.haul.is_some()) {
+            return Some(format!("logistics: \"{}\" is no carrier", lg.carrier));
+        }
+        if lg.carriers == 0 || lg.most == 0 || lg.out_to <= self.reach || lg.around <= 0.0 {
+            return Some("logistics: carriers and most above zero, out_to beyond reach, around above zero".into());
         }
         if !(0.0..=1.0).contains(&self.mix.counter) {
             return Some("mix: counter is a share".into());

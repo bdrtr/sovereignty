@@ -14,6 +14,7 @@
 pub mod act;
 pub mod army;
 pub mod economy;
+pub mod logistics;
 pub mod opening;
 pub mod orders;
 pub mod own;
@@ -212,5 +213,10 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step };
     act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
     economy::workers(world, data, &own, p, shares, &mut orders);
+    // What is wanted beyond the base, the larger share first.
+    let mut wanted: Vec<(crate::data::Resource, f32)> = [(crate::data::Resource::Gold, shares.gold), (crate::data::Resource::Wood, shares.wood)].into_iter().filter(|(_, s)| *s > 0.0).collect();
+    wanted.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let rivals: Vec<Vec2> = ai.memory.buildings.values().copied().collect();
+    logistics::run(world, data, &own, p, &wanted.into_iter().map(|(r, _)| r).collect::<Vec<_>>(), &rivals, &mut orders);
     orders.given
 }

@@ -486,3 +486,40 @@ fn a_computer_player_trains_the_counter_its_army_lacks_and_raises_the_building_f
     assert_eq!(super::army::trained_at(&world, &data, &plan, &own), ["archery_range", "barracks"]);
     assert_eq!(super::army::missing(&world, &data, &plan, &own, &having_seen(&[])), None, "nothing seen, nothing to answer");
 }
+
+#[test]
+fn with_no_gold_left_in_its_base_a_computer_player_sets_up_a_granary_by_a_far_mine_and_carts_haul_from_it() {
+    // A plateau with a mine in its base, one within its villagers' reach and one 92 m out.
+    let data = data();
+    let scenario = sim::MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: 1 }.scenario(&data).unwrap();
+    let mut world = World::new();
+    sim::setup(&mut world, data.clone(), &scenario).unwrap();
+    let rules = data.ai.as_ref().unwrap().plan.clone();
+    let base = scenario.players[1].base;
+    // Its base's gold worked out; the rest of the map's still there.
+    let near: Vec<Entity> = world.query::<(Entity, &sim::SimResource, &Transform)>().iter().filter(|(_, n, t)| n.resource == crate::data::Resource::Gold && Vec2::new(t.position.x, t.position.z).distance(base) <= rules.reach).map(|(e, ..)| e).collect();
+    for e in near {
+        world.query_mut::<&mut sim::SimResource>().get_mut(e).unwrap().remaining = 0;
+    }
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Kingdom);
+    world.get_resource_mut::<sim::Stocks>().unwrap().0.insert(COMPUTER, sim::Stock { food: 2000 * sim::economy::MICRO, wood: 2000 * sim::economy::MICRO, gold: 500 * sim::economy::MICRO });
+    super::start(&mut world, &[COMPUTER], 5);
+    world.get_resource_mut::<AiPlayers>().unwrap().0.get_mut(&COMPUTER).unwrap().opening = None;
+
+    run(&mut world, 150);
+    let own = Own::of(&world, COMPUTER, "villager").unwrap();
+    let posts = super::logistics::outposts(&own, &data, &rules);
+    assert_eq!(posts.len(), 1, "one outpost: {posts:?}");
+    let post = posts[0];
+    let d = post.at.distance(base);
+    assert!(d > data.rules.main_radius && d <= rules.logistics.out_to + 8.0, "out by a far node, {d} m from its town center");
+    let gold_by = world.query::<(&sim::SimResource, &Transform)>().iter().any(|(n, t)| n.resource == crate::data::Resource::Gold && Vec2::new(t.position.x, t.position.z).distance(post.at) <= rules.logistics.around);
+    assert!(gold_by, "by gold");
+
+    run(&mut world, 150);
+    let hauling = world.query::<(&SimUnit, &sim::Hauler)>().iter().filter(|(u, h)| u.owner == COMPUTER && h.from == Some(post.id)).count();
+    assert_eq!(hauling, rules.logistics.carriers as usize, "its carts haul from the outpost");
+    let own = Own::of(&world, COMPUTER, "villager").unwrap();
+    let mining = own.villagers.iter().filter(|v| v.works == Some(crate::data::Resource::Gold) && v.node_at.is_some_and(|n| n.distance(post.at) <= rules.logistics.around)).count();
+    assert!(mining > 0, "villagers mine by it");
+}

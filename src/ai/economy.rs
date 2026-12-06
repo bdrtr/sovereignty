@@ -6,7 +6,7 @@
 //! A resource a step could not be paid for gets the rules' `short_shift` more of the share (the
 //! shares then scaled back to one), so the villagers go where the plan is waiting. A villager whose node lies beyond the rules' reach of its town centers — one that went on, as
 //! workers do, to the next node of the kind, perhaps in a rival's base — is sent to work as an
-//! idle one is.
+//! idle one is — unless it lies about one of its outposts' stores ([`super::logistics`]).
 
 use gizmo::prelude::*;
 
@@ -72,7 +72,8 @@ pub fn workers(world: &World, data: &GameData, own: &Own, rules: &PlanRules, sha
     let mut working: Vec<(Resource, f32)> = RESOURCES.iter().map(|&r| (r, own.villagers.iter().filter(|v| v.works == Some(r)).count() as f32)).collect();
     let gap = |working: &[(Resource, f32)], r: Resource| share(r) * total - working.iter().find(|w| w.0 == r).map_or(0.0, |w| w.1);
     let mut worked = site::worked(own);
-    let node = |r: Resource, worked: &[_]| site::node_for(world, own, rules, r, base, worked);
+    let around: Vec<Vec2> = super::logistics::outposts(own, data, rules).iter().filter(|o| o.finished).map(|o| o.at).collect();
+    let node = |r: Resource, worked: &[_]| site::node_for(world, own, rules, r, base, &around, worked);
     let mut farm_laid = own.going_up(&rules.farm);
     let lay_farm = |by: crate::sim::SimId, orders: &mut Orders| -> Option<CommandKind> {
         let at = site::spot(world, data, own, &rules.farm, base, rules.build_near)?;
@@ -80,7 +81,7 @@ pub fn workers(world: &World, data: &GameData, own: &Own, rules: &PlanRules, sha
         orders.pay(price).then(|| CommandKind::Build { units: vec![by], building: rules.farm.clone(), at })
     };
 
-    let astray = |v: &&super::own::Villager| v.node_at.is_some_and(|n| !own.in_base(n, rules.reach));
+    let astray = |v: &&super::own::Villager| v.node_at.is_some_and(|n| !own.in_base(n, rules.reach) && !around.iter().any(|s| s.distance(n) <= rules.logistics.around));
     let idle: Vec<_> = own.villagers.iter().filter(|v| (v.task == Task::Idle || astray(v)) && !orders.is_busy(v.id)).collect();
     for v in idle {
         let Some(want) = RESOURCES.iter().copied().max_by(|a, b| gap(&working, *a).total_cmp(&gap(&working, *b))) else { continue };

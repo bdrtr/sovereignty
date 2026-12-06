@@ -58,6 +58,14 @@
     // multiplier (section 3), a finished wonder 3 a second.
     sovereignty: (
         target: 6000,
+        // "Uyarı": at 75%, everyone is told and the player's town center shows for 60 s.
+        warn_at: 0.75,
+        reveal: 60,
+        // "Direniş" ("test edilecek"): 20% faster training for one left with a region at most —
+        // read as while another holds more, the comeback it is for: at the start everyone holds
+        // one.
+        resistance_regions: 1,
+        resistance_train: 1.2,
         age: {Tribal: 1.0, Kingdom: 1.25, Empire: 1.5, Sovereignty: 2.0, Industrial: 2.5},
         wonder: 3,
     ),

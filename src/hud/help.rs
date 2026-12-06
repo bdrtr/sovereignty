@@ -33,7 +33,8 @@ Command grid (bottom right), by its keys:
    F G H J    stop; G repeats training
    V B N M    stance: aggressive, defensive, stand ground, passive
 
-The raids come at the times along the top. Lose your town center and you lose.
+The raids come at the times along the top. Lose every town center, castle and
+soldier and you lose; F10 surrenders.
 
 F1 closes this.";
 

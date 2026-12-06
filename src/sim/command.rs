@@ -89,6 +89,8 @@ pub enum CommandKind {
     Pack { building: SimId },
     /// Send `unit`, a packed building, to be set up at world `(x, z)` `at`.
     SetUp { unit: SimId, at: Vec2 },
+    /// The player gives up the match (section 8, "Teslim").
+    Surrender,
 }
 
 /// Who, at which step, what.
@@ -146,6 +148,10 @@ impl CommandQueue {
 pub(super) fn apply(world: &mut World, command: &Command) {
     // Orders to buildings: the simulation checks the player owns them.
     match &command.kind {
+        CommandKind::Surrender => {
+            super::victory::surrender(world, command.player);
+            return;
+        }
         CommandKind::Train { building, unit } => {
             match production::train(world, command.player, *building, unit) {
                 Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, "unit queued"),
@@ -464,7 +470,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
             march::order(world, &rest, *at);
         }
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::Ungarrison { .. } | CommandKind::Pack { .. } | CommandKind::SetUp { .. } => {}
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::Ungarrison { .. } | CommandKind::Pack { .. } | CommandKind::SetUp { .. } | CommandKind::Surrender => {}
     }
 }
 

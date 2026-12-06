@@ -46,6 +46,16 @@ pub fn next_idle(world: &mut World) {
     tracing::debug!(unit = next.0, idle = idle.len(), "next idle worker");
 }
 
+/// The viewing player gives up the match.
+pub fn surrender(world: &mut World) {
+    let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
+    let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    tracing::info!(step, player = player.0, "player surrenders");
+    if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
+        queue.push(Command { player, step, kind: CommandKind::Surrender });
+    }
+}
+
 /// Queues the frame's orders, and the building it put down, as commands from the viewing player.
 /// Returns how many were queued.
 pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {

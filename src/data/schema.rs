@@ -565,6 +565,14 @@ pub struct SupplyRules {
 pub struct SovereigntyRules {
     /// The points that win.
     pub target: u32,
+    /// The share of the target at which everyone is warned, and how long, seconds, the player's
+    /// town center then shows on everyone's map (section 8, "Uyarı").
+    pub warn_at: f32,
+    pub reveal: f32,
+    /// A player holding at most `resistance_regions` while another holds more trains units this
+    /// much faster (section 8, "Direniş", to be tested).
+    pub resistance_regions: u32,
+    pub resistance_train: f32,
     /// Each age's multiplier.
     pub age: BTreeMap<Age, f32>,
     /// What each finished wonder adds, a second.

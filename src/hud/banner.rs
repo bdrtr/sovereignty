@@ -58,6 +58,8 @@ fn end_for(world: &World) -> Option<(bool, String)> {
     let name = |p: PlayerId| data.as_ref().and_then(|d| d.palette.players.get(usize::from(p.0))).map_or(format!("Player {}", p.0 + 1), |c| c.name.clone());
     let won = outcome.winner == Some(viewer);
     let why = match (outcome.winner, outcome.how) {
+        _ if outcome.surrendered.contains(&viewer) => "You surrendered".to_string(),
+        (Some(_), Some(Victory::Surrender)) => "The enemy surrendered".to_string(),
         (Some(_), Some(Victory::Conquest)) | (None, _) if outcome.defeated.contains(&viewer) => "Your town centers, castles and soldiers are gone".to_string(),
         (Some(_), Some(Victory::Conquest)) => "Every enemy town center, castle and soldier is gone".to_string(),
         (Some(w), Some(Victory::Sovereignty)) if w == viewer => format!("You reached {target} sovereignty"),

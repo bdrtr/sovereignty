@@ -103,3 +103,52 @@ fn a_wonder_going_up_counts_nothing() {
     step(&mut world);
     assert!(outcome(&world).wonders.is_empty());
 }
+
+#[test]
+fn a_player_who_surrenders_is_defeated_at_once_and_everyone_is_told() {
+    let mut world = duel();
+    let step_now = world.get_resource::<SimClock>().unwrap().step;
+    world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: THEM, step: step_now, kind: CommandKind::Surrender });
+    step(&mut world);
+    let o = outcome(&world);
+    assert!(o.defeated.contains(&THEM) && o.surrendered.contains(&THEM));
+    assert_eq!((o.winner, o.how), (Some(ME), Some(Victory::Surrender)));
+    assert_eq!(world.get_resource::<Notices>().unwrap().latest(ME).map(|n| n.kind), Some(NoticeKind::Surrendered { who: THEM }));
+}
+
+#[test]
+fn three_quarters_of_the_target_warns_everyone_once_and_shows_the_town_center_a_minute() {
+    let mut world = duel();
+    let rules = world.get_resource::<GameData>().unwrap().rules.sovereignty.clone();
+    let near = f64::from(rules.target) * f64::from(rules.warn_at);
+    world.get_resource_mut::<Sovereignty>().unwrap().0.insert(ME, near - 0.01);
+    step(&mut world);
+    assert!(outcome(&world).revealed.is_empty());
+    step(&mut world);
+    let now = world.get_resource::<SimClock>().unwrap().step;
+    // Revealed from the step it got there, a minute on.
+    let until = outcome(&world).revealed[&ME];
+    assert_eq!(until, now - 1 + (rules.reveal as u64) * u64::from(HZ));
+    assert_eq!(world.get_resource::<Notices>().unwrap().latest(THEM).map(|n| n.kind), Some(NoticeKind::NearSovereignty { who: ME }));
+    // Once: not again the next step.
+    let told = world.get_resource::<Notices>().unwrap().latest(THEM).unwrap().step;
+    step(&mut world);
+    assert_eq!(outcome(&world).revealed[&ME], until);
+    assert_eq!(world.get_resource::<Notices>().unwrap().latest(THEM).unwrap().step, told);
+}
+
+#[test]
+fn one_left_with_a_region_while_another_holds_more_trains_a_fifth_faster() {
+    let world = duel();
+    assert_eq!(victory::resistance(&world, ME), 1.0, "one each at the start");
+    {
+        let mut regions = world.get_resource_mut::<region::Regions>().unwrap();
+        let r = regions.list.iter_mut().find(|r| r.owner.is_none()).unwrap();
+        r.owner = Some(THEM);
+    }
+    assert!((victory::resistance(&world, ME) - 1.2).abs() < 1e-6);
+    assert_eq!(victory::resistance(&world, THEM), 1.0);
+    let base = production::job_steps(&world, THEM, &production::Job::Unit("militia".into()));
+    let faster = production::job_steps(&world, ME, &production::Job::Unit("militia".into()));
+    assert_eq!(faster, (base as f64 / 1.2).round() as u64);
+}

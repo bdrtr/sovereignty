@@ -46,6 +46,10 @@ pub enum NoticeKind {
     RegionLost,
     /// Not a refusal: `who` has finished a wonder, which wins if it stands (told to everyone).
     WonderStanding { who: PlayerId },
+    /// Not a refusal: `who` has three quarters of the sovereignty that wins (told to everyone).
+    NearSovereignty { who: PlayerId },
+    /// Not a refusal: `who` has given up the match (told to everyone).
+    Surrendered { who: PlayerId },
 }
 
 /// One notice: to whom, when (the step), what.

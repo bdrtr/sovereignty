@@ -141,7 +141,7 @@ pub fn job_steps(world: &World, owner: PlayerId, job: &Job) -> u64 {
         Job::Unit(unit) => {
             let base = train_steps(&data, unit).unwrap_or(1);
             let tags = data.unit(unit).map(super::modifiers::unit_tags).unwrap_or_default();
-            let factor = world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(owner, &tags, crate::data::Stat::TrainSpeed));
+            let factor = world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(owner, &tags, crate::data::Stat::TrainSpeed)) * super::victory::resistance(world, owner);
             ((base as f64 / f64::from(factor.max(0.01))).round() as u64).max(1)
         }
         Job::Tech(tech) => data.techs.get(tech).map_or(1, |t| ((t.time * HZ as f32).round() as u64).max(1)),

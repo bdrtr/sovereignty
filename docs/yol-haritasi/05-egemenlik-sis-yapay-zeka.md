@@ -61,7 +61,7 @@
 
 ## Hafta 7–8: Yapay zekâ derinliği ve test düzeni
 
-- [ ] `[OYUN]` Ordu bileşimi: görülen düşmana karşılık tablosuyla üretim
+- [x] `[OYUN]` Ordu bileşimi: görülen düşmana karşılık tablosuyla üretim — `ai::army`: algı, gördüğü ve hatırladığı rakip askerleri türüyle sayıyor (`Perception::enemy_units`; izciler sayılmıyor); `data/ai/plan.ron`'daki `mix` Bölüm 5'in karşılık tablosunu etiketle veriyor (süvariye mızraklı, kuşatma ve okçuya süvari, piyadeye okçu; atlı okçu önce süvari) ve Bölüm 12'nin örneğini oran olarak (`counter: 0.8`: rakibin %50'si süvariyse üretimin %40'ı mızraklı). Her bina, ordudaki payının en çok altında kalan karşılığı (eğitimdekiler sayılarak) üretebiliyorsa onu, yoksa en geç çağın en ucuzunu eğitiyor; plan "ordu" dediğinde ordu her askerî binasında eğitiliyor, en çok istenen karşılığı eğiten bina yoksa en ucuzu kuruluyor. İki bilgisayarın 20 dakikalık denemesinde karşı tarafın kılıçlılarını görünce ikisi de okçu meydanı kurup okçu eğitti (2026-12-06). Testler: `half_the_rivals_soldiers_riders_makes_two_fifths_of_the_army_spearmen_and_scouts_are_not_answered`, `a_computer_player_trains_the_counter_its_army_lacks_and_raises_the_building_for_one_it_cannot_train`.
 - [ ] `[OYUN]` Lojistik yapay zekâsı: uzak madene Ambar + Kâğnı, Çağ III'te ray; rakip taşıyıcılara baskın
 - [ ] `[OYUN]` Deniz yapay zekâsı: balık ekonomisi, deniz bölgeleri, çıkarma planı
 - [ ] `[OYUN]` Orta zorluk ayarı (1,5 sn tepki, ×1,0 toplama, hilesiz)

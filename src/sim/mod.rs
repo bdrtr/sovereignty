@@ -174,6 +174,14 @@ pub fn spawn_for_test(world: &mut World, kind: &str, owner: PlayerId, at: Vec2) 
     id
 }
 
+/// A finished building of `kind` for `owner` at world `(x, z)` `at`, set down by a test as a
+/// scenario's start buildings are.
+#[cfg(test)]
+pub fn raise_for_test(world: &mut World, kind: &str, owner: PlayerId, at: Vec2) -> SimId {
+    let def = world.get_resource::<GameData>().and_then(|d| d.buildings.get(kind).cloned()).expect("a building in the data");
+    building::spawn(world, &def, owner, Vec3::new(at.x, 0.0, at.y)).expect("room for it").0
+}
+
 /// Builds a match in an empty world: the data, the clock, the command queue, the map's
 /// pathfinding grid, and for every player the starting stock and what the match rules give a
 /// base — its buildings, the resource nodes around it, then its units.

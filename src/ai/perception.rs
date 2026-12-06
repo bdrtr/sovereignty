@@ -46,6 +46,7 @@ const WONDER_TAG: &str = "wonder";
 /// A rival's soldier as it was last seen.
 #[derive(Clone, Debug)]
 struct Seen {
+    kind: String,
     strength: f32,
     at: Vec2,
     step: u64,
@@ -78,6 +79,8 @@ pub struct Perception {
     pub region_open: bool,
     /// The rivals' army it knows of, by what it cost.
     pub enemy_army: f32,
+    /// The rivals' soldiers it knows of, counted by kind.
+    pub enemy_units: BTreeMap<String, u32>,
     /// The rivals' soldiers it sees in its base: which, and where.
     pub intruders: Vec<(SimId, Vec2)>,
 }
@@ -155,7 +158,7 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
         if let Some(u) = units.get(e).filter(|u| u.owner != player) {
             let w = worth(&data, &u.kind);
             if w > 0.0 {
-                memory.seen.insert(id, Seen { strength: w, at: p, step });
+                memory.seen.insert(id, Seen { kind: u.kind.clone(), strength: w, at: p, step });
                 sighted.insert(id);
                 if in_base(p) {
                     threat += w;
@@ -173,6 +176,10 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
     memory.seen.retain(|id, s| sighted.contains(id) || (step.saturating_sub(s.step) <= keep && seen(s.at) != SightState::Visible));
     memory.buildings.retain(|id, p| standing.contains(id) || seen(*p) != SightState::Visible);
     let enemy: f32 = memory.seen.values().map(|s| s.strength).sum();
+    let mut enemy_units = BTreeMap::new();
+    for s in memory.seen.values() {
+        *enemy_units.entry(s.kind.clone()).or_insert(0) += 1;
+    }
     let assumed = enemy.max(rules.assumed_army as f32);
 
     // Losses: its villagers and buildings gone since the last weighing.
@@ -237,6 +244,7 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
         wonder_open: wonder_victory && !has_wonder && wonder_def.is_some_and(|w| now >= w.age),
         region_open: open > 0,
         enemy_army: enemy,
+        enemy_units,
         intruders,
     })
 }

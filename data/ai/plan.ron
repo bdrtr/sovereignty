@@ -37,6 +37,18 @@
     per_node: 2,
     per_mine: 6,
     army: (least: 600, ratio: 1.2),
+    // Section 12's example sets the share: half the rival's soldiers riders, 40% of the training
+    // spearmen. The rows are section 5's counter table, by tag: spearmen against riders, riders
+    // against archers and siege, archers against foot. A horse archer is a rider first.
+    mix: (
+        counter: 0.8,
+        counters: [
+            (seen: "cavalry", train: "spearman"),
+            (seen: "siege", train: "cavalry"),
+            (seen: "archer", train: "cavalry"),
+            (seen: "infantry", train: "archer"),
+        ],
+    ),
     not_army: ["scout"],
     attack_hold: 60.0,
     defended_below: 0.15,

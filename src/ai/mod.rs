@@ -2,9 +2,9 @@
 //! strategy layer weighs six priorities once a second ([`strategy`]); the plan layer turns the one
 //! chosen into the cheapest order of buildings, units, technologies and orders ([`plan`]), whose
 //! steps that can be taken are carried out ([`act`]) beside the villagers' everyday work
-//! ([`economy`]), villagers trained whatever is pursued; the unit layer drives each soldier every
-//! step ([`units`]). The first minutes follow the
-//! nation's opening in place of a plan ([`opening`]).
+//! ([`economy`]), villagers trained whatever is pursued, the army made of what answers the
+//! rivals' soldiers it has seen ([`army`]); the unit layer drives each soldier every step
+//! ([`units`]). The first minutes follow the nation's opening in place of a plan ([`opening`]).
 //!
 //! It plays as a player does: it reads the simulation, through its own sight ([`perception`]),
 //! and changes it only through the command queue. [`think`] runs before every simulation step;
@@ -12,6 +12,7 @@
 //! the simulation's state: a match replays from its commands alone.
 
 pub mod act;
+pub mod army;
 pub mod economy;
 pub mod opening;
 pub mod orders;
@@ -189,6 +190,15 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
             plan::ready(&ai.plan, &state, &actions)
         }
     };
+    // An army in training is trained at every building of its that trains one, as its make-up
+    // wants; and a counter none of them trains gets its building.
+    if let Some(i) = ready.iter().position(|a| matches!(a, plan::Act::TrainArmy(_))) {
+        ready.retain(|a| !matches!(a, plan::Act::TrainArmy(_)));
+        let mut all: Vec<plan::Act> = army::trained_at(world, data, p, &own).into_iter().map(plan::Act::TrainArmy).collect();
+        all.extend(army::missing(world, data, p, &own, &known).filter(|k| !own.going_up(k)).map(plan::Act::Build));
+        let at = i.min(ready.len());
+        ready.splice(at..at, all);
+    }
     // Villagers are trained whatever is pursued, up to the age's target, with what the steps leave.
     if !ready.contains(&plan::Act::TrainVillagers) {
         ready.push(plan::Act::TrainVillagers);

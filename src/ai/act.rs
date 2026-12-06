@@ -3,8 +3,8 @@
 //! back from the later ones.
 //!
 //! - Villagers are trained at its idle town centers up to the age's target; soldiers at its idle
-//!   buildings of the step's kind, the latest it may train there (the cheapest of those; army
-//!   composition is a later layer's).
+//!   buildings of the step's kind, the counter its army lacks most or else the latest it may
+//!   train there ([`super::army`]).
 //! - A building goes up by the node its drop-off takes (a mill by the bushes) or near its town
 //!   center, by the rules' number of villagers nearest the spot — unless one is already going up.
 //! - A given unit (an opening's step) at its idle buildings that train it, up to a count.
@@ -55,18 +55,6 @@ fn army(ctx: &Ctx) -> Vec<SimId> {
     ctx.own.soldiers.iter().filter(|s| ctx.data.unit(&s.kind).is_some_and(|d| d.water.is_none())).map(|s| s.id).collect()
 }
 
-/// The soldier to train at a building of `kind`: the latest it may train there, then the cheapest,
-/// then by id.
-fn soldier(ctx: &Ctx, kind: &str) -> Option<String> {
-    let def = ctx.data.buildings.get(kind)?;
-    def.trains
-        .iter()
-        .filter(|u| army_unit(ctx.data, ctx.rules, u) && nation::open_now(ctx.world, ctx.own.player, u))
-        .filter_map(|u| ctx.data.unit(u).map(|d| (d.age, d.cost.food + d.cost.wood + d.cost.gold, u.clone())))
-        .max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)).then(b.2.cmp(&a.2)))
-        .map(|(.., u)| u)
-}
-
 /// Whether a unit of `kind` is trained as the army: a soldier, not tagged as kept out of it.
 pub fn army_unit(data: &GameData, rules: &PlanRules, kind: &str) -> bool {
     worth(data, kind) > 0.0 && !data.unit(kind).is_some_and(|d| d.tags.iter().any(|t| rules.not_army.contains(t)))
@@ -95,7 +83,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
             }
             Act::TrainArmy(kind) => {
                 for b in own.buildings.iter().filter(|b| &b.kind == kind && b.finished && b.jobs.is_empty()) {
-                    let Some(unit) = soldier(ctx, kind) else { continue };
+                    let Some(unit) = super::army::pick(ctx.world, ctx.data, ctx.rules, own, ctx.known, kind) else { continue };
                     let Some(price) = ctx.data.unit(&unit).map(|d| d.cost) else { continue };
                     if room() && orders.pay(price) {
                         orders.give(CommandKind::Train { building: b.id, unit }, &[]);

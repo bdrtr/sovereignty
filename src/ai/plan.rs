@@ -120,7 +120,7 @@ fn cost(price: Cost) -> f32 {
 /// Whether villagers raise buildings of this kind as a plan step: on its own ground, not a line,
 /// a road, a gate, a field or a shore building (those wait for the logistics and naval layers),
 /// nor a town center.
-fn raised(def: &crate::data::BuildingDef) -> bool {
+pub(super) fn raised(def: &crate::data::BuildingDef) -> bool {
     def.menu.is_some() && !def.line && !def.walkable && !def.gate && !def.shore && def.id != TOWN_CENTER
 }
 

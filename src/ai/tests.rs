@@ -50,6 +50,7 @@ fn opening() -> Perception {
         wonder_open: false,
         region_open: true,
         enemy_army: 0.0,
+        enemy_units: BTreeMap::new(),
         intruders: Vec::new(),
     }
 }
@@ -429,11 +430,59 @@ fn two_computers() {
             let own = Own::of(&world, p, "villager");
             own.map_or("gone".to_string(), |o| {
                 let ai = &world.get_resource::<AiPlayers>().unwrap().0[&p];
-                format!("{:?} {:?} v{} s{} b{}", o.age, ai.priority, o.villagers.len(), o.soldiers.len(), o.buildings.len())
+                let mut kinds = BTreeMap::<&str, u32>::new();
+                for s in &o.soldiers {
+                    *kinds.entry(s.kind.as_str()).or_default() += 1;
+                }
+                format!("{:?} {:?} v{} s{} b{} {kinds:?}", o.age, ai.priority, o.villagers.len(), o.soldiers.len(), o.buildings.len())
             })
         };
         let orders = world.get_resource::<CommandQueue>().unwrap().log.len();
         let outcome = world.get_resource::<sim::Outcome>().map(|o| format!("{:?}", *o)).unwrap_or_default();
         println!("{minute:2} min: [{}] [{}] orders {orders} {outcome}", line(HUMAN), line(COMPUTER));
     }
+}
+
+/// A computer player's perception that has seen `seen`, counted by kind.
+fn having_seen(seen: &[(&str, u32)]) -> Perception {
+    Perception { enemy_units: seen.iter().map(|(k, n)| (k.to_string(), *n)).collect(), ..opening() }
+}
+
+#[test]
+fn half_the_rivals_soldiers_riders_makes_two_fifths_of_the_army_spearmen_and_scouts_are_not_answered() {
+    let data = data();
+    let plan = data.ai.as_ref().unwrap().plan.clone();
+    let wanted = super::army::wanted(&data, &plan, &having_seen(&[("light_cavalry", 5), ("militia", 5), ("scout", 4)]).enemy_units);
+    assert_eq!(wanted.len(), 2, "{wanted:?}");
+    assert!((wanted["spearman"] - 0.4).abs() < 1e-6, "riders answered by spearmen: {wanted:?}");
+    assert!((wanted["archer"] - 0.4).abs() < 1e-6, "foot answered by archers: {wanted:?}");
+    assert!(super::army::wanted(&data, &plan, &having_seen(&[("scout", 3)]).enemy_units).is_empty(), "a scout is no army to answer");
+}
+
+#[test]
+fn a_computer_player_trains_the_counter_its_army_lacks_and_raises_the_building_for_one_it_cannot_train() {
+    let mut world = start();
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let plan = data.ai.as_ref().unwrap().plan.clone();
+    let villager = data.ai.as_ref().unwrap().strategy.villager.clone();
+    // Toward the map's middle from its base, clear of its start and its nodes.
+    let base = Scenario::test_duel().players[1].base;
+    let inward = (-base).normalize();
+    let across = Vec2::new(-inward.y, inward.x);
+    sim::raise_for_test(&mut world, "barracks", COMPUTER, base + inward * 30.0 - across * 6.0);
+    sim::raise_for_test(&mut world, "archery_range", COMPUTER, base + inward * 30.0 + across * 6.0);
+    // Everything of the first ages open: the stable's riders and the range's archers.
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Kingdom);
+    let own = Own::of(&world, COMPUTER, &villager).unwrap();
+
+    let riders = having_seen(&[("light_cavalry", 6)]);
+    assert_eq!(super::army::pick(&world, &data, &plan, &own, &riders, "barracks").as_deref(), Some("militia"), "spearmen against riders");
+    let foot = having_seen(&[("militia", 6)]);
+    assert_eq!(super::army::pick(&world, &data, &plan, &own, &foot, "archery_range").as_deref(), Some("archer"), "archers against foot");
+    assert_eq!(super::army::missing(&world, &data, &plan, &own, &foot), None, "it has a range for its archers");
+
+    let archers = having_seen(&[("archer", 6)]);
+    assert_eq!(super::army::missing(&world, &data, &plan, &own, &archers).as_deref(), Some("stable"), "riders against archers, and no stable yet");
+    assert_eq!(super::army::trained_at(&world, &data, &plan, &own), ["archery_range", "barracks"]);
+    assert_eq!(super::army::missing(&world, &data, &plan, &own, &having_seen(&[])), None, "nothing seen, nothing to answer");
 }

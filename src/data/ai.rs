@@ -189,6 +189,27 @@ pub struct ArmyWanted {
     pub ratio: f32,
 }
 
+/// What the army is made of (section 12, "Ordu bileşimi"): the rivals' soldiers seen, counted, and
+/// answered by section 5's counter table.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArmyMix {
+    /// The share of the army trained as a counter, for each share of the rivals' soldiers seen
+    /// that it answers: 0.8 makes 40% of the training spearmen against 50% riders.
+    pub counter: f32,
+    /// The counter table, in order: a rival's soldier counts for the first row whose `seen` tag it
+    /// carries, and is answered by units carrying the row's `train` tag.
+    pub counters: Vec<Counter>,
+}
+
+/// One row of the counter table.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Counter {
+    pub seen: String,
+    pub train: String,
+}
+
 /// What share of the villagers works food, wood and gold.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -230,7 +251,9 @@ pub struct PlanRules {
     pub per_node: u32,
     pub per_mine: u32,
     pub army: ArmyWanted,
-    /// Units with any of these tags are not trained as the army (scouts scout).
+    pub mix: ArmyMix,
+    /// Units with any of these tags are not trained as the army (scouts scout), nor counted as
+    /// the rivals' army to be answered.
     pub not_army: Vec<String>,
     /// How long going to war counts as under way, seconds: no new attack is ordered meanwhile.
     pub attack_hold: f32,
@@ -272,6 +295,13 @@ impl PlanRules {
                     return Some(format!("no technology \"{t}\""));
                 }
             }
+        }
+        if !(0.0..=1.0).contains(&self.mix.counter) {
+            return Some("mix: counter is a share".into());
+        }
+        let tagged = |tag: &str| data.units.values().any(|u| u.tags.iter().any(|t| t == tag));
+        if let Some(c) = self.mix.counters.iter().find(|c| !tagged(&c.seen) || !tagged(&c.train)) {
+            return Some(format!("mix: no unit is tagged \"{}\"", if tagged(&c.seen) { &c.train } else { &c.seen }));
         }
         None
     }

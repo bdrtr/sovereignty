@@ -47,6 +47,10 @@
     // ×3)" — how much each adds is read as one soldier's worth); the standard bearer counts as two;
     // an empty point fills back in 10 s; villagers and siege engines take nothing (nor ships, priests
     // and carriers, which are not soldiers).
+    // Section 2, "İkmal" ("test edilecek"): an army 90 s out of supply strikes 10% weaker, and only
+    // a healer heals it.
+    // The army: what has an attack on land, but the villagers.
+    supply: (after: 90, attack: 0.9, exempt: ["villager"]),
     // Section 8: 6,000 points win; a held region gives its worth a second times the age's
     // multiplier (section 3), a finished wonder 3 a second.
     sovereignty: (

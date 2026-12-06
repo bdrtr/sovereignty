@@ -229,8 +229,11 @@ fn think(world: &mut World, unit: Entity) {
     let Some((owner, kind)) = world.query::<&SimUnit>().get(unit).map(|u| (u.owner, u.kind.clone())) else { return };
     let Some(mut def) = world.get_resource::<GameData>().and_then(|d| d.unit(&kind).cloned()) else { return };
     let Some(mut attack) = attack_of(world, owner, &def) else { return };
-    // A friendly aura's share on top (the royal knight's), where it stands now.
-    attack.damage *= 1.0 + aura(world, unit, |a| a.attack);
+    // A friendly aura's share on top (the royal knight's), where it stands now; weaker cut off
+    // from supply (section 2).
+    let supply = super::supply::attack_factor(world, unit);
+    attack.damage *= (1.0 + aura(world, unit, |a| a.attack)) * supply;
+    attack.building_damage = attack.building_damage.map(|b| b * supply);
     // Struck with as it is now, researched attack and auras included; seeing as far as it does.
     def.attack = Some(attack.clone());
     def.sight = super::modifiers::sight(world, owner, &kind).unwrap_or(def.sight);

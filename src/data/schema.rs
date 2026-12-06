@@ -521,6 +521,8 @@ pub struct MatchRules {
     pub regions: RegionRules,
     /// Sovereignty points (section 8).
     pub sovereignty: SovereigntyRules,
+    /// Supply (section 2, "İkmal").
+    pub supply: SupplyRules,
     /// Drop-offs within this many metres of their owner's town center write to the main stock;
     /// farther ones keep what is brought as a local store (section 2, "Lojistik").
     pub main_radius: f32,
@@ -531,6 +533,17 @@ pub struct MatchRules {
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade
 /// moves the price 3% — what is bought dearer, what is sold cheaper — and the price drifts back
 /// to balance over 60 seconds").
+/// Supply (section 2, "İkmal", to be tested): an army longer than `after` seconds where no supply
+/// reaches strikes `attack` as hard, and no building heals it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SupplyRules {
+    pub after: f32,
+    pub attack: f32,
+    /// Units with any of these tags are no army, even with an attack.
+    pub exempt: Vec<String>,
+}
+
 /// Sovereignty points (section 8): a held region's worth a second, times its holder's age's
 /// multiplier (section 3's table), and a standing wonder's.
 #[derive(Clone, Debug, PartialEq, Deserialize)]

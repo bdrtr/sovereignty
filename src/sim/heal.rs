@@ -99,7 +99,9 @@ fn buildings(world: &mut World, data: &GameData) {
                 let out_of_combat = calm.is_none_or(|calm| {
                     fighting.get(u).is_none_or(|c| c.target.is_none()) && hurt_at.get(u).is_none_or(|h| step.saturating_sub(h.0) >= calm)
                 });
-                if hurt && near && healable && out_of_combat {
+                // Cut off from supply (section 2): only a healer mends it.
+                let supplied = !super::supply::cut_off(world, u);
+                if hurt && near && healable && out_of_combat && supplied {
                     let best = mends.entry(id).or_insert((u, 0.0));
                     best.1 = best.1.max(heal.rate * faster(world, b.owner, &super::modifiers::building_tags(&data.buildings[&b.kind])));
                 }

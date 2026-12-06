@@ -74,6 +74,8 @@ pub struct Region {
     pub amount: f32,
     /// Linked to its holder's town center this step (see the module's head).
     pub linked: bool,
+    /// A town center of its holder's stands in it, this step.
+    pub home: bool,
 }
 
 /// Every region of the match, and which one each cell of the map is in (a resource).
@@ -101,7 +103,7 @@ impl Regions {
                     (false, false) => RegionKind::Normal,
                 }, None)))
             .enumerate()
-            .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner, claim: owner, amount: if owner.is_some() { 1.0 } else { 0.0 }, linked: false })
+            .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner, claim: owner, amount: if owner.is_some() { 1.0 } else { 0.0 }, linked: false, home: false })
             .collect();
         list.truncate(u8::MAX as usize);
         let half = scenario.map.half_extent();
@@ -220,7 +222,8 @@ pub(super) fn link(world: &mut World) {
         }
     }
     for r in &mut regions.list {
-        r.linked = r.owner.is_some_and(|o| reached.contains(&(o, r.id)) && !homes.contains(&(o, r.id)));
+        r.home = r.owner.is_some_and(|o| homes.contains(&(o, r.id)));
+        r.linked = r.owner.is_some_and(|o| reached.contains(&(o, r.id))) && !r.home;
     }
     world.insert_resource(regions);
 }

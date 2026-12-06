@@ -78,6 +78,8 @@ mod tax_tests;
 #[cfg(test)]
 mod sea_region_tests;
 #[cfg(test)]
+mod supply_tests;
+#[cfg(test)]
 mod fleet_tests;
 #[cfg(test)]
 mod shore_fire_tests;
@@ -104,6 +106,7 @@ mod capture;
 mod scenario;
 pub mod sovereignty;
 pub mod tax;
+pub mod supply;
 mod unit;
 pub mod victory;
 mod waves;
@@ -271,6 +274,7 @@ pub fn step(world: &mut World) {
     roads::index(world);
     region::link(world);
     modifiers::linked_speeds(world);
+    supply::step(world);
     worker::step(world);
     packing::step(world);
     construction::step(world);
@@ -363,6 +367,7 @@ pub fn state_hash(world: &World) -> u64 {
     let packing = world.query::<&packing::Packing>();
     let packed = world.query::<&packing::Packed>();
     let setting_up = world.query::<&packing::SettingUp>();
+    let out_of_supply = world.query::<&supply::OutOfSupply>();
     for (id, entity) in index.iter() {
         id.hash(&mut h);
         if let Some((unit, t)) = units.get(entity) {
@@ -397,6 +402,7 @@ pub fn state_hash(world: &World) -> u64 {
                 p.building.hash(&mut h);
                 p.to.map(|to| (to.x.to_bits(), to.y.to_bits())).hash(&mut h);
             }
+            out_of_supply.get(entity).copied().hash(&mut h);
         }
         if let Some((p, t)) = arrows.get(entity) {
             (p.target, p.damage.to_bits(), p.aim.map(|a| (a.x.to_bits(), a.z.to_bits()))).hash(&mut h);

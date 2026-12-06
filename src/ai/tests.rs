@@ -5,11 +5,12 @@ use std::collections::BTreeMap;
 
 use gizmo::prelude::*;
 
+use super::own::Own;
 use super::perception::{perceive, Memory, Perception};
 use super::strategy::weigh;
 use super::{think, AiPlayers};
 use crate::data::ai::{Input, Priority};
-use crate::data::{AiRules, GameData};
+use crate::data::{GameData, StrategyRules};
 use crate::sim::{self, Command, CommandKind, CommandQueue, Health, PlayerId, Scenario, SimClock, SimIndex, SimUnit, HZ};
 
 const HUMAN: PlayerId = PlayerId(0);
@@ -21,8 +22,8 @@ fn data() -> GameData {
     data
 }
 
-fn rules() -> AiRules {
-    data().ai.expect("data/ai/strategy.ron")
+fn rules() -> StrategyRules {
+    data().ai.expect("data/ai/").strategy
 }
 
 /// A match's first minute: three villagers of twenty, nothing seen, nothing held, poor.
@@ -48,6 +49,8 @@ fn opening() -> Perception {
         next_age: true,
         wonder_open: false,
         region_open: true,
+        enemy_army: 0.0,
+        intruders: Vec::new(),
     }
 }
 
@@ -176,9 +179,10 @@ fn a_computer_player_knows_only_what_it_sees_and_turns_to_defence_when_rivals_wa
     }
     let rules = rules();
     let mut memory = Memory::default();
-    let before = perceive(&world, COMPUTER, &rules, &mut memory).unwrap();
+    let own = |w: &World| Own::of(w, COMPUTER, &rules.villager).unwrap();
+    let before = perceive(&world, &own(&world), &rules, &mut memory).unwrap();
     assert_eq!(before.get(Input::Threat), 0.0);
-    assert_eq!(before.get(Input::EnemyArmy), 0.0, "the human's militia 60 m off are out of its sight: it knows of none");
+    assert_eq!(before.enemy_army, 0.0, "the human's militia 60 m off are out of its sight: it knows of none");
     let theirs = Scenario::test_duel().players[1].base;
     let step = world.get_resource::<SimClock>().unwrap().step;
     let units = units_of(&world, HUMAN, "militia").into_iter().map(|(id, _)| id).collect();
@@ -192,7 +196,113 @@ fn a_computer_player_knows_only_what_it_sees_and_turns_to_defence_when_rivals_wa
         }
     }
     assert!(defended, "{:?}", world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].scores);
-    let now = perceive(&world, COMPUTER, &rules, &mut memory).unwrap();
-    assert!(now.get(Input::Threat) > 0.5, "{now:?}");
-    assert_eq!(now.get(Input::EnemyArmy), 1.0, "all the army it knows of is theirs");
+    let now = perceive(&world, &own(&world), &rules, &mut memory).unwrap();
+    assert!(now.get(Input::Threat) >= 0.4 && !now.intruders.is_empty(), "{now:?}");
+    assert!(now.enemy_army >= 4.0 * 60.0, "it knows of the militia it sees: {}", now.enemy_army);
+}
+
+/// A computer player alone in the duel for fifteen minutes, minute by minute: a probe for tuning
+/// (`cargo test --release --lib ai::tests::alone -- --ignored --nocapture`).
+#[test]
+#[ignore]
+fn alone() {
+    let mut world = World::new();
+    sim::setup(&mut world, data(), &Scenario::test_duel()).unwrap();
+    super::start(&mut world, &[COMPUTER], 3);
+    let mut last: Vec<super::own::Villager> = Vec::new();
+    for minute in 1..=15 {
+        for _ in 0..60 {
+            run(&mut world, 1);
+            let now = Own::of(&world, COMPUTER, "villager").unwrap().villagers;
+            for v in last.iter().filter(|v| !now.iter().any(|n| n.id == v.id)) {
+                let hp = world.get_resource::<SimIndex>().unwrap().entity(v.id).and_then(|e| world.query::<&Health>().get(e).map(|h| h.hp));
+                println!("        lost villager {} at {:?}, last {:?}, hp now {hp:?}", v.id.0, v.at, v.task);
+            }
+            last = now;
+        }
+        let own = Own::of(&world, COMPUTER, "villager").unwrap();
+        let ai = world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].clone();
+        let mut kinds: Vec<String> = own.buildings.iter().map(|b| format!("{}{}", b.kind, if b.finished { "" } else { "*" })).collect();
+        kinds.sort();
+        let idle = own.villagers.iter().filter(|v| v.task == sim::Task::Idle).count();
+        println!(
+            "{minute:2} min: {:?} {:?}, villagers {} ({idle} idle), soldiers {}, pop {}/{}, stock {}/{}/{}, plan {:?}\n        {}",
+            own.age,
+            ai.priority,
+            own.villagers.len(),
+            own.soldiers.len(),
+            own.population.used,
+            own.population.cap,
+            own.stock.whole(crate::data::Resource::Food),
+            own.stock.whole(crate::data::Resource::Wood),
+            own.stock.whole(crate::data::Resource::Gold),
+            ai.plan,
+            kinds.join(" ")
+        );
+    }
+}
+
+/// The plan for `priority`'s goal for the computer player of `world` now.
+fn plan_for(world: &World, priority: Priority) -> Vec<super::plan::Act> {
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let ai = data.ai.clone().unwrap();
+    let own = Own::of(world, COMPUTER, &ai.strategy.villager).unwrap();
+    let measures = super::plan::Measures { villagers: ai.strategy.villagers_in(own.age), army: ai.plan.army.least as f32, attacked: false, region: false, defended: true };
+    let state = super::plan::facts(world, &own, &measures);
+    let actions = super::plan::actions(world, &own, &data, &ai.plan);
+    super::plan::plan(world, &state, &ai.plan.goals[&priority], &own, &data, &actions).expect("a plan")
+}
+
+fn start() -> World {
+    let mut world = World::new();
+    sim::setup(&mut world, data(), &Scenario::test_duel()).unwrap();
+    world
+}
+
+#[test]
+fn at_the_start_the_economy_trains_villagers_and_raises_the_three_drop_offs_in_the_goals_order() {
+    use super::plan::Act::*;
+    assert_eq!(plan_for(&start(), Priority::Economy), [TrainVillagers, Build("lumber_camp".into()), Build("mill".into()), Build("mining_camp".into())]);
+}
+
+#[test]
+fn advancing_from_the_first_age_raises_two_of_its_kinds_first_and_an_army_needs_barracks_not_scouts() {
+    use super::plan::Act::*;
+    let world = start();
+    let age = plan_for(&world, Priority::Age);
+    assert_eq!(age.last(), Some(&Advance));
+    let mut built = age[..age.len() - 1].to_vec();
+    built.sort();
+    assert_eq!(built, [Build("lumber_camp".into()), Build("mill".into())], "the first two of age_kinds");
+    assert_eq!(plan_for(&world, Priority::Army), [Build("barracks".into()), TrainArmy("barracks".into()), Attack]);
+}
+
+#[test]
+fn a_nation_with_its_own_kind_in_place_of_a_common_one_plans_its_own() {
+    use super::plan::Act::*;
+    let mut world = start();
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Empire);
+    let mut data = world.get_resource::<GameData>().unwrap().clone();
+    data.ai.as_mut().unwrap().plan.goals.insert(Priority::Wonder, vec![crate::data::ai::Fact::Has("temple".into())]);
+    sim::replace_data(&mut world, data);
+    // The duel's players are Ottomans: their külliye stands in for the temple.
+    assert_eq!(plan_for(&world, Priority::Wonder), [Build("kulliye".into())]);
+}
+
+#[test]
+fn a_computer_player_alone_reaches_the_kingdom_age_in_ten_minutes_losing_no_one_and_plays_the_same_twice() {
+    let play = |minutes: u32| {
+        let mut world = start();
+        super::start(&mut world, &[COMPUTER], 3);
+        run(&mut world, minutes * 60);
+        world
+    };
+    let world = play(10);
+    let own = Own::of(&world, COMPUTER, "villager").unwrap();
+    assert!(own.age >= crate::data::Age::Kingdom, "{:?}", own.age);
+    assert!(own.villagers.len() >= 10, "{} villagers", own.villagers.len());
+    for kind in ["lumber_camp", "mill", "mining_camp", "house", "barracks"] {
+        assert!(own.has(kind), "no {kind}");
+    }
+    assert_eq!(sim::state_hash(&play(2)), sim::state_hash(&play(2)), "the same match twice");
 }

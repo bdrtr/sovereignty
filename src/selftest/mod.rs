@@ -35,11 +35,14 @@
 //!     population cap to 200, and presses Start; the panel goes, and the match starts and runs with
 //!     those nations and those rules.
 //!
-//! Then the coast and river maps, the rail line ([`coast`], [`river`], [`rails`]), and a flag
-//! point taken and lost by orders ([`regions`]).
+//! Then the coast and river maps, the rail line ([`coast`], [`river`], [`rails`]), a flag point
+//! taken and lost by orders ([`regions`]), and a computer opponent playing ten minutes through the
+//! game's frame ([`computer`]). Every other check plays against an opponent no one plays: they are
+//! of the simulation itself.
 
 mod autopilot;
 mod coast;
+mod computer;
 mod rails;
 mod regions;
 mod river;
@@ -83,9 +86,10 @@ pub fn run() -> bool {
     let river = river::river(&dir);
     let rail = rails::rails(&dir);
     let regions = regions::regions(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions;
+    let opponent = computer::computer(&dir);
+    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -101,6 +105,7 @@ pub fn run() -> bool {
         verdict(river),
         verdict(rail),
         verdict(regions),
+        verdict(opponent),
         verdict(passed)
     );
     passed
@@ -110,7 +115,8 @@ fn verdict(ok: bool) -> &'static str {
     if ok { "ok" } else { "FAILED" }
 }
 
-/// A started test duel in a headless runner, its data loaded (and watched) from `dir`.
+/// A started test duel in a headless runner, its data loaded (and watched) from `dir`, the opponent
+/// played by no one: these checks are of the simulation itself.
 fn headless_match(dir: &Path) -> Option<HeadlessFrames> {
     let files = match app::load_data_from(dir) {
         Ok(files) => files,
@@ -121,7 +127,7 @@ fn headless_match(dir: &Path) -> Option<HeadlessFrames> {
     };
     let mut world = World::new();
     world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    if let Err(e) = app::start_match(&mut world, files, &Scenario::test_duel()) {
+    if let Err(e) = app::start_match_against(&mut world, files, &Scenario::test_duel(), app::Opponents::Nobody) {
         tracing::error!("{e}");
         return None;
     }

@@ -70,20 +70,42 @@ pub fn load_data_from(dir: &Path) -> Result<DataFiles, DataError> {
     Ok(files)
 }
 
+/// Who plays the players other than the one watching.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opponents {
+    /// Computer players (`ai`), their personalities picked by the match's starting state.
+    Computers,
+    /// No one: they stand as they start, ordered only by what a test sends (the self-test's
+    /// checks of the simulation itself).
+    Nobody,
+}
+
 /// Builds a match and its scene in `world`, seen and played by the scenario's first player, the
-/// others computer players (their personalities picked by the match's starting state), and keeps
-/// the data files watched. Needs no window or GPU.
+/// others computer players (and so no scripted raids), and keeps the data files watched. Needs no
+/// window or GPU.
 pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> Result<(), StartError> {
+    start_match_against(world, files, scenario, Opponents::Computers)
+}
+
+/// [`start_match`], the other players played by `opponents`.
+pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scenario, opponents: Opponents) -> Result<(), StartError> {
     let data = files.get().clone();
     let palette = data.palette.clone();
+    // Computer players take the scripted raids' place.
+    let scenario = &match opponents {
+        Opponents::Computers => scenario.clone().with_settings(sim::settings::MatchSettings { raids: false, ..scenario.settings.clone().unwrap_or_else(|| sim::settings::MatchSettings::of(&data)) }),
+        Opponents::Nobody => scenario.clone(),
+    };
     sim::setup(world, data, scenario)?;
     world.insert_resource(files);
     let first = scenario.players.first();
     let viewer = first.map_or(sim::PlayerId(0), |p| p.player);
     world.insert_resource(Viewer { player: viewer });
-    let computers: Vec<sim::PlayerId> = scenario.players.iter().map(|p| p.player).filter(|p| *p != viewer).collect();
-    let seed = sim::state_hash(world);
-    crate::ai::start(world, &computers, seed);
+    if opponents == Opponents::Computers {
+        let computers: Vec<sim::PlayerId> = scenario.players.iter().map(|p| p.player).filter(|p| *p != viewer).collect();
+        let seed = sim::state_hash(world);
+        crate::ai::start(world, &computers, seed);
+    }
     let camera = RtsCamera::new(first.map_or(Vec2::ZERO, |p| p.base), scenario.map.half_extent());
     view::spawn_scene(world, &scenario.map, &palette, &camera);
     world.insert_resource(camera);

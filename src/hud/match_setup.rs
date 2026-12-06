@@ -252,6 +252,8 @@ impl Picked {
             wonder_victory: self.wonder,
             start_age: options.ages[self.age],
             pop_cap: options.pop_caps[self.pop_cap],
+            // Computer players play the others.
+            raids: false,
         }
     }
 

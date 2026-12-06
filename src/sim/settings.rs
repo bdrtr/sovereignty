@@ -5,7 +5,8 @@
 //!
 //! The target and the cap are written over the data's rules at the start, and again over every
 //! data file reloaded while the match runs, so the rest of the simulation reads them where it
-//! always has. Whether sovereignty and a wonder win, `sim::victory` asks here.
+//! always has; so are the scripted raids, taken out when they are off. Whether sovereignty and a
+//! wonder win, `sim::victory` asks here.
 
 use crate::data::{Age, GameData};
 
@@ -20,6 +21,9 @@ pub struct MatchSettings {
     pub start_age: Age,
     /// The population no player may pass.
     pub pop_cap: u32,
+    /// Whether phase 1's scripted raids (the rules' waves) come: not where computer players play
+    /// the opponents.
+    pub raids: bool,
 }
 
 /// Why a match cannot be played with these settings.
@@ -41,9 +45,9 @@ impl std::fmt::Display for SettingsError {
 }
 
 impl MatchSettings {
-    /// The rules' own: their target, a wonder wins, the first age, their cap.
+    /// The rules' own: their target, a wonder wins, the first age, their cap, their raids.
     pub fn of(data: &GameData) -> Self {
-        Self { target: Some(data.rules.sovereignty.target), wonder_victory: true, start_age: Age::Tribal, pop_cap: data.rules.pop_cap }
+        Self { target: Some(data.rules.sovereignty.target), wonder_victory: true, start_age: Age::Tribal, pop_cap: data.rules.pop_cap, raids: true }
     }
 
     /// Whether `data` can play a match with these settings.
@@ -57,12 +61,16 @@ impl MatchSettings {
         Ok(())
     }
 
-    /// Writes the target (when there is one) and the cap over `data`'s rules.
+    /// Writes the target (when there is one) and the cap over `data`'s rules, and takes the raids
+    /// out when they are off.
     pub fn apply(&self, data: &mut GameData) {
         if let Some(target) = self.target {
             data.rules.sovereignty.target = target;
         }
         data.rules.pop_cap = self.pop_cap;
+        if !self.raids {
+            data.rules.waves.clear();
+        }
     }
 
     /// The ages a match can start in with `data`: the first, then each in `ages.ron`.

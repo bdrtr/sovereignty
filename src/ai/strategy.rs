@@ -16,7 +16,7 @@ use gizmo::ai::{LinearCurve, LogisticCurve, UtilityAction, UtilityConsideration,
 
 use super::perception::Perception;
 use crate::data::ai::{Curve, Priority};
-use crate::data::AiRules;
+use crate::data::StrategyRules;
 
 /// One weighing: what is pursued, and what each priority scored (before the stickiness).
 #[derive(Clone, Debug, PartialEq)]
@@ -33,7 +33,7 @@ fn curve(c: Curve) -> Box<dyn UtilityCurve> {
 }
 
 /// `priority` as a utility action under `personality`'s lean, from the rules.
-fn action(rules: &AiRules, personality: &str, priority: Priority) -> UtilityAction<Perception> {
+fn action(rules: &StrategyRules, personality: &str, priority: Priority) -> UtilityAction<Perception> {
     let lean = rules.personalities.get(personality).and_then(|l| l.get(&priority)).copied().unwrap_or(1.0);
     rules.priorities.get(&priority).into_iter().flatten().fold(UtilityAction::new(&format!("{priority:?}"), lean), |action, c| {
         let input = c.input;
@@ -53,7 +53,7 @@ fn possible(priority: Priority, perception: &Perception) -> bool {
 
 /// Scores the six priorities on `perception` under `personality`, and picks one; `current` is the
 /// one pursued until now. With every score 0 it keeps `current` (the economy, at first).
-pub fn weigh(perception: &Perception, rules: &AiRules, personality: &str, current: Option<Priority>) -> Weighing {
+pub fn weigh(perception: &Perception, rules: &StrategyRules, personality: &str, current: Option<Priority>) -> Weighing {
     let scores: BTreeMap<Priority, f32> =
         Priority::ALL.iter().map(|&p| (p, if possible(p, perception) { action(rules, personality, p).evaluate(perception) } else { 0.0 })).collect();
     let mut chosen = None;

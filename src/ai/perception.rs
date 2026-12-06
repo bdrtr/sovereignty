@@ -1,6 +1,6 @@
 //! What a computer player knows (design document, section 12): everything of its own; of its
 //! rivals only what its sight shows it now, and remembers for a while
-//! ([`AiRules::memory`](crate::data::AiRules)), and what every player is told — each one's age and
+//! ([`StrategyRules::memory`](crate::data::StrategyRules)), and what every player is told — each one's age and
 //! sovereignty points, and who holds the neutral regions (the minimap shows them). It does not
 //! cheat: a rival's unit out of its sight is known only as it was last seen.
 //!
@@ -31,13 +31,14 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use gizmo::prelude::*;
 use gizmo::rts::SightState;
 
+use super::own::{worth, Own};
 use crate::data::ai::Input;
-use crate::data::{AiRules, BuildingDef, Cost, GameData, Resource};
+use crate::data::{BuildingDef, Cost, GameData, Resource, StrategyRules};
 use crate::sim::region::{RegionKind, Regions};
 use crate::sim::settings::MatchSettings;
 use crate::sim::sight::Sight;
 use crate::sim::sovereignty::Sovereignty;
-use crate::sim::{age, Nations, PlayerId, SimBuilding, SimClock, SimId, SimIndex, SimResource, SimUnit, Stock, Stocks, Task, Worker, HZ, TOWN_CENTER};
+use crate::sim::{age, Nations, PlayerId, SimBuilding, SimClock, SimId, SimIndex, SimResource, SimUnit, Stock, HZ};
 
 /// The tag that makes a building a wonder (as `sim::victory` reads it).
 const WONDER_TAG: &str = "wonder";
@@ -55,12 +56,14 @@ struct Seen {
 pub struct Memory {
     /// The rivals' soldiers seen, until forgotten.
     seen: BTreeMap<SimId, Seen>,
+    /// The rivals' buildings seen, where, until their place is seen without them.
+    pub buildings: BTreeMap<SimId, Vec2>,
     /// Its villagers and buildings at the last weighing.
     mine: BTreeSet<SimId>,
     /// How many of them were gone at each weighing, within the window.
     losses: VecDeque<(u64, u32)>,
     /// The step it last went to war (the start, before it has).
-    pub(super) last_war: u64,
+    pub last_war: u64,
 }
 
 /// What a computer player knows at one weighing.
@@ -73,6 +76,10 @@ pub struct Perception {
     pub wonder_open: bool,
     /// There is a neutral land region it does not hold.
     pub region_open: bool,
+    /// The rivals' army it knows of, by what it cost.
+    pub enemy_army: f32,
+    /// The rivals' soldiers it sees in its base: which, and where.
+    pub intruders: Vec<(SimId, Vec2)>,
 }
 
 impl Memory {
@@ -100,15 +107,8 @@ fn covered(stock: &Stock, price: Cost) -> f32 {
 }
 
 /// The wonder the data offers (the first by id), if any.
-fn wonder(data: &GameData) -> Option<&BuildingDef> {
+pub fn wonder(data: &GameData) -> Option<&BuildingDef> {
     data.buildings.values().find(|b| b.tags.iter().any(|t| t == WONDER_TAG))
-}
-
-/// What a unit of `kind` is worth as a soldier, by its price; 0 for what is not one.
-fn strength(data: &GameData, kind: &str) -> f32 {
-    data.unit(kind)
-        .filter(|d| d.attack.is_some() && !d.tags.iter().any(|t| data.rules.victory.not_soldiers.contains(t)))
-        .map_or(0.0, |d| (d.cost.food + d.cost.wood + d.cost.gold) as f32)
 }
 
 /// `a / (a + b)`, ½ when both are 0.
@@ -116,8 +116,9 @@ fn share(a: f32, b: f32) -> f32 {
     if a + b <= 0.0 { 0.5 } else { a / (a + b) }
 }
 
-/// What `player` knows now, and its memory brought up to date.
-pub fn perceive(world: &World, player: PlayerId, rules: &AiRules, memory: &mut Memory) -> Option<Perception> {
+/// What the player `own` describes knows now, and its memory brought up to date.
+pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Memory) -> Option<Perception> {
+    let player = own.player;
     let data = world.get_resource::<GameData>()?;
     let index = world.get_resource::<SimIndex>()?;
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
@@ -127,51 +128,52 @@ pub fn perceive(world: &World, player: PlayerId, rules: &AiRules, memory: &mut M
     let buildings = world.query::<&SimBuilding>();
     let nodes = world.query::<&SimResource>();
     let transforms = world.query::<&Transform>();
-    let workers = world.query::<&Worker>();
     let at = |e: Entity| transforms.get(e).map(|t| Vec2::new(t.position.x, t.position.z));
-    let now = age::of(world, player);
+    let now = own.age;
+    let in_base = |p: Vec2| own.in_base(p, rules.base_radius);
 
-    // Its base: about each town center of its own.
-    let centres: Vec<Vec2> = index.iter().filter_map(|(_, e)| buildings.get(e).filter(|b| b.owner == player && b.kind == TOWN_CENTER).and(at(e))).collect();
-    let in_base = |p: Vec2| centres.iter().any(|c| c.distance(p) <= rules.base_radius);
-
-    // Its own, and the rivals' it sees.
-    let (mut villagers, mut idle, mut army, mut defenders, mut threat) = (0u32, 0u32, 0.0f32, 0.0f32, 0.0f32);
-    let mut mine = BTreeSet::new();
-    let mut sighted = BTreeSet::new();
-    let mut has_wonder = false;
+    // Its own.
+    let villagers = own.villagers.len() as u32;
+    let idle = own.villagers.iter().filter(|v| matches!(v.task, crate::sim::Task::Idle)).count() as u32;
+    let army = own.army();
+    let villager_worth = data.units.values().find(|d| d.tags.contains(&rules.villager)).map_or(0.0, |d| (d.cost.food + d.cost.wood + d.cost.gold) as f32);
+    let defenders = own.villagers.iter().filter(|v| in_base(v.at)).count() as f32 * villager_worth;
+    let mine: BTreeSet<SimId> = own.villagers.iter().map(|v| v.id).chain(own.buildings.iter().map(|b| b.id)).collect();
     let wonder_def = wonder(&data);
+    let has_wonder = wonder_def.is_some_and(|w| own.buildings.iter().any(|b| b.kind == w.id));
+
+    // The rivals' it sees.
+    let mut threat = 0.0;
+    let mut sighted = BTreeSet::new();
+    let mut intruders = Vec::new();
+    let mut standing = BTreeSet::new();
     for (id, e) in index.iter() {
-        if let Some(u) = units.get(e) {
-            let Some(p) = at(e) else { continue };
-            let worth = strength(&data, &u.kind);
-            if u.owner == player {
-                if data.unit(&u.kind).is_some_and(|d| d.tags.contains(&rules.villager)) {
-                    villagers += 1;
-                    mine.insert(id);
-                    idle += u32::from(workers.get(e).is_some_and(|w| matches!(w.task, Task::Idle)));
-                    if in_base(p) {
-                        defenders += data.unit(&u.kind).map_or(0.0, |d| (d.cost.food + d.cost.wood + d.cost.gold) as f32);
-                    }
-                }
-                army += worth;
-            } else if worth > 0.0 && seen(p) == SightState::Visible {
-                memory.seen.insert(id, Seen { strength: worth, at: p, step });
+        let Some(p) = at(e) else { continue };
+        if seen(p) != SightState::Visible {
+            continue;
+        }
+        if let Some(u) = units.get(e).filter(|u| u.owner != player) {
+            let w = worth(&data, &u.kind);
+            if w > 0.0 {
+                memory.seen.insert(id, Seen { strength: w, at: p, step });
                 sighted.insert(id);
                 if in_base(p) {
-                    threat += worth;
+                    threat += w;
+                    intruders.push((id, p));
                 }
             }
-        } else if let Some(b) = buildings.get(e).filter(|b| b.owner == player) {
-            mine.insert(id);
-            has_wonder |= wonder_def.is_some_and(|w| w.id == b.kind);
+        } else if buildings.get(e).is_some_and(|b| b.owner != player) {
+            memory.buildings.insert(id, p);
+            standing.insert(id);
         }
     }
 
     // Forgotten: seen too long ago, or not where it was seen though the place is in sight.
     let keep = (rules.memory * HZ as f32) as u64;
     memory.seen.retain(|id, s| sighted.contains(id) || (step.saturating_sub(s.step) <= keep && seen(s.at) != SightState::Visible));
+    memory.buildings.retain(|id, p| standing.contains(id) || seen(*p) != SightState::Visible);
     let enemy: f32 = memory.seen.values().map(|s| s.strength).sum();
+    let assumed = enemy.max(rules.assumed_army as f32);
 
     // Losses: its villagers and buildings gone since the last weighing.
     let lost = memory.mine.difference(&mine).count() as u32;
@@ -208,7 +210,6 @@ pub fn perceive(world: &World, player: PlayerId, rules: &AiRules, memory: &mut M
         (land.len(), land.iter().filter(|r| r.owner != Some(player)).count())
     });
 
-    let stock = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
     let next = age::next(&data, now);
     let target = rules.villagers_in(now).max(1);
     let threat = share(threat, army + defenders);
@@ -217,23 +218,25 @@ pub fn perceive(world: &World, player: PlayerId, rules: &AiRules, memory: &mut M
         (Input::VillagerShortfall, 1.0 - (villagers as f32 / target as f32).min(1.0)),
         (Input::IdleVillagers, if villagers == 0 { 0.0 } else { idle as f32 / villagers as f32 }),
         (Input::Depleted, low as f32 / 3.0),
-        (Input::EnemyArmy, share(enemy, army)),
-        (Input::OwnArmy, 1.0 - share(enemy, army)),
+        (Input::EnemyArmy, share(assumed, army)),
+        (Input::OwnArmy, 1.0 - share(assumed, army)),
         (Input::SinceAttack, (step.saturating_sub(memory.last_war) as f32 / (rules.attack_rest * HZ as f32)).min(1.0)),
         (Input::OpenRegions, if neutral == 0 { 0.0 } else { open as f32 / neutral as f32 }),
         (Input::PointsBehind, 0.5 + 0.5 * behind),
         (Input::Threat, threat),
         (Input::BaseSafe, 1.0 - threat),
         (Input::Losses, (losses as f32 / rules.loss_scale as f32).min(1.0)),
-        (Input::AgeAffordable, next.map_or(0.0, |n| covered(&stock, n.cost))),
+        (Input::AgeAffordable, next.map_or(0.0, |n| covered(&own.stock, n.cost))),
         (Input::AgeReady, if next.is_some_and(|n| age::unmet(world, player, n).is_none()) { 1.0 } else { 0.5 }),
         (Input::RivalAhead, if rival_ahead { 1.0 } else { 0.0 }),
-        (Input::WonderAffordable, wonder_def.map_or(0.0, |w| covered(&stock, w.cost))),
+        (Input::WonderAffordable, wonder_def.map_or(0.0, |w| covered(&own.stock, w.cost))),
     ]);
     Some(Perception {
         inputs,
         next_age: next.is_some(),
         wonder_open: wonder_victory && !has_wonder && wonder_def.is_some_and(|w| now >= w.age),
         region_open: open > 0,
+        enemy_army: enemy,
+        intruders,
     })
 }

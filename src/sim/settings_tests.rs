@@ -125,3 +125,18 @@ fn a_made_map_sets_up_with_its_settings() {
     assert!(scenario.players.iter().all(|p| age::of(&world, p.player) == Age::Kingdom));
     assert_eq!(world.get_resource::<GameData>().unwrap().rules.pop_cap, 100);
 }
+
+#[test]
+fn with_the_raids_off_no_wave_comes_even_after_a_reload() {
+    let data = data_with_waves();
+    assert!(!data.rules.waves.is_empty(), "the rules have raids");
+    let mut world = World::new();
+    setup(&mut world, data.clone(), &Scenario::test_duel().with_settings(MatchSettings { raids: false, ..MatchSettings::of(&data) })).unwrap();
+    assert!(world.get_resource::<GameData>().unwrap().rules.waves.is_empty());
+    replace_data(&mut world, data);
+    assert!(world.get_resource::<GameData>().unwrap().rules.waves.is_empty(), "a reloaded match.ron does not bring them back");
+}
+
+fn data_with_waves() -> GameData {
+    GameData::load(&crate::data::default_dir()).expect("repository data loads")
+}

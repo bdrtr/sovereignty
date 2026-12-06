@@ -80,7 +80,7 @@ fn rails_run(dir: &Path) -> bool {
     let scenario = Scenario::test_duel();
     let mut world = World::new();
     world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    if let Err(e) = app::start_match(&mut world, files, &scenario) {
+    if let Err(e) = app::start_match_against(&mut world, files, &scenario, app::Opponents::Nobody) {
         tracing::error!("{e}");
         return false;
     }

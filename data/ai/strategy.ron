@@ -6,7 +6,7 @@
 //
 // From the document: the villager targets (20, 35, 50, 50) and the once-a-second weighing. Every
 // other number here is chosen (2026-12-06), to be tuned by the night AI–AI report: the base's
-// reach, the memory, the curves and the personalities' leans.
+// reach, the memory, the army assumed out of sight, the curves and the personalities' leans.
 (
     think_every: 1.0,
     villager: "villager",
@@ -17,6 +17,7 @@
     loss_window: 60.0,
     loss_scale: 5,
     points_span: 0.1,
+    assumed_army: 600,
     attack_rest: 180.0,
     sticky: 0.05,
     priorities: {
@@ -31,14 +32,14 @@
         Army: [
             (input: EnemyArmy, curve: Linear(m: 0.6, b: 0.4), weight: 1.0),
             (input: SinceAttack, curve: Linear(m: 0.7, b: 0.3), weight: 1.0),
-            (input: VillagerShortfall, curve: Linear(m: -0.8, b: 1.0), weight: 1.0),
+            (input: VillagerShortfall, curve: Linear(m: -1.2, b: 1.0), weight: 1.0),
         ],
         // Regions to take, points behind, an army to take them with, an economy that stands.
         Regions: [
             (input: OpenRegions, curve: Linear(m: 0.6, b: 0.2), weight: 1.0),
             (input: PointsBehind, curve: Linear(m: 0.6, b: 0.4), weight: 1.0),
             (input: OwnArmy, curve: Linear(m: 0.6, b: 0.4), weight: 1.0),
-            (input: VillagerShortfall, curve: Linear(m: -0.8, b: 1.0), weight: 1.0),
+            (input: VillagerShortfall, curve: Linear(m: -1.0, b: 1.0), weight: 1.0),
         ],
         // Rivals in the base, and losses.
         Defence: [

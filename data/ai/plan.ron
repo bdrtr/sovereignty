@@ -1,0 +1,44 @@
+// The computer opponent's plan layer (design document, section 12, "Plan": GOAP). The priority the
+// strategy layer picks reaches for its goal's facts, all true; the planner finds the cheapest
+// order of buildings, units, technologies and orders that gets there, and every step whose
+// preconditions hold is carried out, the stock spent in the plan's order.
+//
+// Every number here is chosen (2026-12-06; the shares, the reach, the wild food's reach and the
+// workers a node takes from the 15-minute economy's script), to be tuned by the night AI–AI
+// report.
+(
+    goals: {
+        Economy: [Villagers, Has("lumber_camp"), Has("mill"), Has("mining_camp")],
+        Army: [Army, Attacked],
+        Regions: [Region],
+        Defence: [Defended],
+        Age: [NextAge],
+        Wonder: [Has("wonder")],
+    },
+    age_kinds: {
+        Tribal: ["lumber_camp", "mill", "mining_camp", "barracks"],
+        Kingdom: ["blacksmith", "market", "archery_range", "stable"],
+        Empire: ["university", "castle", "siege_workshop", "temple"],
+        Sovereignty: ["foundry"],
+    },
+    shares: {
+        Tribal: (food: 0.60, wood: 0.32, gold: 0.08),
+        Kingdom: (food: 0.50, wood: 0.20, gold: 0.30),
+        Empire: (food: 0.40, wood: 0.30, gold: 0.30),
+    },
+    reach: 60.0,
+    wild_food: 30.0,
+    house: "house",
+    farm: "farm",
+    short_shift: 0.25,
+    build_near: 14.0,
+    house_margin: 4,
+    builders: 1,
+    per_node: 2,
+    per_mine: 6,
+    army: (least: 600, ratio: 1.2),
+    not_army: ["scout"],
+    attack_hold: 60.0,
+    defended_below: 0.15,
+    reorder: 10.0,
+)

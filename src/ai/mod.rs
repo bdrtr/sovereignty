@@ -1,14 +1,21 @@
 //! The computer opponent (design document, section 12, "Yapay zekâ rakip"), in three layers: the
 //! strategy layer weighs six priorities once a second ([`strategy`]); the plan layer turns the one
-//! chosen into buildings, units and technologies in order (to come); the unit layer drives each
-//! soldier (to come).
+//! chosen into the cheapest order of buildings, units, technologies and orders ([`plan`]), whose
+//! steps that can be taken are carried out ([`act`]) beside the villagers' everyday work
+//! ([`economy`]); the unit layer, driving each soldier, is to come.
 //!
 //! It plays as a player does: it reads the simulation, through its own sight ([`perception`]),
 //! and changes it only through the command queue. [`think`] runs before every simulation step;
-//! each computer player weighs when its time comes, its rules from `data/ai/strategy.ron`.
-//! Nothing here is in the simulation's state: a match replays from its commands alone.
+//! each computer player weighs when its time comes, its rules from `data/ai/`. Nothing here is in
+//! the simulation's state: a match replays from its commands alone.
 
+pub mod act;
+pub mod economy;
+pub mod orders;
+pub mod own;
 pub mod perception;
+pub mod plan;
+pub mod site;
 pub mod strategy;
 #[cfg(test)]
 mod tests;
@@ -18,8 +25,10 @@ use std::collections::BTreeMap;
 use gizmo::prelude::*;
 
 use crate::data::ai::Priority;
-use crate::data::GameData;
-use crate::sim::{PlayerId, SimClock, HZ};
+use crate::data::{AiData, GameData};
+use crate::sim::region::{RegionKind, Regions};
+use crate::sim::{Command, CommandQueue, PlayerId, SimClock, HZ};
+use act::Campaign;
 use perception::Memory;
 
 /// One computer player.
@@ -31,7 +40,10 @@ pub struct AiPlayer {
     pub priority: Priority,
     /// The last weighing's scores.
     pub scores: BTreeMap<Priority, f32>,
+    /// The last plan for the priority, its steps in order.
+    pub plan: Vec<plan::Act>,
     memory: Memory,
+    campaign: Campaign,
     /// The step it weighs next.
     next: u64,
 }
@@ -56,48 +68,89 @@ fn mix(seed: u64) -> u64 {
 }
 
 /// Makes `players` computer players of the match set up in `world`, each with a personality the
-/// `seed` picks (section 12, "Kişilikler": one a match). Without the rules
-/// (`data/ai/strategy.ron`) none plays, and that is an error.
+/// `seed` picks (section 12, "Kişilikler": one a match). Without the rules (`data/ai/`) none
+/// plays, and that is an error.
 pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
     let Some(rules) = world.get_resource::<GameData>().and_then(|d| d.ai.clone()) else {
         if !players.is_empty() {
-            tracing::error!(players = players.len(), "no computer player plays: data/ai/strategy.ron is missing");
+            tracing::error!(players = players.len(), "no computer player plays: data/ai/ is missing");
         }
         return;
     };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    let ids: Vec<&String> = rules.personalities.keys().collect();
+    let ids: Vec<&String> = rules.strategy.personalities.keys().collect();
     let mut ais = BTreeMap::new();
     for &player in players {
         let personality = ids[(mix(seed ^ u64::from(player.0)) % ids.len() as u64) as usize].clone();
         tracing::info!(player = player.0, %personality, "computer player");
         // Their weighings a step apart, not all in one step.
-        let memory = Memory::from(step);
-        ais.insert(player, AiPlayer { personality, priority: Priority::Economy, scores: BTreeMap::new(), memory, next: step + u64::from(player.0) });
+        let ai = AiPlayer { personality, priority: Priority::Economy, scores: BTreeMap::new(), plan: Vec::new(), memory: Memory::from(step), campaign: Campaign::default(), next: step + u64::from(player.0) };
+        ais.insert(player, ai);
     }
     world.insert_resource(AiPlayers(ais));
 }
 
-/// Before a simulation step: each computer player whose time has come weighs its priorities.
+/// Before a simulation step: each computer player whose time has come weighs its priorities,
+/// plans for the one it pursues and gives its orders, due this step.
 pub fn think(world: &mut World) {
     let Some(mut ais) = world.remove_resource::<AiPlayers>() else { return };
-    let rules = world.get_resource::<GameData>().and_then(|d| d.ai.clone());
+    let data = world.get_resource::<GameData>().map(|d| d.clone());
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    if let Some(rules) = rules {
-        let every = ((rules.think_every * HZ as f32).round() as u64).max(1);
+    let mut given = Vec::new();
+    if let Some((data, rules)) = data.as_ref().and_then(|d| d.ai.as_ref().map(|r| (d, r))) {
+        let every = ((rules.strategy.think_every * HZ as f32).round() as u64).max(1);
         for (&player, ai) in ais.0.iter_mut().filter(|(_, a)| step >= a.next) {
             ai.next = step + every;
-            let Some(known) = perception::perceive(world, player, &rules, &mut ai.memory) else { continue };
-            let weighing = strategy::weigh(&known, &rules, &ai.personality, Some(ai.priority));
-            if weighing.chosen != ai.priority {
-                tracing::debug!(step, player = player.0, from = ?ai.priority, to = ?weighing.chosen, score = weighing.scores[&weighing.chosen], "computer player's priority changed");
-                if weighing.chosen == Priority::Army {
-                    ai.memory.last_war = step;
-                }
-            }
-            ai.priority = weighing.chosen;
-            ai.scores = weighing.scores;
+            given.extend(weigh_and_act(world, data, rules, player, ai, step).into_iter().map(|kind| Command { player, step, kind }));
         }
     }
     world.insert_resource(ais);
+    if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
+        for command in given {
+            queue.push(command);
+        }
+    }
+}
+
+/// One computer player's weighing, plan and orders.
+fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerId, ai: &mut AiPlayer, step: u64) -> Vec<crate::sim::CommandKind> {
+    let Some(own) = own::Own::of(world, player, &rules.strategy.villager) else { return Vec::new() };
+    let Some(known) = perception::perceive(world, &own, &rules.strategy, &mut ai.memory) else { return Vec::new() };
+    let weighing = strategy::weigh(&known, &rules.strategy, &ai.personality, Some(ai.priority));
+    if weighing.chosen != ai.priority {
+        tracing::debug!(step, player = player.0, from = ?ai.priority, to = ?weighing.chosen, score = weighing.scores[&weighing.chosen], "computer player's priority changed");
+    }
+    ai.priority = weighing.chosen;
+    ai.scores = weighing.scores;
+
+    // What the facts are measured against.
+    let held = world.get_resource::<Regions>().map_or(0, |r| r.list.iter().filter(|r| matches!(r.kind, RegionKind::Normal | RegionKind::Rich) && r.owner == Some(player)).count());
+    if ai.priority == Priority::Regions && held >= ai.campaign.regions_wanted {
+        ai.campaign.regions_wanted = held + 1;
+    }
+    let p = &rules.plan;
+    let measures = plan::Measures {
+        villagers: rules.strategy.villagers_in(own.age),
+        army: (p.army.least as f32).max(known.enemy_army * p.army.ratio),
+        attacked: ai.campaign.attacked_at.is_some_and(|at| step.saturating_sub(at) < (p.attack_hold * HZ as f32) as u64),
+        region: held >= ai.campaign.regions_wanted,
+        defended: known.get(crate::data::ai::Input::Threat) < p.defended_below,
+    };
+    let state = plan::facts(world, &own, &measures);
+    let actions = plan::actions(world, &own, data, p);
+    let steps = p.goals.get(&ai.priority).and_then(|goal| plan::plan(world, &state, goal, &own, data, &actions)).unwrap_or_default();
+    if steps != ai.plan {
+        tracing::debug!(step, player = player.0, priority = ?ai.priority, plan = ?steps, "computer player's plan");
+    }
+    ai.plan = steps;
+    let ready = plan::ready(&ai.plan, &state, &actions);
+
+    let mut orders = orders::Orders::new(own.stock);
+    economy::builders(&own, &mut orders);
+    economy::houses(world, data, &own, p, &mut orders);
+    let villager = data.units.values().find(|u| u.tags.contains(&rules.strategy.villager)).map_or("", |u| u.id.as_str());
+    let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step };
+    act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
+    economy::workers(world, data, &own, p, &mut orders);
+    orders.given
 }

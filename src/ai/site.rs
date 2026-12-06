@@ -1,0 +1,80 @@
+//! Where a computer player raises a building and which node a villager is sent to.
+
+use gizmo::prelude::*;
+use gizmo::rts::PlacementGrid;
+
+use super::own::Own;
+use crate::data::{GameData, PlanRules, Resource};
+use crate::grid::CELL_SIZE;
+use crate::sim::{SimId, SimIndex, SimResource, Task};
+
+/// Free ground for a building of `kind` within `reach` of `near`, a ring at a time from close,
+/// inside the main stock's radius of its base (a drop-off beyond it would keep what it is brought,
+/// and logistics are the next layer's); `None` when nothing is free.
+pub fn spot(world: &World, data: &GameData, own: &Own, kind: &str, near: Vec2, reach: f32) -> Option<Vec2> {
+    let base = own.base()?;
+    let within = data.rules.main_radius - 2.0 * CELL_SIZE;
+    let (w, d) = data.buildings.get(kind)?.footprint?;
+    // A cell of room on every side, so paths stay open.
+    let size = ((w / CELL_SIZE).round() as u32 + 2, (d / CELL_SIZE).round() as u32 + 2);
+    let grid = world.get_resource::<PlacementGrid>()?;
+    (0..8).find_map(|ring| {
+        let r = reach + ring as f32 * 1.5 * CELL_SIZE;
+        (0..16).find_map(|k| {
+            let angle = (k as f32 * 22.5).to_radians();
+            let at = near + Vec2::new(r * angle.cos(), r * angle.sin());
+            let cells = grid.footprint_at(Vec3::new(at.x, 0.0, at.y), size);
+            let c = grid.centre_of(cells);
+            let spot = Vec2::new(c.x, c.z);
+            (grid.is_free(cells) && base.distance(spot) <= within).then_some(spot)
+        })
+    })
+}
+
+/// The nodes its villagers go to or work, one entry a villager.
+pub fn worked(own: &Own) -> Vec<SimId> {
+    own.villagers.iter().filter_map(|v| if let Task::ToNode(n) | Task::Gathering(n) = v.task { Some(n) } else { None }).collect()
+}
+
+/// The nodes of `resource` it may work, `(id, where, kind)`, in index order: the map's, and its
+/// own farms' fields.
+fn nodes(world: &World, own: &Own, resource: Resource) -> Vec<(SimId, Vec2, SimResource)> {
+    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let nodes = world.query::<(&SimResource, &Transform)>();
+    index
+        .iter()
+        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.resource == resource && n.farm.is_none_or(|f| f.1 == own.player)).map(|(n, t)| (id, Vec2::new(t.position.x, t.position.z), n.clone())))
+        .collect()
+}
+
+/// The node of `resource` nearest `from` within the rules' reach with room for one more (their
+/// `per_node` workers, `per_mine` on gold), ties by id; for food, a field of its own nobody works
+/// first and then wild food within their `wild_food` only. `worked`: the nodes taken, one entry a
+/// worker.
+pub fn node_for(world: &World, own: &Own, rules: &PlanRules, resource: Resource, from: Vec2, worked: &[SimId]) -> Option<SimId> {
+    let on = |id: SimId| worked.iter().filter(|w| **w == id).count() as u32;
+    let all = nodes(world, own, resource);
+    if resource == Resource::Food {
+        if let Some((id, ..)) = all.iter().find(|(id, _, n)| n.farm.is_some() && on(*id) == 0) {
+            return Some(*id);
+        }
+    }
+    let most = if resource == Resource::Gold { rules.per_mine } else { rules.per_node };
+    let reach = if resource == Resource::Food { rules.wild_food } else { rules.reach };
+    all.iter()
+        .filter(|(id, at, n)| n.farm.is_none() && at.distance(from) <= reach && on(*id) < most)
+        .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)).then(a.0.cmp(&b.0)))
+        .map(|(id, ..)| *id)
+}
+
+/// Where the node nearest `from` within `reach` of a resource a drop-off `accepts` stands: where
+/// the drop-off goes (fields and game left out: a mill by the bushes).
+pub fn drop_off_near(world: &World, data: &GameData, own: &Own, accepts: &[Resource], from: Vec2, reach: f32) -> Option<Vec2> {
+    let game = |kind: &str| data.resources.get(kind).is_some_and(|d| d.hunted);
+    accepts
+        .iter()
+        .flat_map(|r| nodes(world, own, *r))
+        .filter(|(_, at, n)| n.farm.is_none() && !game(&n.kind) && at.distance(from) <= reach)
+        .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)).then(a.0.cmp(&b.0)))
+        .map(|(_, at, _)| at)
+}

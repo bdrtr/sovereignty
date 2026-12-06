@@ -1,7 +1,8 @@
-//! The computer opponent's rules (`data/ai/strategy.ron`, design document section 12, "Yapay zekâ
-//! rakip"): how often it weighs its priorities, what it counts, how each of the six priorities is
-//! scored from what it knows, and how a personality leans. `ai` reads them; the simulation never
-//! does.
+//! The computer opponent's rules (design document section 12, "Yapay zekâ rakip"):
+//! `data/ai/strategy.ron` says how often it weighs its priorities, what it counts, how each of the
+//! six priorities is scored from what it knows, and how a personality leans; `data/ai/plan.ron`
+//! what each priority reaches for and how the plan is carried out. `ai` reads them; the simulation
+//! never does.
 
 use std::collections::BTreeMap;
 
@@ -33,13 +34,14 @@ pub enum Input {
     VillagerShortfall,
     /// The share of its villagers standing idle.
     IdleVillagers,
-    /// The share of food, wood and gold of which its base holds less than [`AiRules::low_stock`].
+    /// The share of food, wood and gold of which its base holds less than [`StrategyRules::low_stock`].
     Depleted,
-    /// The rivals' army it has seen, against its own: 1 all theirs, 0 all its own, ½ even or none.
+    /// The rivals' army it has seen (at least [`StrategyRules::assumed_army`]), against its own:
+    /// 1 all theirs, 0 all its own.
     EnemyArmy,
     /// Its own army against the rivals' it has seen: 1 − [`Input::EnemyArmy`].
     OwnArmy,
-    /// The time since it last went to war, against [`AiRules::attack_rest`].
+    /// The time since it last went to war, against [`StrategyRules::attack_rest`].
     SinceAttack,
     /// The share of the neutral regions no one holds or a rival holds.
     OpenRegions,
@@ -48,8 +50,8 @@ pub enum Input {
     PointsBehind,
     /// The rivals' soldiers it sees in its base, against its own army there and then.
     Threat,
-    /// Its villagers and buildings lost within [`AiRules::loss_window`], against
-    /// [`AiRules::loss_scale`].
+    /// Its villagers and buildings lost within [`StrategyRules::loss_window`], against
+    /// [`StrategyRules::loss_scale`].
     Losses,
     /// How much of the next age's price it holds (the least covered resource).
     AgeAffordable,
@@ -84,7 +86,7 @@ pub struct Consideration {
 /// The whole of `data/ai/strategy.ron`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct AiRules {
+pub struct StrategyRules {
     /// How often the strategy layer weighs its priorities, seconds.
     pub think_every: f32,
     /// The unit tag that makes a villager.
@@ -103,6 +105,9 @@ pub struct AiRules {
     /// How far behind the best rival's sovereignty points count as the most, a share of the
     /// match's target.
     pub points_span: f32,
+    /// The rivals' army it takes there to be at least, by what it costs, seen or not: an army
+    /// out of sight is not no army.
+    pub assumed_army: u32,
     /// The time after going to war by which it is fully rested, seconds.
     pub attack_rest: f32,
     /// What the priority it already pursues gains in the weighing, so it does not flip between
@@ -115,7 +120,7 @@ pub struct AiRules {
     pub personalities: BTreeMap<String, BTreeMap<Priority, f32>>,
 }
 
-impl AiRules {
+impl StrategyRules {
     /// What is wrong with the rules, if anything.
     pub fn problem(&self) -> Option<String> {
         if self.think_every <= 0.0 || self.base_radius <= 0.0 || self.memory < 0.0 || self.loss_window <= 0.0 || self.attack_rest <= 0.0 {
@@ -150,4 +155,136 @@ impl AiRules {
     pub fn villagers_in(&self, age: Age) -> u32 {
         self.villagers.range(..=age).next_back().map_or(0, |(_, n)| *n)
     }
+}
+
+/// A fact the plan layer reaches for (section 12, "Plan"): true or false of a player now.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+pub enum Fact {
+    /// Its villagers at the age's target ([`StrategyRules::villagers`]).
+    Villagers,
+    /// Its army at least [`ArmyWanted`]'s strength.
+    Army,
+    /// It went to war within [`PlanRules::attack_hold`].
+    Attacked,
+    /// It holds one neutral region more than when it set out to take one.
+    Region,
+    /// The threat in its base below [`PlanRules::defended_below`].
+    Defended,
+    /// In the age after its own.
+    NextAge,
+    /// A finished building of this kind of its own (its nation's own kind where it stands in).
+    Has(String),
+    /// This technology researched.
+    Tech(String),
+    /// In this age or a later one.
+    In(Age),
+}
+
+/// The army the plan layer wants before it fights: at least `least`, and `ratio` times the
+/// rivals' army it knows of, both by what the soldiers cost.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArmyWanted {
+    pub least: u32,
+    pub ratio: f32,
+}
+
+/// What share of the villagers works food, wood and gold.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shares {
+    pub food: f32,
+    pub wood: f32,
+    pub gold: f32,
+}
+
+/// The whole of `data/ai/plan.ron`: what each priority reaches for, and how the plan is carried
+/// out.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanRules {
+    /// What each priority reaches for: every fact true.
+    pub goals: BTreeMap<Priority, Vec<Fact>>,
+    /// The buildings raised, in the order preferred, to meet an age's "kinds of an age" requirement.
+    pub age_kinds: BTreeMap<Age, Vec<String>>,
+    /// How the villagers share the work in each age (the last given before an age holds in it).
+    pub shares: BTreeMap<Age, Shares>,
+    /// How far from a town center villagers are sent to work, metres.
+    pub reach: f32,
+    /// How far from a town center villagers look for bushes and game before a farm is laid,
+    /// metres.
+    pub wild_food: f32,
+    /// The building raised for room (`house`) and the one laid for food once the wild food is gone
+    /// (`farm`).
+    pub house: String,
+    pub farm: String,
+    /// What more of the villagers' share a resource gets while a step waits for it.
+    pub short_shift: f32,
+    /// How far from a town center a building that stands by no node is first tried, metres.
+    pub build_near: f32,
+    /// How near the population cap, in places, a house is raised.
+    pub house_margin: u32,
+    /// How many villagers a new foundation is given.
+    pub builders: u32,
+    /// How many villagers work one node at most, and one gold mine.
+    pub per_node: u32,
+    pub per_mine: u32,
+    pub army: ArmyWanted,
+    /// Units with any of these tags are not trained as the army (scouts scout).
+    pub not_army: Vec<String>,
+    /// How long going to war counts as under way, seconds: no new attack is ordered meanwhile.
+    pub attack_hold: f32,
+    /// Below this threat in its base, the base counts as defended.
+    pub defended_below: f32,
+    /// How often an order to the army is given again while it stands, seconds.
+    pub reorder: f32,
+}
+
+impl PlanRules {
+    /// What is wrong with the rules against `data`, if anything.
+    pub fn problem(&self, data: &super::GameData) -> Option<String> {
+        if self.reach <= 0.0 || self.attack_hold <= 0.0 || self.reorder <= 0.0 || !(0.0..1.0).contains(&self.defended_below) {
+            return Some("reach, attack_hold and reorder are above zero, defended_below a share below 1".into());
+        }
+        if self.builders == 0 || self.per_node == 0 || self.per_mine == 0 || self.army.ratio <= 0.0 {
+            return Some("builders, per_node, per_mine and the army's ratio are above zero".into());
+        }
+        if !self.shares.contains_key(&Age::Tribal) || self.shares.values().any(|s| s.food < 0.0 || s.wood < 0.0 || s.gold < 0.0 || (s.food + s.wood + s.gold - 1.0).abs() > 0.01) {
+            return Some("shares: the Tribal age needs its shares, and each age's add up to 1".into());
+        }
+        for p in Priority::ALL {
+            if !self.goals.get(&p).is_some_and(|g| !g.is_empty()) {
+                return Some(format!("goals: {p:?} reaches for nothing"));
+            }
+        }
+        if self.wild_food <= 0.0 || self.build_near <= 0.0 || !(0.0..=1.0).contains(&self.short_shift) {
+            return Some("wild_food and build_near are above zero, short_shift a share".into());
+        }
+        let kinds = self.goals.values().flatten().filter_map(|f| if let Fact::Has(k) = f { Some(k) } else { None }).chain(self.age_kinds.values().flatten()).chain([&self.house, &self.farm]);
+        for kind in kinds {
+            if !data.buildings.contains_key(kind) {
+                return Some(format!("no building \"{kind}\""));
+            }
+        }
+        for fact in self.goals.values().flatten() {
+            if let Fact::Tech(t) = fact {
+                if !data.techs.contains_key(t) {
+                    return Some(format!("no technology \"{t}\""));
+                }
+            }
+        }
+        None
+    }
+
+    /// The shares in `age`: its own, or the last given before it.
+    pub fn shares_in(&self, age: Age) -> Shares {
+        self.shares.range(..=age).next_back().map(|(_, s)| *s).expect("checked: the Tribal age has shares")
+    }
+}
+
+/// The computer opponent's rules: `data/ai/strategy.ron` and `data/ai/plan.ron`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AiData {
+    pub strategy: StrategyRules,
+    pub plan: PlanRules,
 }

@@ -47,6 +47,13 @@
     // ×3)" — how much each adds is read as one soldier's worth); the standard bearer counts as two;
     // an empty point fills back in 10 s; villagers and siege engines take nothing (nor ships, priests
     // and carriers, which are not soldiers).
+    // Section 8: 6,000 points win; a held region gives its worth a second times the age's
+    // multiplier (section 3), a finished wonder 3 a second.
+    sovereignty: (
+        target: 6000,
+        age: {Tribal: 1.0, Kingdom: 1.25, Empire: 1.5, Sovereignty: 2.0, Industrial: 2.5},
+        wonder: 3,
+    ),
     regions: (
         flag_radius: 8.0,
         value: (start: 0.5, normal: 1.0, rich: 1.5),

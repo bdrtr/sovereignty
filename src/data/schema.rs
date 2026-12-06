@@ -519,6 +519,8 @@ pub struct MatchRules {
     pub market: MarketRules,
     /// The regions (section 8).
     pub regions: RegionRules,
+    /// Sovereignty points (section 8).
+    pub sovereignty: SovereigntyRules,
     /// Drop-offs within this many metres of their owner's town center write to the main stock;
     /// farther ones keep what is brought as a local store (section 2, "Lojistik").
     pub main_radius: f32,
@@ -529,6 +531,19 @@ pub struct MatchRules {
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade
 /// moves the price 3% — what is bought dearer, what is sold cheaper — and the price drifts back
 /// to balance over 60 seconds").
+/// Sovereignty points (section 8): a held region's worth a second, times its holder's age's
+/// multiplier (section 3's table), and a standing wonder's.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SovereigntyRules {
+    /// The points that win.
+    pub target: u32,
+    /// Each age's multiplier.
+    pub age: BTreeMap<Age, f32>,
+    /// What each finished wonder adds, a second.
+    pub wonder: f32,
+}
+
 /// The regions (section 8, "Bölge ele geçirme").
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]

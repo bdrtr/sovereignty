@@ -70,6 +70,8 @@ mod coast_tests;
 #[cfg(test)]
 mod capture_tests;
 #[cfg(test)]
+mod sovereignty_tests;
+#[cfg(test)]
 mod fleet_tests;
 #[cfg(test)]
 mod shore_fire_tests;
@@ -94,6 +96,7 @@ mod landing_tests;
 pub mod region;
 mod capture;
 mod scenario;
+pub mod sovereignty;
 mod unit;
 pub mod victory;
 mod waves;
@@ -161,6 +164,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(scenario.map.nav_grid());
     world.insert_resource(scenario.map.placement_grid());
     world.insert_resource(region::Regions::of(scenario));
+    world.insert_resource(sovereignty::Sovereignty::default());
     // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's
     // speed).
     world.insert_resource(data.clone());
@@ -273,6 +277,7 @@ pub fn step(world: &mut World) {
     siege::step(world);
     victory::step(world);
     capture::step(world);
+    sovereignty::step(world);
     movement(world);
     // Wagons run on their rails, not as agents: put where the rail traffic has them.
     rails::step(world);
@@ -322,6 +327,9 @@ pub fn state_hash(world: &World) -> u64 {
     }
     if let Some(regions) = world.get_resource::<region::Regions>() {
         regions.hash_into(&mut h);
+    }
+    if let Some(points) = world.get_resource::<sovereignty::Sovereignty>() {
+        points.hash_into(&mut h);
     }
     let Some(index) = world.get_resource::<SimIndex>() else { return h.finish() };
     let units = world.query::<(&SimUnit, &Transform)>();

@@ -7,7 +7,7 @@
 //! - the viewer's fog: unexplored black, explored dimmed;
 //! - the flag points, the buildings and the units as squares in their owners' colours: the
 //!   viewer's always, another player's only where the viewer sees it — a building once seen as
-//!   long as it is remembered;
+//!   long as it is remembered, a start region's flag point once its ground is explored;
 //! - the camera's view outlined.
 //!
 //! A click or a drag on it moves the camera there; a right click sends the selection there, as a
@@ -21,7 +21,7 @@ use gizmo::terrain::HeightField;
 
 use crate::data::{Colour, GameData};
 use crate::sim::map::MapSpec;
-use crate::sim::region::Regions;
+use crate::sim::region::{RegionKind, Regions};
 use crate::sim::sight::Sight;
 use crate::sim::{PlayerId, SimBuilding, SimClock, SimUnit, HZ};
 use crate::view::Viewer;
@@ -181,10 +181,14 @@ fn paint(canvas: &mut MinimapCanvas, world: &World) {
     if let (Some(p), Some(s)) = (mine, sight) {
         canvas.shade_sight(&s.0, usize::from(p.0), SHADES);
     }
-    // Flag points: their holders' colours, pale while no one holds them.
+    // Flag points: their holders' colours, pale while no one holds them. Another player's start
+    // region's only once its ground is explored: it would give their base away.
     if let Some(regions) = world.get_resource::<Regions>() {
         for r in &regions.list {
-            canvas.icon(r.centre, FLAG, r.owner.map_or([235, 230, 215, 255], colour));
+            let home = matches!(r.kind, RegionKind::Start(p) if Some(p) != me);
+            if !home || seen(r.centre) != SightState::Unexplored {
+                canvas.icon(r.centre, FLAG, r.owner.map_or([235, 230, 215, 255], colour));
+            }
         }
     }
     let flat = |t: &Transform| Vec2::new(t.position.x, t.position.z);
@@ -253,6 +257,8 @@ mod tests {
         let base = Scenario::test_duel().players[0].base;
         assert_eq!(pixel(&world, base), blue, "the town center, in its owner's colour");
         assert_eq!(pixel(&world, Vec2::new(60.0, 60.0)), [0, 0, 0, 255], "never seen: black");
+        let theirs_base = Scenario::test_duel().players[1].base;
+        assert_eq!(pixel(&world, theirs_base), [0, 0, 0, 255], "their base, flag point and all, unexplored: black");
         // An enemy scout far from the viewer's eyes is not drawn; near the viewer's scout, it is.
         let (theirs, mine) = (first(&world, PlayerId(1), "scout"), first(&world, ME, "scout"));
         let spot = Vec2::new(-30.0, 0.0);

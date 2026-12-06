@@ -121,7 +121,7 @@ fn gather(world: &World) -> Option<Shown> {
 }
 
 fn draw(world: &mut World, shown: &Shown) -> Vec<Entity> {
-    let flat = |_: f32, _: f32| 0.0;
+    let flat = super::ground::heights(world);
     let line = |width: f32| Ribbon { lift: LIFT, skirt: 0.0, ..Ribbon::new(width) };
     let mut parts: Vec<(Vec4, Vec<gizmo::renderer::renderer::Vertex>)> = Vec::new();
     // Routes, and arrows along them.

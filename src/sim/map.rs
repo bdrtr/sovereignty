@@ -1,4 +1,5 @@
-//! The ground a match is played on: a square centred on the world origin, flat, and on a coast map a
+//! The ground a match is played on: a square centred on the world origin, with its hills
+//! ([`super::ground`]), and on a coast map a
 //! sea along its east edge (design document, section 9's map types: "Kıyı: haritanın bir yanı
 //! deniz"); on a river map a river across it from west to east, waded at its fords ("Nehir Boyu:
 //! haritayı ikiye bölen nehir, … sığ geçit").
@@ -16,6 +17,7 @@
 use gizmo::ai::{NavGrid, Surface};
 use gizmo::prelude::*;
 
+use super::ground::Hill;
 use super::region::NeutralRegion;
 use crate::grid::CELL_SIZE;
 
@@ -30,6 +32,8 @@ pub struct MapSpec {
     pub river: Option<River>,
     /// Its neutral regions; each player's start region is about their base (`sim::region`).
     pub regions: &'static [NeutralRegion],
+    /// Its hills (`sim::ground`).
+    pub hills: &'static [Hill],
 }
 
 /// A river across a map from its west edge to its east: shallow water, but at its fords.
@@ -157,15 +161,21 @@ const RIVER_REGIONS: &[NeutralRegion] = &[
     NeutralRegion { at: (52.0, -26.0), rich: false, sea: false },
 ];
 
+/// The duel's hills: mirrored through the middle, as the bases are.
+const DUEL_HILLS: &[Hill] = &[Hill { at: (20.0, 24.0), radius: 14.0, height: 5.0 }, Hill { at: (-20.0, -24.0), radius: 14.0, height: 5.0 }];
+
 impl MapSpec {
     /// The 1v1 map: 160 × 160 m (design document, section 9), all land.
-    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, regions: DUEL_REGIONS };
+    /// Two hills between the middle and the open corners, mirrored, 5 m high and 14 m round: high
+    /// ground to fight over off the flag points (the document gives the rule, not the hills; a
+    /// test map's, 2026-12-06).
+    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, regions: DUEL_REGIONS, hills: DUEL_HILLS };
 
     /// The 1v1 coast test map: the duel's 160 m with a sea along the east edge. The document gives
     /// the map type, not its measures: the shore about 34 m east of the centre, wandering 4 m in
     /// and out every 70 m of coast, then 10 m of shallows and some 30 m of deep water (phase 4,
     /// 2026-12-03).
-    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }), river: None, regions: COAST_REGIONS };
+    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0 }), river: None, regions: COAST_REGIONS, hills: &[] };
 
     /// The 1v1 river test map, for the bridge: the duel's 160 m cut in two from west to east by a
     /// river 8 m wide, wandering 3 m north and south every 60 m, waded at one ford 6 m long in the
@@ -176,6 +186,7 @@ impl MapSpec {
         sea: None,
         river: Some(River { course: 0.0, width: 8.0, wander: 3.0, bend: 60.0, fords: &[(-56.0, -50.0)] }),
         regions: RIVER_REGIONS,
+        hills: &[],
     };
 
     pub fn half_extent(&self) -> f32 {

@@ -116,6 +116,10 @@ pub(super) fn spawn_sized(world: &mut World, def: &BuildingDef, owner: PlayerId,
     if !def.walkable && !def.gate {
         step_off(world, entity);
     }
+    // What stands on the ground levels it; what is walked over lies on it.
+    if !def.walkable {
+        super::ground::level(world, Vec2::new(centre.x, centre.z), Vec2::new(w, d));
+    }
     Ok((world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity), entity))
 }
 

@@ -73,7 +73,7 @@ fn draw(world: &mut World) -> Vec<Entity> {
     let Some(regions) = world.get_resource::<Regions>().map(|r| r.clone()) else { return Vec::new() };
     let Some((radius, players)) = world.get_resource::<GameData>().map(|d| (d.rules.regions.flag_radius, d.palette.players.clone())) else { return Vec::new() };
     let half = regions.half_extent();
-    let flat = |_: f32, _: f32| 0.0;
+    let flat = super::ground::heights(world);
     let line = |width: f32| Ribbon { lift: LIFT, skirt: 0.0, ..Ribbon::new(width) };
     // Linear colours, as the unlit material takes them.
     let mut parts: Vec<(Vec4, Vec<gizmo::renderer::renderer::Vertex>)> = Vec::new();

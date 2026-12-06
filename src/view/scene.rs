@@ -4,12 +4,11 @@ use super::camera::RtsCamera;
 use crate::data::Palette;
 use crate::sim::map::MapSpec;
 
-/// The terrain swatch the flat test map is painted with.
+/// The terrain swatch the test maps are painted with.
 const GROUND_SWATCH: &str = "grass";
 
 /// The static scene around a match: ground, sea, sun and camera.
 pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: &RtsCamera) {
-    let half = map.half_extent();
     let ground = match palette.terrain.iter().find(|s| s.name == GROUND_SWATCH) {
         Some(swatch) => super::albedo(swatch.colour),
         None => {
@@ -17,13 +16,7 @@ pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: 
             Vec4::new(0.2, 0.2, 0.2, 1.0)
         }
     };
-    world.spawn_bundle((
-        Transform::new(Vec3::new(0.0, -0.1, 0.0)).with_scale(Vec3::new(half, 0.1, half)),
-        GlobalTransform::default(),
-        MeshSource("standard_cube".into()),
-        MaterialDesc::new().with_pbr(ground, 0.95, 0.0),
-        MeshRenderer::new(),
-    ));
+    super::ground::spawn(world, ground);
     super::water::spawn(world, map, palette);
     // A warm afternoon sun.
     world.spawn_bundle((

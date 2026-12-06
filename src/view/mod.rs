@@ -18,6 +18,7 @@ mod models;
 mod placeholder;
 mod logistics;
 mod roads;
+pub mod ground;
 pub mod regions;
 mod ruin;
 mod scene;
@@ -114,19 +115,21 @@ pub fn sync(world: &mut World, dt: f32) {
     }
     let alpha = world.get_resource::<SimClock>().map_or(1.0, |clock| clock.alpha());
     let mut shown: Vec<(Entity, SimId, Shown, Vec3)> = Vec::new();
+    // The simulation is on the plane: what stands on the ground is drawn on its height there.
+    let on_ground = |p: Vec3| p + Vec3::Y * crate::sim::ground::height(world, Vec2::new(p.x, p.z));
     shown.extend(
         world
             .query::<(Entity, &SimUnit, &Transform, &PrevPosition)>()
             .iter()
-            .map(|(e, u, t, prev)| (e, u.id, Shown::Unit(u.clone()), prev.0.lerp(t.position, alpha))),
+            .map(|(e, u, t, prev)| (e, u.id, Shown::Unit(u.clone()), on_ground(prev.0.lerp(t.position, alpha)))),
     );
-    shown.extend(world.query::<(Entity, &SimBuilding, &Transform)>().iter().map(|(e, b, t)| (e, b.id, Shown::Building(b.clone()), t.position)));
-    shown.extend(world.query::<(Entity, &SimResource, &Transform)>().iter().map(|(e, r, t)| (e, r.id, Shown::Resource(r.clone()), t.position)));
+    shown.extend(world.query::<(Entity, &SimBuilding, &Transform)>().iter().map(|(e, b, t)| (e, b.id, Shown::Building(b.clone()), on_ground(t.position))));
+    shown.extend(world.query::<(Entity, &SimResource, &Transform)>().iter().map(|(e, r, t)| (e, r.id, Shown::Resource(r.clone()), on_ground(t.position))));
     shown.extend(
         world
             .query::<(Entity, &SimProjectile, &Transform, &PrevPosition)>()
             .iter()
-            .map(|(e, p, t, prev)| (e, p.id, Shown::Projectile(t.rotation), prev.0.lerp(t.position, alpha))),
+            .map(|(e, p, t, prev)| (e, p.id, Shown::Projectile(t.rotation), on_ground(prev.0.lerp(t.position, alpha)))),
     );
     let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
 
@@ -205,6 +208,7 @@ pub fn sync(world: &mut World, dt: f32) {
     roads::update(world);
     logistics::update(world);
     regions::update(world);
+    ground::update(world);
     models::update(world, dt);
 }
 

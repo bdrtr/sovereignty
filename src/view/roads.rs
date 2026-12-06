@@ -1,8 +1,7 @@
 //! Roads and rails as the player sees them: the finished pieces of each road kind, and of rail,
 //! drawn as one network of ribbons (`gizmo`'s `MeshData::ribbon`), a strip along each straight run of pieces of the same
 //! kind, so a road runs on through its bends and junctions rather than as a row of tiles.
-//! Rebuilt when the set of finished pieces changes. The map is flat for now: the ribbons lie on
-//! y = 0.
+//! Rebuilt when the set of finished pieces changes. The ribbons lie on the ground's heights.
 //!
 //! Each kind samples its strip texture (`tools/blender/roads.py`): u across, v along, repeating
 //! every two widths (the texture is twice as long as it is wide). A straight run of pieces is one
@@ -79,6 +78,7 @@ fn draw(world: &mut World, kind: &str, cells: &BTreeSet<(i32, i32)>) -> Entity {
         Vec2::new(p.x, p.z)
     });
     let ribbon = |lift: f32| Ribbon { lift, skirt: 0.0, repeat: width * 2.0, ..Ribbon::new(width) };
+    let ground = super::ground::heights(world);
     let mut vertices = Vec::new();
     // Straight runs along x, then along z: one strip each, so the texture runs on unbroken, each
     // reaching half a width past its end cells' middles to close the corner at a bend.
@@ -107,7 +107,7 @@ fn draw(world: &mut World, kind: &str, cells: &BTreeSet<(i32, i32)>) -> Entity {
             alone.remove(&last);
             let (a, b) = (centre(first), centre(last));
             let dir = (b - a).normalize_or_zero() * width * 0.5;
-            vertices.extend(ribbon_data(&[a - dir, b + dir], &ribbon(lift), &|_, _| 0.0));
+            vertices.extend(ribbon_data(&[a - dir, b + dir], &ribbon(lift), &ground));
             // The cells between are in the run too.
             let mut c = first;
             while c != last {
@@ -119,7 +119,7 @@ fn draw(world: &mut World, kind: &str, cells: &BTreeSet<(i32, i32)>) -> Entity {
     // A piece with no neighbour: a square of road.
     for &c in &alone {
         let half = Vec2::new(width * 0.5, 0.0);
-        vertices.extend(ribbon_data(&[centre(c) - half, centre(c) + half], &ribbon(LIFT[0]), &|_, _| 0.0));
+        vertices.extend(ribbon_data(&[centre(c) - half, centre(c) + half], &ribbon(LIFT[0]), &ground));
     }
     let path = crate::data::root().join("assets/textures").join(texture).to_string_lossy().into_owned();
     world.spawn_bundle((

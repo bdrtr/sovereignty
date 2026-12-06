@@ -109,6 +109,7 @@ mod scenario;
 pub mod sovereignty;
 pub mod tax;
 pub mod supply;
+pub mod ground;
 mod unit;
 pub mod victory;
 mod waves;
@@ -177,6 +178,7 @@ pub fn setup(world: &mut World, data: GameData, scenario: &Scenario) -> Result<(
     world.insert_resource(scenario.map.placement_grid());
     world.insert_resource(region::Regions::of(scenario));
     world.insert_resource(sovereignty::Sovereignty::default());
+    world.insert_resource(ground::field(&scenario.map));
     // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's
     // speed).
     world.insert_resource(data.clone());
@@ -341,6 +343,7 @@ pub fn state_hash(world: &World) -> u64 {
     if let Some(prices) = world.get_resource::<Prices>() {
         prices.hash(&mut h);
     }
+    ground::hash_into(world, &mut h);
     if let Some(regions) = world.get_resource::<region::Regions>() {
         regions.hash_into(&mut h);
     }

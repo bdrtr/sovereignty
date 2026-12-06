@@ -39,7 +39,7 @@ fn main() {
         .with_simple_scene(move |scene, _state| {
             let mut camera = RtsCamera::new(Vec2::ZERO, 20.0);
             camera.height = PHONE_HEIGHT;
-            sovereignty::view::spawn_scene(scene.world, &MapSpec { size: 40.0, sea: None, river: None, regions: &[] }, &data.get().palette, &camera);
+            sovereignty::view::spawn_scene(scene.world, &MapSpec { size: 40.0, sea: None, river: None, regions: &[], hills: &[] }, &data.get().palette, &camera);
             scene.world.insert_resource(camera);
 
             scene.world.spawn_bundle((

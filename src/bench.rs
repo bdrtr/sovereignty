@@ -7,13 +7,18 @@
 //! their base (`start_ships`), and at second 5 the second player's fleet goes for the first's
 //! (phase 4's gate: "600 units and 30 ships").
 //!
-//! The match is the repository's data with those rules changed, in a temporary copy.
-
-use std::path::PathBuf;
+//! `--bench 400 --sim` times the simulation alone, step by step, with nothing drawn and no window
+//! (roadmap, phase 6: "a simulation step ≤ 8 ms"; the design document's budget is 4 ms on PC, 8 ms
+//! on Android): [`run_sim`].
+//!
+//! The match is the repository's data with those rules changed as it is loaded, so it runs where
+//! the data is packed too: on a phone, `adb shell setprop debug.sovereignty.bench 400` before the
+//! app starts runs it there (`android/`, `tools/android-bench.sh`).
 
 use gizmo::prelude::*;
 
 use crate::app;
+use crate::data::{GameData, Wave};
 use crate::sim::{Command, CommandKind, CommandQueue, PlayerId, Scenario, SimId, SimUnit};
 
 const VILLAGERS: usize = 38;
@@ -35,16 +40,60 @@ const UNITS: usize = 2 * VILLAGERS + 75;
 /// `ships` in all, half to each player, on the coast; on the duel's map with none.
 pub fn run(units: Option<usize>, ships: usize, headless: bool) -> Result<(), Box<dyn std::error::Error>> {
     let scale = units.map_or(1.0, |u| u as f32 / UNITS as f32);
-    let dir = bench_data(scale, ships / 2)?;
-    let files = app::load_data_from(&dir)?;
+    let each = ships / 2;
+    let files = app::load_data_changed(&crate::data::default_dir(), move |data| bench_rules(data, scale, each))?;
     let scenario = if ships > 0 { Scenario::coast_duel() } else { Scenario::test_duel() };
-    let result = if headless {
+    if headless {
         run_headless(files, scenario)
     } else {
         app::run_window_then(files, app::Start::Now(scenario, app::Opponents::Nobody), Some(app::FrameStats::new(WARMUP_S, MEASURE_S)), send_fleet)
-    };
-    let _ = std::fs::remove_dir_all(&dir);
-    result
+    }
+}
+
+/// The simulation alone: the bench's match, [`WARMUP_S`] of steps, then [`MEASURE_S`] of them each
+/// timed by the wall clock; the report is printed and logged. Every unit fights or walks as in the
+/// bench with a window — the views, the HUD and the draw are what is left out.
+pub fn run_sim(units: Option<usize>, ships: usize) -> Result<(), Box<dyn std::error::Error>> {
+    let scale = units.map_or(1.0, |u| u as f32 / UNITS as f32);
+    let mut data = GameData::load(&crate::data::default_dir())?;
+    bench_rules(&mut data, scale, ships / 2);
+    let scenario = if ships > 0 { Scenario::coast_duel() } else { Scenario::test_duel() };
+    let mut world = World::new();
+    crate::sim::setup(&mut world, data, &scenario)?;
+    send_fleet(&mut world);
+    let steps = |s: f32| (s * crate::sim::HZ as f32) as usize;
+    let mut times = Vec::with_capacity(steps(MEASURE_S));
+    let mut units = Vec::with_capacity(steps(MEASURE_S));
+    for step in 0..steps(WARMUP_S) + steps(MEASURE_S) {
+        let start = std::time::Instant::now();
+        crate::sim::step(&mut world);
+        if step >= steps(WARMUP_S) {
+            times.push(start.elapsed().as_secs_f64() * 1000.0);
+            units.push(world.query::<&SimUnit>().iter().count());
+        }
+    }
+    // What the match came to: an optimisation that changes nothing it should not leaves it alone.
+    let hash = crate::sim::state_hash(&world);
+    let line = format!("{}; state hash {hash:016x}", sim_report(&mut times, &units));
+    println!("sovereignty --bench --sim: {line}");
+    tracing::info!("{line}");
+    Ok(())
+}
+
+/// The steps' times (ms, sorted here) and the units each had, as one line.
+fn sim_report(times: &mut [f64], units: &[usize]) -> String {
+    times.sort_by(f64::total_cmp);
+    let n = times.len().max(1);
+    let mean = times.iter().sum::<f64>() / n as f64;
+    let at = |q: f64| times.get(((n as f64 * q) as usize).min(n - 1)).copied().unwrap_or(0.0);
+    let (most, mean_units) = (units.iter().max().copied().unwrap_or(0), units.iter().sum::<usize>() as f64 / units.len().max(1) as f64);
+    format!(
+        "units {most} at most, {mean_units:.0} on average; {} steps: {mean:.2} ms mean, {:.2} ms median, {:.2} ms at the 95th percentile, {:.2} ms at worst",
+        times.len(),
+        at(0.5),
+        at(0.95),
+        at(1.0)
+    )
 }
 
 /// Frames are a 60th of a second, as in a window at 60 Hz.
@@ -122,39 +171,26 @@ fn send_fleet(world: &mut World) {
     }
 }
 
-/// A copy of `data/` with the bench's start and wave, and `ships` [`SHIP`]s for each player.
-fn bench_data(scale: f32, ships: usize) -> std::io::Result<PathBuf> {
+/// The bench's start and wave in `data`, scaled by `scale`, and `ships` [`SHIP`]s for each player.
+fn bench_rules(data: &mut GameData, scale: f32, ships: usize) {
     let times = |n: usize| ((n as f32 * scale).round() as usize).max(1);
-    let from = crate::data::default_dir();
-    let to = std::env::temp_dir().join(format!("sovereignty-bench-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&to);
-    std::fs::create_dir_all(to.join("nations"))?;
-    for entry in std::fs::read_dir(&from)? {
-        let path = entry?.path();
-        if path.is_file() {
-            std::fs::copy(&path, to.join(path.file_name().expect("a file has a name")))?;
-        }
+    data.rules.start_units = vec!["villager".to_string(); times(VILLAGERS)];
+    data.rules.start_ships = vec![SHIP.to_string(); ships];
+    data.rules.waves = vec![Wave { at: 5.0, units: WAVE.iter().map(|(u, n)| (u.to_string(), times(*n as usize) as u32)).collect() }];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bench_scales_its_start_and_its_wave() {
+        let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        bench_rules(&mut data, 400.0 / UNITS as f32, 15);
+        let wave: u32 = data.rules.waves.iter().flat_map(|w| w.units.iter().map(|u| u.1)).sum();
+        let units = 2 * data.rules.start_units.len() + wave as usize;
+        assert!((390..=410).contains(&units), "about 400 units: {units}");
+        assert_eq!(data.rules.start_ships.len(), 15);
+        assert!(data.rules.start_units.iter().all(|u| u == "villager") && data.units.contains_key(SHIP));
     }
-    for entry in std::fs::read_dir(from.join("nations"))? {
-        let path = entry?.path();
-        std::fs::copy(&path, to.join("nations").join(path.file_name().expect("a file has a name")))?;
-    }
-    let rules = to.join("match.ron");
-    let text = std::fs::read_to_string(&rules)?;
-    let bad = || std::io::Error::new(std::io::ErrorKind::InvalidData, "match.ron is not as the bench expects");
-    let start = text.find("start_units:").ok_or_else(bad)?;
-    let start_end = start + text[start..].find(']').ok_or_else(bad)? + 1;
-    let waves = text.find("waves: [").ok_or_else(bad)?;
-    let waves_end = waves + text[waves..].find("\n    ],").ok_or_else(bad)? + 7;
-    let villagers = vec!["\"villager\""; times(VILLAGERS)].join(", ");
-    let fleet = vec![format!("\"{SHIP}\""); ships].join(", ");
-    let wave = WAVE.iter().map(|(u, n)| format!("(\"{u}\", {})", times(*n as usize))).collect::<Vec<_>>().join(", ");
-    let text = format!(
-        "{}start_units: [{villagers}],\n    start_ships: [{fleet}]{}waves: [(at: 5, units: [{wave}])],{}",
-        &text[..start],
-        &text[start_end..waves],
-        &text[waves_end..]
-    );
-    std::fs::write(&rules, text)?;
-    Ok(to)
 }

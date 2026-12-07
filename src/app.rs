@@ -56,8 +56,19 @@ pub fn load_data() -> Result<DataFiles, DataError> {
 
 /// Loads `dir`, watching its files, and logs what was read.
 pub fn load_data_from(dir: &Path) -> Result<DataFiles, DataError> {
+    load_data_changed(dir, |_| {})
+}
+
+/// Loads `dir` as [`load_data_from`] does, every load (a reload too) then changed by `change` —
+/// the bench's rules, on any platform, the data's own files untouched.
+pub fn load_data_changed(dir: &Path, change: impl Fn(&mut GameData) + Send + Sync + 'static) -> Result<DataFiles, DataError> {
     let owned = dir.to_path_buf();
-    let files = HotData::load(crate::data::files(dir), move |_| GameData::load(&owned))?;
+    let files = HotData::load(crate::data::files(dir), move |_| {
+        GameData::load(&owned).map(|mut data| {
+            change(&mut data);
+            data
+        })
+    })?;
     let data = files.get();
     tracing::info!(
         dir = %dir.display(),

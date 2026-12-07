@@ -1,7 +1,8 @@
 //! `sovereignty` opens the game; `sovereignty --test` plays it headless and exits 0 or 1;
 //! `sovereignty --bench [units] [--ships n] [--headless]` opens it with about 150 units fighting
 //! (or about `units`; with `--ships`, on the coast with two fleets of `n` ships in all fighting too)
-//! and reports the frame rate; `--headless` plays it without a window, the game's own work alone.
+//! and reports the frame rate; `--headless` plays it without a window, the game's own work alone;
+//! `--sim` times the simulation's steps alone, nothing drawn.
 //! `sovereignty --night [matches] [--minutes m] [--out dir] [--threads n]` plays that many
 //! computer-against-computer matches headless (100, of up to 45 minutes, into `target/night`)
 //! and writes their records for the balance report; it fails on any error logged, as `--test` does.
@@ -37,7 +38,12 @@ fn main() {
         // `--bench 600`: about that many units instead of 150.
         Some(i) => {
             let ships = args.iter().position(|a| a == "--ships").and_then(|i| args.get(i + 1)).and_then(|n| n.parse().ok()).unwrap_or(0);
-            sovereignty::bench::run(args.get(i + 1).and_then(|n| n.parse().ok()), ships, args.iter().any(|a| a == "--headless"))
+            let units = args.get(i + 1).and_then(|n| n.parse().ok());
+            if args.iter().any(|a| a == "--sim") {
+                sovereignty::bench::run_sim(units, ships)
+            } else {
+                sovereignty::bench::run(units, ships, args.iter().any(|a| a == "--headless"))
+            }
         }
         None => {
             let nations = args.iter().position(|a| a == "--nations").and_then(|i| args.get(i + 1)).map(|n| n.split(',').map(str::to_string).collect());

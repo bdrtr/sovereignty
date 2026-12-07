@@ -497,13 +497,16 @@ pub fn blow(world: &World, attacker: SimId, target: SimId) -> Option<f32> {
 pub(super) fn damage(world: &World, attack: &crate::data::Attack, by: &[String], target: Entity) -> f32 {
     if let Some(b) = world.query::<&SimBuilding>().get(target) {
         let amount = building_damage(world, attack, &b.kind);
-        // Siege against a building its owner has strengthened (the castle's masonry).
+        // Siege against a building that stands up to it, or its owner has strengthened (the
+        // castle's masonry).
         if !by.iter().any(|t| t == "siege") {
             return amount;
         }
         let def = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).cloned());
+        // Its own (the star fort's earthworks), then its owner's.
+        let own = def.as_ref().and_then(|d| d.siege_taken).unwrap_or(1.0);
         let less = def.zip(world.get_resource::<super::Modifiers>()).map_or(1.0, |(d, m)| m.factor(b.owner, &super::modifiers::building_tags(&d), crate::data::Stat::SiegeDamageTaken));
-        return (amount * less).max(1.0);
+        return (amount * own * less).max(1.0);
     }
     let target_unit = world.query::<&SimUnit>().get(target).map(|u| (u.owner, u.kind.clone()));
     let target_def = target_unit.as_ref().and_then(|(_, kind)| world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()));

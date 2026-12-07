@@ -119,3 +119,27 @@ fn a_mangonel_sets_up_before_it_shoots_and_packs_before_it_moves() {
     }
     assert!(world.query::<&Transform>().get(engine).unwrap().position.distance(before) > 1.0, "packed, it goes");
 }
+
+#[test]
+fn the_star_fort_takes_two_fifths_less_from_siege_and_shoots_back() {
+    let mut world = duel();
+    let d = data(&world);
+    let (_, fort) = building::spawn(&mut world, &d.buildings["star_fort"], THEM, Vec3::new(0.0, 0.0, 0.0)).expect("open ground");
+    let (_, castle) = building::spawn(&mut world, &d.buildings["castle"], THEM, Vec3::new(24.0, 0.0, 0.0)).expect("open ground");
+    let unit = |kind: &str| (d.units[kind].attack.clone().unwrap(), d.units[kind].tags.clone());
+    let (cannon, siege) = unit("cannon");
+    assert_eq!(d.buildings["star_fort"].armor, d.buildings["castle"].armor, "the castle's armour, for this check");
+    let on_castle = combat::damage(&world, &cannon, &siege, castle);
+    assert!((combat::damage(&world, &cannon, &siege, fort) - on_castle * 0.6).abs() < 1e-3, "a cannon: 40% less than on a castle");
+    let (sword, tags) = unit("swordsman");
+    assert_eq!(combat::damage(&world, &sword, &tags, fort), combat::damage(&world, &sword, &tags, castle), "a sword as on a castle");
+    // Its riflemen: an enemy soldier within 9 m is shot, four balls at a time.
+    let (_, soldier) = put(&mut world, "swordsman", ME, 0.0, 15.0);
+    passive(&mut world, soldier);
+    let before = hp(&world, soldier);
+    for _ in 0..4 * HZ {
+        step(&mut world);
+    }
+    let after = world.query::<&Health>().get(soldier).map_or(0.0, |h| h.hp);
+    assert!(after <= before - 4.0 * (18.0 - d.units["swordsman"].armor.pierce) + 1e-3, "four balls at least: {after} of {before}");
+}

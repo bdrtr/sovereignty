@@ -391,6 +391,9 @@ pub struct BuildingDef {
     /// 1), as if brought to it: its store takes every resource.
     #[serde(default)]
     pub produces: Option<f32>,
+    /// The share of a siege engine's damage it takes, 0 to 1 (the star fort's earthworks: 0.6).
+    #[serde(default)]
+    pub siege_taken: Option<f32>,
 }
 
 impl BuildingDef {

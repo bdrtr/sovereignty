@@ -297,6 +297,9 @@ impl GameData {
                     return Err(invalid(file, format!("\"{}\" and \"{}\" share a menu slot", b.id, other.id)));
                 }
             }
+            if b.siege_taken.is_some_and(|s| !(s > 0.0 && s <= 1.0)) {
+                return Err(invalid(file, format!("\"{}\": siege_taken must be above 0 and at most 1", b.id)));
+            }
             if b.limit == Some(0) {
                 return Err(invalid(file, format!("\"{}\": a limit of 0 (leave it out for none)", b.id)));
             }

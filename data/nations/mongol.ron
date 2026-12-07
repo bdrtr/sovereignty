@@ -6,8 +6,7 @@
 //
 // Not here yet, each waiting for what it acts on:
 // - hunted animals give 50% more food: no stat for what a node yields to one player yet;
-// - Nerge, its Sovereignty Age technology (the whole map seen for 30 s): phase 5, the fog of war;
-// - Industrial Age bonuses: phase 7.
+// - Nerge, its Sovereignty Age technology (the whole map seen for 30 s): phase 5, the fog of war.
 (
     id: "mongol",
     name: "Mongols",
@@ -47,5 +46,13 @@
         // "Gemiler %10 daha az can; Nakliye Gemisi %33 ucuz."
         Multiply(tag: "ship", stat: Hp, by: 0.9),
         Multiply(tag: "transport", stat: Cost, by: 0.67),
+    ],
+    // Its Industrial Age bonus (section 6, "Sanayi Çağı bonusları"), from that age on.
+    age_bonuses: [
+        // "Atlı Posta: Ejderha Süvari +%20 hız; Kâğnı kapasitesi iki katına çıkar."
+        (age: Industrial, effects: [
+            Multiply(tag: "dragoon", stat: Speed, by: 1.2),
+            Multiply(tag: "ox_cart", stat: Haul, by: 2),
+        ]),
     ],
 )

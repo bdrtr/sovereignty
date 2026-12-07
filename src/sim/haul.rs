@@ -8,7 +8,9 @@
 //! (section 2: "200 resources or 10 units"): it loads and unloads from the water, takes no route
 //! with units aboard, and takes no units with a route or a load. A horse wagon hauls the same way
 //! between stores with rails beside them, running along its owner's rails ([`super::rails`]) and
-//! loading and unloading at their platforms. A carrier that burns `fuel` (the locomotive: section
+//! loading and unloading at their platforms. What a carrier hauls is its kind's `haul` times its
+//! owner's factor (`Stat::Haul`: the Mongols' ox carts in the Industrial Age). A carrier that
+//! burns `fuel` (the locomotive: section
 //! 2, "her sefer 5 Odun yakar") pays it from its owner's main stock each time it loads, and waits at
 //! its source while the stock cannot.
 
@@ -159,7 +161,8 @@ pub(super) fn step(world: &mut World) {
                 if fuel.is_some_and(|f| !stock.covers(&f)) {
                     continue;
                 }
-                if let Some(load) = depot::take(world, from, None, h.capacity) {
+                let capacity = capacity(world, owner, cart, h.capacity);
+                if let Some(load) = depot::take(world, from, None, capacity) {
                     if let (Some(f), Some(mut stocks)) = (fuel, world.get_resource_mut::<super::Stocks>()) {
                         stocks.0.entry(owner).or_default().pay(&f);
                     }
@@ -190,6 +193,15 @@ pub(super) fn step(world: &mut World) {
             }
         }
     }
+}
+
+/// What `cart` (`owner`'s) hauls in one trip, micro-units: its kind's `base` times its owner's
+/// factor.
+fn capacity(world: &World, owner: PlayerId, cart: Entity, base: u64) -> u64 {
+    let Some(kind) = world.query::<&SimUnit>().get(cart).map(|u| u.kind.clone()) else { return base };
+    let Some(def) = world.get_resource::<crate::data::GameData>().and_then(|d| d.unit(&kind).cloned()) else { return base };
+    let factor = world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(owner, &super::modifiers::unit_tags(&def), crate::data::Stat::Haul));
+    (base as f64 * f64::from(factor)).round() as u64
 }
 
 /// What `cart` burns on a trip, in micro-units, if it burns anything.

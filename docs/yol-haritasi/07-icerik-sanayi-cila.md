@@ -15,7 +15,7 @@
 - [x] `[OYUN]` Buharlı Lokomotif: 400 kapasite, rayda 14 m/sn, sefer başına 5 Odun. Odun yüklenirken ana stoktan ödenir, yoksa kaynağında bekler; 100 m'lik hatta saniyede ~22 (belge ~23). Buhar Makinesi'ni bekler
 - [x] `[OYUN]` Teknolojiler: Buhar Makinesi, Ateşli Silah Reformu, Seri Üretim, Telgraf Ağı, Çelik Döküm, Buharlı Gemi. Süreler belgede yok: 100 sn (askerî teknolojilerin 25/40/60/80'inin bir adım ötesi), veride not edildi
 - [x] `[OYUN]` Ateşli Silah Reformu: Teberdar, Muhafız, Ağır Arbaletli → Tüfekli Piyade dönüşümü. Yalnız bu üçü: dördüncü birliğine yükseltilmemiş hat olduğu gibi kalır, sonra yükseltilince tüfekliye gider. Okçu Meydanı da Ağır Arbaletli'nin yerine Tüfekli eğitir
-- [ ] `[OYUN]` Ulusların Sanayi bonusları (Nizam-ı Cedid, Atlı Posta, Saray Atölyeleri, Erken Sanayi)
+- [x] `[OYUN]` Ulusların Sanayi bonusları (Nizam-ı Cedid, Atlı Posta, Saray Atölyeleri, Erken Sanayi). Sanayi Çağı'na girilince geçerli olur. İngiltere'nin fırkateyni, savaş gemilerinin baştan +1'iyle birlikte +2 menzil alır
 - [ ] `[OYUN]` Yapay zekâya Sanayi Çağı kararları
 - [ ] `[TEST]` Sanayi açık maç süresi: hedef 28–32 dk
 

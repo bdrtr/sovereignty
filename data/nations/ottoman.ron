@@ -6,8 +6,7 @@
 //   `Multiply(tag: "gunpowder", stat: Cost, by: 0.67)` once they carry the tag);
 // - the Külliye's 15% more tax in its region: phase 5, regions;
 // - "Kışlada birlik üretimi %20 hızlı" is read as infantry training faster, so the castle's
-//   janissaries train faster too: a bonus by building waits for an effect that can name one;
-// - Industrial Age bonuses: phase 7.
+//   janissaries train faster too: a bonus by building waits for an effect that can name one.
 (
     id: "ottoman",
     name: "Ottomans",
@@ -36,5 +35,13 @@
         // "Kadırga ve Kalyon %15 ucuz."
         Multiply(tag: "galley", stat: Cost, by: 0.85),
         Multiply(tag: "galleon", stat: Cost, by: 0.85),
+    ],
+    // Its Industrial Age bonus (section 6, "Sanayi Çağı bonusları"), from that age on.
+    age_bonuses: [
+        // "Nizam-ı Cedid: Tüfekli Piyade %15 ucuz; Sahra Topu +%15 hasar."
+        (age: Industrial, effects: [
+            Multiply(tag: "rifleman", stat: Cost, by: 0.85),
+            Multiply(tag: "field_gun", stat: Attack, by: 1.15),
+        ]),
     ],
 )

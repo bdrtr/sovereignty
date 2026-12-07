@@ -2,8 +2,7 @@
 // Schema: src/data/schema.rs → NationDef. Effects as in techs.ron.
 //
 // Not here yet, each waiting for what it acts on:
-// - the Thema fort's 10% more tax in its region, and the Thema System: phase 5, regions;
-// - Industrial Age bonuses: phase 7.
+// - the Thema fort's 10% more tax in its region, and the Thema System: phase 5, regions.
 //
 // "Liman balığı +%20" is read as fishing boats fishing 20% faster: the fish come home by the
 // harbour, the only store that takes them.
@@ -38,5 +37,13 @@
         Multiply(tag: "trade_ship", stat: TradeGold, by: 1.2),
         // "Ticaret ve bölge vergisinden %20 fazla altın."
         Multiply(tag: "region", stat: Tax, by: 1.2),
+    ],
+    // Its Industrial Age bonus (section 6, "Sanayi Çağı bonusları"), from that age on.
+    age_bonuses: [
+        // "Saray Atölyeleri: Fabrika +%20 üretim; Telgraf Kulesi yarı fiyatına."
+        (age: Industrial, effects: [
+            Multiply(tag: "factory", stat: Production, by: 1.2),
+            Multiply(tag: "telegraph_tower", stat: Cost, by: 0.5),
+        ]),
     ],
 )

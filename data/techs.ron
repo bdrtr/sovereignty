@@ -728,8 +728,8 @@
         building: "station",
         cost: (wood: 150, gold: 100),
         time: 60,
-        // The lines' passing places: whatever runs on them (`rail`), the locomotive too.
-        effects: [Add(tag: "rail", stat: Passes, amount: 1)],
+        // The lines' passing places: whatever runs on them (`rolling_stock`), the locomotive too.
+        effects: [Add(tag: "rolling_stock", stat: Passes, amount: 1)],
     ),
     (
         id: "iron_rail",

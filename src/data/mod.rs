@@ -408,10 +408,10 @@ impl GameData {
                         return Err(invalid(file, format!("\"{who}\" unlocks \"{id}\", which is no unit, building or technology")));
                     }
                 }
-                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken | Stat::Tax | Stat::RegionPoints | Stat::CaptureSpeed | Stat::LinkedSpeed | Stat::Production, by, .. } if *by <= 0.0 => {
+                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken | Stat::Tax | Stat::RegionPoints | Stat::CaptureSpeed | Stat::LinkedSpeed | Stat::Production | Stat::Haul, by, .. } if *by <= 0.0 => {
                     return Err(invalid(file, format!("\"{who}\": a cost, hit point, capacity, attack, tax, points or speed factor must be above zero")));
                 }
-                Effect::Add { stat: stat @ (Stat::Cost | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken | Stat::Tax | Stat::RegionPoints | Stat::CaptureSpeed | Stat::LinkedSpeed | Stat::Production), .. } => {
+                Effect::Add { stat: stat @ (Stat::Cost | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken | Stat::Tax | Stat::RegionPoints | Stat::CaptureSpeed | Stat::LinkedSpeed | Stat::Production | Stat::Haul), .. } => {
                     return Err(invalid(file, format!("\"{who}\": {stat:?} is a factor — Multiply it, not Add")));
                 }
                 Effect::Multiply { stat: stat @ (Stat::Sight | Stat::Shots | Stat::PierceAttack | Stat::MeleeRecoil | Stat::Leads | Stat::Homing | Stat::Slip | Stat::Wired), .. } => {

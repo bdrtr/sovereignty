@@ -823,6 +823,9 @@ pub enum Stat {
     /// Whether every region a player holds linked to a town center is wired as if a telegraph
     /// tower stood in it, added: above 0 it is; tag `region` (the Telegraph Network).
     Wired,
+    /// What the carriers carrying the tag haul in one trip, a factor (the Mongols' Atlı Posta:
+    /// ox carts twice).
+    Haul,
 }
 
 /// What a technology or a nation's bonus does.

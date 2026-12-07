@@ -129,6 +129,7 @@ fn stat_name(stat: Stat) -> &'static str {
         Stat::Slip => "price slip",
         Stat::Production => "production",
         Stat::Wired => "regions wired",
+        Stat::Haul => "hauls",
     }
 }
 

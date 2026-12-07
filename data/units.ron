@@ -550,7 +550,7 @@
         speed: 7.0,
         radius: 1.1,
         sight: 8,
-        tags: ["carrier", "rail"],
+        tags: ["carrier", "rolling_stock"],
         haul: 150,
         load_time: 3,
         // As the ox cart (not in the document).
@@ -808,7 +808,7 @@
         radius: 1.1,
         armor: (melee: 2, pierce: 4),
         sight: 8,
-        tags: ["carrier", "rail"],
+        tags: ["carrier", "rolling_stock"],
         haul: 400,
         load_time: 3,
         unload_time: 3,

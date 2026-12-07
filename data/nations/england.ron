@@ -2,8 +2,7 @@
 // Schema: src/data/schema.rs → NationDef. Effects as in techs.ron.
 //
 // Not here yet, each waiting for what it acts on:
-// - towers of stone from Age II: phase 4, the stone tower;
-// - Industrial Age bonuses: phase 7.
+// - towers of stone from Age II: phase 4, the stone tower.
 (
     id: "england",
     name: "England",
@@ -37,5 +36,12 @@
         (age: Kingdom, effects: [Add(tag: "archer", stat: Range, amount: 1)]),
         (age: Empire, effects: [Add(tag: "archer", stat: Range, amount: 1)]),
         (age: Sovereignty, effects: [Add(tag: "archer", stat: Range, amount: 1)]),
+        // Its Industrial Age bonus (section 6, "Sanayi Çağı bonusları"): "Erken Sanayi: Fabrika ve
+        // Buharlı Lokomotif %25 ucuz; Buharlı Fırkateyn +1 menzil."
+        (age: Industrial, effects: [
+            Multiply(tag: "factory", stat: Cost, by: 0.75),
+            Multiply(tag: "steam_locomotive", stat: Cost, by: 0.75),
+            Add(tag: "steam_frigate", stat: Range, amount: 1),
+        ]),
     ],
 )

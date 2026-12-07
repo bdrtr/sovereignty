@@ -80,7 +80,7 @@
 - [ ] GitHub'da PC sürümleri, VPS'te web beta, Google Play'de kapalı test yayında
 - [ ] Beta geri bildirimlerinden en kritik 10 madde çözüldü
 - [ ] `[MOTOR #9]` motorda yayında, testleri geçiyor
-- [ ] *06'dan ertelendi (sahip geçti, 2026-12-08):* orta seviye Android telefonda 30 fps ile tam maç oynandı; 400 birim ölçümü (`tools/android-bench.sh 400`), simülasyon adımı ≤ 8 ms, 25 dakikada ısınma ve pil
+- [ ] *06'dan ertelendi (sahip geçti, 2026-12-08):* orta seviye Android telefonda 30 fps ile tam maç oynandı; 400 birim ölçümü (`tools/android-bench.sh 400`), simülasyon adımı ≤ 8 ms, 25 dakikada ısınma ve pil. Ölçüm üçgenleri pahalı gösterirse LOD geçişleri (`_lod1`'ler hazır; birimler için motorun toplu çizimine LOD gerekir)
 - [ ] *06'dan ertelendi:* dokunmatik kontrollerle tam maç oynandı (sadece telefonla, fare olmadan)
 - [ ] *06'dan ertelendi:* web sürümü VPS'te açılıyor (`tools/web-nginx.conf`), Chrome, Firefox ve Safari'de tam maç oynandı
 - [ ] *06'dan ertelendi:* Google Play geliştirici hesabı, iç test kanalına APK yüklendi

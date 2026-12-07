@@ -149,3 +149,10 @@ cannot. So the server should send the `.br` files the build writes beside each f
 
 The module is 25.6 MB unoptimised (`wasm-opt` is not run; it is not installed here) — the next thing
 to take off the download, before splitting the packs into a first part and the rest.
+
+**In a browser,** 2026-12-08, this machine (Radeon 780M), headless, a 1280 × 720 page, the first
+ten seconds of a match on the plateau (`node tools/web-shot.mjs … --eval` counting animation
+frames for 5 s): Chrome 60.1 fps (worst frame 16.8 ms), Firefox 161 59.7 fps (worst 50 ms) — both
+at the display's 60. Firefox on Linux has WebGPU only behind `dom.webgpu.enabled` (on Windows it is
+on by default); its adapter allows 8 bind groups where Chrome's allows 4, and the game ran the same
+in both. A match with 400 units in a browser is not measured yet.

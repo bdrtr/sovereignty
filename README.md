@@ -46,7 +46,8 @@ For the browser (WebGPU), with `rustup target add wasm32-unknown-unknown` (the b
 tools/web-build.sh               # → target/web: the page, the module, the game's files packed
 tools/web-build.sh serve         # build, then serve it at http://localhost:8080
 node tools/web-shot.mjs http://localhost:8080/ shot.png --click 640 632 --after 15
-                                 # a headless Chrome's picture of it, its console printed
+                                 # a headless Chrome's picture of it (--firefox: Firefox's),
+                                 # its console printed
 ```
 
 Linux needs `libasound2-dev libudev-dev pkg-config libwayland-dev libxkbcommon-dev` (Debian/Ubuntu

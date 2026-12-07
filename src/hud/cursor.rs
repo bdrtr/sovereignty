@@ -30,7 +30,7 @@ impl Cursor {
 
     pub(super) fn update(&self, world: &mut World, room: super::Room) {
         // Under a finger there is no pointer to stand beside.
-        let shown = action(world).filter(|_| !super::touching(world));
+        let shown = action(world).filter(|_| !super::touch_first(world));
         let pointer = world.get_resource::<Input>().map_or(Vec2::ZERO, |i| {
             let (x, y) = i.mouse_position();
             Vec2::new(x, y)

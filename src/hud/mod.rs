@@ -278,13 +278,16 @@ fn fit(window: Vec2, density: f32, safe: &gizmo::core::window::SafeArea, touch: 
     (scale, Room { size: uncovered / px, origin: near / px, px })
 }
 
-/// The screen is first of all a touch screen, whatever was used last (a resource): a phone's.
-/// The game puts it in on Android ([`crate::app::build_scene`]).
+/// The screen is first of all a touch screen, whatever was used last (a resource): a phone's or a
+/// tablet's. The game puts it in on Android ([`crate::app::build_scene`]) and in a browser whose
+/// primary pointer is coarse ([`crate::app::run_windowed_on`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TouchScreen;
 
 /// Whether the screen is first of all a touch screen: a phone's ([`TouchScreen`]), or a finger
-/// used last.
+/// used last. What the HUD lays out for fingers on: its buttons' size, no shortcut letters, the
+/// empty grid folded, the confirm buttons of a placement — from the first frame on a phone, not
+/// from its first touch of the map.
 fn touch_first(world: &World) -> bool {
     world.get_resource::<TouchScreen>().is_some() || touching(world)
 }
@@ -528,5 +531,18 @@ mod tests {
         assert!(((room.origin.x + room.size.x) * room.px - phone.x).abs() < 1e-3, "to the window's right edge");
         // A pointer at the hole's edge is at the room's left.
         assert!(room.from_window(Vec2::new(80.0, 0.0)).length() < 1e-3);
+    }
+
+    /// A phone's HUD is laid out for fingers from its first frame, not from its first touch of the
+    /// map: before a finger had touched the ground the quick buttons were the mouse's 54 px — 40 dp
+    /// at the touch screen's least scale — and the empty grid stood unfolded.
+    #[test]
+    fn a_touch_screen_is_laid_out_for_fingers_before_its_first_touch() {
+        let window = Vec2::new(1164.0, 524.0);
+        let mut world = World::new();
+        let (mouse_row, mouse_top) = (quick::row(&world), command_grid::top(&world, window));
+        world.insert_resource(TouchScreen);
+        assert!(quick::row(&world) > mouse_row, "finger-sized quick buttons");
+        assert!(command_grid::top(&world, window) > mouse_top, "the empty grid folded away");
     }
 }

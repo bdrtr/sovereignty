@@ -5,7 +5,7 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{button, clicked, ink_label, parchment, place, pointed_at, set_fill, set_text, touching, Button, INK, OVER};
+use super::{button, clicked, ink_label, parchment, place, pointed_at, set_fill, set_text, touch_first, Button, INK, OVER};
 use crate::control::line;
 
 const WIDTH: f32 = 420.0;
@@ -35,7 +35,7 @@ impl HaulLine {
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
         let stage = line::stage(world);
-        let verb = if touching(world) { "Tap" } else { "Click" };
+        let verb = if touch_first(world) { "Tap" } else { "Click" };
         let shown = stage.is_some();
         let words = match stage {
             Some(line::LOAD) => format!("Haul line: {verb} the store they load at"),

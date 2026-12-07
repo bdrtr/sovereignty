@@ -5,11 +5,12 @@
 // What `phone_shot` is for the phone, for `tools/web-build.sh serve`'s page.
 //
 //   node tools/web-shot.mjs <url> <out.png> [--wait seconds] [--size W H] [--scale S] [--touch]
-//       [--tap X Y | --click X Y]... [--after seconds]
+//       [--tap X Y | --click X Y]... [--after seconds] [--eval expression]
 //
 // `--size` is in CSS pixels and `--scale` their density (a phone held sideways: `--size 873 393
 // --scale 2.75 --touch`). After the wait, each `--tap` (a finger) or `--click` (the mouse's left
 // button) at CSS pixels, in order, a second apart; then `--after` seconds more before the picture.
+// `--eval` prints what a JavaScript expression in the page gives then (a promise is awaited).
 // Chrome is `$CHROME`, else `google-chrome-stable` on PATH; WebGPU is turned on for it.
 
 import { spawn } from "node:child_process";
@@ -44,6 +45,10 @@ const chrome = spawn(process.env.CHROME ?? "google-chrome-stable", [
   "--enable-features=Vulkan",
   "--use-angle=vulkan",
   `--window-size=${width},${height}`,
+  // The density as the browser's own, not DevTools' emulation of it: emulated, `devicePixelRatio`
+  // says 2.75 while the canvas's device-pixel box stays at CSS pixels — which no phone does, and
+  // which made the engine read a phone's frame as one 2.75 times smaller than it was.
+  `--force-device-scale-factor=${scale}`,
   "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] });
 
@@ -105,7 +110,7 @@ const { targetId } = await send("Target.createTarget", { url: "about:blank" }, f
 ({ sessionId: session } = await send("Target.attachToTarget", { targetId, flatten: true }, false));
 await send("Runtime.enable");
 await send("Page.enable");
-await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: touch });
+await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 0, mobile: touch });
 if (touch) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 await send("Page.navigate", { url });
 const sleep = (s) => new Promise((resolve) => setTimeout(resolve, s * 1000));
@@ -129,6 +134,11 @@ const canvas = await send("Runtime.evaluate", {
   returnByValue: true,
 });
 console.log(`web-shot: ${canvas.result.value}`);
+const expression = args.includes("--eval") ? args[args.indexOf("--eval") + 1] : null;
+if (expression) {
+  const value = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+  console.log(`web-shot: ${expression} → ${JSON.stringify(value.result.value ?? value.exceptionDetails?.text)}`);
+}
 const { data } = await send("Page.captureScreenshot", { format: "png" });
 writeFileSync(out, Buffer.from(data, "base64"));
 console.log(`web-shot: ${out}`);

@@ -18,7 +18,7 @@ const TOUCH_BUTTON: f32 = 64.0;
 const GAP: f32 = 6.0;
 
 fn side(world: &World) -> f32 {
-    if super::touching(world) { TOUCH_BUTTON } else { BUTTON }
+    if super::touch_first(world) { TOUCH_BUTTON } else { BUTTON }
 }
 
 /// What the row takes above the command grid, for what stands over it.

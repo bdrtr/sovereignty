@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- No `viewport-fit=cover`: the page stays inside a phone's safe area, as the engine does not
+       know the browser's insets (`env(safe-area-inset-*)`) to keep the HUD out of a camera hole. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sovereignty</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #1c120b; }
@@ -80,7 +82,9 @@
       await game.default({ module_or_path: got[0] });
       manifest.files.slice(1).forEach((f, i) => game.mount(f.name, got[i + 1]));
       got.length = 0;
-      game.play();
+      // A phone's or a tablet's: the HUD laid out for fingers from the start. A laptop with a touch
+      // screen has a fine primary pointer; its HUD turns to fingers while one is used.
+      game.play(matchMedia('(pointer: coarse)').matches);
       // The canvas is there once the engine has its GPU: then the loading screen goes.
       const shown = () => {
         if (loading.classList.contains('failed')) return;

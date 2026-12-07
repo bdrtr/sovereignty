@@ -49,7 +49,7 @@
 - [x] `[OYUN]` `wasm32` derlemesi (`demo-web` kalıbıyla) — 2026-12-08: `web/` crate'i, `tools/web-build.sh` (→ `target/web`); sayfa paketleri indirip `mount` ve `play` çağırıyor. Çizim bütçesi tarayıcıda 1920×1080 piksel (motorunki 640×360, yazılar bulanıktı). Başsız Chrome'da maç ayarları ve maç açıldı (`tools/web-shot.mjs`)
 - [ ] `[OYUN]` Varlıkları parça parça yükleme: önce menü ve ilk harita, gerisi arka planda — 2026-12-08: bütün indirme brotli ile 10 MB; yarısı wasm modülü, o her durumda önce iniyor. Bölmenin kazancı menüye ~5 MB erken varmak; önce `wasm-opt` ile modül küçültülecek
 - [x] `[OYUN]` Yükleme ekranı ve ilerleme çubuğu — 2026-12-08: `web/index.html` modülü ve iki paketi kendisi indiriyor, okunan baytı `files.json`'daki boyutlara göre gösteriyor (sunucu sıkıştırsa da doğru); hata olursa sebebini yazıyor
-- [ ] `[OYUN]` Web'de fare varsa PC, dokunmatik ekranda mobil kontroller
+- [x] `[OYUN]` Web'de fare varsa PC, dokunmatik ekranda mobil kontroller — 2026-12-08: sayfa `(pointer: coarse)` ise oyuna dokunmatik ekran diyor, HUD telefondaki gibi açılıyor; değilse masaüstü düzeni, parmak kullanıldıkça dokunmatiğe dönüyor. Telefonda HUD artık ilk karede parmak boyunda (önceden haritaya ilk dokunuşu bekliyordu). `docs/art/ui.md`, "In the browser"
 - [ ] `[YAYIN]` VPS'te HTTPS ile statik barındırma; doğru MIME türleri ve sıkıştırma
 - [ ] `[TEST]` Chrome, Firefox, Safari'de tam maç
 - [x] `[TEST]` İndirme boyutunu ölç ve not et — 2026-12-08: ilk ziyaret brotli ile 10,0 MB (wasm 4,9 + varlıklar 5,1), gzip ile 20,3 MB, ham 107 MB. Brotli'nin penceresi modellerdeki atlas kopyalarını kendiliğinden ayıklıyor; derleme `.br`/`.gz` kopyalarını da yazıyor (`docs/perf.md`, "The browser's download")

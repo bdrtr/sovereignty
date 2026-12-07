@@ -13,7 +13,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 use gizmo::rts::{PlacementGrid, Placing, RtsTouch};
 
-use super::{button, clicked, describe, label, panel, place, pointed_at, set_fill, set_text, touching, Button, INK};
+use super::{button, clicked, describe, label, panel, place, pointed_at, set_fill, set_text, touch_first, Button, INK};
 use crate::data::{Cost, GameData};
 
 const WIDTH: f32 = 230.0;
@@ -84,7 +84,7 @@ impl Confirm {
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
         let placing = world.get_resource::<Placing>().map(|p| *p);
-        let shown = placing.filter(|_| touching(world));
+        let shown = placing.filter(|_| touch_first(world));
         // Until a finger has shown where, there is nothing to confirm.
         let ready = shown.is_some_and(|p| p.held.is_some() && (!p.line || p.anchor.is_some()));
         let right = window.x - super::command_grid::MARGIN;

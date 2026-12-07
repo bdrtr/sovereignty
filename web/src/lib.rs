@@ -5,8 +5,8 @@
 //!
 //! The page does the loading, as it can show it: it downloads this module and the game's files —
 //! the two packs the phone carries too (`data.pak`, `assets.pak`, written by the `pack` binary) —
-//! with a progress bar, hands each pack to [`mount`], then calls [`play`], which opens the game on
-//! its match settings as the desktop binary does.
+//! with a progress bar, hands each pack to [`mount`](browser::mount), then calls
+//! [`play`](browser::play), which opens the game on its match settings as the desktop binary does.
 
 #[cfg(target_arch = "wasm32")]
 mod browser {
@@ -28,10 +28,14 @@ mod browser {
         Ok(files)
     }
 
-    /// Opens the game, once its packs are mounted. Returns as soon as the engine has its canvas: the
-    /// frames come from the browser's animation callbacks after it.
+    /// Opens the game, once its packs are mounted; `touch_screen` when the screen is first of all a
+    /// touch screen (the page's `(pointer: coarse)`: a phone's or a tablet's), so the HUD is laid out
+    /// for fingers from the first frame — elsewhere it turns to fingers while one is used. Returns
+    /// as soon as the engine has its canvas: the frames come from the browser's animation callbacks
+    /// after it.
     #[wasm_bindgen]
-    pub fn play() -> Result<(), JsError> {
-        sovereignty::app::run_windowed(None, None).map_err(|e| JsError::new(&e.to_string()))
+    pub fn play(touch_screen: bool) -> Result<(), JsError> {
+        tracing::info!(touch_screen, "the game opens in the browser");
+        sovereignty::app::run_windowed_on(None, None, touch_screen).map_err(|e| JsError::new(&e.to_string()))
     }
 }

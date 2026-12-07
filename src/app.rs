@@ -387,6 +387,13 @@ fn set_up(world: &mut World) {
 /// checked before the window opens, so a bad file ends the program with its message, not a blank
 /// window.
 pub fn run_windowed(map: Option<MapChoice>, nations: Option<Vec<String>>) -> Result<(), Box<dyn std::error::Error>> {
+    run_windowed_on(map, nations, false)
+}
+
+/// [`run_windowed`], on a screen that is first of all a touch screen when `touch_screen` says so
+/// ([`hud::TouchScreen`]): what a browser knows only from its page (a phone's primary pointer is
+/// coarse). Android's always is ([`build_scene`]).
+pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, touch_screen: bool) -> Result<(), Box<dyn std::error::Error>> {
     let files = load_data()?;
     let start = match nations {
         Some(n) => {
@@ -398,7 +405,11 @@ pub fn run_windowed(map: Option<MapChoice>, nations: Option<Vec<String>>) -> Res
         }
         None => Start::Settings(map.unwrap_or_else(|| MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() })),
     };
-    run_window(files, start, None)
+    run_window_then(files, start, None, move |world| {
+        if touch_screen {
+            world.insert_resource(hud::TouchScreen);
+        }
+    })
 }
 
 /// A seed for the settings' first map: from the clock, so each launch offers another map (the

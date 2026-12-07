@@ -103,8 +103,10 @@ fits a phone (`src/hud/mod.rs`, `room`):
   down to the corner; its keys' letters are not shown, nor F1's hint on the strip.
 - **The match settings** take the compact layout: buttons three to a row, each saying its own name,
   the nation's sheet (as many of its lines as fit, whole) and Start along the bottom.
-- A touch screen is one of two things: a phone (`hud::TouchScreen`, put in on Android) or a screen
-  last used with a finger. On a phone a tapped button is lit only while it is pressed.
+- A touch screen is one of two things: a phone (`hud::TouchScreen`, put in on Android and in a
+  browser whose primary pointer is coarse) or a screen last used with a finger. On a phone all of
+  the above holds from the first frame (until 2026-12-08 the quick buttons' size, the folding and
+  the letters waited for a finger on the map); a tapped button is lit only while it is pressed.
 
 What is wrong with it:
 - The bottom panels take 45% of the height on the right (the grid and the quick row), 35% in the
@@ -115,6 +117,20 @@ What is wrong with it:
 - The phone has no way to the controls' sheet (F1) or to surrender (F10): both are keys. A menu
   button (or Android's Back) belongs to the pause menu of phase 7.
 - Only looked at in pictures and in a short play on the phone, not in a match played with a finger.
+
+## In the browser (phase 6, 2026-12-08)
+
+![The match in Chrome on a laptop, with a mouse](web-desktop.png)
+
+![The match in Chrome on a phone held sideways (873 × 393 CSS pixels at 2.75)](web-phone.png)
+
+The same HUD: the page tells the game whether the screen is first of all a touch screen
+(`(pointer: coarse)`), and it is laid out as on the desktop or as on the phone above. Drawn by a
+headless Chrome, `node tools/web-shot.mjs` (`--size 873 393 --scale 2.75 --touch` for the phone,
+`--click`/`--tap` on Start). The frame is drawn with at most 1920 × 1080 pixels; the phone's
+2400 × 1080 is drawn at 2146 × 966 and stretched, which softens its text a little. The page does
+not cover a phone's camera hole (no `viewport-fit=cover`): the engine does not know the browser's
+insets, so the browser keeps the page clear of it.
 
 ## The match settings (phase 5, 2026-12-06)
 

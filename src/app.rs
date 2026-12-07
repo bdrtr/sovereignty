@@ -322,6 +322,9 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
         Err(error) => tracing::error!(%error, "the minimap's image was refused: there is no minimap"),
     }
     scene.world.insert_resource(icons);
+    if cfg!(target_os = "android") {
+        scene.world.insert_resource(hud::TouchScreen);
+    }
     if let Some(stats) = stats {
         scene.world.insert_resource(stats);
     }

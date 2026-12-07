@@ -65,7 +65,8 @@ impl Help {
             tracing::debug!(open = self.open, "controls panel");
         }
         let (hint_at, hint_size) = super::strip::hint_box(window);
-        place(world, self.hint, hint_at, hint_size, true);
+        // (a key's hint, so not on a touch screen)
+        place(world, self.hint, hint_at, hint_size, !super::touch_first(world));
         // As tall as its lines.
         let size = Vec2::new(WIDTH, CONTROLS.lines().count() as f32 * LINE + 2.0 * PAD);
         let at = ((window - size) / 2.0).max(Vec2::ZERO);

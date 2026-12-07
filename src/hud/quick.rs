@@ -11,11 +11,20 @@ use gizmo::ui::{BorderRadius, ButtonBundle, PositionType, Style, UiRect, Val};
 use super::{clicked, ink_label, parchment, place, pointed_at, raise, set_fill, set_icon, set_text, BRASS, INK, OVER};
 use crate::control::quick::{self, Quick};
 
-/// A button's side, and the gap between two and above the grid.
-pub(super) const BUTTON: f32 = 54.0;
+/// A button's side — on a touch screen the grid's, a finger's 48 dp — and the gap between two and
+/// above the grid.
+const BUTTON: f32 = 54.0;
+const TOUCH_BUTTON: f32 = 64.0;
 const GAP: f32 = 6.0;
-/// What the row takes above the command grid, for what stands over the grid.
-pub(super) const ROW: f32 = BUTTON + GAP + 4.0;
+
+fn side(world: &World) -> f32 {
+    if super::touching(world) { TOUCH_BUTTON } else { BUTTON }
+}
+
+/// What the row takes above the command grid, for what stands over it.
+pub(super) fn row(world: &World) -> f32 {
+    side(world) + GAP + 4.0
+}
 const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 const DIM: Vec4 = Vec4::new(0.3, 0.3, 0.3, 0.6);
 
@@ -45,6 +54,7 @@ impl QuickButtons {
                 });
                 world.add_component(b, gizmo::ui::BorderColor(BRASS));
                 world.add_component(b, BorderRadius::all(3.0));
+                world.add_component(b, gizmo::ui::SafeAreaRoot);
                 set_icon(world, b, Some(icon));
                 b
             })
@@ -56,14 +66,15 @@ impl QuickButtons {
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
-        let grid_top = window.y - super::command_grid::HEIGHT - super::command_grid::MARGIN;
-        let y = grid_top - BUTTON - GAP;
+        let grid_top = super::command_grid::top(world, window);
+        let button = side(world);
+        let y = grid_top - button - GAP;
         let right = window.x - super::command_grid::MARGIN;
         let mut tip: Option<(&str, f32)> = None;
         let mut pressed = None;
         for (i, (&b, &(what, _, label))) in self.buttons.iter().zip(BUTTONS.iter()).enumerate() {
-            let x = right - (BUTTONS.len() - i) as f32 * (BUTTON + GAP) + GAP;
-            place(world, b, Vec2::new(x, y), Vec2::splat(BUTTON), true);
+            let x = right - (BUTTONS.len() - i) as f32 * (button + GAP) + GAP;
+            place(world, b, Vec2::new(x, y), Vec2::splat(button), true);
             let available = quick::available(world, what);
             let shade = if available { Vec4::ONE } else { DIM };
             if let Some(mut sprite) = world.query_mut::<&mut Sprite>().get_mut(b) {
@@ -74,7 +85,7 @@ impl QuickButtons {
             let pointed = pointed_at(world, b);
             set_fill(world, b, if quick::on(world, what) || pointed { ON } else { INK });
             if pointed {
-                tip = Some((label, x + BUTTON / 2.0));
+                tip = Some((label, x + button / 2.0));
             }
             if clicked(world, b) && available {
                 pressed = Some(what);

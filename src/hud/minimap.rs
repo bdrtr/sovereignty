@@ -95,7 +95,9 @@ pub(super) fn spawn(world: &mut World, window: Vec2, map: &MapSpec) {
     // The frame first, so the picture lies over it.
     let frame = Frame(super::panel(world, 3.0), super::Fittings::spawn(world, false));
     frame.place(world, at, size);
-    gizmo::rts::minimap_spawn(world, image, area, at, size);
+    let node = gizmo::rts::minimap_spawn(world, image, area, at, size);
+    // (in the safe area, as the HUD's panels are)
+    world.add_component(node, gizmo::ui::SafeAreaRoot);
     let ground = ground(world, map);
     if let Some(mut minimap) = world.get_resource_mut::<gizmo::rts::Minimap>() {
         minimap.canvas_mut().set_base(ground);

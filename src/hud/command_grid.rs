@@ -56,6 +56,7 @@ impl Panel {
                 });
                 world.add_component(b, BorderColor(BRASS));
                 world.add_component(b, BorderRadius::all(3.0));
+                world.add_component(b, gizmo::ui::SafeAreaRoot);
                 (b, badge(world, fonts.body, 13.0))
             })
             .collect();
@@ -68,16 +69,19 @@ impl Panel {
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
         let g: Grid = grid::grid(world);
+        let shown = !folded(world, &g);
+        // (a finger presses no keys)
+        let letters = !super::touching(world);
         let at = Vec2::new(window.x - WIDTH - MARGIN, window.y - HEIGHT - MARGIN);
-        place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), true);
-        self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), true);
+        place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown);
+        self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), shown);
         let mut clicked: Option<Slot> = None;
         let mut tip: Option<String> = None;
         for (i, (button, key)) in self.buttons.iter().enumerate() {
             let (row, col) = (i / 4, i % 4);
             let slot = g[row][col].clone();
             let b_at = at + Vec2::new(PAD + col as f32 * (BUTTON + GAP), PAD + row as f32 * (BUTTON + GAP));
-            place(world, *button, b_at, Vec2::splat(BUTTON), true);
+            place(world, *button, b_at, Vec2::splat(BUTTON), shown);
             set_icon(world, *button, slot.as_ref().map(|s| s.icon.as_str()));
             let shade = if slot.as_ref().is_none_or(|s| s.available) { Vec4::ONE } else { DIM };
             if let Some(mut sprite) = world.query_mut::<&mut Sprite>().get_mut(*button) {
@@ -85,7 +89,7 @@ impl Panel {
                     sprite.color = shade;
                 }
             }
-            place_badge(world, *key, b_at, Vec2::splat(BUTTON), &slot.as_ref().map_or(String::new(), |s| s.key.to_uppercase()), slot.is_some());
+            place_badge(world, *key, b_at, Vec2::splat(BUTTON), &slot.as_ref().map_or(String::new(), |s| s.key.to_uppercase()), shown && letters && slot.is_some());
             // (under a finger, only while pressed: nothing hovers there)
             let hovered = super::pointed_at(world, *button);
             let fill = match &slot {
@@ -112,7 +116,7 @@ impl Panel {
         let lines = tip.as_ref().map_or(1, |t| t.lines().count().max(1));
         let size = Vec2::new(TIP_WIDTH.min(window.x), lines as f32 * TIP_LINE + 12.0);
         // (above the quick buttons' row)
-        let tip_at = Vec2::new(window.x - size.x - MARGIN, at.y - super::quick::ROW - size.y - 6.0);
+        let tip_at = Vec2::new(window.x - size.x - MARGIN, at.y - super::quick::row(world) - size.y - 6.0);
         place(world, self.tip_panel, tip_at, size, tip.is_some());
         place(world, self.tip, tip_at + Vec2::new(10.0, 6.0), size - Vec2::new(20.0, 12.0), tip.is_some());
         set_text(world, self.tip, &tip.unwrap_or_default());
@@ -124,6 +128,18 @@ impl Panel {
             grid::perform(world, &slot.action, shift);
         }
     }
+}
+
+/// Whether the grid is folded away: on a touch screen, while it has nothing in it
+/// (`docs/art/ui.md`: the phone's bottom panels take too much of its height to stand empty).
+fn folded(world: &World, g: &Grid) -> bool {
+    super::touching(world) && g.iter().flatten().all(Option::is_none)
+}
+
+/// The top of what stands at the bottom right: the grid's, or with the grid folded away the
+/// window's bottom less the margin — for what stands over it (the quick buttons).
+pub(super) fn top(world: &World, window: Vec2) -> f32 {
+    if folded(world, &grid::grid(world)) { window.y - MARGIN } else { window.y - HEIGHT - MARGIN }
 }
 
 /// What a slot is: a building or a unit described from the data, anything else by its name.

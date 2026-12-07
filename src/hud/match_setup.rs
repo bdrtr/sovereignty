@@ -5,12 +5,15 @@
 //! is on parchment at the right: the player's, or that of the player whose button is under the
 //! pointer. Start makes the map and the match; a map that cannot be made is said on the panel.
 //! Until a lobby exists (phase 7) this is the whole of it.
+//!
+//! Two layouts ([`Layout`]): roomy, each button beside its name; and compact, for a touch screen or
+//! a window too low for the roomy one — buttons a finger can press (48 dp), three to a row, each
+//! saying its own name, with the nation's first lines and Start along the bottom.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::ui::{Clicked, Interaction};
 
-use super::{button, describe, ink_label, label, panel, parchment, place, set_fill, set_text, Button, Fittings, INK};
+use super::{button, clicked, describe, ink_label, label, panel, parchment, place, pointed_at, set_fill, set_text, Button, Fittings, INK};
 use crate::data::{Age, GameData};
 use crate::sim::settings::MatchSettings;
 use crate::sim::{MapChoice, Scenario};
@@ -26,11 +29,19 @@ const VALUE: f32 = 230.0;
 const ROW: f32 = 32.0;
 const GAP: f32 = 6.0;
 const START: Vec2 = Vec2::new(200.0, 48.0);
+/// The compact layout: buttons to a row, their height (48 dp at the touch screen's least scale),
+/// the gap between them, and where their first row starts below the panel's top.
+const COLUMNS: usize = 3;
+const CELL_HEIGHT: f32 = 64.0;
+const CELL_GAP: f32 = 8.0;
+const CELLS_TOP: f32 = 64.0;
+/// The ink's line on the parchment, about: how many of the nation's lines the compact sheet holds.
+const LINE: f32 = 19.0;
 const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 /// A button that cannot change (a test map's size and seed).
 const FIXED: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.25);
-/// How many characters of the 16 px face fit across the parchment, about.
-const CHARS: usize = 46;
+/// How wide a letter of the 16 px face is, about: how many fit across the parchment.
+const LETTER: f32 = 6.6;
 /// The test maps offered, by their names in `Scenario::MAPS`, and what the player reads.
 const TEST_MAPS: [(&str, &str); 3] = [("duel", "Duel (test map)"), ("coast", "Coast (test map)"), ("river", "River (test map)")];
 
@@ -88,8 +99,8 @@ struct Options {
     targets: Vec<Option<u32>>,
     ages: Vec<Age>,
     pop_caps: Vec<u32>,
-    /// A nation's id, name, and what it does in lines that fit the parchment.
-    nations: Vec<(String, String, String)>,
+    /// A nation's id, name, and what it does, a line to a thing.
+    nations: Vec<(String, String, Vec<String>)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -205,10 +216,7 @@ impl Options {
         let nations = data
             .nations
             .values()
-            .map(|n| {
-                let lines = describe::nation(data, &n.id).iter().flat_map(|l| super::command_grid::wrap(l, CHARS)).collect::<Vec<_>>().join("\n");
-                (n.id.clone(), n.name.clone(), format!("{}\n\n{lines}", n.name))
-            })
+            .map(|n| (n.id.clone(), n.name.clone(), describe::nation(data, &n.id)))
             .collect();
         Self { maps, sizes, targets, ages: MatchSettings::ages(data), pop_caps: data.rules.settings.pop_caps.clone(), nations }
     }
@@ -310,43 +318,42 @@ fn reroll(seed: u64) -> u64 {
 /// panel is gone; `None` until then, or without a panel.
 pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenario> {
     let mut setup = world.remove_resource::<MatchSetup>()?;
-    let size = Vec2::new(WIDTH, HEIGHT).min(window - Vec2::splat(2.0 * MARGIN)).max(Vec2::ZERO);
-    let at = ((window - size) / 2.0).max(Vec2::ZERO);
+    let playing = setup.picked.players(&setup.options);
+    let layout = Layout::new(window, super::touch_first(world) || window.y < HEIGHT + 2.0 * MARGIN, playing);
+    let (at, size) = (layout.at, layout.size);
     place(world, setup.panel, at, size, true);
     setup.fittings.place(world, at, size, true);
     place(world, setup.title, at + Vec2::new(0.0, 14.0), Vec2::new(size.x, 44.0), true);
-    let clicked = |world: &World, e: Entity| world.query::<&Clicked>().get(e).is_some_and(|c| c.0);
-    let hovered = |world: &World, e: Entity| world.query::<&Interaction>().get(e).is_some_and(|i| *i != Interaction::None);
-    // The settings, down the left.
-    let left = at.x + PAD;
-    let mut y = at.y + 72.0;
-    for (setting, name, (b, text)) in setup.rows.clone() {
-        place(world, name, Vec2::new(left, y), Vec2::new(NAME, ROW), true);
-        let b_at = Vec2::new(left + NAME, y);
-        place(world, b, b_at, Vec2::new(VALUE, ROW), true);
-        place(world, text, b_at, Vec2::new(VALUE, ROW), true);
+    let hovered = pointed_at;
+    // Each button saying its value, and in the compact layout its name too.
+    let say = |name: &str, value: &str| if layout.compact { format!("{name}: {value}") } else { value.to_string() };
+    // The settings first.
+    for (i, (setting, name, (b, text))) in setup.rows.clone().into_iter().enumerate() {
+        let (name_at, (b_at, b_size)) = layout.cell(i);
+        place(world, name, name_at.unwrap_or(Vec2::ZERO), Vec2::new(NAME, ROW), name_at.is_some());
+        place(world, b, b_at, b_size, true);
+        place(world, text, b_at, b_size, true);
         let changes = setup.picked.changes(setting, &setup.options);
         set_fill(world, b, if !changes { FIXED } else if hovered(world, b) { HOVER } else { INK });
         if changes && clicked(world, b) {
             setup.picked.next(setting, &setup.options);
             tracing::debug!(?setting, value = setup.picked.shown(setting, &setup.options), "match setting changed");
         }
-        set_text(world, text, &setup.picked.shown(setting, &setup.options));
-        y += ROW + GAP;
+        let named = SETTINGS.iter().find(|s| s.0 == setting).map_or("", |s| s.1);
+        set_text(world, text, &say(named, &setup.picked.shown(setting, &setup.options)));
     }
-    // The players under them, as many as the map has.
-    y += 10.0;
-    place(world, setup.players_title, Vec2::new(left, y), Vec2::new(NAME, ROW), true);
-    y += ROW + GAP;
-    let playing = setup.picked.players(&setup.options);
+    // The players after them, as many as the map has.
+    let players_title = layout.players_title();
+    place(world, setup.players_title, players_title.unwrap_or(Vec2::ZERO), Vec2::new(NAME, ROW), players_title.is_some());
     let mut shown_nation = setup.picked.nations[0];
     for (i, (name, (b, text))) in setup.players.clone().into_iter().enumerate() {
         let here = i < playing;
-        place(world, name, Vec2::new(left, y), Vec2::new(NAME, ROW), here);
-        set_text(world, name, &if i == 0 { "You".to_string() } else { format!("Player {}", i + 1) });
-        let b_at = Vec2::new(left + NAME, y);
-        place(world, b, b_at, Vec2::new(VALUE, ROW), here);
-        place(world, text, b_at, Vec2::new(VALUE, ROW), here);
+        let (name_at, (b_at, b_size)) = layout.cell(SETTINGS.len() + i);
+        let who = if i == 0 { "You".to_string() } else { format!("Player {}", i + 1) };
+        place(world, name, name_at.unwrap_or(Vec2::ZERO), Vec2::new(NAME, ROW), here && name_at.is_some());
+        set_text(world, name, &who);
+        place(world, b, b_at, b_size, here);
+        place(world, text, b_at, b_size, here);
         let over = here && hovered(world, b);
         set_fill(world, b, if over { HOVER } else { INK });
         if here && clicked(world, b) {
@@ -355,21 +362,23 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
         if over {
             shown_nation = setup.picked.nations[i];
         }
-        set_text(world, text, setup.options.nations.get(setup.picked.nations[i]).map_or("", |n| n.1.as_str()));
-        y += ROW + GAP;
+        set_text(world, text, &say(&who, setup.options.nations.get(setup.picked.nations[i]).map_or("", |n| n.1.as_str())));
     }
-    // What the nation does, at the right.
-    let sheet_at = Vec2::new(left + NAME + VALUE + PAD, at.y + 72.0);
-    let sheet_size = Vec2::new(at.x + size.x - PAD - sheet_at.x, at.y + size.y - START.y - 2.0 * PAD - sheet_at.y).max(Vec2::ZERO);
-    place(world, setup.sheet, sheet_at, sheet_size, true);
-    place(world, setup.about, sheet_at + Vec2::new(12.0, 10.0), (sheet_size - Vec2::new(24.0, 20.0)).max(Vec2::ZERO), true);
-    set_text(world, setup.about, setup.options.nations.get(shown_nation).map_or("", |n| n.2.as_str()));
+    // What the nation does: all of it, or in the compact layout as many lines as fit.
+    let (sheet_at, sheet_size) = layout.sheet();
+    place(world, setup.sheet, sheet_at, sheet_size, sheet_size.y > 2.0 * LINE);
+    place(world, setup.about, sheet_at + Vec2::new(12.0, 10.0), (sheet_size - Vec2::new(24.0, 20.0)).max(Vec2::ZERO), sheet_size.y > 2.0 * LINE);
+    let about = setup.options.nations.get(shown_nation).map_or(String::new(), |(_, name, things)| {
+        let lines = layout.compact.then(|| ((sheet_size.y - 20.0) / LINE).max(0.0) as usize);
+        sheet_text(name, things, ((sheet_size.x - 24.0) / LETTER) as usize, lines)
+    });
+    set_text(world, setup.about, &about);
     // Start, and why it did not.
     let (b, text) = setup.start;
-    let s_at = at + Vec2::new((size.x - START.x) / 2.0, size.y - START.y - PAD);
-    place(world, b, s_at, START, true);
-    place(world, text, s_at, START, true);
-    place(world, setup.error, Vec2::new(at.x, s_at.y - 30.0), Vec2::new(size.x, 24.0), true);
+    let (s_at, s_size) = layout.start();
+    place(world, b, s_at, s_size, true);
+    place(world, text, s_at, s_size, true);
+    place(world, setup.error, layout.error(), Vec2::new(size.x, 24.0), true);
     set_fill(world, b, if hovered(world, b) { HOVER } else { INK });
     if !clicked(world, b) || setup.options.nations.is_empty() {
         world.insert_resource(setup);
@@ -402,9 +411,106 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
     Some(scenario)
 }
 
+/// What a nation does, on parchment `letters` wide: its name, then each thing it does, cut between
+/// words. With `lines`, only the things that fit in that many lines whole.
+fn sheet_text(name: &str, things: &[String], letters: usize, lines: Option<usize>) -> String {
+    let mut out = vec![name.to_string(), String::new()];
+    for thing in things {
+        let wrapped = super::command_grid::wrap(thing, letters.max(1));
+        if lines.is_some_and(|most| out.len() + wrapped.len() > most) {
+            break;
+        }
+        out.extend(wrapped);
+    }
+    out.join("\n")
+}
+
+/// Where the panel's parts go, in a `window` of layout pixels.
+#[derive(Clone, Copy, Debug)]
+struct Layout {
+    compact: bool,
+    at: Vec2,
+    size: Vec2,
+    /// How many players' buttons there are.
+    playing: usize,
+}
+
+impl Layout {
+    fn new(window: Vec2, compact: bool, playing: usize) -> Self {
+        let most = if compact { window } else { Vec2::new(WIDTH, HEIGHT) };
+        let size = most.min(window - Vec2::splat(2.0 * MARGIN)).max(Vec2::ZERO);
+        Self { compact, at: ((window - size) / 2.0).max(Vec2::ZERO), size, playing }
+    }
+
+    /// The compact layout's button width.
+    fn cell_width(&self) -> f32 {
+        ((self.size.x - 2.0 * PAD - (COLUMNS - 1) as f32 * CELL_GAP) / COLUMNS as f32).max(0.0)
+    }
+
+    /// The bottom of the compact layout's buttons.
+    fn cells_bottom(&self) -> f32 {
+        let rows = (SETTINGS.len() + self.playing).div_ceil(COLUMNS);
+        self.at.y + CELLS_TOP + rows as f32 * (CELL_HEIGHT + CELL_GAP)
+    }
+
+    /// The `i`th button — the settings', then the players' — and where its name goes beside it
+    /// (roomy only): `(name's top-left, (button's top-left, its size))`.
+    fn cell(&self, i: usize) -> (Option<Vec2>, (Vec2, Vec2)) {
+        if self.compact {
+            let (column, row) = ((i % COLUMNS) as f32, (i / COLUMNS) as f32);
+            let w = self.cell_width();
+            let at = self.at + Vec2::new(PAD + column * (w + CELL_GAP), CELLS_TOP + row * (CELL_HEIGHT + CELL_GAP));
+            return (None, (at, Vec2::new(w, CELL_HEIGHT)));
+        }
+        // The players under the settings, below their heading.
+        let below = if i < SETTINGS.len() { 0.0 } else { 10.0 + ROW + GAP };
+        let y = self.at.y + 72.0 + i as f32 * (ROW + GAP) + below;
+        let left = self.at.x + PAD;
+        (Some(Vec2::new(left, y)), (Vec2::new(left + NAME, y), Vec2::new(VALUE, ROW)))
+    }
+
+    /// The players' heading's top-left (roomy only).
+    fn players_title(&self) -> Option<Vec2> {
+        (!self.compact).then(|| Vec2::new(self.at.x + PAD, self.at.y + 72.0 + SETTINGS.len() as f32 * (ROW + GAP) + 10.0))
+    }
+
+    fn start(&self) -> (Vec2, Vec2) {
+        if self.compact {
+            let w = self.cell_width();
+            return (self.at + self.size - Vec2::new(PAD + w, PAD + CELL_HEIGHT), Vec2::new(w, CELL_HEIGHT));
+        }
+        (self.at + Vec2::new((self.size.x - START.x) / 2.0, self.size.y - START.y - PAD), START)
+    }
+
+    /// Why Start did not start: over Start, or in the compact layout under the buttons.
+    fn error(&self) -> Vec2 {
+        if self.compact { Vec2::new(self.at.x, self.cells_bottom()) } else { Vec2::new(self.at.x, self.start().0.y - 30.0) }
+    }
+
+    /// The nation's parchment: at the right, or in the compact layout beside Start at the bottom.
+    fn sheet(&self) -> (Vec2, Vec2) {
+        let (at, size) = (self.at, self.size);
+        if self.compact {
+            let top = self.cells_bottom() + 28.0;
+            let sheet_at = Vec2::new(at.x + PAD, top);
+            return (sheet_at, Vec2::new(self.start().0.x - CELL_GAP - sheet_at.x, at.y + size.y - PAD - top).max(Vec2::ZERO));
+        }
+        let sheet_at = Vec2::new(at.x + PAD + NAME + VALUE + PAD, at.y + 72.0);
+        (sheet_at, Vec2::new(at.x + size.x - PAD - sheet_at.x, at.y + size.y - START.y - 2.0 * PAD - sheet_at.y).max(Vec2::ZERO))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_nation_on_a_short_sheet_shows_only_the_things_that_fit_whole() {
+        let things = ["Siege, gunpowder and strong infantry.".to_string(), "Extra at the start: 50 gold".to_string(), "Own soldier: Janissary, from the Castle".to_string()];
+        assert_eq!(sheet_text("Ottomans", &things, 80, None).lines().count(), 5);
+        // Narrow: the third thing takes two lines, which a sheet of five has not got.
+        assert_eq!(sheet_text("Ottomans", &things, 30, Some(5)), "Ottomans\n\nSiege, gunpowder and strong\ninfantry.\nExtra at the start: 50 gold");
+    }
 
     fn options() -> (GameData, Options) {
         let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");

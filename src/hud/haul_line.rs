@@ -9,10 +9,11 @@ use super::{button, clicked, ink_label, parchment, place, pointed_at, set_fill, 
 use crate::control::line;
 
 const WIDTH: f32 = 420.0;
-const HEIGHT: f32 = 40.0;
+/// As tall as its Cancel button, which a finger presses (48 dp at the touch screen's least scale).
+const HEIGHT: f32 = 64.0;
 /// Below the sovereignty bar with four players in it.
 const TOP: f32 = 136.0;
-const CANCEL: Vec2 = Vec2::new(110.0, 40.0);
+const CANCEL: Vec2 = Vec2::new(120.0, HEIGHT);
 const GAP: f32 = 8.0;
 const PRESSED: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 

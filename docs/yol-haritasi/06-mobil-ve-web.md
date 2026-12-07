@@ -20,11 +20,11 @@
   - [x] Yol/ray çizme: parmakla çiz, onayla — 2026-12-07: sürükleyerek çizilir, "Lay it" ile döşenir (motor testinde; oyunda telefonda bakılacak)
   - [x] Hat atama: "Hat" düğmesi + iki depoya dokunma — 2026-12-07: arabalar seçiliyken "Haul line" (R), önce yükleme sonra boşaltma deposu; fareyle de çalışır (`--test` "rail line" iki istasyona dokunarak hat verir)
 - [x] `[OYUN]` Sağ kenarda hızlı düğmeler: Tüm ordu, Boşta köylü, Ana üs, Son uyarı, Lojistik görünümü — 2026-12-07: komut ızgarasının üstünde bir sıra (`hud/quick.rs`); "son uyarı" için oyuncunun saldırıya uğradığı yer artık izleniyor (`view/alerts.rs`); `--test`: combat ve touch controls. Uyarı simgesi şimdilik çapraz kılıçlar
-- [ ] `[OYUN]` `DisplayScale` ve `SafeArea` ile HUD yerleşimi
+- [x] `[OYUN]` `DisplayScale` ve `SafeArea` ile HUD yerleşimi — 2026-12-08: paneller güvenli alanda (`SafeAreaRoot`), dokunmatikte ölçek 0,75'in altına inmez; boş komut ızgarası katlanır; maç ayarlarının sıkı düzeni. Telefonsuz bakmak için `phone_shot` (`docs/art/ui.md`)
 - [ ] `[YAYIN]` Google Play geliştirici hesabı, uygulama kaydı, iç test kanalı
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Mobil HUD düzeni: dokunma hedefleri en az 48 dp
+- [x] `[TASARIM]` Mobil HUD düzeni: dokunma hedefleri en az 48 dp — 2026-12-08: parmağın bastığı her düğme dokunmatikte 64 px = 48 dp (`docs/art/ui.md`, "HUD v1 on a phone"); F1/F10'un telefonda karşılığı yok, 07'nin duraklatma menüsüne
 - [ ] `[TASARIM]` Simgelerin küçük ekranda okunurluk testi; gerekirse sadeleştir
 
 ---

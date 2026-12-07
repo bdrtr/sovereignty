@@ -11,7 +11,11 @@
 //!
 //! Every node is placed in layout pixels each frame, from the room the window leaves ([`room`]),
 //! with the wireframe's numbers. A layout pixel is a logical one (a phone's are about 2.75 of its
-//! own), made smaller on a screen with less room than [`ROOM`]. The look (design document, section 10; `docs/art/ui.md`): panels of dark wood, lighter
+//! own), made smaller on a screen with less room than [`ROOM`] — but on a touch screen never so
+//! small that a 64 px button is under the 48 dp a finger needs ([`TOUCH_LEAST`]). The room is the
+//! screen's safe area: every panel is a `SafeAreaRoot`, clear of a phone's camera hole and rounded
+//! corners. On a touch screen the command grid folds away while it has nothing in it, and its keys'
+//! letters are not shown. The look (design document, section 10; `docs/art/ui.md`): panels of dark wood, lighter
 //! at the top, edged in brass with a dark line inside it, a soft shadow under them and a brass
 //! fitting on each corner (`assets/ui/frame/`, `tools/ui/frame.py`); what explains something on
 //! parchment in ink; icons of `assets/ui/icons/`; Noto Sans to read, Noto Serif for headings
@@ -222,36 +226,67 @@ pub fn show_data_error(world: &mut World, error: Option<&str>) {
     set_text(world, entity, &text);
 }
 
-/// Where the HUD is laid out: the window in layout pixels, and how many window pixels one is.
+/// On a touch screen the interface is not made smaller than this: a 64 px button is then 48 dp, the
+/// design document's smallest touch target (section 10).
+const TOUCH_LEAST: f32 = 0.75;
+
+/// Where the HUD is laid out: the screen's safe area in layout pixels, and how many window pixels
+/// one is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Room {
-    /// The window's size, layout pixels.
+    /// The safe area's size, layout pixels: what the HUD's panels are placed in.
     pub size: Vec2,
+    /// Its top-left corner in the window, layout pixels.
+    pub origin: Vec2,
     /// Window pixels per layout pixel.
     pub px: f32,
 }
 
 impl Room {
-    /// A point in window pixels (the pointer, a unit on screen) in layout pixels.
+    /// A point in window pixels (the pointer, a unit on screen) where a panel goes, in layout
+    /// pixels from the safe area's corner.
     pub fn from_window(self, p: Vec2) -> Vec2 {
-        p / self.px
+        p / self.px - self.origin
     }
 }
 
 /// Scales the interface to the screen — a layout pixel is a logical one, made smaller where the
-/// screen has less room than [`ROOM`] — and returns the room it leaves the HUD. Sets the engine's
-/// `UiScale`, so every node and every label on one is drawn at that scale.
+/// safe area has less room than [`ROOM`], but on a touch screen not below [`TOUCH_LEAST`] — and
+/// returns the room it leaves the HUD. Sets the engine's `UiScale`, so every node and every label
+/// on one is drawn at that scale.
 pub fn room(world: &mut World) -> Room {
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     let density = world.get_resource::<gizmo::core::window::DisplayScale>().map_or(1.0, |d| d.get());
-    let logical = window / density;
-    let scale = gizmo::ui::UiScale::fixed((logical.x / ROOM.x).min(logical.y / ROOM.y).min(1.0));
+    let safe = world.get_resource::<gizmo::core::window::SafeArea>().map(|a| *a).unwrap_or_default();
+    let (scale, room) = fit(window, density, &safe, touch_first(world));
     if world.get_resource::<gizmo::ui::UiScale>().as_deref() != Some(&scale) {
-        tracing::info!(factor = scale.factor(), width = logical.x, height = logical.y, "interface scaled to the screen");
+        tracing::info!(factor = scale.factor(), width = room.size.x, height = room.size.y, "interface scaled to the screen");
         world.insert_resource(scale);
     }
+    room
+}
+
+/// The interface's scale and the HUD's room on a `window` (frame pixels) of `density` frame pixels
+/// per logical one, `safe` of it covered, on a touch screen or not.
+fn fit(window: Vec2, density: f32, safe: &gizmo::core::window::SafeArea, touch: bool) -> (gizmo::ui::UiScale, Room) {
+    let (near, far) = (Vec2::new(safe.left, safe.top).max(Vec2::ZERO), Vec2::new(safe.right, safe.bottom).max(Vec2::ZERO));
+    let uncovered = (window - near - far).max(Vec2::ONE);
+    let logical = uncovered / density;
+    let least = (logical.x / ROOM.x).min(logical.y / ROOM.y).min(1.0);
+    let scale = gizmo::ui::UiScale::fixed(if touch { least.max(TOUCH_LEAST) } else { least });
     let px = scale.on_display(density);
-    Room { size: window / px, px }
+    (scale, Room { size: uncovered / px, origin: near / px, px })
+}
+
+/// The screen is first of all a touch screen, whatever was used last (a resource): a phone's.
+/// The game puts it in on Android ([`crate::app::build_scene`]).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TouchScreen;
+
+/// Whether the screen is first of all a touch screen: a phone's ([`TouchScreen`]), or a finger
+/// used last.
+fn touch_first(world: &World) -> bool {
+    world.get_resource::<TouchScreen>().is_some() || touching(world)
 }
 
 // --- building blocks ------------------------------------------------------------------------------
@@ -266,6 +301,7 @@ fn node(world: &mut World, fill: Vec4, edge: f32) -> Entity {
     if edge > 0.0 {
         world.add_component(e, BorderColor(BRASS));
     }
+    world.add_component(e, gizmo::ui::SafeAreaRoot);
     e
 }
 
@@ -378,6 +414,7 @@ fn button(world: &mut World, font: FontId, size: f32) -> Button {
     });
     world.add_component(b, BorderColor(BRASS));
     world.add_component(b, BorderRadius::all(3.0));
+    world.add_component(b, gizmo::ui::SafeAreaRoot);
     (b, label(world, font, size, TextAnchor::Center))
 }
 
@@ -387,9 +424,10 @@ fn touching(world: &World) -> bool {
     world.get_resource::<gizmo::rts::RtsTouch>().is_some_and(|t| t.active())
 }
 
-/// Whether the pointer is over button `e` — on a touch screen, pressing it ([`touching`]).
+/// Whether the pointer is over button `e` — on a touch screen, pressing it ([`touch_first`]: where
+/// a finger lifted, the pointer stays).
 fn pointed_at(world: &World, e: Entity) -> bool {
-    let wanted = if touching(world) { [gizmo::ui::Interaction::Pressed; 2] } else { [gizmo::ui::Interaction::Hovered, gizmo::ui::Interaction::Pressed] };
+    let wanted = if touch_first(world) { [gizmo::ui::Interaction::Pressed; 2] } else { [gizmo::ui::Interaction::Hovered, gizmo::ui::Interaction::Pressed] };
     world.query::<&gizmo::ui::Interaction>().get(e).is_some_and(|i| wanted.contains(i))
 }
 
@@ -447,5 +485,31 @@ fn set_fill(world: &mut World, e: Entity, fill: Vec4) {
         if b.0 != fill {
             b.0 = fill;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gizmo::core::window::SafeArea;
+
+    #[test]
+    fn the_room_is_the_safe_area_and_a_finger_keeps_its_buttons_large_enough() {
+        // A desktop window with room to spare: a layout pixel is a frame pixel, all of it the HUD's.
+        let (scale, room) = fit(Vec2::new(1920.0, 1080.0), 1.0, &SafeArea::default(), false);
+        assert_eq!((scale.factor(), room), (1.0, Room { size: Vec2::new(1920.0, 1080.0), origin: Vec2::ZERO, px: 1.0 }));
+
+        // A phone held sideways, its camera hole covering 80 frame pixels at the left.
+        let phone = Vec2::new(1428.0, 642.0);
+        let hole = SafeArea { left: 80.0, ..Default::default() };
+        let (mouse, _) = fit(phone, 1.636, &hole, false);
+        let (finger, room) = fit(phone, 1.636, &hole, true);
+        assert!(mouse.factor() < TOUCH_LEAST, "the room alone would make it smaller: {}", mouse.factor());
+        assert_eq!(finger.factor(), TOUCH_LEAST, "a 64 px button stays 48 dp");
+        assert!((room.px - TOUCH_LEAST * 1.636).abs() < 1e-4);
+        assert!((room.origin.x * room.px - 80.0).abs() < 1e-3 && room.origin.y == 0.0, "clear of the hole: {:?}", room.origin);
+        assert!(((room.origin.x + room.size.x) * room.px - phone.x).abs() < 1e-3, "to the window's right edge");
+        // A pointer at the hole's edge is at the room's left.
+        assert!(room.from_window(Vec2::new(80.0, 0.0)).length() < 1e-3);
     }
 }

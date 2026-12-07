@@ -81,7 +81,40 @@ Faults, looked at in the game:
   by the strip's and the selection panel's tests, not yet by a screenshot.
 - The fittings are small against the large panels (the match settings); they are sized for the
   bottom panels.
-- The phone's layout is not drawn in v1 yet (phase 6).
+- The phone's layout: below.
+
+## HUD v1 on a phone (phase 6, 2026-12-08)
+
+![The HUD on a phone held sideways, a town center selected](phone-hud.png)
+
+![The match settings on the same phone](phone-match-settings.png)
+
+A Redmi Note 12 Pro held sideways (1428 × 642 frame pixels, 1.64 per dp, a camera hole of 80 px at
+the left), drawn without the phone by `cargo run --release --bin phone_shot -- out.png` (its
+`--frame`, `--density`, `--safe` give another phone; `--settings` the match settings). How the HUD
+fits a phone (`src/hud/mod.rs`, `room`):
+- **The safe area.** Every panel is laid out in what the system leaves uncovered — clear of the
+  camera hole, the rounded corners, a navigation bar. The world is still drawn under them.
+- **48 dp.** The interface shrinks to the screen, but on a touch screen not below 0.75: a 64 px
+  button is then 48 dp, the design document's smallest touch target. Every button a finger presses
+  is 64 px there: the command grid, the quick buttons (54 px with a mouse), Build here / Lay it /
+  Cancel, the haul line's Cancel, the match settings.
+- **Folding.** The command grid folds away while it has nothing in it, and the quick buttons come
+  down to the corner; its keys' letters are not shown, nor F1's hint on the strip.
+- **The match settings** take the compact layout: buttons three to a row, each saying its own name,
+  the nation's sheet (as many of its lines as fit, whole) and Start along the bottom.
+- A touch screen is one of two things: a phone (`hud::TouchScreen`, put in on Android) or a screen
+  last used with a finger. On a phone a tapped button is lit only while it is pressed.
+
+What is wrong with it:
+- The bottom panels take 45% of the height on the right (the grid and the quick row), 35% in the
+  middle. The world above them is still a third of the screen; a smaller grid would need smaller
+  buttons than a finger takes.
+- The minimap's 200 px are more than a phone needs and the selection panel's portrait is large;
+  both could shrink on a phone, which would give the view back some room.
+- The phone has no way to the controls' sheet (F1) or to surrender (F10): both are keys. A menu
+  button (or Android's Back) belongs to the pause menu of phase 7.
+- Only looked at in pictures and in a short play on the phone, not in a match played with a finger.
 
 ## The match settings (phase 5, 2026-12-06)
 

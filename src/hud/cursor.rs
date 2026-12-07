@@ -28,13 +28,13 @@ impl Cursor {
         Self { icon: node(world, Vec4::ZERO, 0.0) }
     }
 
-    pub(super) fn update(&self, world: &mut World) {
+    pub(super) fn update(&self, world: &mut World, room: super::Room) {
         let shown = action(world);
         let pointer = world.get_resource::<Input>().map_or(Vec2::ZERO, |i| {
             let (x, y) = i.mouse_position();
             Vec2::new(x, y)
         });
-        place(world, self.icon, pointer + OFFSET, Vec2::splat(SIZE), shown.is_some());
+        place(world, self.icon, room.from_window(pointer) + OFFSET, Vec2::splat(SIZE), shown.is_some());
         set_icon(world, self.icon, shown);
     }
 }

@@ -26,7 +26,8 @@ impl StoreCounters {
         Self { fonts, shown: Vec::new() }
     }
 
-    pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
+    pub(super) fn update(&mut self, world: &mut World, room: super::Room) {
+        let window = room.size;
         let viewer = world.get_resource::<Viewer>().map(|v| v.player);
         let stores: Vec<(Vec3, String)> = {
             let views = world.query::<(&SimView, &Transform)>();
@@ -48,7 +49,7 @@ impl StoreCounters {
         };
         let on_screen: Vec<(Vec2, String)> = stores
             .into_iter()
-            .filter_map(|(at, text)| gizmo::pointer::world_to_screen(world, at).map(|p| (p, text)))
+            .filter_map(|(at, text)| gizmo::pointer::world_to_screen(world, at).map(|p| (room.from_window(p), text)))
             .filter(|(p, _)| p.x > 0.0 && p.y > 0.0 && p.x < window.x && p.y < window.y)
             .collect();
         while self.shown.len() < on_screen.len() {

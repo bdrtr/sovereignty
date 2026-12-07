@@ -129,8 +129,8 @@ pub fn input(world: &mut World) -> MinimapPointer {
     if world.get_resource::<gizmo::rts::Minimap>().is_none() {
         return MinimapPointer::default();
     }
-    if let Some(window) = world.get_resource::<WindowInfo>().map(|w| Vec2::new(w.width, w.height)) {
-        let (at, size) = rect(window);
+    if world.get_resource::<WindowInfo>().is_some() {
+        let (at, size) = rect(super::room(world).size);
         gizmo::rts::minimap_place(world, at, size);
         if let Some(frame) = world.remove_resource::<Frame>() {
             frame.place(world, at, size);

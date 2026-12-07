@@ -338,7 +338,7 @@ pub fn set_up_match(world: &mut World, files: DataFiles, fonts: hud::Fonts, map:
 /// A frame of the match settings: once they are chosen, the match starts with them and its HUD
 /// appears.
 fn set_up(world: &mut World) {
-    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let window = hud::room(world).size;
     let Some(setting) = world.remove_resource::<Setting>() else { return };
     let data = setting.files.get().clone();
     let Some(scenario) = hud::match_setup::update(world, window, &data) else {

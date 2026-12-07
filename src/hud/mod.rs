@@ -9,8 +9,9 @@
 //! and its grid buttons do what the grid's keys do ([`crate::control::grid`]), so the two never
 //! disagree. Only a windowed game has a HUD (a headless run has nothing to draw it with).
 //!
-//! Every node is placed in window pixels each frame, from the window's size, with the wireframe's
-//! numbers. The look (design document, section 10; `docs/art/ui.md`): panels of dark wood, lighter
+//! Every node is placed in layout pixels each frame, from the room the window leaves ([`room`]),
+//! with the wireframe's numbers. A layout pixel is a logical one (a phone's are about 2.75 of its
+//! own), made smaller on a screen with less room than [`ROOM`]. The look (design document, section 10; `docs/art/ui.md`): panels of dark wood, lighter
 //! at the top, edged in brass with a dark line inside it, a soft shadow under them and a brass
 //! fitting on each corner (`assets/ui/frame/`, `tools/ui/frame.py`); what explains something on
 //! parchment in ink; icons of `assets/ui/icons/`; Noto Sans to read, Noto Serif for headings
@@ -42,6 +43,10 @@ use gizmo::renderer::components::{Sprite, Text, TextAnchor};
 use gizmo::renderer::sprite::{SpriteFilter, SpriteImageId};
 use gizmo::renderer::text::FontId;
 use gizmo::ui::{BackgroundColor, BackgroundGradient, BorderColor, BorderRadius, BoxShadow, Display, NodeBundle, Outline, PositionType, Style, UiRect, Val, ZIndex};
+
+/// The least room the HUD is laid out in, layout pixels: on a screen of fewer logical pixels (a
+/// phone held sideways has about 870 × 390) the whole interface is drawn smaller until this fits.
+const ROOM: Vec2 = Vec2::new(1024.0, 600.0);
 
 // The UI takes linear colours; these are the wireframe's sRGB hex values, converted.
 /// Dark wood `#3a2a1c`, the panels' fill (design document, section 10).
@@ -174,7 +179,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let data_error = world.spawn_bundle((Text::pinned("", fonts.body, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
     let stores = stores::StoreCounters::spawn(fonts);
     let line_cost = placing::LineCost::spawn(world, fonts);
-    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let window = room(world).size;
     minimap::spawn(world, window, map);
     world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, data_error });
 }
@@ -182,7 +187,8 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
 pub fn update(world: &mut World) {
     let Some(mut hud) = world.remove_resource::<Hud>() else { return };
-    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let room = room(world);
+    let window = room.size;
     hud.strip.update(world, window);
     hud.sovereignty.update(world, window);
     hud.selection.update(world, window);
@@ -191,9 +197,9 @@ pub fn update(world: &mut World) {
     hud.notice.update(world, window);
     hud.help.update(world, window);
     hud.surrender.update(world, window);
-    hud.cursor.update(world);
-    hud.stores.update(world, window);
-    hud.line_cost.update(world);
+    hud.cursor.update(world, room);
+    hud.stores.update(world, room);
+    hud.line_cost.update(world, room);
     world.insert_resource(hud);
     minimap::update(world);
 }
@@ -203,6 +209,38 @@ pub fn show_data_error(world: &mut World, error: Option<&str>) {
     let Some(entity) = world.get_resource::<Hud>().map(|h| h.data_error) else { return };
     let text = error.map_or_else(String::new, |e| format!("Data file refused, the last good values stay:\n{e}"));
     set_text(world, entity, &text);
+}
+
+/// Where the HUD is laid out: the window in layout pixels, and how many window pixels one is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Room {
+    /// The window's size, layout pixels.
+    pub size: Vec2,
+    /// Window pixels per layout pixel.
+    pub px: f32,
+}
+
+impl Room {
+    /// A point in window pixels (the pointer, a unit on screen) in layout pixels.
+    pub fn from_window(self, p: Vec2) -> Vec2 {
+        p / self.px
+    }
+}
+
+/// Scales the interface to the screen — a layout pixel is a logical one, made smaller where the
+/// screen has less room than [`ROOM`] — and returns the room it leaves the HUD. Sets the engine's
+/// `UiScale`, so every node and every label on one is drawn at that scale.
+pub fn room(world: &mut World) -> Room {
+    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let density = world.get_resource::<gizmo::core::window::DisplayScale>().map_or(1.0, |d| d.get());
+    let logical = window / density;
+    let scale = gizmo::ui::UiScale::fixed((logical.x / ROOM.x).min(logical.y / ROOM.y).min(1.0));
+    if world.get_resource::<gizmo::ui::UiScale>().as_deref() != Some(&scale) {
+        tracing::info!(factor = scale.factor(), width = logical.x, height = logical.y, "interface scaled to the screen");
+        world.insert_resource(scale);
+    }
+    let px = scale.on_display(density);
+    Room { size: window / px, px }
 }
 
 // --- building blocks ------------------------------------------------------------------------------

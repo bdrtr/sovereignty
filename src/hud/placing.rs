@@ -23,13 +23,13 @@ impl LineCost {
         Self { panel: panel(world, 1.0), text: label(world, fonts.body, 15.0, TextAnchor::Center) }
     }
 
-    pub(super) fn update(&self, world: &mut World) {
+    pub(super) fn update(&self, world: &mut World, room: super::Room) {
         let shown = line_cost(world);
         let pointer = world.get_resource::<Input>().map_or(Vec2::ZERO, |i| {
             let (x, y) = i.mouse_position();
             Vec2::new(x, y)
         });
-        let at = pointer + Vec2::new(18.0, 18.0);
+        let at = room.from_window(pointer) + Vec2::new(18.0, 18.0);
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown.is_some());
         place(world, self.text, at, Vec2::new(WIDTH, HEIGHT), shown.is_some());
         set_text(world, self.text, &shown.unwrap_or_default());

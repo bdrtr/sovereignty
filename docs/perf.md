@@ -104,3 +104,27 @@ wave's route searches as it sets out.
 
 **On a phone:** `tools/android-bench.sh 400` runs the windowed bench on the phone `adb` sees (the
 app reads `debug.sovereignty.bench`; its report goes to logcat). Not run yet.
+
+## Textures on a phone (phase 6)
+
+Checked 2026-12-08 for the roadmap's "texture size for mobile". What the game draws with:
+
+| what | size | on the GPU |
+|---|---|---|
+| a model's palette atlas (`assets/textures/atlas_*.png`; 8 × 8 flat cells, 33 colours) | 1024² | 5.6 MB with its mips |
+| the ground's two textures | 107–130 KB files | small |
+| the HUD's icons, at 64 px (`@64`) | 89 × 64² | 1.4 MB |
+
+**Every model file embeds its atlas** (958 files, 32 KB each), and the engine uploaded each file's
+images as its own: 5.6 MB of GPU memory for every model file loaded — 62 MB in the 400-unit bench,
+hundreds of MB over a match with every age's and every damage state's model of two nations. The
+engine now shares an image several files embed (Gizmo `98f47f47`: keyed by its pixels): in the
+bench, 10 of 11 files shared the first one's atlas. What is left is one atlas per nation and the
+shared one — at most five, 28 MB.
+
+**The atlas could be smaller,** 128² holding the same 64 cells; but faces are unwrapped across their
+whole cell, edge to edge, and at 16 texels a cell the bilinear filter would bleed the next cell's
+colour (magenta, for an unused one) into every face's edge. A smaller atlas needs the pipeline to
+inset the UVs first (`tools/blender/export_glb.py`); not worth it for the GPU now that the atlas is
+held once, but the **download** still carries 958 copies of it, 30 MB of the 81 MB asset pack —
+for the web build (weeks 5–6), a model referring to one atlas file is the fix.

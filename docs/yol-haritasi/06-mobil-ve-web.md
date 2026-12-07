@@ -32,15 +32,15 @@
 ## Hafta 3–4: Performans
 
 - [x] `[OYUN]` Mobil ve web'de nüfus sınırı 100 — 2026-12-08: `data/match.ron` `settings.mobile_pop_cap`; Android'de ve tarayıcıda maç ayarları 100'ün üstünü sunmaz, varsayılan 100
-- [ ] `[OYUN]` LOD geçişleri: birlik ve binalarda uzak modeller
+- [ ] `[OYUN]` LOD geçişleri: birlik ve binalarda uzak modeller — 2026-12-08 ölçüm: asıl modeller zaten LOD bütçesinde (birlik ortalama 208 üçgen, bina 607; 400 birim ≈ 83 bin üçgen), oyun `_lod1`'leri henüz yüklemiyor. Telefondaki 400 birimlik ölçüm üçgenlerin pahalı olduğunu gösterirse yapılacak
 - [ ] `[OYUN]` Web/Android sade render yolunda blob gölge ve seçim halkası
 - [ ] `[TEST]` Orta seviye bir Android telefonda 400 birim: hedef 30 fps
-- [ ] `[TEST]` Profil: simülasyon adımı ≤ 8 ms
+- [ ] `[TEST]` Profil: simülasyon adımı ≤ 8 ms — 2026-12-08, masaüstü: 400 birimde 8,0 → 2,2 ms (savaşın sayıları tür ve oyuncu başına adımda bir kez; aynı state hash). `--bench 400 --sim`; telefonda ölçülecek (`tools/android-bench.sh`)
 - [ ] `[TEST]` 25 dakikalık maçta ısınma ve pil tüketimi ölçümü
 
 ### Tasarım (paralel)
-- [ ] `[TASARIM]` Düşük LOD modeller: birlik ~300 üçgen, bina ~1.000 üçgen
-- [ ] `[TASARIM]` Mobil için doku boyutu kontrolü
+- [x] `[TASARIM]` Düşük LOD modeller: birlik ~300 üçgen, bina ~1.000 üçgen — 2026-12-08: her modelin `_lod1.glb`'si dışa aktarma hattında yapılıyor ve kabul listesi sınırlarını denetliyor; en büyükleri birlikte 263 (koçbaşı), binada 947 (Bizans kasaba merkezi)
+- [x] `[TASARIM]` Mobil için doku boyutu kontrolü — 2026-12-08: her model dosyası 1024² atlasını gömüyordu ve motor her dosyanınkini ayrı yüklüyordu (dosya başına 5,6 MB); motor artık aynı görüntüyü paylaşıyor, en çok 5 atlas = 28 MB. İndirmede 958 kopya (30 MB) kalıyor: web haftasında tek atlas dosyasına (`docs/perf.md`, "Textures on a phone")
 
 ---
 

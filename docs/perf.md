@@ -128,3 +128,24 @@ colour (magenta, for an unused one) into every face's edge. A smaller atlas need
 inset the UVs first (`tools/blender/export_glb.py`); not worth it for the GPU now that the atlas is
 held once, but the **download** still carries 958 copies of it, 30 MB of the 81 MB asset pack —
 for the web build (weeks 5–6), a model referring to one atlas file is the fix.
+
+## The browser's download (phase 6)
+
+Measured 2026-12-08 on `tools/web-build.sh`'s output — what a first visit downloads:
+
+| file | as built | gzip -9 | brotli -q 11 -w 24 |
+|---|---|---|---|
+| `pkg/sovereignty_web_bg.wasm` | 25.6 MB | 7.6 MB | 4.9 MB |
+| `assets.pak` | 81.1 MB | 12.6 MB | 5.1 MB |
+| `data.pak` | 0.13 MB | 0.03 MB | 0.03 MB |
+| `pkg/sovereignty_web.js`, page, `files.json` | 0.17 MB | 0.03 MB | 0.02 MB |
+| **all** | **107 MB** | **20.3 MB** | **10.0 MB** |
+
+Brotli's 16 MB window is what halves the packs again: it finds the palette atlas every model embeds
+(958 copies of 32 KB, "Textures on a phone") in the models just before it, where gzip's 32 KB window
+cannot. So the server should send the `.br` files the build writes beside each file (nginx:
+`brotli_static on;` with `gzip_static on;` for a browser without brotli), and give `.wasm` the
+`application/wasm` type, which streaming compilation needs.
+
+The module is 25.6 MB unoptimised (`wasm-opt` is not run; it is not installed here) — the next thing
+to take off the download, before splitting the packs into a first part and the rest.

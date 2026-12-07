@@ -4,6 +4,11 @@
 # --bin pack`) and `files.json`, which the page reads to show its progress. With `serve`, serves the
 # folder at http://localhost:8080 (any static server does; the browser needs WebGPU).
 #
+# Every file also goes in compressed beside itself, `.br` and `.gz`, for a server that sends those
+# as they are (nginx's `brotli_static` and `gzip_static`): brotli with a 16 MB window, which finds
+# the palette atlas every model embeds again in the models before it — the packs are 81 MB, 5 MB so
+# (docs/perf.md, "The browser's download").
+#
 # `wasm-bindgen` must be the version `Cargo.lock` resolves; when the one on PATH is not, the right
 # one is installed under `target/tools` (once), so the engine's own, which may differ, stays as it is.
 # One-time setup: `rustup target add wasm32-unknown-unknown`.
@@ -45,7 +50,11 @@ cat > "$out/files.json" <<JSON
   ]
 }
 JSON
-du -h "$out"/pkg/*.wasm "$out"/*.pak | sort -h
+for file in "$out"/index.html "$out"/files.json "$out"/pkg/* "$out"/*.pak; do
+    brotli -q 11 -w 24 -f -o "$file.br" "$file"
+    gzip -9 -k -f "$file"
+done
+du -h "$out"/pkg/*.wasm* "$out"/*.pak* | sort -h
 
 if [ "${1:-}" = "serve" ]; then
     echo "web-build: http://localhost:8080"

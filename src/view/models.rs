@@ -674,4 +674,22 @@ mod tests {
         assert_eq!(damage(&world), Some(1), "no second damaged state: the first stays");
         std::fs::remove_dir_all(&dir).ok();
     }
+
+    /// The packs coming are counted in one by one, never below none, and their download's share is
+    /// kept to the thousandth.
+    #[test]
+    fn packs_coming_are_counted_in() {
+        let coming = PacksComing::new(2);
+        let host = coming.clone();
+        host.progress(0.634);
+        assert!(coming.waiting());
+        assert!((coming.fraction() - 0.634).abs() < 1e-3);
+        host.arrived();
+        assert!(coming.waiting(), "one of two in");
+        host.arrived();
+        host.arrived();
+        assert!(!coming.waiting(), "both in, and a third mount counts nothing");
+        host.progress(7.0);
+        assert_eq!(coming.fraction(), 1.0);
+    }
 }

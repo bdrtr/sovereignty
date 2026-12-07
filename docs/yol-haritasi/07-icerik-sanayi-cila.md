@@ -80,3 +80,12 @@
 - [ ] GitHub'da PC sürümleri, VPS'te web beta, Google Play'de kapalı test yayında
 - [ ] Beta geri bildirimlerinden en kritik 10 madde çözüldü
 - [ ] `[MOTOR #9]` motorda yayında, testleri geçiyor
+- [ ] *06'dan ertelendi (sahip geçti, 2026-12-08):* orta seviye Android telefonda 30 fps ile tam maç oynandı; 400 birim ölçümü (`tools/android-bench.sh 400`), simülasyon adımı ≤ 8 ms, 25 dakikada ısınma ve pil
+- [ ] *06'dan ertelendi:* dokunmatik kontrollerle tam maç oynandı (sadece telefonla, fare olmadan)
+- [ ] *06'dan ertelendi:* web sürümü VPS'te açılıyor (`tools/web-nginx.conf`), Chrome, Firefox ve Safari'de tam maç oynandı
+- [ ] *06'dan ertelendi:* Google Play geliştirici hesabı, iç test kanalına APK yüklendi
+- [ ] *05'ten, 06 üzerinden ertelendi:* sahip yapay zekâya karşı 5 tam maç oynar, notlarını yazar
+- [ ] *05'ten, 06 üzerinden ertelendi:* yapay zekâya karşı başından sonuna 20–25 dakikalık tam maç oynanıyor; bu maçta tüm sistemler çalışıyor (ekonomi, lojistik, çağlar, uluslar, donanma, bölgeler, EP, sis, mini harita)
+- [ ] *04'ten, 05 ve 06 üzerinden ertelendi:* sahip her ulusla birer maç oynar (toplam 4), "her ulus farklı hissettiriyor mu?" notlarını yazar
+- [ ] *04'ten, 05 ve 06 üzerinden ertelendi:* sahip Kıyı haritasında bir kara–deniz maçı oynar
+- [ ] *03'ten, 04, 05 ve 06 üzerinden ertelendi:* sahip 15 dakikalık ekonomi oyununu kendi oynar, Çağ III'e ulaşır; Krallık Çağı'nın 8. dakikada gelmesi geç mi, karar verir (`docs/measurements.md`)

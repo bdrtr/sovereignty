@@ -147,6 +147,12 @@ pub use building::{SimBuilding, TOWN_CENTER};
 pub fn spawn_building_for_tests(world: &mut World, def: &crate::data::BuildingDef, owner: PlayerId, at: Vec2) -> Option<Entity> {
     building::spawn(world, def, owner, Vec3::new(at.x, 0.0, at.y)).ok().map(|(_, e)| e)
 }
+
+/// A unit of `def` of `owner`'s at `at`, as if trained there.
+#[cfg(test)]
+pub fn spawn_unit_for_tests(world: &mut World, def: &crate::data::UnitDef, owner: PlayerId, at: Vec2) -> SimId {
+    unit::spawn(world, def, owner, Vec3::new(at.x, 0.0, at.y))
+}
 pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
 pub use command::{Command, CommandKind, CommandQueue};
 pub use economy::{population, Population, Stock, Stocks};

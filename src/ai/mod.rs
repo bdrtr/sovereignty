@@ -5,8 +5,9 @@
 //! ([`economy`]), villagers trained whatever is pursued, the army made of what answers the
 //! rivals' soldiers it has seen ([`army`]); what lies beyond its base is worked from outposts
 //! ([`logistics`]) joined home by rail in the third age ([`rails`]), and the rivals' carriers and
-//! lines are raided ([`raid`]); on a coast it fishes and holds the sea ([`naval`]); the unit layer
-//! drives each soldier every step ([`units`]). The
+//! lines are raided ([`raid`]); on a coast it fishes and holds the sea ([`naval`]); in the
+//! Industrial Age it raises factories and researches the age's technologies ([`industry`]); the
+//! unit layer drives each soldier every step ([`units`]). The
 //! first minutes follow the nation's opening in place of a plan ([`opening`]).
 //!
 //! It plays as a player does: it reads the simulation, through its own sight ([`perception`]),
@@ -17,6 +18,7 @@
 pub mod act;
 pub mod army;
 pub mod economy;
+pub mod industry;
 pub mod logistics;
 pub mod naval;
 pub mod opening;
@@ -237,6 +239,7 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step };
     act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
     economy::workers(world, data, &own, p, shares, &mut orders);
+    industry::run(world, data, &own, p, shares, &mut orders);
     // What is wanted beyond the base, the larger share first.
     let mut wanted: Vec<(crate::data::Resource, f32)> = [(crate::data::Resource::Gold, shares.gold), (crate::data::Resource::Wood, shares.wood)].into_iter().filter(|(_, s)| *s > 0.0).collect();
     wanted.sort_by(|a, b| b.1.total_cmp(&a.1));

@@ -258,6 +258,19 @@ pub struct LogisticsRules {
     pub rail_builders: u32,
 }
 
+/// The Industrial Age's (section 12 gives nothing for it): from the age its `factory` opens in, up
+/// to `factories` of them raised by a town center, each making what the stock is shortest of
+/// against the age's shares; `techs` researched in their order, one at a time; and once it may
+/// train the `locomotive`, its rail line's station trains those in place of the logistics' wagons.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IndustryRules {
+    pub factory: String,
+    pub factories: u32,
+    pub techs: Vec<String>,
+    pub locomotive: String,
+}
+
 /// One row of the counter table.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -311,6 +324,7 @@ pub struct PlanRules {
     pub logistics: LogisticsRules,
     pub raid: RaidRules,
     pub naval: NavalRules,
+    pub industry: IndustryRules,
     /// Units with any of these tags are not trained as the army (scouts scout), nor counted as
     /// the rivals' army to be answered.
     pub not_army: Vec<String>,
@@ -370,6 +384,16 @@ impl PlanRules {
         }
         if lg.carriers == 0 || lg.most == 0 || lg.out_to <= self.reach || lg.around <= 0.0 || lg.wagons == 0 || lg.rail_builders == 0 {
             return Some("logistics: carriers and most above zero, out_to beyond reach, around above zero".into());
+        }
+        let ind = &self.industry;
+        if !data.buildings.get(&ind.factory).is_some_and(|b| b.produces.is_some()) || ind.factories == 0 {
+            return Some(format!("industry: \"{}\" makes nothing, or no factories wanted", ind.factory));
+        }
+        if let Some(t) = ind.techs.iter().find(|t| !data.techs.contains_key(*t)) {
+            return Some(format!("industry: no technology \"{t}\""));
+        }
+        if !data.unit(&ind.locomotive).is_some_and(|u| u.haul.is_some() && u.rails) || !data.buildings.get(&lg.station).is_some_and(|b| b.trains.contains(&ind.locomotive)) {
+            return Some(format!("industry: \"{}\" is no carrier on rails that \"{}\" trains", ind.locomotive, lg.station));
         }
         let nv = &self.naval;
         let shore_trains = |b: &str, u: &str| data.buildings.get(b).is_some_and(|d| d.shore && d.trains.iter().any(|t| t == u));

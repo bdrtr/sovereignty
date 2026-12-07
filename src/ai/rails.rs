@@ -6,7 +6,8 @@
 //! missing pieces are laid by the rules' `rail_builders` villagers, who go on from piece to piece.
 //! A piece left with no one building it gets them back. When the line runs from platform to
 //! platform, the home station trains the rules' wagons, each given the route from the outpost's
-//! station home. A way that something now stands across is given up and found again.
+//! station home — once it may, the Industrial Age's locomotive (`industry`) in place of a wagon
+//! lost; those it has run on. A way that something now stands across is given up and found again.
 
 use gizmo::prelude::*;
 use gizmo::rts::{CellRect, PlacementGrid};
@@ -106,20 +107,23 @@ pub fn run(world: &World, data: &GameData, own: &Own, rules: &PlanRules, line: &
         return;
     }
 
-    // The wagons on it.
+    // The wagons on it, and the locomotives.
+    let locomotive = &rules.industry.locomotive;
+    let rolling = |kind: &str| kind == lg.wagon || kind == *locomotive;
     let wagons: Vec<(SimId, Option<SimId>)> = {
         let Some(index) = world.get_resource::<SimIndex>() else { return };
         let units = world.query::<(&SimUnit, &Hauler)>();
-        index.iter().filter_map(|(id, e)| units.get(e).filter(|(u, _)| u.owner == own.player && u.kind == lg.wagon).map(|(_, h)| (id, h.from))).collect()
+        index.iter().filter_map(|(id, e)| units.get(e).filter(|(u, _)| u.owner == own.player && rolling(&u.kind)).map(|(_, h)| (id, h.from))).collect()
     };
     let idle: Vec<SimId> = wagons.iter().filter(|(w, from)| from.is_none() && !orders.is_busy(*w)).map(|(w, _)| *w).collect();
     for w in idle {
         orders.give(CommandKind::Haul { units: vec![w], from: far.id, to: Some(home.id) }, &[w]);
     }
-    let queued = home.jobs.iter().filter(|j| **j == Job::Unit(lg.wagon.clone())).count();
+    let queued = home.jobs.iter().filter(|j| matches!(j, Job::Unit(u) if rolling(u))).count();
     let room = own.population.used < own.population.cap;
-    if wagons.len() + queued < lg.wagons as usize && home.jobs.is_empty() && room && data.unit(&lg.wagon).is_some_and(|u| orders.pay(u.cost)) {
-        orders.give(CommandKind::Train { building: home.id, unit: lg.wagon.clone() }, &[]);
+    let next = if nation::open_now(world, own.player, locomotive) { locomotive } else { &lg.wagon };
+    if wagons.len() + queued < lg.wagons as usize && home.jobs.is_empty() && room && data.unit(next).is_some_and(|u| orders.pay(u.cost)) {
+        orders.give(CommandKind::Train { building: home.id, unit: next.clone() }, &[]);
     }
 }
 

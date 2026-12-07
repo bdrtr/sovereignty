@@ -280,6 +280,26 @@ fn advancing_from_the_first_age_raises_two_of_its_kinds_first_and_an_army_needs_
     assert_eq!(plan_for(&world, Priority::Army), [Build("barracks".into()), TrainArmy("barracks".into()), Attack]);
 }
 
+/// From the fourth age, its plan to advance goes by a foundry, a station and Iron Rail, the
+/// Industrial Age's requirements; with the age turned off in the match's settings, there is none.
+#[test]
+fn from_the_fourth_age_the_plan_to_advance_raises_a_foundry_and_a_station_and_researches_iron_rail() {
+    use super::plan::Act::*;
+    let mut world = start();
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Sovereignty);
+    let age = plan_for(&world, Priority::Age);
+    assert_eq!(age.last(), Some(&Advance), "{age:?}");
+    for step in [Build("foundry".into()), Build("station".into()), Research("iron_rail".into())] {
+        assert!(age.contains(&step), "{step:?} in {age:?}");
+    }
+    let station = age.iter().position(|a| *a == Build("station".into())).unwrap();
+    assert!(station < age.iter().position(|a| *a == Research("iron_rail".into())).unwrap(), "researched at the station: {age:?}");
+    let mut data = world.get_resource::<GameData>().unwrap().clone();
+    data.ages.remove(&crate::data::Age::Industrial);
+    sim::replace_data(&mut world, data);
+    assert!(plan_for(&world, Priority::Age).is_empty(), "no fifth age to reach");
+}
+
 #[test]
 fn a_nation_with_its_own_kind_in_place_of_a_common_one_plans_its_own() {
     use super::plan::Act::*;
@@ -645,3 +665,68 @@ fn a_computer_player_weighs_once_every_reaction_time_of_its_difficulty() {
     assert!(gaps.len() >= 4 && gaps.iter().all(|g| *g == (reaction * sim::HZ as f32).round() as u64), "weighed {gaps:?} steps apart");
 }
 
+/// In the Industrial Age, short of gold: factories go up by its town center, one at a time, each
+/// set to make gold; Mass Production comes first of the age's technologies.
+#[test]
+fn in_the_industrial_age_a_computer_player_raises_factories_making_what_it_lacks_and_researches_the_ages_technologies() {
+    let data = data();
+    let ind = data.ai.as_ref().unwrap().plan.industry.clone();
+    let mut world = start();
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Industrial);
+    let m = sim::economy::MICRO;
+    world.get_resource_mut::<sim::Stocks>().unwrap().0.insert(COMPUTER, sim::Stock { food: 8000 * m, wood: 8000 * m, gold: 1500 * m });
+    super::start(&mut world, &[COMPUTER], 5);
+    world.get_resource_mut::<AiPlayers>().unwrap().0.get_mut(&COMPUTER).unwrap().opening = None;
+    let mut progress = String::new();
+    for minute in 1..=6 {
+        run(&mut world, 60);
+        let own = Own::of(&world, COMPUTER, "villager").unwrap();
+        let factories: Vec<&super::own::Building> = own.buildings.iter().filter(|b| b.kind == ind.factory).collect();
+        let finished = factories.iter().filter(|b| b.finished).count();
+        assert!(factories.iter().filter(|b| !b.finished).count() <= 1, "one at a time");
+        let index = world.get_resource::<SimIndex>().unwrap();
+        let making: Vec<_> = factories.iter().filter(|b| b.finished).map(|b| sim::factory::output(&world, index.entity(b.id).unwrap())).collect();
+        let researched = world.get_resource::<sim::Researched>().unwrap().has(COMPUTER, &ind.techs[0]);
+        progress += &format!("\n{minute} min: {finished}/{} factories making {making:?}, {} researched: {researched}", factories.len(), ind.techs[0]);
+        if finished >= 2 && researched {
+            let base = own.base().unwrap();
+            assert!(factories.iter().all(|b| base.distance(b.at) <= data.rules.main_radius), "by its town center: {progress}");
+            assert!(making.iter().all(|r| *r == Some(crate::data::Resource::Gold)), "making gold, what it lacks: {progress}");
+            return;
+        }
+    }
+    panic!("no two factories and Mass Production in six minutes: {progress}");
+}
+
+/// A rival's soldier out of its sight in a region its telegraph tower wires is known to it, as its
+/// minimap shows it; one out of sight elsewhere is not.
+#[test]
+fn a_computer_player_knows_the_rivals_its_telegraph_reports() {
+    let mut world = start();
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let rules = data.ai.as_ref().unwrap().strategy.clone();
+    let base = Scenario::test_duel().players[1].base;
+    sim::spawn_building_for_tests(&mut world, &data.buildings["telegraph_tower"], COMPUTER, base + Vec2::new(8.0, 8.0)).expect("open ground for a tower");
+    sim::step(&mut world);
+    let regions = world.get_resource::<sim::region::Regions>().unwrap().clone();
+    let home = regions.at(base).unwrap();
+    assert!(regions.get(home).home && regions.get(home).owner == Some(COMPUTER), "its own start region");
+    let sight = world.get_resource::<sim::sight::Sight>().unwrap();
+    use gizmo::rts::SightState;
+    // Out of its sight, in its home region and out of it.
+    let unseen = |inside: bool| {
+        (0..400)
+            .map(|k| base + Vec2::from_angle(k as f32 * 0.7) * (10.0 + (k / 9) as f32 * 2.0))
+            .find(|p| regions.at(*p).is_some_and(|r| (r == home) == inside) && sight.state(COMPUTER, *p) != SightState::Visible)
+            .expect("such a spot")
+    };
+    let (wired, elsewhere) = (unseen(true), unseen(false));
+    drop(sight);
+    let militia = data.units["militia"].clone();
+    for at in [wired, elsewhere] {
+        sim::spawn_unit_for_tests(&mut world, &militia, HUMAN, at);
+    }
+    let own = Own::of(&world, COMPUTER, &rules.villager).unwrap();
+    let known = perceive(&world, &own, &rules, &mut Memory::default()).unwrap();
+    assert_eq!(known.enemy_units.get("militia"), Some(&1), "the one in its wired region, not the other: {wired} {elsewhere}");
+}

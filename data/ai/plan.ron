@@ -68,6 +68,16 @@
     // Chosen 2026-12-06: five fishing boats with a shore within 50 m, four warships while a sea
     // region is not its own.
     naval: (harbour: "harbour", boat: "fishing_boat", boats: 5, dockyard: "dockyard", warships: 4, shore_within: 50.0),
+    // Chosen 2026-12-08 (section 12 says nothing of the Industrial Age): three factories, as many
+    // as a player may have, by its town center; the age's technologies in this order, what makes
+    // more first. Firearm Reform is left out: it turns only lines raised to their fourth unit,
+    // which a computer player does not raise. Locomotives take the place of wagons lost.
+    industry: (
+        factory: "factory",
+        factories: 3,
+        techs: ["mass_production", "steel_casting", "steam_engine", "telegraph_network", "steam_ship"],
+        locomotive: "steam_locomotive",
+    ),
     // Chosen 2026-12-06: two to four riders go raiding.
     raid: (tag: "cavalry", party: 4, least: 2),
     not_army: ["scout"],

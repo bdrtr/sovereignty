@@ -1,8 +1,10 @@
 //! What a computer player knows (design document, section 12): everything of its own; of its
 //! rivals only what its sight shows it now, and remembers for a while
 //! ([`StrategyRules::memory`](crate::data::StrategyRules)), and what every player is told — each one's age and
-//! sovereignty points, and who holds the neutral regions (the minimap shows them). It does not
-//! cheat: a rival's unit out of its sight is known only as it was last seen.
+//! sovereignty points, and who holds the neutral regions (the minimap shows them); and, as its
+//! minimap shows them, the rivals' units in the regions its telegraph wires
+//! ([`crate::sim::telegraph`]). It does not cheat: a rival's unit out of its sight and its wires is
+//! known only as it was last seen.
 //!
 //! Each [`Input`] is a share from 0 to 1:
 //!
@@ -156,17 +158,18 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
     let wonder_def = wonder(&data);
     let has_wonder = wonder_def.is_some_and(|w| own.buildings.iter().any(|b| b.kind == w.id));
 
-    // The rivals' it sees.
+    // The rivals' it sees; and their units its telegraph reports, as its minimap shows them.
+    let wired = crate::sim::telegraph::wired(world, player);
+    let regions = world.get_resource::<Regions>();
+    let reported = |p: Vec2| !wired.is_empty() && regions.as_ref().and_then(|r| r.at(p)).is_some_and(|r| wired.contains(&r));
     let mut threat = 0.0;
     let mut sighted = BTreeSet::new();
     let mut intruders = Vec::new();
     let mut standing = BTreeSet::new();
     for (id, e) in index.iter() {
         let Some(p) = at(e) else { continue };
-        if seen(p) != SightState::Visible {
-            continue;
-        }
-        if let Some(u) = units.get(e).filter(|u| u.owner != player) {
+        let visible = seen(p) == SightState::Visible;
+        if let Some(u) = units.get(e).filter(|u| u.owner != player && (visible || reported(p))) {
             let w = worth(&data, &u.kind);
             if data.unit(&u.kind).is_some_and(|d| d.tags.contains(&rules.carrier)) {
                 memory.haulage.insert(id, Haulage { at: p, step, carrier: true });
@@ -180,7 +183,7 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
                     intruders.push((id, p));
                 }
             }
-        } else if let Some(b) = buildings.get(e).filter(|b| b.owner != player) {
+        } else if let Some(b) = buildings.get(e).filter(|b| visible && b.owner != player) {
             memory.buildings.insert(id, p);
             if rules.haulage.contains(&b.kind) {
                 memory.haulage.insert(id, Haulage { at: p, step, carrier: false });

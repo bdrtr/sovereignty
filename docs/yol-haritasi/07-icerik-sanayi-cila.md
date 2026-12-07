@@ -16,7 +16,7 @@
 - [x] `[OYUN]` Teknolojiler: Buhar Makinesi, Ateşli Silah Reformu, Seri Üretim, Telgraf Ağı, Çelik Döküm, Buharlı Gemi. Süreler belgede yok: 100 sn (askerî teknolojilerin 25/40/60/80'inin bir adım ötesi), veride not edildi
 - [x] `[OYUN]` Ateşli Silah Reformu: Teberdar, Muhafız, Ağır Arbaletli → Tüfekli Piyade dönüşümü. Yalnız bu üçü: dördüncü birliğine yükseltilmemiş hat olduğu gibi kalır, sonra yükseltilince tüfekliye gider. Okçu Meydanı da Ağır Arbaletli'nin yerine Tüfekli eğitir
 - [x] `[OYUN]` Ulusların Sanayi bonusları (Nizam-ı Cedid, Atlı Posta, Saray Atölyeleri, Erken Sanayi). Sanayi Çağı'na girilince geçerli olur. İngiltere'nin fırkateyni, savaş gemilerinin baştan +1'iyle birlikte +2 menzil alır
-- [ ] `[OYUN]` Yapay zekâya Sanayi Çağı kararları
+- [x] `[OYUN]` Yapay zekâya Sanayi Çağı kararları. Belge (bölüm 12) Sanayi için bir şey söylemiyor; seçilenler `data/ai/plan.ron`'da: Topane, İstasyon ve Demir Ray üzerinden Sanayi'ye geçer; merkezinin yanına üç fabrika kurar, her birini stokta paya göre en eksik kaynağa ayarlar; Seri Üretim, Çelik Döküm, Buhar Makinesi, Telgraf Ağı, Buharlı Gemi sırasıyla araştırır; kaybettiği vagonun yerine lokomotif eğitir; telgrafın bildirdiği düşmanı bilir. Ateşli Silah Reformu dışarıda (hatlarını dördüncü birliğe yükseltmez); Yıldız Tabya ve Telgraf Kulesi kurmaz
 - [ ] `[TEST]` Sanayi açık maç süresi: hedef 28–32 dk
 
 ### Tasarım (paralel)

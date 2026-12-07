@@ -31,7 +31,7 @@ android_logger = "0.14"
 package = "com.bdrtr.sovereignty"
 apk_name = "sovereignty"
 build_targets = ["aarch64-linux-android"]
-# `data.pak` and `assets.pak`, written by `cargo run --release --bin pack`.
+# `data.pak`, `assets.pak` and `models.pak`, written by `cargo run --release --bin pack`.
 assets = "../target/pack"
 
 [package.metadata.android.sdk]

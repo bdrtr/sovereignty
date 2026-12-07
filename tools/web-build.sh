@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds the browser version (`web/`) into `target/web`: the page, the WebAssembly module with its
-# JavaScript glue (`pkg/`), the game's files as the two packs the phone carries (`cargo run --release
-# --bin pack`) and `files.json`, which the page reads to show its progress. With `serve`, serves the
-# folder at http://localhost:8080 (any static server does; the browser needs WebGPU).
+# JavaScript glue (`pkg/`), the game's files as the packs the phone carries (`cargo run --release
+# --bin pack`) and `files.json`, which the page reads to show its progress — the models marked to
+# come later, while the match settings are open. With `serve`, serves the folder at
+# http://localhost:8080 (any static server does; the browser needs WebGPU).
 #
 # Every file also goes in compressed beside itself, `.br` and `.gz`, for a server that sends those
 # as they are (nginx's `brotli_static` and `gzip_static`): brotli with a 16 MB window, which finds
@@ -36,7 +37,7 @@ mkdir -p "$out"
 # The functions' names stay in (5 MB, 0.24 MB of the download): a panic's trace names them.
 "$bindgen" --target web --no-typescript --out-dir "$out/pkg" target/wasm32-unknown-unknown/web/sovereignty_web.wasm
 cp web/index.html "$out/"
-cp target/pack/data.pak target/pack/assets.pak "$out/"
+cp target/pack/data.pak target/pack/assets.pak target/pack/models.pak "$out/"
 
 # The module first: the page starts it with the first file it downloaded.
 size() { stat -c %s "$1"; }
@@ -47,7 +48,8 @@ cat > "$out/files.json" <<JSON
   "files": [
     { "name": "pkg/sovereignty_web_bg.wasm", "bytes": $(size "$out/pkg/sovereignty_web_bg.wasm") },
     { "name": "data.pak", "bytes": $(size "$out/data.pak") },
-    { "name": "assets.pak", "bytes": $(size "$out/assets.pak") }
+    { "name": "assets.pak", "bytes": $(size "$out/assets.pak") },
+    { "name": "models.pak", "bytes": $(size "$out/models.pak"), "later": true }
   ]
 }
 JSON

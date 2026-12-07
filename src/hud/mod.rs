@@ -280,7 +280,7 @@ fn fit(window: Vec2, density: f32, safe: &gizmo::core::window::SafeArea, touch: 
 
 /// The screen is first of all a touch screen, whatever was used last (a resource): a phone's or a
 /// tablet's. The game puts it in on Android ([`crate::app::build_scene`]) and in a browser whose
-/// primary pointer is coarse ([`crate::app::run_windowed_on`]).
+/// primary pointer is coarse ([`crate::app::Host`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TouchScreen;
 

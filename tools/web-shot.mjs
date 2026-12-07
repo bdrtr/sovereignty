@@ -6,12 +6,13 @@
 // serve`'s page.
 //
 //   node tools/web-shot.mjs <url> <out.png> [--firefox] [--wait seconds] [--size W H] [--scale S]
-//       [--touch] [--tap X Y | --click X Y]... [--after seconds] [--eval expression]
+//       [--touch] [--throttle MB/s] [--tap X Y | --click X Y]... [--after seconds] [--eval expression]
 //
 // `--size` is in CSS pixels and `--scale` their density (a phone held sideways: `--size 873 393
 // --scale 2.75 --touch`). After the wait, each `--tap` (a finger) or `--click` (the mouse's left
 // button) at CSS pixels, in order, a second apart; then `--after` seconds more before the picture.
 // `--eval` prints what a JavaScript expression in the page gives then (a promise is awaited).
+// `--throttle` (Chrome) downloads at that many megabytes a second, to see the page load.
 //
 // Chrome is `$CHROME`, else `google-chrome-stable`, driven through the DevTools protocol; Firefox is
 // `$FIREFOX`, else `firefox`, driven through WebDriver BiDi. WebGPU is turned on for both — Firefox
@@ -39,6 +40,7 @@ const touch = args.includes("--touch");
 const actions = args.flatMap((a, i) => (a === "--tap" || a === "--click" ? [[a, Number(args[i + 1]), Number(args[i + 2])]] : []));
 const settle = (after("--after", 1) ?? [1])[0];
 const expression = args.includes("--eval") ? args[args.indexOf("--eval") + 1] : null;
+const throttle = after("--throttle", 1)?.[0];
 const sleep = (s) => new Promise((resolve) => setTimeout(resolve, s * 1000));
 
 let failed = false;
@@ -131,6 +133,11 @@ async function chrome() {
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 0, mobile: touch });
   if (touch) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  if (throttle) {
+    await send("Network.enable");
+    const bytes = throttle * 1048576;
+    await send("Network.emulateNetworkConditions", { offline: false, latency: 50, downloadThroughput: bytes, uploadThroughput: bytes });
+  }
   return {
     close,
     navigate: (to) => send("Page.navigate", { url: to }),

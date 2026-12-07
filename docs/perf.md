@@ -147,6 +147,18 @@ cannot. So the server should send the `.br` files the build writes beside each f
 `brotli_static on;` with `gzip_static on;` for a browser without brotli), and give `.wasm` the
 `application/wasm` type, which streaming compilation needs.
 
+**In two parts,** since the same day: what the match settings need first — the module, `data.pak`
+and `assets.pak` (the interface, the fonts, the textures) — and the models (`models.pak`) after,
+downloaded while the settings are open, their Start showing how far it is:
+
+| part | as built | gzip -9 | brotli |
+|---|---|---|---|
+| to the match settings: module, `data.pak`, `assets.pak` | 24.5 MB | 9.0 MB | 6.5 MB |
+| the models, `models.pak` | 78.2 MB | 10.6 MB | 3.2 MB |
+
+On a 10 Mbit/s line that is the menu in about 5 s and the models 3 s later, where it was 8 s for
+everything before the menu.
+
 The module is built with the `web` profile (release, fat LTO, one codegen unit): 21.4 MB, 4.65 MB
 with brotli, from release's 25.6 and 4.86. Of it, 16 MB is code and 5 MB the functions' names, which
 stay — a panic's trace in the console names its functions; without them it is 4.41 MB. `wasm-opt`

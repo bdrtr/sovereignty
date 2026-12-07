@@ -382,14 +382,16 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
         sheet_text(name, things, ((sheet_size.x - 24.0) / LETTER) as usize, lines)
     });
     set_text(world, setup.about, &about);
-    // Start, and why it did not.
+    // Start, and why it did not — or, while the models are still downloading, how far they are.
     let (b, text) = setup.start;
     let (s_at, s_size) = layout.start();
     place(world, b, s_at, s_size, true);
     place(world, text, s_at, s_size, true);
     place(world, setup.error, layout.error(), Vec2::new(size.x, 24.0), true);
-    set_fill(world, b, if hovered(world, b) { HOVER } else { INK });
-    if !clicked(world, b) || setup.options.nations.is_empty() {
+    let coming = world.get_resource::<crate::view::PacksComing>().filter(|c| c.waiting()).map(|c| c.fraction());
+    set_text(world, text, &coming.map_or_else(|| "Start".to_string(), |f| format!("Loading… {:.0}%", f * 100.0)));
+    set_fill(world, b, if coming.is_none() && hovered(world, b) { HOVER } else { INK });
+    if coming.is_some() || !clicked(world, b) || setup.options.nations.is_empty() {
         world.insert_resource(setup);
         return None;
     }

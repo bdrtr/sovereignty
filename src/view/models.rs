@@ -14,9 +14,14 @@
 //! root, as the box did.
 //!
 //! Without [`Models`] (the headless test, a tool) everything stays a box.
+//!
+//! In a browser the models come after the game has opened: its page downloads them while the match
+//! settings are shown ([`PacksComing`]), and they are looked for again once they are in.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use gizmo::core::component::Children;
 use gizmo::core::hierarchy::HierarchyExt;
@@ -37,6 +42,48 @@ const WALKING: f32 = 0.3;
 const TURN_RATE: f32 = 8.0;
 /// Seconds a clip takes to blend into the next.
 const BLEND: f32 = 0.15;
+
+/// Asset packs the host is still fetching, and how far along it is (a resource): a browser's page
+/// downloads the models while the match settings are open, and the menu needs none of them. The
+/// host keeps a clone and counts a pack down as it mounts it. Until all are in a match cannot
+/// start (the settings' Start says how far the download is); then the game looks for the models
+/// again ([`crate::app`]).
+#[derive(Clone, Debug, Default)]
+pub struct PacksComing(Arc<Coming>);
+
+#[derive(Debug, Default)]
+struct Coming {
+    left: AtomicUsize,
+    /// How much of them is downloaded, in thousandths.
+    permille: AtomicU32,
+}
+
+impl PacksComing {
+    /// `packs` packs on their way, none of them downloaded yet.
+    pub fn new(packs: usize) -> Self {
+        Self(Arc::new(Coming { left: AtomicUsize::new(packs), permille: AtomicU32::new(0) }))
+    }
+
+    /// One of them is mounted.
+    pub fn arrived(&self) {
+        let _ = self.0.left.try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1));
+    }
+
+    /// How much of them is downloaded, 0 to 1.
+    pub fn progress(&self, fraction: f32) {
+        self.0.permille.store((fraction.clamp(0.0, 1.0) * 1000.0) as u32, Ordering::Release);
+    }
+
+    /// Whether any is still on its way.
+    pub fn waiting(&self) -> bool {
+        self.0.left.load(Ordering::Acquire) > 0
+    }
+
+    /// How much of them is downloaded, 0 to 1.
+    pub fn fraction(&self) -> f32 {
+        self.0.permille.load(Ordering::Acquire) as f32 / 1000.0
+    }
+}
 
 /// Which kinds — of unit, building, resource node — have a model, and where the files are (a
 /// resource; the windowed game's).

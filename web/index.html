@@ -32,7 +32,9 @@
   </div>
   <script type="module">
     // What the build put beside this page (`tools/web-build.sh`): each file and its size, so the bar
-    // is the bytes read of the bytes there are, whatever the server compresses them with.
+    // is the bytes read of the bytes there are, whatever the server compresses them with. The files
+    // marked `later` (the models) are downloaded once the game is open, while the match settings
+    // are chosen; the game's Start shows how far they are.
     const loading = document.getElementById('loading');
     const fill = document.getElementById('fill');
     const what = document.getElementById('what');
@@ -69,22 +71,25 @@
     try {
       if (!navigator.gpu) throw new Error('This browser has no WebGPU. A current Chrome or Edge has it.');
       const manifest = await (await fetch('files.json', { cache: 'no-cache' })).json();
-      const total = manifest.files.reduce((sum, f) => sum + f.bytes, 0);
+      const now = manifest.files.filter((f) => !f.later);
+      const later = manifest.files.filter((f) => f.later);
+      const sum = (files) => files.reduce((total, f) => total + f.bytes, 0);
+      const total = sum(now);
       let read = 0;
       const progress = (n) => {
         read += n;
         fill.style.width = `${(100 * read / total).toFixed(1)}%`;
         what.textContent = `Loading… ${mb(read)} of ${mb(total)} MB`;
       };
-      const got = await Promise.all(manifest.files.map((f) => download(f, progress)));
+      const got = await Promise.all(now.map((f) => download(f, progress)));
       what.textContent = 'Starting…';
       const game = await import(`./pkg/sovereignty_web.js?v=${manifest.version}`);
       await game.default({ module_or_path: got[0] });
-      manifest.files.slice(1).forEach((f, i) => game.mount(f.name, got[i + 1]));
+      now.slice(1).forEach((f, i) => game.mount(f.name, got[i + 1]));
       got.length = 0;
       // A phone's or a tablet's: the HUD laid out for fingers from the start. A laptop with a touch
       // screen has a fine primary pointer; its HUD turns to fingers while one is used.
-      game.play(matchMedia('(pointer: coarse)').matches);
+      game.play(matchMedia('(pointer: coarse)').matches, later.length);
       // The canvas is there once the engine has its GPU: then the loading screen goes.
       const shown = () => {
         if (loading.classList.contains('failed')) return;
@@ -93,6 +98,15 @@
         else requestAnimationFrame(shown);
       };
       requestAnimationFrame(shown);
+
+      // The rest, while the match settings are open.
+      const laterTotal = sum(later);
+      let laterRead = 0;
+      const laterGot = await Promise.all(later.map((f) => download(f, (n) => {
+        laterRead += n;
+        game.loading(laterRead / laterTotal);
+      })));
+      later.forEach((f, i) => game.mount(f.name, laterGot[i]));
     } catch (e) {
       fail(String(e.message || e));
     }

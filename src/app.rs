@@ -138,9 +138,31 @@ pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scena
     Ok(())
 }
 
+/// The models there are for `data`'s nations: on disk, or in the mounted pack.
+fn models(data: &GameData) -> view::Models {
+    view::Models::load(&crate::data::root().join("assets/models"), data.nations.keys().map(String::as_str))
+}
+
+/// Once the packs the host was still fetching are all in ([`view::PacksComing`]), the models are
+/// looked for again: the first look found none of what they brought.
+fn packs_arrived(world: &mut World) {
+    if !world.get_resource::<view::PacksComing>().is_some_and(|c| !c.waiting()) {
+        return;
+    }
+    world.remove_resource::<view::PacksComing>();
+    let data = match world.get_resource::<Setting>() {
+        Some(setting) => Some(setting.files.get().clone()),
+        None => world.get_resource::<DataFiles>().map(|f| f.get().clone()),
+    };
+    if let Some(data) = data {
+        world.insert_resource(models(&data));
+    }
+}
+
 /// One frame: the camera; selection and orders (`gizmo::rts`), queued as commands; the
 /// simulation's steps; the views; the overlays.
 pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Input) {
+    packs_arrived(world);
     if world.get_resource::<Setting>().is_some() {
         set_up(world);
         return;
@@ -321,7 +343,7 @@ const WEB_RENDER_PIXELS: u32 = 1920 * 1080;
 /// chosen ([`frame`]). The window's setup, and the windowless bench's.
 pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, start: &Start, stats: Option<FrameStats>) {
     // Before the match starts, so its first views are drawn as models and its water as water.
-    scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models"), files.get().nations.keys().map(String::as_str)));
+    scene.world.insert_resource(models(files.get()));
     match scene.renderer.add_surface_material("water", view::WATER_WGSL) {
         Ok(surface) => scene.world.insert_resource(view::WaterSurface(surface)),
         Err(error) => tracing::error!(%error, "the water's surface was refused: the water is drawn still"),
@@ -387,13 +409,21 @@ fn set_up(world: &mut World) {
 /// checked before the window opens, so a bad file ends the program with its message, not a blank
 /// window.
 pub fn run_windowed(map: Option<MapChoice>, nations: Option<Vec<String>>) -> Result<(), Box<dyn std::error::Error>> {
-    run_windowed_on(map, nations, false)
+    run_windowed_on(map, nations, Host::default())
 }
 
-/// [`run_windowed`], on a screen that is first of all a touch screen when `touch_screen` says so
-/// ([`hud::TouchScreen`]): what a browser knows only from its page (a phone's primary pointer is
-/// coarse). Android's always is ([`build_scene`]).
-pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, touch_screen: bool) -> Result<(), Box<dyn std::error::Error>> {
+/// What the program the game runs in knows that the game cannot: a browser's page.
+#[derive(Clone, Debug, Default)]
+pub struct Host {
+    /// The screen is first of all a touch screen ([`hud::TouchScreen`]): a phone's primary pointer is
+    /// coarse. Android's always is ([`build_scene`]).
+    pub touch_screen: bool,
+    /// Asset packs still on their way, the host counting them in ([`view::PacksComing`]).
+    pub packs_coming: Option<view::PacksComing>,
+}
+
+/// [`run_windowed`], in the host `host` describes.
+pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, host: Host) -> Result<(), Box<dyn std::error::Error>> {
     let files = load_data()?;
     let start = match nations {
         Some(n) => {
@@ -406,8 +436,11 @@ pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, tou
         None => Start::Settings(map.unwrap_or_else(|| MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() })),
     };
     run_window_then(files, start, None, move |world| {
-        if touch_screen {
+        if host.touch_screen {
             world.insert_resource(hud::TouchScreen);
+        }
+        if let Some(coming) = host.packs_coming {
+            world.insert_resource(coming);
         }
     })
 }

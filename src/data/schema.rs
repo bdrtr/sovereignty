@@ -394,6 +394,10 @@ pub struct BuildingDef {
     /// The share of a siege engine's damage it takes, 0 to 1 (the star fort's earthworks: 0.6).
     #[serde(default)]
     pub siege_taken: Option<f32>,
+    /// It wires the region it stands in to its owner's minimap (the telegraph tower:
+    /// `sim::telegraph`).
+    #[serde(default)]
+    pub telegraph: bool,
 }
 
 impl BuildingDef {

@@ -7,7 +7,8 @@
 //! - the viewer's fog: unexplored black, explored dimmed;
 //! - the flag points, the buildings and the units as squares in their owners' colours: the
 //!   viewer's always, another player's only where the viewer sees it — a building once seen as
-//!   long as it is remembered, a start region's flag point once its ground is explored;
+//!   long as it is remembered, a start region's flag point once its ground is explored, a unit in a
+//!   region the viewer's telegraph wires (`sim::telegraph`) wherever the fog lies;
 //! - the camera's view outlined.
 //!
 //! A click or a drag on it moves the camera there; a right click sends the selection there, as a
@@ -214,10 +215,13 @@ fn paint(canvas: &mut MinimapCanvas, world: &World) {
             canvas.icon(at, BUILDING, colour(b.owner));
         }
     }
-    // Units: the viewer's, and another's in sight.
+    // Units: the viewer's, and another's in sight or in a region the viewer has wired.
+    let wired = me.map(|p| crate::sim::telegraph::wired(world, p)).unwrap_or_default();
+    let regions = world.get_resource::<Regions>();
+    let reported = |at: Vec2| !wired.is_empty() && regions.as_ref().and_then(|r| r.at(at)).is_some_and(|id| wired.contains(&id));
     for (u, t) in world.query::<(&SimUnit, &Transform)>().iter() {
         let at = flat(t);
-        if Some(u.owner) == me || seen(at) == SightState::Visible {
+        if Some(u.owner) == me || seen(at) == SightState::Visible || reported(at) {
             canvas.icon(at, UNIT, colour(u.owner));
         }
     }
@@ -290,5 +294,39 @@ mod tests {
         stand(&mut world, theirs, spot);
         frame(&mut world);
         assert_eq!(pixel(&world, spot), red, "in sight");
+    }
+
+    #[test]
+    fn a_telegraph_tower_reports_an_enemy_in_its_region_under_the_fog() {
+        let mut world = duel();
+        frame(&mut world);
+        let base = Scenario::test_duel().players[0].base;
+        let home = world.get_resource::<Regions>().unwrap().at(base).unwrap();
+        // A spot of the viewer's home region out of their sight.
+        let hidden = {
+            let regions = world.get_resource::<Regions>().unwrap();
+            let sight = world.get_resource::<Sight>().unwrap();
+            (0..400)
+                .map(|k| base + Vec2::new((k % 20) as f32 * 4.0 - 40.0, (k / 20) as f32 * 4.0 - 40.0))
+                .find(|p| regions.at(*p) == Some(home) && sight.state(ME, *p) != SightState::Visible && p.distance(base) > 20.0)
+                .expect("a hidden spot at home")
+        };
+        let theirs = first(&world, PlayerId(1), "scout");
+        world.query_mut::<&mut Transform>().get_mut(theirs).unwrap().position = Vec3::new(hidden.x, 0.0, hidden.y);
+        if let Some(mut a) = world.query_mut::<&mut gizmo::ai::NavAgent>().get_mut(theirs) {
+            a.target = None;
+        }
+        frame(&mut world);
+        let red = {
+            let c = world.get_resource::<GameData>().unwrap().palette.players[1].colour;
+            [c.r, c.g, c.b, 255]
+        };
+        assert_ne!(pixel(&world, hidden), red, "under the fog");
+        let def = world.get_resource::<GameData>().unwrap().buildings["telegraph_tower"].clone();
+        let spots = (0..16).map(|k| base + Vec2::from_angle(k as f32 * 0.4) * 12.0);
+        let placed = spots.filter_map(|at| crate::sim::spawn_building_for_tests(&mut world, &def, ME, at)).next();
+        assert!(placed.is_some(), "open ground for the tower by the town center");
+        frame(&mut world);
+        assert_eq!(pixel(&world, hidden), red, "reported by the telegraph");
     }
 }

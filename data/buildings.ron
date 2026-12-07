@@ -653,4 +653,22 @@
         sight: 12,
         menu: (page: Imperial, slot: 10),
     ),
+    (
+        id: "telegraph_tower",
+        name: "Telegraph Tower",
+        description: "Sees 30 m. In a region you hold linked to your town center, it reports every enemy unit there on your minimap.",
+        // "Telgraf Kulesi (V, 150 O 150 A, 800 can, 40 sn): 30 m görüş; bağlı bölgelerdeki düşman
+        // birlikleri mini haritada görünür" — read as the region it stands in, since the Telegraph
+        // Network technology gives every linked region its effect; and the town center's own
+        // region with them. A tower's ground (section 4: 2 × 2 m). It shoots nothing, and the
+        // towers' technologies are not its own: no `tower` tag.
+        age: Industrial,
+        cost: (wood: 150, gold: 150),
+        hp: 800,
+        build_time: 40,
+        footprint: (2, 2),
+        sight: 30,
+        telegraph: true,
+        menu: (page: Logistics, slot: 5),
+    ),
 ]

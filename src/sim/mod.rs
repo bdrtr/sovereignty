@@ -102,6 +102,9 @@ mod sea_haul_tests;
 mod fish_tests;
 pub mod production;
 pub mod tech;
+pub mod telegraph;
+#[cfg(test)]
+mod telegraph_tests;
 mod tower;
 mod trade;
 mod resource;
@@ -131,6 +134,13 @@ use gizmo::physics::Velocity;
 use gizmo::prelude::*;
 
 pub use building::{SimBuilding, TOWN_CENTER};
+
+/// A finished building of `def` for `owner` at world `(x, z)` `at` if the ground is open there: for
+/// tests outside the simulation.
+#[cfg(test)]
+pub fn spawn_building_for_tests(world: &mut World, def: &crate::data::BuildingDef, owner: PlayerId, at: Vec2) -> Option<Entity> {
+    building::spawn(world, def, owner, Vec3::new(at.x, 0.0, at.y)).ok().map(|(_, e)| e)
+}
 pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
 pub use command::{Command, CommandKind, CommandQueue};
 pub use economy::{population, Population, Stock, Stocks};

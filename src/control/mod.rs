@@ -7,6 +7,7 @@
 //! next step.
 
 pub mod grid;
+pub mod line;
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
@@ -61,10 +62,14 @@ pub fn surrender(world: &mut World) {
 pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
     let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else { return 0 };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    // The haul line's picks first: they arm the next pick, so they need the world mutable.
+    let lines: Vec<CommandKind> = frame.orders.iter().filter_map(|order| line_pick(world, order)).collect();
     let commands: Vec<Command> = frame
         .orders
         .iter()
+        .filter(|order| !matches!(order.kind, OrderKind::Command(code) if line::is_line(code)))
         .flat_map(|order| commands(world, order))
+        .chain(lines)
         .chain(frame.placed.and_then(|placed| build(world, &placed)))
         .chain(frame.laid.as_ref().and_then(|laid| build_line(world, laid)))
         .map(|kind| Command { player, step, kind })
@@ -77,6 +82,20 @@ pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
         }
     }
     queued
+}
+
+/// A pick for the haul line being given ([`line`]): its command once the line is whole.
+fn line_pick(world: &mut World, order: &OrderRequest) -> Option<CommandKind> {
+    let OrderKind::Command(code) = order.kind else { return None };
+    if !line::is_line(code) {
+        return None;
+    }
+    let (_, units) = split(world, &order.units);
+    let picked = match order.target {
+        Some(OrderTarget::Entity(view)) => world.query::<&SimView>().get(view).map(|v| v.id),
+        _ => None,
+    };
+    line::pick(world, code, units, picked)
 }
 
 /// What an order means for the simulation. Units and buildings in one selection hear it

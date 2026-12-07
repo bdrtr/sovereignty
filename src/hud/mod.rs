@@ -24,6 +24,7 @@ mod banner;
 mod command_grid;
 mod cursor;
 mod describe;
+mod haul_line;
 mod help;
 pub mod match_setup;
 pub mod minimap;
@@ -163,6 +164,7 @@ pub struct Hud {
     stores: stores::StoreCounters,
     line_cost: placing::LineCost,
     confirm: placing::Confirm,
+    haul_line: haul_line::HaulLine,
     data_error: Entity,
 }
 
@@ -181,9 +183,10 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let stores = stores::StoreCounters::spawn(fonts);
     let line_cost = placing::LineCost::spawn(world, fonts);
     let confirm = placing::Confirm::spawn(world, fonts);
+    let haul_line = haul_line::HaulLine::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, data_error });
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -203,6 +206,7 @@ pub fn update(world: &mut World) {
     hud.stores.update(world, room);
     hud.line_cost.update(world, room);
     hud.confirm.update(world, window);
+    hud.haul_line.update(world, window);
     world.insert_resource(hud);
     minimap::update(world);
 }

@@ -160,11 +160,13 @@ fn rails_run(dir: &Path) -> bool {
     }
     let brought = gold(&run.world) - before;
     let hauls = run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Haul { .. })).count());
-    let ok = dragged && laid.is_some_and(|(n, joined)| n >= row.len() && joined) && wagons.len() == 2 && clicked && hauls == 1 && off == 0 && closest >= gap - 0.01 && brought >= 150 * 4 && brought % 150 == 0;
+    // Then a line from the near station to the far one by the Line button and two taps.
+    let line = line_by_taps(&mut run, &wagons, (near, Vec3::new(near_at.x, 0.0, near_at.y)), (far, far_centre));
+    let ok = dragged && laid.is_some_and(|(n, joined)| n >= row.len() && joined) && wagons.len() == 2 && clicked && hauls == 1 && off == 0 && closest >= gap - 0.01 && brought >= 150 * 4 && brought % 150 == 0 && line;
     if ok {
         tracing::info!(pieces = row.len(), brought, "rail line: laid by a drag, two wagons hauling on it");
     } else {
-        tracing::error!(dragged, ?laid, pieces = row.len(), wagons = wagons.len(), clicked, hauls, off, closest, brought, "rail line: not laid end to end, or the wagons left it, met, or brought nothing home");
+        tracing::error!(dragged, ?laid, pieces = row.len(), wagons = wagons.len(), clicked, hauls, off, closest, brought, line, "rail line: not laid end to end, or the wagons left it, met, or brought nothing home");
     }
     let laid = laid.map_or("NONE".to_string(), |(n, joined)| format!("{n} pieces{}", if joined { ", end to end" } else { ", NOT JOINED" }));
     println!(
@@ -204,6 +206,37 @@ fn frames(run: &mut HeadlessFrames, seconds: f32) {
 }
 
 /// The views of `units` become the selection.
+/// With `units` selected, the command grid's Line button and a tap on each of two stores, `from`
+/// then `to` (ids and centres): one Haul from the first to the second.
+fn line_by_taps(run: &mut HeadlessFrames, units: &[SimId], from: (SimId, Vec3), to: (SimId, Vec3)) -> bool {
+    use gizmo::core::input::touch::TouchPhase;
+    select(run, units);
+    perform(&mut run.world, &Action::Line, false);
+    if let Some(mut camera) = run.world.get_resource_mut::<RtsCamera>() {
+        let mid = (from.1 + to.1) * 0.5;
+        camera.look_at(Vec2::new(mid.x, mid.z));
+    }
+    run.frame(FRAME_DT, app::frame);
+    for (id, (_, at)) in [(21, from), (22, to)] {
+        let Some(p) = gizmo::pointer::world_to_screen(&run.world, at) else {
+            tracing::error!(x = at.x, z = at.z, "a station to tap is not in view");
+            return false;
+        };
+        run.input.on_touch(id, TouchPhase::Started, p.x, p.y);
+        run.frame(FRAME_DT, app::frame);
+        run.input.on_touch(id, TouchPhase::Ended, p.x, p.y);
+        run.frame(FRAME_DT, app::frame);
+    }
+    frames(run, 0.2);
+    let found = run.world.get_resource::<CommandQueue>().is_some_and(|q| {
+        q.log.iter().any(|c| matches!(&c.kind, CommandKind::Haul { from: f, to: Some(t), .. } if *f == from.0 && *t == to.0))
+    });
+    if !found {
+        tracing::error!("the Line button and two taps on the stations gave no haul line between them");
+    }
+    found
+}
+
 fn select(run: &mut HeadlessFrames, units: &[SimId]) {
     let views: Vec<Entity> = run.world.query::<(Entity, &SimView)>().iter().filter(|(_, v)| units.contains(&v.id)).map(|(e, _)| e).collect();
     if let Some(mut selection) = run.world.get_resource_mut::<Selection>() {

@@ -5,6 +5,8 @@
 //! - **Villagers:** R the economic buildings, T the military ones (a page each: its buildings in the
 //!   slots `data/buildings.ron` gives them, J/M back — placing one with the mouse); F stop.
 //! - **Soldiers:** F stop; V aggressive, B defensive, N stand ground, M passive.
+//! - **Carriers (carts, wagons):** R gives them a haul line — the store they load at, then the one
+//!   they unload at, picked by click or tap ([`super::line`]); F stop.
 //! - **A building that trains:** its units along the top row, R T Y U (Shift: five), G repeat mode.
 //! - **A building that researches:** its technologies open to the player now, V B N M then F H J.
 //! - **The town center:** U advances to the next age (the grid offers it while there is one).
@@ -62,6 +64,8 @@ pub enum Action {
     SetUp(String),
     Stance(Stance),
     Stop,
+    /// Give the selected carriers a haul line: two stores picked ([`super::line`]).
+    Line,
 }
 
 /// One slot of the grid.
@@ -92,6 +96,8 @@ struct Selected {
     workers: Vec<SimId>,
     /// Units that fight and are not workers.
     soldiers: Vec<(SimId, Stance)>,
+    /// Units that haul between stores (carts, wagons).
+    carriers: Vec<SimId>,
     /// Buildings that train: id, kind, repeat on.
     trainers: Vec<(SimId, String, bool)>,
     /// Every unit, for stop.
@@ -127,6 +133,8 @@ fn selected(world: &World) -> Selected {
                 out.packed.push((v.id, p.building.clone()));
             } else if workers.get(v.sim).is_some() {
                 out.workers.push(v.id);
+            } else if units.get(v.sim).is_some_and(|u| world.get_resource::<GameData>().is_some_and(|d| d.unit(&u.kind).is_some_and(|d| d.haul.is_some()))) {
+                out.carriers.push(v.id);
             } else if let Some(c) = fighters.get(v.sim) {
                 out.soldiers.push((v.id, c.stance));
             }
@@ -208,6 +216,9 @@ pub fn grid(world: &World) -> Grid {
             let (icon, label) = stance_icon(*stance);
             g[2][col] = slot(2, col, Action::Stance(*stance), icon, label.into(), on);
         }
+    } else if !sel.carriers.is_empty() {
+        g[0][0] = slot(0, 0, Action::Line, "haul", "Haul line".into(), super::line::stage(world).is_some());
+        g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
     } else if let Some((_, kind)) = sel.packed.first() {
         let name = data.buildings.get(kind).map_or(kind.as_str(), |b| b.name.as_str());
         g[0][0] = slot(0, 0, Action::SetUp(kind.clone()), "build", format!("Set up the {name}"), false);
@@ -386,6 +397,15 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
         }
         Action::Stop => {
             if sel.units.is_empty() { Vec::new() } else { vec![CommandKind::Stop { units: sel.units }] }
+        }
+        Action::Line => {
+            // Pressed again while picking: given up.
+            if super::line::stage(world).is_some() {
+                super::line::cancel(world);
+            } else if !sel.carriers.is_empty() {
+                super::line::start(world);
+            }
+            Vec::new()
         }
     };
     queue(world, kinds);

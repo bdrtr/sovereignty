@@ -1,0 +1,57 @@
+//! While a haul line is being given ([`crate::control::line`]), what the next click or tap picks —
+//! the store the carriers load at, then the one they unload at — on parchment under the
+//! sovereignty bar, with a Cancel button beside it.
+
+use gizmo::prelude::*;
+use gizmo::renderer::components::TextAnchor;
+
+use super::{button, clicked, ink_label, parchment, place, pointed_at, set_fill, set_text, touching, Button, INK, OVER};
+use crate::control::line;
+
+const WIDTH: f32 = 420.0;
+const HEIGHT: f32 = 40.0;
+/// Below the sovereignty bar with four players in it.
+const TOP: f32 = 136.0;
+const CANCEL: Vec2 = Vec2::new(110.0, 40.0);
+const GAP: f32 = 8.0;
+const PRESSED: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
+
+pub(super) struct HaulLine {
+    panel: Entity,
+    text: Entity,
+    cancel: Button,
+}
+
+impl HaulLine {
+    pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
+        let panel = parchment(world);
+        let text = ink_label(world, fonts.body, 17.0, TextAnchor::Center);
+        let cancel = button(world, fonts.heading, 18.0);
+        set_text(world, cancel.1, "Cancel");
+        super::raise(world, &[panel, text], OVER);
+        Self { panel, text, cancel }
+    }
+
+    pub(super) fn update(&self, world: &mut World, window: Vec2) {
+        let stage = line::stage(world);
+        let verb = if touching(world) { "Tap" } else { "Click" };
+        let shown = stage.is_some();
+        let words = match stage {
+            Some(line::LOAD) => format!("Haul line: {verb} the store they load at"),
+            Some(_) => format!("Haul line: {verb} the store they unload at"),
+            None => String::new(),
+        };
+        let left = (window.x - WIDTH - GAP - CANCEL.x) / 2.0;
+        let at = Vec2::new(left, TOP);
+        place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown);
+        place(world, self.text, at, Vec2::new(WIDTH, HEIGHT), shown);
+        set_text(world, self.text, &words);
+        let cancel_at = Vec2::new(left + WIDTH + GAP, TOP);
+        place(world, self.cancel.0, cancel_at, CANCEL, shown);
+        place(world, self.cancel.1, cancel_at, CANCEL, shown);
+        set_fill(world, self.cancel.0, if pointed_at(world, self.cancel.0) { PRESSED } else { INK });
+        if shown && clicked(world, self.cancel.0) {
+            line::cancel(world);
+        }
+    }
+}

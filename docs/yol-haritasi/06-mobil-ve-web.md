@@ -18,7 +18,7 @@
   - [x] Seçiliyken hedefe dokun = yürü / saldır / topla — 2026-12-07: birlik seçiliyken kendi birliği dışındaki her şeye dokunmak emir verir
   - [x] Bina yerleştirme: hayaleti sürükle, onay düğmesi — 2026-12-07: hayalet parmağın bıraktığı yerde durur; "Build here" / "Cancel" (`--test`'te ev kuruldu)
   - [x] Yol/ray çizme: parmakla çiz, onayla — 2026-12-07: sürükleyerek çizilir, "Lay it" ile döşenir (motor testinde; oyunda telefonda bakılacak)
-  - [ ] Hat atama: "Hat" düğmesi + iki depoya dokunma
+  - [x] Hat atama: "Hat" düğmesi + iki depoya dokunma — 2026-12-07: arabalar seçiliyken "Haul line" (R), önce yükleme sonra boşaltma deposu; fareyle de çalışır (`--test` "rail line" iki istasyona dokunarak hat verir)
 - [ ] `[OYUN]` Sağ kenarda hızlı düğmeler: Tüm ordu, Boşta köylü, Ana üs, Son uyarı, Lojistik görünümü
 - [ ] `[OYUN]` `DisplayScale` ve `SafeArea` ile HUD yerleşimi
 - [ ] `[YAYIN]` Google Play geliştirici hesabı, uygulama kaydı, iç test kanalı

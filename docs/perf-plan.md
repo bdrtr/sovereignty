@@ -17,7 +17,7 @@ roadmap yet; **check** — to verify before deciding.
 | what | status |
 |---|---|
 | Budget: a simulation step ≤ 4 ms and 60 fps on PC; ≤ 8 ms and 30 fps on Android (design document). Every optimisation is judged against these. | planned (phase 2 gate: 150 units at 60 fps; mobile in phase 6) |
-| Profiling: `tracing-tracy`, already in Gizmo's demo, switched on in the game; the engine's `gpu_timer` for the GPU side. | to do |
+| Profiling: `tracing-tracy`, already in Gizmo's demo, switched on in the game; the engine's `gpu_timer` for the GPU side. | to do (the GPU's and the engine's laps are in `--bench --headless`; the simulation's step alone in `--bench --sim`) |
 | A stress scene: 4 players × 150 units in a large battle, 30 ships, working railway lines — run in `--test` on CI, the build red when its time passes a threshold, so a slowdown is caught at once. (The engine has one, `sinama`; `sovereignty --bench` is the first step.) | to do (`--bench` exists: 151 units, `docs/perf.md`) |
 
 ## 2. The simulation (CPU)
@@ -25,7 +25,7 @@ roadmap yet; **check** — to verify before deciding.
 | what | status |
 |---|---|
 | A fixed 20 Hz step; the 60 fps frames between steps interpolated. | done (`sim::clock`, `view` blends positions) |
-| Not every system every step: target search every 4th step, units spread over the steps by id so they do not all land on one; fog 5 times a second; strategic AI and connected-region work once a second. | to do (target search now), planned (fog phase 4, AI phase 4) |
+| Not every system every step: target search every 4th step, units spread over the steps by id so they do not all land on one; fog 5 times a second; strategic AI and connected-region work once a second. | to do (target search: no longer needed for now — at 400 units a step is 2.2 ms since a kind's combat numbers are worked out once a step, `docs/perf.md`), planned (fog phase 4, AI phase 4) |
 | Spatial query (engine #4): "nearest enemy" comparing every unit with every unit is 360 000 checks a step at 600 units; a grid brings it to a few dozen per unit. | done (`gizmo_rts::PointGrid`, `combat::UnitGrid`: 99 µs a step at 600 units) |
 | Pathfinding: one flow field for 50 units going to one place instead of 50 A* searches (engine #3); frequent destinations (town center, camps) cached. | done (`gizmo_ai::FlowField`: a field for a goal 8+ agents ask for at once, the latest 8 kept until the grid changes; a group move shares one; `alay`: 300 soldiers, one field) |
 | Physics kept narrow: units are not rigid bodies; full physics only for demolition and ships sinking. | done for units (agents on a grid) |

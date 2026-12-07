@@ -73,3 +73,34 @@ over 16.7 ms and the worst reach 50 ms — as before, most likely a wave's route
 built on their first frame. Not looked into yet: the performance plan's optimisation starts with the
 stress scene in CI (phase 5).
 
+
+## The simulation's step, alone (phase 6)
+
+`cargo run --release -- --bench 400 --sim`: the bench's match with nothing drawn and no window,
+10 s of steps, then 1000 steps (50 s) each timed by the wall clock (`bench::run_sim`). The design
+document's budget is a step of 4 ms on PC, 8 ms on Android. The report ends with the match's
+`state_hash`: an optimisation that should change nothing must leave it as it was. Same machine.
+
+| date | units | step: mean / median / 95th / worst | state hash | what changed |
+|---|---|---|---|---|
+| 2026-12-08 | 151 | 2.04 / 1.95 / 2.68 / 6.1 ms | `bfaf9030f19c75e4` | — |
+| 2026-12-08 | 401 | 7.99 / 7.61 / 9.79 / 22.3 ms | `be9ce1f3cf2b52a4` | — |
+| 2026-12-08 | 600 | 14.90 / 14.76 / 18.65 / 28.2 ms | — | — |
+| 2026-12-08 | 151 | 0.93 / 0.88 / 1.26 / 5.2 ms | `bfaf9030f19c75e4` | combat's numbers once a step per kind and player, buildings listed |
+| 2026-12-08 | 401 | 2.16 / 1.91 / 2.91 / 15.4 ms | `be9ce1f3cf2b52a4` | the same |
+| 2026-12-08 | 600 | 3.26 / 2.87 / 7.08 / 16.3 ms | `6b390faeb74eba83` | the same |
+
+The step grew faster than the units: 400 took four times 150. Timed part by part, combat was 5.7 of
+its 7.9 ms, and of combat, 3.5 ms went on every fighter working out its own numbers every step —
+its kind's definition cloned whole, its tags gathered as strings twice, its owner's research looked
+up six times — and 1.8 ms on looking for a target: a unit that saw no enemy unit looked for the
+nearest enemy building through every object of the match, the trees and the rocks with them.
+
+Now a kind's numbers for a player are worked out once a step and shared (`combat::Stats`), the
+aura and the supply cut are reckoned only when a unit strikes, and a step lists its buildings for
+the search. The same hashes: the matches are bit for bit what they were. What is left of a step at
+400 units is mostly movement (1.2 ms: the routes and the steering). The worst steps (15 ms) are the
+wave's route searches as it sets out.
+
+**On a phone:** `tools/android-bench.sh 400` runs the windowed bench on the phone `adb` sees (the
+app reads `debug.sovereignty.bench`; its report goes to logcat). Not run yet.

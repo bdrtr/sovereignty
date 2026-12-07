@@ -20,6 +20,9 @@
 //! spearman's sight is not left to shoot). A player's attack order is followed whatever the stance. Villagers start passive: they fight when told to. Every choice is made in [`SimId`]
 //! order, nearest first and ties by id, so it is the same on every machine.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
 
@@ -193,13 +196,42 @@ pub(super) fn step(world: &mut World) -> usize {
         index.iter().filter(|(_, e)| fighters.get(*e).is_some()).map(|(_, e)| e).collect()
     };
     index_units(world);
+    index_buildings(world);
+    let mut stats = Stats::default();
     for unit in fighters {
-        think(world, unit);
+        think(world, unit, &mut stats);
     }
     // The towers, with the same view of where every unit stands.
     super::tower::step(world);
+    // (outside this step, buildings come and go: the list is this step's)
+    world.remove_resource::<Buildings>();
     fly(world);
     bury(world)
+}
+
+/// Each kind's fighting numbers for each player, this step: its definition with its attack and
+/// its sight as the player's research has them ([`attack_of`], `modifiers::sight`). The same for
+/// every unit of a kind and a player, so worked out once a step, not once a unit each step (roadmap,
+/// phase 6: the simulation's step on a phone; `docs/perf.md`).
+#[derive(Default)]
+struct Stats(BTreeMap<PlayerId, BTreeMap<String, Option<Arc<UnitDef>>>>);
+
+impl Stats {
+    /// `owner`'s `kind`, researched; `None` for a kind with no attack, or not in the data.
+    fn of(&mut self, world: &World, owner: PlayerId, kind: &str) -> Option<Arc<UnitDef>> {
+        let kinds = self.0.entry(owner).or_default();
+        if let Some(known) = kinds.get(kind) {
+            return known.clone();
+        }
+        let data = world.get_resource::<GameData>();
+        let made = data.as_deref().and_then(|d| d.unit(kind)).and_then(|def| {
+            let attack = attack_of(world, owner, def)?;
+            let sight = super::modifiers::sight(world, owner, kind).unwrap_or(def.sight);
+            Some(Arc::new(UnitDef { attack: Some(attack), sight, ..def.clone() }))
+        });
+        kinds.insert(kind.to_string(), made.clone());
+        made
+    }
 }
 
 /// `def`'s attack for `owner`: its damage and range with what the owner has researched added
@@ -224,19 +256,21 @@ pub(super) fn attack_of(world: &World, owner: PlayerId, def: &UnitDef) -> Option
 }
 
 /// What one fighter does this step.
-fn think(world: &mut World, unit: Entity) {
+fn think(world: &mut World, unit: Entity, stats: &mut Stats) {
     let Some(mut c) = world.query::<&Combat>().get(unit).cloned() else { return };
-    let Some((owner, kind)) = world.query::<&SimUnit>().get(unit).map(|u| (u.owner, u.kind.clone())) else { return };
-    let Some(mut def) = world.get_resource::<GameData>().and_then(|d| d.unit(&kind).cloned()) else { return };
-    let Some(mut attack) = attack_of(world, owner, &def) else { return };
-    // A friendly aura's share on top (the royal knight's), where it stands now; weaker cut off
-    // from supply (section 2).
-    let supply = super::supply::attack_factor(world, unit);
-    attack.damage *= (1.0 + aura(world, unit, |a| a.attack)) * supply;
-    attack.building_damage = attack.building_damage.map(|b| b * supply);
-    // Struck with as it is now, researched attack and auras included; seeing as far as it does.
-    def.attack = Some(attack.clone());
-    def.sight = super::modifiers::sight(world, owner, &kind).unwrap_or(def.sight);
+    // Its attack as researched, its sight as far as it sees.
+    let Some((owner, def)) = world.query::<&SimUnit>().get(unit).map(|u| (u.owner, stats.of(world, u.owner, &u.kind))) else { return };
+    let Some(def) = def else { return };
+    let Some(attack) = def.attack.as_ref() else { return };
+    // What it strikes with: a friendly aura's share on top (the royal knight's), where it stands
+    // now; weaker cut off from supply (section 2). Only a strike needs it.
+    let strikes_with = |world: &World| {
+        let supply = super::supply::attack_factor(world, unit);
+        let mut hit = attack.clone();
+        hit.damage *= (1.0 + aura(world, unit, |a| a.attack)) * supply;
+        hit.building_damage = hit.building_damage.map(|b| b * supply);
+        hit
+    };
     let at = position(world, unit);
     let standing = world.query::<&NavAgent>().get(unit).is_none_or(|a| a.target.is_none());
     c.cooldown = c.cooldown.saturating_sub(1);
@@ -291,7 +325,8 @@ fn think(world: &mut World, unit: Entity) {
         if let Some(foe) = look.find(world, striking, false) {
             if let Some((foe_entity, foe_at, _)) = target_of(world, foe, owner) {
                 if at.distance(foe_at) <= reach + def.radius + body(world, foe_entity) + WEAPON_REACH {
-                    strike(world, unit, &def, owner, foe, foe_entity, at, foe_at);
+                    let hit = strikes_with(world);
+                    strike(world, unit, &def, &hit, owner, foe, foe_entity, at, foe_at);
                     c.cooldown = ((attack.interval * HZ as f32).round() as u32).max(1);
                 }
             }
@@ -318,10 +353,11 @@ fn think(world: &mut World, unit: Entity) {
             }
         } else if in_reach {
             stop(world, unit);
-            if !super::siege::ready(world, unit, &attack) {
-                super::siege::set_up(world, unit, &attack);
+            if !super::siege::ready(world, unit, attack) {
+                super::siege::set_up(world, unit, attack);
             } else if c.cooldown == 0 {
-                strike(world, unit, &def, owner, target, target_entity, at, target_at);
+                let hit = strikes_with(world);
+                strike(world, unit, &def, &hit, owner, target, target_entity, at, target_at);
                 c.cooldown = ((attack.interval * HZ as f32).round() as u32).max(1);
             }
         } else if c.stance != Stance::StandGround || c.ordered {
@@ -375,10 +411,9 @@ impl Look {
     }
 }
 
-/// A blow, or an arrow loosed.
+/// A blow, or an arrow loosed: `attack`, by a unit of kind `def`.
 #[allow(clippy::too_many_arguments)]
-fn strike(world: &mut World, unit: Entity, def: &UnitDef, owner: PlayerId, target: SimId, target_entity: Entity, at: Vec3, target_at: Vec3) {
-    let Some(attack) = &def.attack else { return };
+fn strike(world: &mut World, unit: Entity, def: &UnitDef, attack: &crate::data::Attack, owner: PlayerId, target: SimId, target_entity: Entity, at: Vec3, target_at: Vec3) {
     // Harder from the hill (section 9).
     let amount = damage(world, attack, &def.tags, target_entity) * super::ground::high_ground(world, Vec2::new(at.x, at.z), Vec2::new(target_at.x, target_at.z));
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
@@ -766,13 +801,30 @@ pub(super) fn nearest_enemy_beyond(world: &World, owner: PlayerId, at: Vec3, lea
     nearest_enemy_building(world, owner, at, least, radius)
 }
 
+/// The buildings, in id order, during a combat step (a resource only then): what the search for
+/// the nearest enemy building walks instead of every object — the trees and the rocks too.
+struct Buildings(Vec<(SimId, Entity)>);
+
+fn index_buildings(world: &mut World) {
+    let list = {
+        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let sites = world.query::<&SimBuilding>();
+        index.iter().filter(|(_, e)| sites.get(*e).is_some()).collect()
+    };
+    world.insert_resource(Buildings(list));
+}
+
 /// The nearest building of another player's that can be struck, its footprint between `least` and
 /// `radius` metres from `at`, ties by id.
 fn nearest_enemy_building(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32) -> Option<SimId> {
     let index = world.get_resource::<SimIndex>()?;
     let sites = world.query::<(&SimBuilding, &Transform)>();
-    index
-        .iter()
+    let listed = world.get_resource::<Buildings>();
+    let all: Box<dyn Iterator<Item = (SimId, Entity)>> = match &listed {
+        Some(list) => Box::new(list.0.iter().copied()),
+        None => Box::new(index.iter()),
+    };
+    all
         .filter_map(|(id, e)| sites.get(e).filter(|(b, _)| b.owner != owner && !indestructible(world, b)).map(|(b, t)| (id, b.distance_to(t.position, at))))
         .filter(|(_, d)| *d <= radius && *d >= least)
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))

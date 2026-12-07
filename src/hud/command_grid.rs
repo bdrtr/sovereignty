@@ -9,7 +9,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 use gizmo::ui::{BackgroundColor, BorderColor, BorderRadius, ButtonBundle, PositionType, Style, UiRect, Val};
 
-use super::{badge, ink_label, panel, parchment, place, place_badge, raise, set_fill, set_icon, set_text, Fittings, BRASS, INK, OVER};
+use super::{badge, ink_label, panel, parchment, place, place_badge, raise, set_button_fill, set_icon, set_text, Fittings, BRASS, INK, OVER};
 use super::describe;
 use crate::control::grid::{self, Action, Grid, Slot};
 use crate::data::GameData;
@@ -98,7 +98,7 @@ impl Panel {
                 Some(_) => INK,
                 None => EMPTY,
             };
-            set_fill(world, *button, fill);
+            set_button_fill(world, *button, fill, slot.is_some());
             let edge = if slot.is_some() { BRASS } else { EMPTY_EDGE };
             if let Some(mut b) = world.query_mut::<&mut BorderColor>().get_mut(*button) {
                 if b.0 != edge {

@@ -31,6 +31,36 @@ upgrade `upgrade`; the HUD falls back to `research` for a name with no icon. Kno
 kingdom age's crown carries a cross, wrong for the Ottomans (the empire age's has a crescent); to
 redraw with the nations' own icons (phase 3).
 
+## On a phone (phase 6, 2026-12-08)
+
+![Every icon as a phone shows it: 78 px, then at half that, the squint test](icons-phone.png)
+
+The legibility test (roadmap, phase 6). On the phone `phone_shot` takes (a Redmi Note 12 Pro held
+sideways) a 64 px button is 78 frame pixels, about 7 mm under the thumb; `tools/ui/phone_icons.py`
+draws every icon at that size on a button as the HUD fills it, and again at half that size for
+the outline alone.
+
+```
+python3 tools/ui/phone_icons.py docs/art/icons-phone.png --columns 15
+python3 tools/ui/phone_icons.py /tmp/bare.png --columns 15 --bare   # the buttons as they were
+```
+
+What it found, and what was done:
+- **On bare ink the painted outlines were lost.** The icons are drawn with dark outlines, and the
+  buttons' ink is nearly as dark: the thin tools (`bow_saw`, `two_man_saw`, `hunt`,
+  `stance_ground`, `plow`) all but vanished, and the brown of the wooden buildings and the horses
+  (`barracks`, `lumber_camp`, `scout`) sank into it. The icons were not redrawn: a button showing
+  one is now lit behind it, a warm light at the centre fading to the ink at the corners
+  (`src/hud/mod.rs`, BACKLIGHT). An empty slot stays unlit, which also tells it from a full one.
+  A light halo round each icon was tried too: it read better at the squint size but made the
+  paintings look like stickers.
+- **The rest reads at 78 px**, each by its own shape: the infantry by their weapons, the stances,
+  the gate's arrows in and out, the crowns.
+- **At half size**, what goes is small detail: the upgrade lines' chevron badge (still a yellow
+  disc), the gate against the wall, militia against swordsman. Each pair shows a name on the tip,
+  and at the phone's real size they are told apart; kept.
+- Not yet looked at on the phone itself, in a match.
+
 ## How they are made
 
 Each sheet is one generation on Artlist — sixteen icons drawn together keep one hand. GPT Image 2.6

@@ -25,7 +25,7 @@
 
 ### Tasarım (paralel)
 - [x] `[TASARIM]` Mobil HUD düzeni: dokunma hedefleri en az 48 dp — 2026-12-08: parmağın bastığı her düğme dokunmatikte 64 px = 48 dp (`docs/art/ui.md`, "HUD v1 on a phone"); F1/F10'un telefonda karşılığı yok, 07'nin duraklatma menüsüne
-- [ ] `[TASARIM]` Simgelerin küçük ekranda okunurluk testi; gerekirse sadeleştir
+- [x] `[TASARIM]` Simgelerin küçük ekranda okunurluk testi; gerekirse sadeleştir — 2026-12-08: `tools/ui/phone_icons.py` ile 78 px ve yarısında bakıldı; ince ve koyu simgeler çıplak mürekkepte kayboluyordu, simgeyi gösteren düğmenin ortası artık aydınlık (`docs/art/icons.md`, "On a phone"). Simgeler yeniden çizilmedi
 
 ---
 

@@ -545,6 +545,9 @@ pub struct MatchRules {
 pub struct SettingsChoices {
     pub targets: Vec<u32>,
     pub pop_caps: Vec<u32>,
+    /// On a phone and in the browser, the most a population cap may be, and its default there:
+    /// one of `pop_caps`.
+    pub mobile_pop_cap: u32,
 }
 
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade

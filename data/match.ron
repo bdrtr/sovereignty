@@ -2,7 +2,7 @@
 // Schema: src/data/schema.rs → MatchRules.
 (
     starting_stock: (food: 200, wood: 200, gold: 100),
-    // 150 on PC; phones and the browser get 100 (phase 5).
+    // 150 on PC; phones and the browser get settings.mobile_pop_cap.
     pop_cap: 150,
     start_buildings: ["town_center"],
     start_units: ["villager", "villager", "villager", "villager", "scout"],
@@ -64,8 +64,9 @@
     // multiplier (section 3), a finished wonder 3 a second.
     // The match settings' choices (section 8, "Maç ayarları"): the targets the document lists (and
     // off, always offered); the population caps are chosen (2026-12-06; the document names the
-    // setting, not its values). Each list holds the default above.
-    settings: (targets: [3000, 6000, 9000], pop_caps: [75, 100, 150, 200]),
+    // setting, not its values). Each list holds the default above. On a phone and in the browser
+    // the cap is at most mobile_pop_cap, and that is the default (section 10, "Mobil"; roadmap 06).
+    settings: (targets: [3000, 6000, 9000], pop_caps: [75, 100, 150, 200], mobile_pop_cap: 100),
     sovereignty: (
         target: 6000,
         // "Uyarı": at 75%, everyone is told and the player's town center shows for 60 s.

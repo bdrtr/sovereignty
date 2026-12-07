@@ -67,6 +67,10 @@ const SETTINGS: [(Setting, &str); 7] = [
     (Setting::PopCap, "Population cap"),
 ];
 
+/// Whether this is a phone or a browser: the population cap is then at most the data's
+/// `mobile_pop_cap` (roadmap, phase 6), which is its default.
+const MOBILE: bool = cfg!(any(target_os = "android", target_arch = "wasm32"));
+
 /// The most players a map has (`data/maps.ron`'s largest size).
 const MOST_PLAYERS: usize = 4;
 
@@ -158,8 +162,9 @@ impl MatchSetup {
 /// Shows the panel over the empty world, on `data`'s choices, the map first picked as `map` says
 /// and every other setting as the rules have it.
 pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapChoice) {
-    let options = Options::of(data);
+    let options = Options::of(data, MOBILE);
     let defaults = MatchSettings::of(data);
+    let default_cap = if MOBILE { defaults.pop_cap.min(data.rules.settings.mobile_pop_cap) } else { defaults.pop_cap };
     let index = |kind: &MapKind| options.maps.iter().position(|(k, _)| k == kind).unwrap_or(0);
     let (map_at, size_at, seed) = match map {
         MapChoice::Test(name) => (index(&MapKind::Test(TEST_MAPS.iter().find(|t| t.0 == name).map_or("duel", |t| t.0))), 0, 1),
@@ -175,7 +180,7 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
         target: options.targets.iter().position(|t| *t == defaults.target).unwrap_or(0),
         wonder: defaults.wonder_victory,
         age: 0,
-        pop_cap: options.pop_caps.iter().position(|c| *c == defaults.pop_cap).unwrap_or(0),
+        pop_cap: options.pop_caps.iter().position(|c| *c == default_cap).unwrap_or(0),
         nations: std::array::from_fn(|i| (first + i) % n),
     };
     let panel = panel(world, 3.0);
@@ -203,7 +208,9 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
 }
 
 impl Options {
-    fn of(data: &GameData) -> Self {
+    /// What the settings offer on `data`; on a phone or in a browser (`mobile`), no population cap
+    /// above the data's `mobile_pop_cap`.
+    fn of(data: &GameData, mobile: bool) -> Self {
         let maps = data
             .maps
             .templates
@@ -213,12 +220,14 @@ impl Options {
             .collect();
         let sizes = data.maps.sizes.iter().map(|(id, s)| (id.clone(), s.players as usize)).collect();
         let targets = data.rules.settings.targets.iter().copied().map(Some).chain(std::iter::once(None)).collect();
+        let settings = &data.rules.settings;
+        let pop_caps = settings.pop_caps.iter().copied().filter(|&c| !mobile || c <= settings.mobile_pop_cap).collect();
         let nations = data
             .nations
             .values()
             .map(|n| (n.id.clone(), n.name.clone(), describe::nation(data, &n.id)))
             .collect();
-        Self { maps, sizes, targets, ages: MatchSettings::ages(data), pop_caps: data.rules.settings.pop_caps.clone(), nations }
+        Self { maps, sizes, targets, ages: MatchSettings::ages(data), pop_caps, nations }
     }
 }
 
@@ -514,8 +523,17 @@ mod tests {
 
     fn options() -> (GameData, Options) {
         let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
-        let options = Options::of(&data);
+        let options = Options::of(&data, false);
         (data, options)
+    }
+
+    #[test]
+    fn a_phone_or_a_browser_offers_no_population_cap_above_its_own() {
+        let (data, desktop) = options();
+        let mobile = Options::of(&data, true);
+        let most = data.rules.settings.mobile_pop_cap;
+        assert!(desktop.pop_caps.iter().any(|&c| c > most), "the desktop offers more: {:?}", desktop.pop_caps);
+        assert!(mobile.pop_caps.contains(&most) && mobile.pop_caps.iter().all(|&c| c <= most), "{:?}", mobile.pop_caps);
     }
 
     #[test]

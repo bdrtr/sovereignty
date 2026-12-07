@@ -10,7 +10,7 @@
 
 - [x] `[OYUN]` Android derlemesi (`demo-android` ve `scripts/android-apk.sh` kalıbıyla), `aarch64` — 2026-12-07: `tools/android-apk.sh`, `android/` crate'i; veri ve varlıklar APK'nin içinde iki paket (`data.pak`, `assets.pak`; APK 28 MB). API 35 emülatöründe açıldı, maç oynandı.
 - [x] `[OYUN]` Arka plana alınıp geri gelince yüzeyin yeniden kurulması test edildi — 2026-12-07, emülatörde: aynı süreç, maç kaldığı yerden sürdü. Gerçek telefonda kapıdaki 30 fps maçında yeniden bakılacak.
-- [ ] `[OYUN]` Dokunmatik kontroller:
+- [x] `[OYUN]` Dokunmatik kontroller (2026-12-08: hepsi yerinde; telefonda bir maçta bakılacaklar kapıda):
   - [x] Dokun = seç, çift dokun = aynı türü seç — 2026-12-07: `gizmo::rts` dokunma kuralları (`TouchGestures`, `RtsTouch`); telefonda köylü seçildi
   - [x] Tek parmak sürükle = kamera kaydır — 2026-12-07: zemin parmağı izliyor (telefonda denendi); arayüzde başlayan sürükleme kaydırmaz
   - [x] Basılı tut (0,3 sn) + sürükle = kutuyla seçim — 2026-12-07: `--test` "touch controls" (telefonda bir daha bakılacak)
@@ -31,7 +31,7 @@
 
 ## Hafta 3–4: Performans
 
-- [ ] `[OYUN]` Mobil ve web'de nüfus sınırı 100
+- [x] `[OYUN]` Mobil ve web'de nüfus sınırı 100 — 2026-12-08: `data/match.ron` `settings.mobile_pop_cap`; Android'de ve tarayıcıda maç ayarları 100'ün üstünü sunmaz, varsayılan 100
 - [ ] `[OYUN]` LOD geçişleri: birlik ve binalarda uzak modeller
 - [ ] `[OYUN]` Web/Android sade render yolunda blob gölge ve seçim halkası
 - [ ] `[TEST]` Orta seviye bir Android telefonda 400 birim: hedef 30 fps

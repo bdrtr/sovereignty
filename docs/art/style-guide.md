@@ -341,6 +341,33 @@ atlas. Known faults:
 - From the game camera, the cataphract and the royal knight are told apart mostly by their helmets.
 - The longbowman's bow stops short of the ground, so it reads a little shorter than a man.
 
+**The Industrial Age's** (phase 7, 2026-12-08) are shared grey boxes in `blockout.py`, everyone's
+until a nation has its own, built by `build_models.py` like the rest:
+
+![The Industrial units through the game camera, with the cannon and the horse wagon for scale](industrial-units.png)
+
+| unit | look | skeleton and clips |
+|---|---|---|
+| rifleman | a shako with a brass plate, a coat with tails crossed by white belts, a rifle with its bayonet fixed | human; the archer's clips, as the janissary |
+| dragoon | a brass helmet with a black crest, a carbine, a sabre and a rolled cloak at the saddle | mounted; `MOUNTED_SHOOT`, as the mangudai |
+| field gun | a slim steel barrel with a breech block, a single-pole trail, a gun shield in the owner's colour | cannon; the cannon's clips |
+| steam locomotive | a black boiler, a flared stack, a brass dome, a cab in the owner's colour, a cowcatcher; its wheels 1.24 m apart on the rails | the ram's: its two axles turn the driving wheels; `walk` rolls them with the frame level, `death` as an engine's |
+| steam frigate | a long dark hull with gunports, a funnel amidships between two masts under sail, paddle boxes in the owner's colour | her own (`rigs.SHIP`); the ships' clips |
+
+![The factory, the telegraph tower and the star fort through the game camera](industrial-buildings.png)
+
+The factory is a brick works under a sawtooth roof with a tall stack; the telegraph tower a braced
+timber tower with a cabin in the owner's colour and signal arms; the star fort a low bastioned
+earthwork, a gun on each diamond bastion, a barracks and a powder house inside. Known faults:
+
+- The factory's glazed roof faces look south, to the camera; a real mill's look north. Turned away,
+  they left the roof a flat grey slab from above.
+- The locomotive's wheels turn once in two seconds whatever its speed, as every engine's.
+- The rifleman aims with the archer's draw, as the janissary does.
+- No smoke from the stack or the funnel yet, and no steam from the locomotive (the next item).
+- Their damaged states are `damage.py`'s as every building's; the star fort's barely show (its
+  walls are low and lose little).
+
 **Player colour on models.** The second and only other material, `player_colour`, is white in the
 file and tinted with the owner's colour by the game: banners, shields, cloaks, tunics, horse
 blankets, painted siege timbers. At least 20% of a unit's surface carries it (measured by
@@ -437,6 +464,7 @@ real models keep the clips and gain their elbows and knees):
 | caravan | the horse's `idle`, `walk`, `death`, without a rider; the load rides on its back |
 | ox cart, horse wagon | the horse's clips, the ox or the horse before a cart rigid with its back, and `unload` |
 | the ships | each on her own skeleton (`rigs.SHIP`: `hull`, a `mast.<i>` per mast with its sails and flag, an `oar.<L\|R>.<i>` per oar turning at its oarlock): `idle` — the masts swaying with the swell, the oars held level out of the water; `walk` — the sails full, the masts leaning forward, both banks rowing together, a stroke in two seconds (blades in forward, pulled aft, lifted, carried forward); `death` — the masts going over the side, the oars trailing. Riding the swell and going down by the head are the view's (`src/view/fleet.rs`) |
+| rifleman, dragoon, field gun, steam locomotive, steam frigate | see the Industrial Age's, above |
 | ram, mangonel, cannon | `idle` — the frame settling; `walk` — the wheels a turn every two seconds (a 0.4 m wheel at a siege engine's pace), the frame pitching; `death` — it lurches and goes over on its side; `attack`, one a strike, as long as its attack's interval: the ram's log drawn back and swung (3 s), the mangonel's arm flung against the padded beam and wound back (6 s), the cannon kicking back, muzzle up, and run forward again (6 s) |
 
 A spear is rigid with the arm and reaches above the shoulder, so the arm swings *back* for the point

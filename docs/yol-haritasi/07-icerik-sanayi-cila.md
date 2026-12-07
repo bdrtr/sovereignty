@@ -21,8 +21,8 @@
 
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` 4 ulusun Sanayi Çağı mimarisi (Bizans ve Moğol için "yaşasalardı nasıl olurdu" yorumu)
-- [ ] `[TASARIM]` Fabrika, Telgraf Kulesi, Yıldız Tabya
-- [ ] `[TASARIM]` 5 Sanayi birliği + animasyonları
+- [x] `[TASARIM]` Fabrika, Telgraf Kulesi, Yıldız Tabya — ortak gri kutu modeller (`blockout.py`), hasarlı halleriyle; görsel `docs/art/industrial-buildings.png`, kusurları `style-guide.md`'de. Fabrikanın camlı çatı yüzleri kameraya (güneye) dönük, kuzeye dönük olunca yukarıdan düz levha gibi görünüyordu
+- [x] `[TASARIM]` 5 Sanayi birliği + animasyonları — ortak gri kutular, ortak iskelet ve kliplerle: Tüfekli (insan, okçu nişanı), Ejderha (atlı, atlı nişan), Sahra Topu (top), Lokomotif (koçbaşının iki aksı: tekerlekler döner, gövde düz), Buharlı Fırkateyn (kendi gemi iskeleti); görsel `docs/art/industrial-units.png`
 - [ ] `[TASARIM]` Baca dumanı ve lokomotif buharı (GPU parçacık / duman)
 
 ---

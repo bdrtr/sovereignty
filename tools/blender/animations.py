@@ -314,6 +314,14 @@ RAM = {
     }, []),
 }
 
+#: The locomotive on the ram's skeleton: its wheels roll, its frame stays level (it runs on rails),
+#: and it goes over as an engine does.
+LOCOMOTIVE = {
+    "idle": (48, {"frame": bend((0, 0), (48, 0))}, []),
+    "walk": (48, {"axle.front": roll(0, 48), "axle.back": roll(0, 48)}, []),
+    "death": SIEGE["death"],
+}
+
 #: The mangonel: the arm flung up against the padded beam, the shot gone, then wound back down by
 #: the windlass, once a shot (6 s).
 MANGONEL = {
@@ -406,6 +414,13 @@ UNITS = {
     # The great gun recoils as the cannon; the siphon's nozzle kicks as its barrel.
     "shahi_cannon": ("cannon", CANNON),
     "greek_fire_siphon": ("cannon", CANNON),
+    # The Industrial Age's: the rifleman aims as the janissary, the dragoon shoots from the saddle as
+    # the mangudai, the field gun recoils as the cannon; the locomotive's driving wheels roll on the
+    # ram's two axles, its frame steady.
+    "rifleman": ("human", {**HUMAN, "attack": SHOOT}),
+    "dragoon": ("mounted", MOUNTED_SHOOT),
+    "field_gun": ("cannon", CANNON),
+    "steam_locomotive": ("ram", LOCOMOTIVE),
     # The ships, each on her own skeleton (rigs.SHIP).
     **{ship: (ship, ship_clips(ship)) for ship in blockout.SHIPS},
 }

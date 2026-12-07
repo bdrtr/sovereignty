@@ -691,6 +691,96 @@ def horse_wagon(b):
                     b.cylinder(0.44, 0.04, (x * 0.93, y, 0.44), "iron", rot=(0, 90, 0), segments=8, caps=False)  # their flanges
 
 
+# --- the Industrial Age's (design document, section 5, "Sanayi Çağı birlikleri") -----------------
+
+def rifleman(b):
+    # The line infantry of the Industrial Age: a shako with a brass plate and a pompom, a coat in
+    # the owner's colour with its tails, crossed by white belts, a long rifle with its bayonet fixed,
+    # held as the janissary holds his musket (the left hand; it plays the archer's aim).
+    human(b, tunic=PLAYER)
+    with b.bone("hips"):
+        b.box((0.44, 0.24, 0.34), (0, 0.02, 0.86), PLAYER)  # the coat's tails
+    with b.bone("spine"):
+        for a in (28, -28):
+            b.box((0.07, 0.29, 0.9), (0, 0, 1.42), "whitewash", rot=(0, a, 0))  # cross belts
+        b.box((0.26, 0.08, 0.16), (0, 0.17, 1.22), "dark_timber")  # cartridge box
+    with b.bone("head"):
+        b.cylinder(0.19, 0.34, (0, 0.01, 2.3), "dark_timber", segments=8, top=0.22)  # the shako
+        b.box((0.13, 0.04, 0.13), (0, -0.2, 2.3), "gold_trim")  # its plate
+        b.box((0.3, 0.16, 0.03), (0, -0.2, 2.14), "dark_timber", rot=(-15, 0, 0))  # its peak
+        b.ball(0.06, (0, -0.06, 2.53), "whitewash")  # its pompom
+    with b.bone("hand.L"):
+        b.box((0.06, 1.55, 0.06), (0.3, -0.58, 1.1), "iron")  # the barrel
+        b.box((0.1, 0.62, 0.13), (0.3, 0.12, 1.06), "raw_wood")  # the stock
+        b.box((0.03, 0.42, 0.03), (0.3, -1.55, 1.13), "steel")  # the bayonet
+
+
+def dragoon(b):
+    # A mounted rifleman: a brass helmet with a black horsehair crest, a coat in the owner's colour,
+    # a carbine held out as a horse archer holds his bow (it shoots from the saddle), a sabre at the
+    # saddle and a rolled cloak behind it.
+    horse(b, coat="horse_bay")
+    rider(b, tunic=PLAYER)
+    with b.bone("rider.head"):
+        b.cylinder(0.21, 0.26, (0, 0, 3.22), "gold_trim", segments=8, top=0.16)  # the helmet
+        b.box((0.07, 0.48, 0.14), (0, 0.04, 3.4), "dark_timber")  # its crest
+    with b.bone("rider.hand.L"):
+        b.box((0.06, 1.0, 0.06), (0.42, -0.42, 2.05), "iron")  # the carbine's barrel
+        b.box((0.09, 0.42, 0.12), (0.42, 0.12, 2.0), "raw_wood")  # its stock
+    with b.bone("spine"):
+        b.box((0.7, 0.9, 0.08), (0, 0.05, 1.95), PLAYER)  # saddle cloth
+        b.box((0.05, 0.1, 0.95), (-0.42, 0.25, 1.55), "steel", rot=(28, 0, 0))  # the sabre
+        b.cylinder(0.14, 0.75, (0, 0.62, 2.05), "felt", rot=(0, 90, 0), segments=6)  # rolled cloak
+
+
+def field_gun(b):
+    # The Industrial Age's light gun, on the cannon's skeleton: a slim steel barrel with a breech
+    # block, a single-pole trail, and a gun shield in the owner's colour that the cannon has not.
+    _wheels(b, "cannon", 0.62, 0.6, tyre=True)
+    with b.bone("frame"):
+        b.box((1.28, 0.14, 0.14), (0, -0.75, 0.6), "iron")  # axle tree
+        for x in (-0.18, 0.18):
+            b.box((0.08, 1.0, 0.38), (x, -0.6, 0.86), PLAYER)  # cheeks
+        b.box((0.22, 2.1, 0.18), (0, 0.15, 0.4), PLAYER, rot=(-15, 0, 0))  # the trail
+        b.box((0.4, 0.08, 0.22), (0, 1.12, 0.1), "iron")  # its spade
+        b.box((1.35, 0.06, 0.95), (0, -1.05, 1.25), PLAYER, rot=(-8, 0, 0))  # the gun shield
+        b.box((1.39, 0.07, 0.08), (0, -1.06, 1.72), "iron", rot=(-8, 0, 0))  # its rim
+    pivot = SIEGE_JOINTS["cannon"]["arm"][0]
+    with b.bone("arm"):
+        b.cylinder(0.13, 2.1, (0, -1.4, pivot[2]), "steel", rot=(90, 0, 0), segments=8, top=0.1)  # barrel
+        b.box((0.3, 0.42, 0.28), (0, -0.25, pivot[2]), "iron")  # breech
+        b.cylinder(0.05, 0.5, pivot, "iron", rot=(0, 90, 0), segments=6)  # trunnions
+
+
+def steam_locomotive(b):
+    """A steam engine on the rails, 1.3x scale, on the ram's skeleton: its two axles under the
+    ram's (SIEGE_JOINTS["ram"]) turn its driving wheels, the rest rides on the frame. A black boiler
+    with a flared stack in front and a brass dome, a cab in the owner's colour behind, a cowcatcher;
+    its wheels 1.24 m apart on the rails' two timbers, as the horse wagon's."""
+    for axle, (y, z) in SIEGE_JOINTS["ram"]["axles"].items():
+        with b.bone(f"axle.{axle}"):
+            for x in (-0.62, 0.62):
+                b.cylinder(0.42, 0.12, (x, y, z), "iron", rot=(0, 90, 0), segments=10)  # driving wheels
+                b.cylinder(0.12, 0.16, (x, y, z), "gold_trim", rot=(0, 90, 0), segments=6)  # hubs
+    with b.bone("frame"):
+        b.box((1.0, 4.4, 0.3), (0, 0, 0.75), "dark_timber")  # the frame
+        for x in (-0.62, 0.62):
+            b.box((0.08, 2.6, 0.1), (x * 1.08, 0, 0.62), "iron")  # coupling rods
+        b.cylinder(0.55, 3.0, (0, -0.55, 1.45), "iron", rot=(90, 0, 0), segments=10)  # the boiler
+        b.cylinder(0.56, 0.08, (0, -1.2, 1.45), "gold_trim", rot=(90, 0, 0), segments=10, caps=False)  # its bands
+        b.cylinder(0.56, 0.08, (0, 0.2, 1.45), "gold_trim", rot=(90, 0, 0), segments=10, caps=False)
+        b.cylinder(0.5, 0.12, (0, -2.08, 1.45), "dark_timber", rot=(90, 0, 0), segments=10)  # the smokebox door
+        b.cylinder(0.16, 0.9, (0, -1.7, 2.35), "iron", segments=8, top=0.3)  # the stack, flared
+        b.dome(0.24, (0, -0.5, 1.95), "gold_trim", segments=8, rings=2)  # the steam dome
+        b.box((1.4, 1.3, 1.5), (0, 1.5, 1.65), PLAYER)  # the cab
+        b.box((1.6, 1.5, 0.1), (0, 1.5, 2.45), "dark_timber")  # its roof
+        for x in (-0.71, 0.71):
+            b.box((0.02, 0.5, 0.45), (x, 1.5, 1.9), "dark_timber")  # its windows
+        b.prism([(-0.6, 0.0), (0.6, 0.0), (0.0, 0.55)], 0.6, (0, -2.25, 0.45), "iron")  # cowcatcher
+        b.ball(0.12, (0, -2.16, 1.9), "gold_trim")  # the headlamp
+        b.box((1.42, 0.1, 0.3), (0, -2.15, 0.95), PLAYER)  # the buffer beam
+
+
 # --- the ships (design document, section 8). Each is built along X, its bow to +X, and turned so
 # it faces -Y as every unit does. Its origin is on the waterline: the hull goes `draft` below it,
 # so a ship sits in the water rather than on it (src/view/fleet.rs rides the origin on the swell).
@@ -705,6 +795,7 @@ SHIP_HULLS = {
     "fire_ship": (4.8, 1.5, 0.75, 0.28, 0.3),
     "siege_ship": (6.4, 2.5, 1.0, 0.38, 0.3),
     "galleon": (8.0, 2.8, 1.6, 0.55, 0.5),
+    "steam_frigate": (9.0, 2.8, 1.5, 0.6, 0.3),
 }
 #: Each ship's masts, bow to stern: where along her (bow +X), how far above the deck it is stepped,
 #: how tall. A mast is a bone (`mast.<i>`, rigs.py) turning at its foot; its sails and flag go with
@@ -717,6 +808,7 @@ SHIP_MASTS = {
     "fire_ship": ((0.1, 0.0, 2.6),),
     "siege_ship": ((1.5, 0.0, 3.6),),
     "galleon": ((1.6, 0.6, 4.6), (0.0, 0.0, 5.6), (-2.6, 1.1, 4.0)),
+    "steam_frigate": ((2.4, 0.0, 5.0), (-2.4, 0.0, 4.4)),
 }
 #: The oared ships' banks: oars a side, from x0 to x1 along her, out from half a beam of this.
 SHIP_OARS = {"galley": (6, -2.0, 1.8, 0.75), "fire_ship": (4, -1.3, 0.9, 0.7)}
@@ -977,6 +1069,30 @@ def galleon(b, r: Rigging = COMMON_RIGGING):
         b.box((0.08, 0.06, 0.06), (-3.6, 0, deck + 1.1), "gold_trim")
         b.box((0.06, 1.8, 0.18), (-3.65, 0, deck + 0.6), "gold_trim")  # the stern's gilded rail
 
+
+def steam_frigate(b, r: Rigging = COMMON_RIGGING):
+    # The Industrial Age's warship: a long black hull with a band of gunports, a tall funnel
+    # amidships between two masts that still carry sail, and a paddle wheel in a box painted in the
+    # owner's colour on each side; 9 m.
+    with b.at(turn=-90):
+        deck = ship(b, *SHIP_HULLS["steam_frigate"], swatch="dark_timber")
+        wales(b, 9.0, 2.8, 1.5, 0.6, deck - 0.3, 0.6)
+        for x in (-3.0, -2.0, 2.0, 3.0):
+            for side in (-1, 1):
+                b.box((0.3, 0.06, 0.22), (x, side * 1.28, deck - 0.3), "iron")  # gunports
+        for side in (-1, 1):
+            b.cylinder(0.95, 0.4, (0, side * 1.58, 0.55), PLAYER, rot=(90, 0, 0), segments=8)  # paddle boxes
+        b.cylinder(0.34, 2.6, (0, 0, deck + 1.3), "iron", segments=8)  # the funnel
+        b.cylinder(0.36, 0.2, (0, 0, deck + 2.5), PLAYER, segments=8, caps=False)  # its painted band
+        b.box((1.6, 2.0, 0.5), (-3.2, 0, deck + 0.25), "raw_wood")  # the quarterdeck house
+        b.box((1.6, 0.1, 0.1), (4.9, 0, deck + 0.7), "dark_timber", rot=(0, -20, 0))  # the bowsprit
+        for i, ((x, top, h), w) in enumerate(zip(SHIP_MASTS["steam_frigate"], (2.0, 1.7))):
+            with rigged(b, i):
+                mast(b, x, deck + top, h, 0.1)
+                square_sail(b, x, deck + top + h * 0.88, w, h * 0.38, r=r)
+                if i == 0:
+                    pennant(b, x, deck + top + h, (1.0, 0.45), r=r)
+
 UNITS = {
     "villager": villager,
     "scout": scout,
@@ -1003,6 +1119,10 @@ UNITS = {
     "armoured_cavalry": armoured_cavalry,
     "ox_cart": ox_cart,
     "horse_wagon": horse_wagon,
+    "rifleman": rifleman,
+    "dragoon": dragoon,
+    "field_gun": field_gun,
+    "steam_locomotive": steam_locomotive,
 }
 
 #: The ships: units afloat, checked as ships (export_glb.py: they float, their keel under z = 0).
@@ -1014,6 +1134,7 @@ SHIPS = {
     "fire_ship": fire_ship,
     "siege_ship": siege_ship,
     "galleon": galleon,
+    "steam_frigate": steam_frigate,
 }
 
 
@@ -1642,6 +1763,78 @@ def station(b):
     banner(b, (-2.6, 2.6), 5.0)
 
 
+# --- the Industrial Age's (design document, section 4, "Sanayi Çağı binaları") -------------------
+
+def factory(b):
+    # A brick works under a sawtooth roof, a tall stack with an iron crown at the back corner, wide
+    # doors with the owner's sign over them, goods in the yard; 8 x 8 m. The roof's glazed faces
+    # look to the camera (south), not north as a mill's would: turned away they left it a flat grey
+    # slab from above.
+    b.box((7.2, 5.4, 3.4), (0, 0.9, 1.7), "brick")
+    for i in range(3):  # the sawtooth: each tooth's steep glazed face to the front (-Y)
+        y = -1.4 + i * 1.8
+        b.prism([(-0.9, 0.0), (0.9, 0.0), (-0.9, 1.2)], 7.4, (0, y + 0.3, 3.4), "lead_dome", turn=90)
+        b.box((7.2, 0.06, 1.1), (0, y - 0.63, 3.95), "iron")  # its glazing
+    b.cylinder(0.6, 9.0, (2.7, 2.9, 4.5), "brick", segments=8, top=0.42)  # the stack
+    b.cylinder(0.5, 0.35, (2.7, 2.9, 9.1), "iron", segments=8)  # its crown
+    b.box((2.4, 0.12, 2.5), (-1.3, -1.85, 1.25), "dark_timber")  # the doors
+    b.box((2.8, 0.08, 0.7), (-1.3, -1.9, 2.85), PLAYER)  # the sign over them
+    for x in (1.0, 2.6):
+        b.box((0.9, 0.06, 1.1), (x, -1.86, 1.9), "iron")  # windows
+    for x, y in ((-3.1, -2.9), (-2.4, -3.3), (2.9, -3.0)):
+        b.box((0.65, 0.65, 0.6), (x, y, 0.3), "raw_wood")  # crates
+    for x in (0.6, 1.2):
+        b.cylinder(0.26, 0.6, (x, -3.1, 0.3), "iron", segments=6)  # drums
+    banner(b, (-3.4, 3.4), 6.0)
+
+
+def telegraph_tower(b):
+    # A tall timber tower on a 2 x 2 m footing: four posts leaning in, braced, a lookout cabin at
+    # the top in the owner's colour, a mast with its signal arms and the wires' insulators; 9 m.
+    for x in (-0.8, 0.8):
+        for y in (-0.8, 0.8):
+            b.box((0.16, 0.16, 6.2), (x * 0.82, y * 0.82, 3.1), "dark_timber", rot=(y * 3.5, -x * 3.5, 0))  # posts, leaning in
+    for z in (1.6, 3.4, 5.0):
+        for side in (-1, 1):
+            b.box((1.6, 0.08, 0.1), (0, side * 0.72, z), "raw_wood")  # braces
+            b.box((0.08, 1.6, 0.1), (side * 0.72, 0, z), "raw_wood")
+    b.box((1.9, 1.9, 0.14), (0, 0, 6.1), "raw_wood")  # the platform
+    b.box((1.3, 1.3, 1.2), (0, 0, 6.77), PLAYER)  # the cabin
+    gable_roof(b, 1.6, 1.6, 7.37, 7.9, "roof_tile")
+    b.cylinder(0.06, 2.2, (0, 0, 8.6), "dark_timber", segments=5)  # the mast
+    b.box((1.6, 0.08, 0.12), (0, 0, 9.2), "dark_timber", rot=(0, 25, 0))  # signal arms
+    b.box((0.08, 0.08, 0.5), (-0.7, 0, 9.4), "dark_timber")
+    for x in (-0.5, 0.5):
+        b.ball(0.07, (x, 0, 8.55), "whitewash")  # insulators
+    b.box((0.9, 0.06, 0.5), (0.45, 0, 9.55), PLAYER)  # pennant
+
+
+def star_fort(b):
+    # A low bastioned fort, 14 x 14 m: stone-faced earthen walls with grass on their tops, a
+    # diamond bastion at each corner with a gun looking out, a gate in the front wall, a barracks
+    # and a powder house inside, the owner's flag over it.
+    half = 4.4
+    for side in (-1, 1):
+        b.box((8.8, 1.2, 2.2), (0, side * half, 1.1), "cut_stone")  # curtains
+        b.box((1.2, 8.8, 2.2), (side * half, 0, 1.1), "cut_stone")
+        b.box((8.8, 1.0, 0.12), (0, side * half, 2.26), "leaf_dark")  # their grassed tops
+        b.box((1.0, 8.8, 0.12), (side * half, 0, 2.26), "leaf_dark")
+    for x in (-half, half):
+        for y in (-half, half):
+            b.box((3.5, 3.5, 2.4), (x, y, 1.2), "cut_stone", rot=(0, 0, 45))  # bastions
+            b.box((3.1, 3.1, 0.12), (x, y, 2.46), "leaf_dark", rot=(0, 0, 45))
+            out = math.atan2(y, x)
+            b.cylinder(0.16, 1.4, (x + 0.9 * math.cos(out), y + 0.9 * math.sin(out), 2.75), "iron", rot=(0, 80, math.degrees(out)), segments=6)  # its gun
+    b.box((2.0, 1.4, 2.6), (0, -half, 1.3), "grey_ashlar")  # the gatehouse
+    b.box((1.2, 0.1, 1.8), (0, -half - 0.72, 0.9), "dark_timber")  # its gate
+    b.box((1.8, 0.05, 0.5), (0, -half - 0.73, 2.2), PLAYER)  # the owner's board over it
+    b.box((4.0, 2.2, 2.0), (0, 1.4, 1.0), "plaster")  # the barracks
+    gable_roof(b, 4.4, 2.6, 2.0, 2.9, "roof_tile", y=1.4)
+    b.box((1.4, 1.4, 1.4), (-1.6, -1.6, 0.7), "cut_stone")  # the powder house
+    b.cylinder(1.0, 0.6, (-1.6, -1.6, 1.7), "lead_dome", segments=4, top=0.0)
+    banner(b, (1.8, -1.4), 7.0, (1.4, 0.8))
+
+
 BUILDINGS = {
     "town_center": town_center,
     "station": station,
@@ -1675,6 +1868,9 @@ BUILDINGS = {
     "harbour": harbour,
     "dockyard": dockyard,
     "coastal_tower": coastal_tower,
+    "factory": factory,
+    "telegraph_tower": telegraph_tower,
+    "star_fort": star_fort,
 }
 
 

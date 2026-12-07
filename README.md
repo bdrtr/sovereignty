@@ -50,6 +50,9 @@ node tools/web-shot.mjs http://localhost:8080/ shot.png --click 640 632 --after 
                                  # its console printed
 ```
 
+On a server, `target/web` is served as it is; [`tools/web-nginx.conf`](tools/web-nginx.conf) is an
+nginx block with what it needs (the compressed copies, the `.wasm` type, caching).
+
 Linux needs `libasound2-dev libudev-dev pkg-config libwayland-dev libxkbcommon-dev` (Debian/Ubuntu
 names). Game assets are stored with [Git LFS](https://git-lfs.com): run `git lfs install` once.
 

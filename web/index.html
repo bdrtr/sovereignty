@@ -50,8 +50,11 @@
     window.addEventListener('unhandledrejection', (e) => fail(String(e.reason)));
 
     const mb = (n) => (n / 1048576).toFixed(1);
+    // Each file under the build's version: a server may let a browser keep them for good
+    // (`tools/web-nginx.conf`), and a new build is new addresses.
+    let version = '';
     async function download(file, progress) {
-      const response = await fetch(file.name);
+      const response = await fetch(`${file.name}?v=${version}`);
       if (!response.ok) throw new Error(`${file.name}: HTTP ${response.status}`);
       const out = new Uint8Array(file.bytes);
       let at = 0;
@@ -71,6 +74,7 @@
     try {
       if (!navigator.gpu) throw new Error('This browser has no WebGPU. A current Chrome or Edge has it.');
       const manifest = await (await fetch('files.json', { cache: 'no-cache' })).json();
+      version = manifest.version;
       const now = manifest.files.filter((f) => !f.later);
       const later = manifest.files.filter((f) => f.later);
       const sum = (files) => files.reduce((total, f) => total + f.bytes, 0);

@@ -66,7 +66,9 @@
     // off, always offered); the population caps are chosen (2026-12-06; the document names the
     // setting, not its values). Each list holds the default above. On a phone and in the browser
     // the cap is at most mobile_pop_cap, and that is the default (section 10, "Mobil"; roadmap 06).
-    settings: (targets: [3000, 6000, 9000], pop_caps: [75, 100, 150, 200], mobile_pop_cap: 100),
+    // The Industrial age: section 3 has it "kapatılabilir" (can be turned off), read as on unless
+    // turned off; while it is on, the default target is 8,000 (section 8), offered with the others.
+    settings: (targets: [3000, 6000, 9000], pop_caps: [75, 100, 150, 200], mobile_pop_cap: 100, industrial: (on: true, target: 8000)),
     sovereignty: (
         target: 6000,
         // "Uyarı": at 75%, everyone is told and the player's town center shows for 60 s.

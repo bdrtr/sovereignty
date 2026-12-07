@@ -1,7 +1,7 @@
 //! The match settings, before a match (design document, section 8, "Maç ayarları"): the map — a
-//! template of `data/maps.ron` at a size from a seed, or a test map —, the sovereignty target or
-//! none, whether a wonder wins, the age everyone starts in, the population cap, and every player's
-//! nation. Each is a button showing its value; a click moves it on to the next. What a nation does
+//! template of `data/maps.ron` at a size from a seed, or a test map —, whether the Industrial age
+//! is played, the sovereignty target or none, whether a wonder wins, the age everyone starts in,
+//! the population cap, and every player's nation. Each is a button showing its value; a click moves it on to the next. What a nation does
 //! is on parchment at the right: the player's, or that of the player whose button is under the
 //! pointer. Start makes the map and the match; a map that cannot be made is said on the panel.
 //! Until a lobby exists (phase 7) this is the whole of it.
@@ -51,16 +51,18 @@ pub enum Setting {
     Map,
     Size,
     Seed,
+    Industrial,
     Target,
     Wonder,
     Age,
     PopCap,
 }
 
-const SETTINGS: [(Setting, &str); 7] = [
+const SETTINGS: [(Setting, &str); 8] = [
     (Setting::Map, "Map"),
     (Setting::Size, "Size"),
     (Setting::Seed, "Seed"),
+    (Setting::Industrial, "Industrial Age"),
     (Setting::Target, "Sovereignty target"),
     (Setting::Wonder, "Wonder victory"),
     (Setting::Age, "Starting age"),
@@ -82,11 +84,12 @@ struct Picked {
     /// Into [`Options::sizes`].
     size: usize,
     seed: u64,
-    /// Into [`Options::targets`], whose last is off.
-    target: usize,
+    industrial: bool,
+    /// One of [`Options::targets`]; `None` is off.
+    target: Option<u32>,
     wonder: bool,
-    /// Into [`Options::ages`].
-    age: usize,
+    /// One of [`Options::ages`].
+    age: Age,
     /// Into [`Options::pop_caps`].
     pop_cap: usize,
     /// Each player's nation, into [`Options::nations`].
@@ -99,8 +102,10 @@ struct Options {
     maps: Vec<(MapKind, String)>,
     /// A size's id and how many play it.
     sizes: Vec<(String, usize)>,
-    /// The targets, then `None` (off).
-    targets: Vec<Option<u32>>,
+    /// The rules' targets, the Industrial age's, and each one's default.
+    targets: Vec<u32>,
+    industrial_target: u32,
+    defaults: [u32; 2],
     ages: Vec<Age>,
     pop_caps: Vec<u32>,
     /// A nation's id, name, and what it does, a line to a thing.
@@ -177,9 +182,10 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
         map: map_at,
         size: size_at,
         seed,
-        target: options.targets.iter().position(|t| *t == defaults.target).unwrap_or(0),
+        industrial: defaults.industrial,
+        target: defaults.target,
         wonder: defaults.wonder_victory,
-        age: 0,
+        age: Age::Tribal,
         pop_cap: options.pop_caps.iter().position(|c| *c == default_cap).unwrap_or(0),
         nations: std::array::from_fn(|i| (first + i) % n),
     };
@@ -219,15 +225,32 @@ impl Options {
             .chain(TEST_MAPS.iter().map(|(id, name)| (MapKind::Test(id), (*name).to_string())))
             .collect();
         let sizes = data.maps.sizes.iter().map(|(id, s)| (id.clone(), s.players as usize)).collect();
-        let targets = data.rules.settings.targets.iter().copied().map(Some).chain(std::iter::once(None)).collect();
         let settings = &data.rules.settings;
+        let targets = settings.targets.clone();
+        let defaults = [MatchSettings::default_target(data, false), MatchSettings::default_target(data, true)];
         let pop_caps = settings.pop_caps.iter().copied().filter(|&c| !mobile || c <= settings.mobile_pop_cap).collect();
         let nations = data
             .nations
             .values()
             .map(|n| (n.id.clone(), n.name.clone(), describe::nation(data, &n.id)))
             .collect();
-        Self { maps, sizes, targets, ages: MatchSettings::ages(data), pop_caps, nations }
+        Self { maps, sizes, targets, industrial_target: settings.industrial.target, defaults, ages: MatchSettings::ages(data), pop_caps, nations }
+    }
+
+    /// The targets offered, then off: with the Industrial age, its own target among them.
+    fn targets(&self, industrial: bool) -> Vec<Option<u32>> {
+        let mut targets = self.targets.clone();
+        if industrial {
+            targets.push(self.industrial_target);
+        }
+        targets.sort_unstable();
+        targets.dedup();
+        targets.into_iter().map(Some).chain(std::iter::once(None)).collect()
+    }
+
+    /// The ages a match may start in: without the Industrial age, not in it.
+    fn ages(&self, industrial: bool) -> Vec<Age> {
+        self.ages.iter().copied().filter(|a| industrial || *a != Age::Industrial).collect()
     }
 }
 
@@ -251,9 +274,10 @@ impl Picked {
 
     fn settings(&self, options: &Options) -> MatchSettings {
         MatchSettings {
-            target: options.targets[self.target],
+            target: self.target,
             wonder_victory: self.wonder,
-            start_age: options.ages[self.age],
+            start_age: self.age,
+            industrial: self.industrial,
             pop_cap: options.pop_caps[self.pop_cap],
             // Computer players play the others (`app` names them), at the default difficulty.
             raids: false,
@@ -274,9 +298,10 @@ impl Picked {
             },
             Setting::Seed if test => "—".to_string(),
             Setting::Seed => self.seed.to_string(),
-            Setting::Target => options.targets[self.target].map_or("Off".to_string(), thousands),
+            Setting::Industrial => if self.industrial { "On" } else { "Off" }.to_string(),
+            Setting::Target => self.target.map_or("Off".to_string(), thousands),
             Setting::Wonder => if self.wonder { "On" } else { "Off" }.to_string(),
-            Setting::Age => super::notice::age_name(options.ages[self.age]),
+            Setting::Age => super::notice::age_name(self.age),
             Setting::PopCap => options.pop_caps[self.pop_cap].to_string(),
         }
     }
@@ -286,19 +311,32 @@ impl Picked {
         !(matches!(setting, Setting::Size | Setting::Seed) && matches!(options.maps[self.map].0, MapKind::Test(_)))
     }
 
-    /// Moves `setting` on to its next value.
+    /// Moves `setting` on to its next value. Turning the Industrial age on or off brings the
+    /// target to that one's default, and a start in the Industrial age back to the age before it.
     fn next(&mut self, setting: Setting, options: &Options) {
         let on = |i: usize, n: usize| (i + 1) % n.max(1);
         match setting {
             Setting::Map => self.map = on(self.map, options.maps.len()),
             Setting::Size => self.size = on(self.size, options.sizes.len()),
             Setting::Seed => self.seed = reroll(self.seed),
-            Setting::Target => self.target = on(self.target, options.targets.len()),
+            Setting::Industrial => {
+                self.industrial = !self.industrial;
+                self.target = Some(options.defaults[usize::from(self.industrial)]);
+                if !options.ages(self.industrial).contains(&self.age) {
+                    self.age = options.ages(self.industrial).last().copied().unwrap_or(Age::Tribal);
+                }
+            }
+            Setting::Target => self.target = after(&options.targets(self.industrial), self.target),
             Setting::Wonder => self.wonder = !self.wonder,
-            Setting::Age => self.age = on(self.age, options.ages.len()),
+            Setting::Age => self.age = after(&options.ages(self.industrial), self.age),
             Setting::PopCap => self.pop_cap = on(self.pop_cap, options.pop_caps.len()),
         }
     }
+}
+
+/// The value after `now` in `list`, round to the first; the first if `now` is not in it.
+fn after<T: Copy + PartialEq>(list: &[T], now: T) -> T {
+    list.iter().position(|v| *v == now).map_or(list[0], |i| list[(i + 1) % list.len()])
 }
 
 /// `6000` as `6,000`.
@@ -543,19 +581,25 @@ mod tests {
         let (data, options) = options();
         assert_eq!(options.maps.len(), data.maps.templates.len() + TEST_MAPS.len());
         assert_eq!(options.sizes.len(), data.maps.sizes.len());
-        assert_eq!(options.targets.last(), Some(&None));
-        assert_eq!(options.targets.len(), data.rules.settings.targets.len() + 1);
+        let industrial = data.rules.settings.industrial.target;
+        for on in [false, true] {
+            let targets = options.targets(on);
+            assert_eq!(targets.last(), Some(&None));
+            assert!(targets.windows(2).all(|w| w[1].is_none() || w[0] < w[1]), "in order: {targets:?}");
+            assert_eq!(targets.contains(&Some(industrial)), on || data.rules.settings.targets.contains(&industrial));
+            assert_eq!(options.ages(on).contains(&Age::Industrial), on);
+        }
     }
 
     #[test]
     fn a_click_moves_a_setting_on_and_round_again() {
         let (data, options) = options();
-        let mut picked = Picked { map: 0, size: 0, seed: 7, target: 0, wonder: true, age: 0, pop_cap: 0, nations: [0; MOST_PLAYERS] };
-        for _ in 0..options.targets.len() {
+        let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: false, target: Some(6000), wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS] };
+        for _ in 0..options.targets(false).len() {
             picked.next(Setting::Target, &options);
         }
-        assert_eq!(picked.target, 0, "round again");
-        picked.target = options.targets.len() - 1;
+        assert_eq!(picked.target, Some(6000), "round again");
+        picked.target = None;
         assert_eq!(picked.shown(Setting::Target, &options), "Off");
         assert_eq!(picked.settings(&options).target, None);
         picked.next(Setting::Seed, &options);
@@ -566,6 +610,33 @@ mod tests {
         assert!(!picked.changes(Setting::Seed, &options) && !picked.changes(Setting::Size, &options));
         assert_eq!(picked.map(&options), MapChoice::Test("river".into()));
         assert!(picked.map(&options).scenario(&data).is_ok());
+    }
+
+    #[test]
+    fn the_industrial_age_brings_its_target_and_takes_its_start_away_when_turned_off() {
+        let (data, options) = options();
+        let defaults = MatchSettings::of(&data);
+        let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: defaults.industrial, target: defaults.target, wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS] };
+        assert!(picked.industrial, "on unless turned off (section 3)");
+        assert_eq!(picked.shown(Setting::Target, &options), "8,000", "its default target (section 8)");
+        // Starting in it, then turning it off: the start goes back an age, the target to 6,000.
+        while picked.age != Age::Industrial {
+            picked.next(Setting::Age, &options);
+        }
+        picked.next(Setting::Industrial, &options);
+        assert_eq!((picked.industrial, picked.age, picked.target), (false, Age::Sovereignty, Some(data.rules.sovereignty.target)));
+        assert_eq!(picked.shown(Setting::Industrial, &options), "Off");
+        let settings = picked.settings(&options);
+        assert_eq!(settings.check(&data), Ok(()));
+        // Off, no start age reaches it and no target is 8,000.
+        for _ in 0..8 {
+            picked.next(Setting::Age, &options);
+            picked.next(Setting::Target, &options);
+            assert_ne!(picked.age, Age::Industrial);
+            assert_ne!(picked.target, Some(8000));
+        }
+        picked.next(Setting::Industrial, &options);
+        assert_eq!(picked.target, Some(8000));
     }
 
     #[test]

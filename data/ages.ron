@@ -2,7 +2,8 @@
 // nothing meanwhile. Schema: src/data/schema.rs → AgeDef, AgeRequirement.
 // "Two different kinds of tribal buildings": the town center does not count — every player has one,
 // and counting it would make one more building enough (read so in phase 2, 2026-11-30).
-// The Industrial age arrives in phase 7, with the station and the gunpowder works it requires.
+// The Industrial age is a match setting (match.ron, settings.industrial): a match without it ends in
+// the Sovereignty age. Its "1 Topane" is the foundry.
 [
     (
         age: Kingdom,
@@ -24,5 +25,12 @@
         cost: (food: 1200, gold: 800),
         time: 150,
         requires: [Buildings(["castle", "university"])],
+    ),
+    (
+        age: Industrial,
+        name: "Industrial Age",
+        cost: (food: 1500, wood: 500, gold: 1200),
+        time: 180,
+        requires: [Buildings(["foundry", "station"]), Tech("iron_rail")],
     ),
 ]

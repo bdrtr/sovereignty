@@ -143,9 +143,11 @@ every path.
 ![The match settings, a plateau for two](match-settings.png)
 
 The window's first screen (`src/hud/match_setup.rs`; design document, section 8, "Maç ayarları"):
-the map — a template at a size from a seed, or a test map —, the sovereignty target (3,000, 6,000,
-9,000 or off), wonder victory, the starting age, the population cap, and each player's nation, one
-row each. Every value is a button; a click moves it on to the next, round again after the last. A
+the map — a template at a size from a seed, or a test map —, the Industrial Age (on or off), the
+sovereignty target (3,000, 6,000, 9,000 or off, and 8,000 with the Industrial Age), wonder victory,
+the starting age, the population cap, and each player's nation, one row each. Every value is a
+button; a click moves it on to the next, round again after the last. Turning the Industrial Age on
+or off brings the target to that one's default (8,000 or 6,000), and a start in it back an age. A
 test map's size and seed are its own and shown dimmed. The parchment at the right is what the
 player's nation does, or the nation of the player button under the pointer. Start makes the map;
 one that cannot be made is said above Start, and the screen stays.

@@ -548,6 +548,18 @@ pub struct SettingsChoices {
     /// On a phone and in the browser, the most a population cap may be, and its default there:
     /// one of `pop_caps`.
     pub mobile_pop_cap: u32,
+    pub industrial: IndustrialSetting,
+}
+
+/// The Industrial age as a match setting: a match without it ends in the fourth age (section 3);
+/// with it the default sovereignty target is its own (section 8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IndustrialSetting {
+    /// Whether a match has it unless its settings say otherwise.
+    pub on: bool,
+    /// The default target while it is on, offered among the targets then.
+    pub target: u32,
 }
 
 /// How the market trades (section 2: "resources are bought and sold in lots of 100; each trade

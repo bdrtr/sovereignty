@@ -8,8 +8,8 @@
 
 ## Hafta 1–4: Sanayi Çağı
 
-- [ ] `[OYUN]` Çağ V geçişi: 1.500 Y, 1.200 A, 500 O; şart: Demir Ray + Topane + İstasyon; EP ×2,5
-- [ ] `[OYUN]` Maç ayarı: Sanayi Çağı açık/kapalı; açıkken EP hedefi 8.000
+- [x] `[OYUN]` Çağ V geçişi: 1.500 Y, 1.200 A, 500 O; şart: Demir Ray + Topane + İstasyon; EP ×2,5
+- [x] `[OYUN]` Maç ayarı: Sanayi Çağı açık/kapalı; açıkken EP hedefi 8.000. Belgenin "kapatılabilir" demesi varsayılanın açık olduğu diye okundu (`data/match.ron`, tek değer)
 - [ ] `[OYUN]` Binalar: Fabrika (en fazla 3, saniyede 1 kaynak), Telgraf Kulesi, Yıldız Tabya
 - [ ] `[OYUN]` Birlikler: Tüfekli Piyade, Ejderha Süvari, Sahra Topu, Buharlı Fırkateyn
 - [ ] `[OYUN]` Buharlı Lokomotif: 400 kapasite, rayda 14 m/sn, sefer başına 5 Odun

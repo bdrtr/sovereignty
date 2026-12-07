@@ -1353,6 +1353,41 @@ mod tests {
         assert_eq!(age::of(&world, PlayerId(0)), Age::Sovereignty);
     }
 
+    /// The Industrial Age (section 3): a foundry, a station and Iron Rail first; 1,500 food, 500
+    /// wood and 1,200 gold; three minutes; and nothing after it.
+    #[test]
+    fn the_industrial_age_waits_for_a_foundry_a_station_and_iron_rail() {
+        use crate::data::{Age, Resource};
+        let mut world = duel();
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let (tc, _) = town_center(&world, PlayerId(0));
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), Age::Sovereignty);
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 5000, wood: 5000, gold: 5000 }));
+        let advance = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Advance { building: tc } });
+        let told = |w: &World| w.get_resource::<Notices>().unwrap().latest(PlayerId(0)).map(|n| n.kind);
+        building_at_open(&mut world, "foundry");
+        building_at_open(&mut world, "station");
+        advance(&mut world);
+        step(&mut world);
+        assert_eq!(told(&world), Some(NoticeKind::NeedsNamed { age: Age::Industrial }), "not without Iron Rail");
+        assert!(!age::advancing_for_tests(&world, PlayerId(0)));
+        world.get_resource_mut::<Researched>().unwrap().0.entry(PlayerId(0)).or_default().insert("iron_rail".into());
+        let stock = |w: &World| [Resource::Food, Resource::Wood, Resource::Gold].map(|r| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(r));
+        let before = stock(&world);
+        advance(&mut world);
+        step(&mut world);
+        assert!(age::advancing_for_tests(&world, PlayerId(0)), "all three: advancing");
+        let cost = data.ages[&Age::Industrial].cost;
+        assert_eq!((cost.food, cost.wood, cost.gold), (1500, 500, 1200));
+        let after = stock(&world);
+        assert_eq!([before[0] - after[0], before[1] - after[1], before[2] - after[2]], [1500, 500, 1200], "paid when queued");
+        for _ in 0..(180 * HZ) as u64 + 5 {
+            step(&mut world);
+        }
+        assert_eq!(age::of(&world, PlayerId(0)), Age::Industrial);
+        assert!(!age::may_advance_here(&world, PlayerId(0), building::TOWN_CENTER), "the last age");
+    }
+
     /// A technology is paid for when queued, takes its time, and then changes what it says: Double
     /// Axe, villagers chop 15% faster. It is researched once.
     #[test]

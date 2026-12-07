@@ -51,7 +51,8 @@ fn conquest_takes_every_town_center_and_every_soldier() {
 #[test]
 fn the_first_to_the_target_wins_on_sovereignty() {
     let mut world = duel();
-    world.get_resource_mut::<Sovereignty>().unwrap().0.insert(THEM, 5999.99);
+    let target = f64::from(world.get_resource::<GameData>().unwrap().rules.sovereignty.target);
+    world.get_resource_mut::<Sovereignty>().unwrap().0.insert(THEM, target - 0.01);
     step(&mut world);
     assert_eq!(outcome(&world).winner, None);
     // Half a point a second from the start region: a twentieth of it a step.
@@ -61,7 +62,7 @@ fn the_first_to_the_target_wins_on_sovereignty() {
     let o = outcome(&world);
     assert_eq!((o.winner, o.how), (Some(THEM), Some(Victory::Sovereignty)));
     // Over: nothing changes it again.
-    world.get_resource_mut::<Sovereignty>().unwrap().0.insert(ME, 9000.0);
+    world.get_resource_mut::<Sovereignty>().unwrap().0.insert(ME, target + 3000.0);
     step(&mut world);
     assert_eq!(outcome(&world).winner, Some(THEM));
 }

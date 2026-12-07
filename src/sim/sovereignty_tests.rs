@@ -52,11 +52,13 @@ fn each_held_region_adds_its_worth_times_the_age() {
 #[test]
 fn four_regions_held_in_the_empire_age_reach_the_target_in_about_nineteen_minutes() {
     // Section 8: "1v1 haritada 4 bölge tutan ve Çağ III'teki bir oyuncu bunları kesintisiz tutarsa
-    // yaklaşık 19 dakikada hedefe ulaşır" — the start region and three normal ones.
+    // yaklaşık 19 dakikada hedefe ulaşır" — the start region and three normal ones, to the target
+    // of a match without the Industrial age (with it, the target is higher).
     let mut world = duel();
     hold(&mut world, ME, RegionKind::Normal, 3);
     world.get_resource_mut::<Ages>().unwrap().0.insert(ME, Age::Empire);
-    let target = world.get_resource::<GameData>().unwrap().rules.sovereignty.target as f64;
+    let files = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let target = settings::MatchSettings::default_target(&files, false) as f64;
     let minutes = target / rate(&world, ME) / 60.0;
     assert!((18.5..19.5).contains(&minutes), "{minutes}");
 }

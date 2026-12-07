@@ -1068,7 +1068,8 @@ fn match_settings(dir: &Path) -> bool {
             }
         }
     }
-    // The target and the cap one step on: 6,000 to 9,000, 150 to 200.
+    // The target and the cap one step on: 8,000 (the Industrial age's, on unless turned off) to
+    // 9,000, 150 to 200.
     for setting in [Setting::Target, Setting::PopCap] {
         if !setup(&run, &|s| s.button(setting)).is_some_and(|b| click_node(&mut run, b)) {
             tracing::error!(?setting, "the setting's button is not on screen");
@@ -1094,6 +1095,10 @@ fn match_settings(dir: &Path) -> bool {
         ok = false;
     }
     let rules = run.world.get_resource::<crate::data::GameData>().map(|d| (d.rules.sovereignty.target, d.rules.pop_cap));
+    if !run.world.get_resource::<crate::data::GameData>().is_some_and(|d| d.ages.contains_key(&crate::data::Age::Industrial)) {
+        tracing::error!("the match started without the Industrial age, which is on unless turned off");
+        ok = false;
+    }
     if rules != Some((9000, 200)) {
         tracing::error!(?rules, "the match did not start with the target and cap clicked (9,000 and 200)");
         ok = false;

@@ -108,8 +108,30 @@ fn settings_the_data_cannot_play_are_refused() {
     let refused = |s: MatchSettings| Scenario::test_duel().with_settings(s).validate(&data);
     assert_eq!(refused(MatchSettings { pop_cap: 0, ..defaults.clone() }), Err(SetupError::Settings(SettingsError::Zero)));
     assert_eq!(refused(MatchSettings { target: Some(0), ..defaults.clone() }), Err(SetupError::Settings(SettingsError::Zero)));
-    assert_eq!(refused(MatchSettings { start_age: Age::Industrial, ..defaults.clone() }), Err(SetupError::Settings(SettingsError::NoSuchAge(Age::Industrial))));
-    assert_eq!(MatchSettings::ages(&data), [Age::Tribal, Age::Kingdom, Age::Empire, Age::Sovereignty]);
+    assert_eq!(refused(MatchSettings { start_age: Age::Industrial, industrial: false, ..defaults.clone() }), Err(SetupError::Settings(SettingsError::IndustrialOff)));
+    assert_eq!(refused(MatchSettings { start_age: Age::Industrial, industrial: true, ..defaults.clone() }), Ok(()));
+    assert_eq!(MatchSettings::ages(&data), [Age::Tribal, Age::Kingdom, Age::Empire, Age::Sovereignty, Age::Industrial]);
+    let mut without = data.clone();
+    without.ages.remove(&Age::Sovereignty);
+    let refused = Scenario::test_duel().with_settings(MatchSettings { start_age: Age::Sovereignty, ..defaults }).validate(&without);
+    assert_eq!(refused, Err(SetupError::Settings(SettingsError::NoSuchAge(Age::Sovereignty))));
+}
+
+#[test]
+fn the_industrial_age_is_on_with_its_own_target_and_off_ends_the_ages_in_the_fourth() {
+    let data = data();
+    let defaults = MatchSettings::of(&data);
+    assert!(defaults.industrial, "on unless turned off (section 3)");
+    assert_eq!(defaults.target, Some(8000), "its default target (section 8)");
+    let off = duel(MatchSettings { industrial: false, target: Some(MatchSettings::default_target(&data, false)), ..defaults.clone() });
+    let on = duel(defaults);
+    let last = |w: &World| w.get_resource::<GameData>().unwrap().ages.keys().last().copied();
+    assert_eq!((last(&on), last(&off)), (Some(Age::Industrial), Some(Age::Sovereignty)));
+    assert_eq!(off.get_resource::<GameData>().unwrap().rules.sovereignty.target, 6000);
+    // Reloading the files keeps it out.
+    let mut off = off;
+    replace_data(&mut off, data);
+    assert_eq!(last(&off), Some(Age::Sovereignty), "a reloaded ages.ron does not bring it back");
 }
 
 #[test]

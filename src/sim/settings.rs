@@ -22,6 +22,9 @@ pub struct MatchSettings {
     pub wonder_victory: bool,
     /// The age every player starts in, with what reaching it gives their nation.
     pub start_age: Age,
+    /// Whether the Industrial age is played: without it, no one advances past the Sovereignty age
+    /// (design document, section 3).
+    pub industrial: bool,
     /// The population no player may pass.
     pub pop_cap: u32,
     /// Whether phase 1's scripted raids (the rules' waves) come: not where computer players play
@@ -40,6 +43,8 @@ pub enum SettingsError {
     Zero,
     /// An age the data has no definition of (beyond the first).
     NoSuchAge(Age),
+    /// Starting in the Industrial age with it turned off.
+    IndustrialOff,
     /// Computer players at a difficulty the data has no level of.
     NoSuchDifficulty(String),
 }
@@ -49,16 +54,24 @@ impl std::fmt::Display for SettingsError {
         match self {
             SettingsError::Zero => write!(f, "a match's sovereignty target and population cap must be above 0"),
             SettingsError::NoSuchAge(age) => write!(f, "a match cannot start in the {age:?} age: ages.ron has no such age"),
+            SettingsError::IndustrialOff => write!(f, "a match without the Industrial age cannot start in it"),
             SettingsError::NoSuchDifficulty(id) => write!(f, "computer players cannot play at \"{id}\": difficulty.ron has no such level"),
         }
     }
 }
 
 impl MatchSettings {
-    /// The rules' own: their target, a wonder wins, the first age, their cap, their raids; no
-    /// computer players.
+    /// The rules' own: the Industrial age as they have it and the target that goes with that, a
+    /// wonder wins, the first age, their cap, their raids; no computer players.
     pub fn of(data: &GameData) -> Self {
-        Self { target: Some(data.rules.sovereignty.target), wonder_victory: true, start_age: Age::Tribal, pop_cap: data.rules.pop_cap, raids: true, computers: Vec::new(), difficulty: None }
+        let industrial = data.rules.settings.industrial.on;
+        Self { target: Some(Self::default_target(data, industrial)), wonder_victory: true, start_age: Age::Tribal, industrial, pop_cap: data.rules.pop_cap, raids: true, computers: Vec::new(), difficulty: None }
+    }
+
+    /// The target a match has unless its settings pick another: with the Industrial age, the
+    /// setting's own; without it, the rules'.
+    pub fn default_target(data: &GameData, industrial: bool) -> u32 {
+        if industrial { data.rules.settings.industrial.target } else { data.rules.sovereignty.target }
     }
 
     /// The level the computer players play at, in `data`.
@@ -74,6 +87,9 @@ impl MatchSettings {
         if self.start_age != Age::Tribal && !data.ages.values().any(|a| a.age == self.start_age) {
             return Err(SettingsError::NoSuchAge(self.start_age));
         }
+        if self.start_age == Age::Industrial && !self.industrial {
+            return Err(SettingsError::IndustrialOff);
+        }
         if !self.computers.is_empty() && self.level(data).is_none() {
             return Err(SettingsError::NoSuchDifficulty(self.difficulty.clone().unwrap_or_else(|| data.difficulty.default.clone())));
         }
@@ -81,8 +97,11 @@ impl MatchSettings {
     }
 
     /// Writes the target (when there is one) and the cap over `data`'s rules, and takes the raids
-    /// out when they are off.
+    /// and the Industrial age out when they are off.
     pub fn apply(&self, data: &mut GameData) {
+        if !self.industrial {
+            data.ages.remove(&Age::Industrial);
+        }
         if let Some(target) = self.target {
             data.rules.sovereignty.target = target;
         }

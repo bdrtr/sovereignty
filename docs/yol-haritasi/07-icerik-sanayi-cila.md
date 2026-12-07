@@ -11,10 +11,10 @@
 - [x] `[OYUN]` Çağ V geçişi: 1.500 Y, 1.200 A, 500 O; şart: Demir Ray + Topane + İstasyon; EP ×2,5
 - [x] `[OYUN]` Maç ayarı: Sanayi Çağı açık/kapalı; açıkken EP hedefi 8.000. Belgenin "kapatılabilir" demesi varsayılanın açık olduğu diye okundu (`data/match.ron`, tek değer)
 - [x] `[OYUN]` Binalar: Fabrika (en fazla 3, saniyede 1 kaynak), Telgraf Kulesi, Yıldız Tabya. Belgenin vermediği değerler veride not edildi (Fabrika'nın zemini, Tabya'nın atışı, zırhı, zemini, görüşü). Modelleri yok: yer tutucu çiziliyor, `[TASARIM]` maddesine kadar
-- [x] `[OYUN]` Birlikler: Tüfekli Piyade, Ejderha Süvari, Sahra Topu, Buharlı Fırkateyn. Atış aralığı, gülle hızı, eğitim süresi ve gövde belgede yok: en yakın birlikten alındı, veride not edildi. Fırkateyn Buharlı Gemi teknolojisine teknolojilerle bağlanacak
-- [x] `[OYUN]` Buharlı Lokomotif: 400 kapasite, rayda 14 m/sn, sefer başına 5 Odun. Odun yüklenirken ana stoktan ödenir, yoksa kaynağında bekler; 100 m'lik hatta saniyede ~22 (belge ~23). Buhar Makinesi'ne teknolojilerle bağlanacak
-- [ ] `[OYUN]` Teknolojiler: Buhar Makinesi, Ateşli Silah Reformu, Seri Üretim, Telgraf Ağı, Çelik Döküm, Buharlı Gemi
-- [ ] `[OYUN]` Ateşli Silah Reformu: Teberdar, Muhafız, Ağır Arbaletli → Tüfekli Piyade dönüşümü
+- [x] `[OYUN]` Birlikler: Tüfekli Piyade, Ejderha Süvari, Sahra Topu, Buharlı Fırkateyn. Atış aralığı, gülle hızı, eğitim süresi ve gövde belgede yok: en yakın birlikten alındı, veride not edildi. Fırkateyn Buharlı Gemi'yi bekler
+- [x] `[OYUN]` Buharlı Lokomotif: 400 kapasite, rayda 14 m/sn, sefer başına 5 Odun. Odun yüklenirken ana stoktan ödenir, yoksa kaynağında bekler; 100 m'lik hatta saniyede ~22 (belge ~23). Buhar Makinesi'ni bekler
+- [x] `[OYUN]` Teknolojiler: Buhar Makinesi, Ateşli Silah Reformu, Seri Üretim, Telgraf Ağı, Çelik Döküm, Buharlı Gemi. Süreler belgede yok: 100 sn (askerî teknolojilerin 25/40/60/80'inin bir adım ötesi), veride not edildi
+- [x] `[OYUN]` Ateşli Silah Reformu: Teberdar, Muhafız, Ağır Arbaletli → Tüfekli Piyade dönüşümü. Yalnız bu üçü: dördüncü birliğine yükseltilmemiş hat olduğu gibi kalır, sonra yükseltilince tüfekliye gider. Okçu Meydanı da Ağır Arbaletli'nin yerine Tüfekli eğitir
 - [ ] `[OYUN]` Ulusların Sanayi bonusları (Nizam-ı Cedid, Atlı Posta, Saray Atölyeleri, Erken Sanayi)
 - [ ] `[OYUN]` Yapay zekâya Sanayi Çağı kararları
 - [ ] `[TEST]` Sanayi açık maç süresi: hedef 28–32 dk

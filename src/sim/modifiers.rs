@@ -167,9 +167,11 @@ pub(super) fn apply(world: &mut World, player: PlayerId, effect: &Effect) {
     }
 }
 
-/// `player`'s units of kind `from` become `to` where they stand: hit points keeping their share,
-/// the new kind's speed.
+/// `player`'s units of kind `from` become `to` where they stand — or what `to` already becomes for
+/// them (pikemen upgraded after the Firearm Reform go on to riflemen): hit points keeping their
+/// share, the new kind's speed.
 fn convert_units(world: &mut World, player: PlayerId, from: &str, to: &str) {
+    let to = &world.get_resource::<Modifiers>().map_or(to.to_string(), |m| m.converted(player, to));
     let units: Vec<Entity> = world.query::<(Entity, &SimUnit)>().iter().filter(|(_, u)| u.owner == player && u.kind == from).map(|(e, _)| e).collect();
     for e in &units {
         if let Some(mut u) = world.query_mut::<&mut SimUnit>().get_mut(*e) {

@@ -244,7 +244,7 @@ pub fn grid(world: &World) -> Grid {
         let viewer_player = world.get_resource::<Viewer>().map(|v| v.player);
         // Along the viewer's upgrade lines: a barracks shows spearmen once militia are upgraded.
         let modifiers = world.get_resource::<crate::sim::Modifiers>();
-        let units: Vec<String> = data
+        let mut units: Vec<String> = data
             .buildings
             .get(kind)
             .map(|b| b.trains.iter().map(|u| match (&modifiers, viewer_player) {
@@ -252,6 +252,9 @@ pub fn grid(world: &World) -> Grid {
                 _ => u.clone(),
             }).collect())
             .unwrap_or_default();
+        // Two lines ending in one unit (the Firearm Reform's riflemen) take one slot.
+        let mut seen = std::collections::BTreeSet::new();
+        units.retain(|u| seen.insert(u.clone()));
         let trainable = units.iter().filter_map(|u| Some((u, data.unit(u)?))).filter(|(u, _)| offered(u) && !packing);
         // Four along the top; a building that trains more (the Mongols' war camp) goes on in the
         // middle row round its repeat slot (F, H), then along the bottom (V, B).

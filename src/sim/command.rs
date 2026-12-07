@@ -166,7 +166,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
                         production::Refused::AtLimit(limit) => Some(NoticeKind::AtLimit { limit }),
-                        production::Refused::NotABuilding | production::Refused::DoesNotTrain | production::Refused::TooEarly | production::Refused::Research(_) | production::Refused::Advance(_) => None,
+                        production::Refused::NotABuilding | production::Refused::DoesNotTrain | production::Refused::TooEarly | production::Refused::NeedsTech | production::Refused::Research(_) | production::Refused::Advance(_) => None,
                     };
                     if let Some(kind) = kind {
                         notice::tell(world, command.player, kind);

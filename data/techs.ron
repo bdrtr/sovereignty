@@ -808,4 +808,80 @@
             Multiply(tag: "siege_ship", stat: Attack, by: 1.15),
         ],
     ),
+    // --- The Industrial Age's (section 7, "Sanayi Çağı teknolojileri"), one at each of its
+    // buildings, at the table's costs. No times given: 100 s, the military's 25, 40, 60 and 80 s
+    // a step further (phase 7, 2026-12-08).
+    (
+        id: "steam_engine",
+        name: "Steam Engine",
+        description: "Lets the station build steam locomotives.",
+        age: Industrial,
+        building: "station",
+        cost: (wood: 500, gold: 400),
+        time: 100,
+        // "Buharlı Lokomotif üretimini açar": the locomotive requires it (units.ron).
+        effects: [],
+    ),
+    (
+        id: "firearm_reform",
+        name: "Firearm Reform",
+        description: "Halberdiers, guards and heavy crossbowmen become riflemen, those in the field at once; where they were trained, riflemen are.",
+        age: Industrial,
+        building: "barracks",
+        cost: (food: 600, gold: 500),
+        time: 100,
+        // "Teberdar, Muhafız ve Ağır Arbaletli Tüfekli Piyade'ye dönüşür": those three alone, so a
+        // line not raised to its fourth unit stays as it is.
+        effects: [
+            Convert(from: "halberdier", to: "rifleman"),
+            Convert(from: "guard", to: "rifleman"),
+            Convert(from: "heavy_crossbowman", to: "rifleman"),
+        ],
+    ),
+    (
+        id: "mass_production",
+        name: "Mass Production",
+        description: "Factories make 25% more.",
+        age: Industrial,
+        building: "factory",
+        cost: (wood: 400, gold: 400),
+        time: 100,
+        effects: [Multiply(tag: "factory", stat: Production, by: 1.25)],
+    ),
+    (
+        id: "telegraph_network",
+        name: "Telegraph Network",
+        description: "Every region you hold linked to a town center reports as if a telegraph tower stood in it: enemy units there show on the minimap.",
+        age: Industrial,
+        building: "town_center",
+        cost: (wood: 300, gold: 300),
+        time: 100,
+        effects: [Add(tag: "region", stat: Wired, amount: 1)],
+    ),
+    (
+        id: "steel_casting",
+        name: "Steel Casting",
+        description: "Cannons, field guns and steam frigates strike 20% harder.",
+        age: Industrial,
+        building: "foundry",
+        cost: (food: 400, gold: 400),
+        time: 100,
+        effects: [
+            Multiply(tag: "cannon", stat: Attack, by: 1.2),
+            Multiply(tag: "field_gun", stat: Attack, by: 1.2),
+            Multiply(tag: "steam_frigate", stat: Attack, by: 1.2),
+        ],
+    ),
+    (
+        id: "steam_ship",
+        name: "Steam Ship",
+        description: "Lets the dockyard build steam frigates, and every ship sails 10% faster.",
+        age: Industrial,
+        building: "dockyard",
+        cost: (wood: 400, gold: 300),
+        time: 100,
+        // "Buharlı Fırkateyn üretimini açar" (the frigate requires it, units.ron); "tüm gemiler
+        // +%10 hız".
+        effects: [Multiply(tag: "ship", stat: Speed, by: 1.1)],
+    ),
 ]

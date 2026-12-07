@@ -895,6 +895,7 @@ mod tests {
             trade_gold: None,
             hold: None,
             fuel: None,
+            requires: None,
         }
     }
 

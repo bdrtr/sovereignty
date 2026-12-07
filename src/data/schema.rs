@@ -231,6 +231,10 @@ pub struct UnitDef {
     /// in the stock, it waits (the locomotive's 5 wood).
     #[serde(default)]
     pub fuel: Option<Cost>,
+    /// A technology its owner must have researched before it is trained (the locomotive: Steam
+    /// Engine).
+    #[serde(default)]
+    pub requires: Option<String>,
 }
 
 /// What a ship carries and how it puts them ashore (section 7: "10 units land in 5 seconds").
@@ -814,6 +818,11 @@ pub enum Stat {
     /// How far a lot bartered moves the price, added to the rules' share; tag `market` (banking's
     /// 3% to 2%: −0.01).
     Slip,
+    /// How much the buildings carrying the tag make a second, a factor (mass production's 25%).
+    Production,
+    /// Whether every region a player holds linked to a town center is wired as if a telegraph
+    /// tower stood in it, added: above 0 it is; tag `region` (the Telegraph Network).
+    Wired,
 }
 
 /// What a technology or a nation's bonus does.

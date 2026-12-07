@@ -75,7 +75,14 @@ pub fn opens(world: &World, player: PlayerId, id: &str) -> Option<Age> {
     Some(earlier.map_or(age, |e| e.min(age)))
 }
 
-/// Whether `player` may have `id` now: it opens for them at their age or before.
+/// Whether `player` may have `id` now: it opens for them at their age or before, and a unit that
+/// requires a technology has it.
 pub fn open_now(world: &World, player: PlayerId, id: &str) -> bool {
-    opens(world, player, id).is_some_and(|age| age <= super::age::of(world, player))
+    opens(world, player, id).is_some_and(|age| age <= super::age::of(world, player)) && has_required(world, player, id)
+}
+
+/// Whether `player` has the technology unit `id` requires, or it requires none.
+pub fn has_required(world: &World, player: PlayerId, id: &str) -> bool {
+    let Some(data) = world.get_resource::<GameData>() else { return true };
+    data.unit(id).and_then(|u| u.requires.as_ref()).is_none_or(|t| world.get_resource::<super::tech::Researched>().is_some_and(|r| r.has(player, t)))
 }

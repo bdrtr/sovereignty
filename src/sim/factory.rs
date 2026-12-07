@@ -3,7 +3,8 @@
 //! `produces` makes that many a second of the resource its owner picks — food until they pick
 //! another — with no worker, by the step's share, rounded to the micro-unit. What it makes goes
 //! where a drop-off there would go ([`super::depot::deliver`]): into the main stock near a town
-//! center, else into its own store, which a full store stops. How many a player may have is the
+//! center, else into its own store, which a full store stops. Its owner's technologies and nation
+//! make it more (`Stat::Production`: Mass Production). How many a player may have is the
 //! building's `limit` (placement, [`super::construction`]).
 
 use gizmo::prelude::*;
@@ -53,16 +54,23 @@ pub(super) fn set(world: &mut World, player: PlayerId, building: SimId, resource
 pub(super) fn step(world: &mut World) {
     let Some(data) = world.get_resource::<GameData>() else { return };
     let Some(index) = world.get_resource::<SimIndex>() else { return };
+    let modifiers = world.get_resource::<super::Modifiers>();
     let making: Vec<(Entity, PlayerId, f32)> = {
         let buildings = world.query::<&SimBuilding>();
         let sites = world.query::<&Construction>();
         let found = index
             .iter()
             .filter(|(_, e)| sites.get(*e).is_none())
-            .filter_map(|(_, e)| buildings.get(e).and_then(|b| Some((e, b.owner, data.buildings.get(&b.kind)?.produces?))))
+            .filter_map(|(_, e)| {
+                let b = buildings.get(e)?;
+                let def = data.buildings.get(&b.kind)?;
+                let factor = modifiers.as_ref().map_or(1.0, |m| m.factor(b.owner, &super::modifiers::building_tags(def), crate::data::Stat::Production));
+                Some((e, b.owner, def.produces? * factor))
+            })
             .collect();
         found
     };
+    drop(modifiers);
     drop((data, index));
     for (e, owner, rate) in making {
         let resource = world.query::<&Output>().get(e).map_or(FIRST, |o| o.0);

@@ -127,6 +127,8 @@ fn stat_name(stat: Stat) -> &'static str {
         Stat::CaptureSpeed => "taking flag points",
         Stat::LinkedSpeed => "speed in linked regions",
         Stat::Slip => "price slip",
+        Stat::Production => "production",
+        Stat::Wired => "regions wired",
     }
 }
 

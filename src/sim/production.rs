@@ -101,6 +101,8 @@ pub enum Refused {
     /// The player has as many of the unit as they may (a super unit's limit), counting those in
     /// training.
     AtLimit(u32),
+    /// The unit waits for a technology the player has not researched.
+    NeedsTech,
     /// The technology cannot be researched now, and why.
     Research(super::tech::Refused),
     /// The player cannot advance now, and why.
@@ -235,6 +237,9 @@ pub(super) fn train(world: &mut World, player: PlayerId, building: SimId, unit: 
             None => return Err(Refused::DoesNotTrain),
             Some(age) if age > super::age::of(world, player) => return Err(Refused::TooEarly),
             Some(_) => {}
+        }
+        if !super::nation::has_required(world, player, unit) {
+            return Err(Refused::NeedsTech);
         }
         if let Some(limit) = at_limit(world, player, unit) {
             return Err(Refused::AtLimit(limit));

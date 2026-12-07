@@ -789,6 +789,8 @@
         sight: 10,
         tags: ["ship", "warship"],
         water: Deep,
+        // "Buharlı Gemi: Buharlı Fırkateyn üretimini açar".
+        requires: "steam_ship",
         // The galleon's.
         train_time: 60,
     ),
@@ -812,6 +814,8 @@
         unload_time: 3,
         rails: true,
         fuel: (wood: 5),
+        // "Buhar Makinesi: Buharlı Lokomotif üretimini açar".
+        requires: "steam_engine",
         train_time: 30,
     ),
 ]

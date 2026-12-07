@@ -145,6 +145,9 @@ impl GameData {
             if u.hp <= 0.0 || u.speed <= 0.0 || u.sight <= 0.0 || u.radius <= 0.0 {
                 return Err(invalid(file, format!("\"{}\": hp, speed, sight and radius must be above zero", u.id)));
             }
+            if let Some(t) = u.requires.as_ref().filter(|t| !self.techs.contains_key(*t)) {
+                return Err(invalid(file, format!("\"{}\" requires \"{t}\", which is not in techs.ron", u.id)));
+            }
             if u.fuel.is_some() && u.haul.is_none() {
                 return Err(invalid(file, format!("\"{}\" burns fuel on its trips but hauls nothing", u.id)));
             }
@@ -405,13 +408,13 @@ impl GameData {
                         return Err(invalid(file, format!("\"{who}\" unlocks \"{id}\", which is no unit, building or technology")));
                     }
                 }
-                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken | Stat::Tax | Stat::RegionPoints | Stat::CaptureSpeed | Stat::LinkedSpeed, by, .. } if *by <= 0.0 => {
+                Effect::Multiply { stat: Stat::Cost | Stat::Hp | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken | Stat::Tax | Stat::RegionPoints | Stat::CaptureSpeed | Stat::LinkedSpeed | Stat::Production, by, .. } if *by <= 0.0 => {
                     return Err(invalid(file, format!("\"{who}\": a cost, hit point, capacity, attack, tax, points or speed factor must be above zero")));
                 }
-                Effect::Add { stat: stat @ (Stat::Cost | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken | Stat::Tax | Stat::RegionPoints | Stat::CaptureSpeed | Stat::LinkedSpeed), .. } => {
+                Effect::Add { stat: stat @ (Stat::Cost | Stat::Capacity | Stat::AttackSpeed | Stat::BuildingAttack | Stat::BuildSpeed | Stat::HealRate | Stat::SiegeDamageTaken | Stat::Tax | Stat::RegionPoints | Stat::CaptureSpeed | Stat::LinkedSpeed | Stat::Production), .. } => {
                     return Err(invalid(file, format!("\"{who}\": {stat:?} is a factor — Multiply it, not Add")));
                 }
-                Effect::Multiply { stat: stat @ (Stat::Sight | Stat::Shots | Stat::PierceAttack | Stat::MeleeRecoil | Stat::Leads | Stat::Homing | Stat::Slip), .. } => {
+                Effect::Multiply { stat: stat @ (Stat::Sight | Stat::Shots | Stat::PierceAttack | Stat::MeleeRecoil | Stat::Leads | Stat::Homing | Stat::Slip | Stat::Wired), .. } => {
                     return Err(invalid(file, format!("\"{who}\": {stat:?} is added to — Add it, not Multiply")));
                 }
                 Effect::Multiply { .. } | Effect::Add { .. } => {}

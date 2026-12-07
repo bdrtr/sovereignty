@@ -3,7 +3,8 @@
 //! `telegraph` wires the region it stands in when its owner holds that region linked to a town
 //! center (section 2, "Bağlı bölge") or has a town center there: every other player's units in a
 //! wired region show on its holder's minimap, fog or not. Only the minimap: the world itself stays
-//! under the fog.
+//! under the fog. With the Telegraph Network (section 7: "tüm bağlı bölgeler Telgraf Kulesi etkisi
+//! kazanır", `Stat::Wired`) every such region is wired, tower or not.
 
 use std::collections::BTreeSet;
 
@@ -22,6 +23,10 @@ pub fn wired(world: &World, player: PlayerId) -> BTreeSet<RegionId> {
         let r = regions.get(id);
         r.owner == Some(player) && (r.linked || r.home)
     };
+    let network = world.get_resource::<super::Modifiers>().is_some_and(|m| m.bonus(player, &[super::modifiers::ANY_REGION.to_string()], crate::data::Stat::Wired) > 0.0);
+    if network {
+        return regions.list.iter().map(|r| r.id).filter(|id| joined(*id)).collect();
+    }
     let sites = world.query::<&Construction>();
     let found = world
         .query::<(Entity, &SimBuilding, &Transform)>()

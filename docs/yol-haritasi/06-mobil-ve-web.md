@@ -46,9 +46,9 @@
 
 ## Hafta 5–6: Web sürümü
 
-- [ ] `[OYUN]` `wasm32` derlemesi (`demo-web` kalıbıyla)
+- [x] `[OYUN]` `wasm32` derlemesi (`demo-web` kalıbıyla) — 2026-12-08: `web/` crate'i, `tools/web-build.sh` (→ `target/web`); sayfa paketleri indirip `mount` ve `play` çağırıyor. Çizim bütçesi tarayıcıda 1920×1080 piksel (motorunki 640×360, yazılar bulanıktı). Başsız Chrome'da maç ayarları ve maç açıldı (`tools/web-shot.mjs`)
 - [ ] `[OYUN]` Varlıkları parça parça yükleme: önce menü ve ilk harita, gerisi arka planda
-- [ ] `[OYUN]` Yükleme ekranı ve ilerleme çubuğu
+- [x] `[OYUN]` Yükleme ekranı ve ilerleme çubuğu — 2026-12-08: `web/index.html` modülü ve iki paketi kendisi indiriyor, okunan baytı `files.json`'daki boyutlara göre gösteriyor (sunucu sıkıştırsa da doğru); hata olursa sebebini yazıyor
 - [ ] `[OYUN]` Web'de fare varsa PC, dokunmatik ekranda mobil kontroller
 - [ ] `[YAYIN]` VPS'te HTTPS ile statik barındırma; doğru MIME türleri ve sıkıştırma
 - [ ] `[TEST]` Chrome, Firefox, Safari'de tam maç

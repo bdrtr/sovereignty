@@ -1,0 +1,26 @@
+[package]
+name = "sovereignty-web"
+description = "Sovereignty in the browser: the game as WebAssembly with its page (tools/web-build.sh)."
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.96"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+# The browser loads the game as a WebAssembly module (`wasm-bindgen`'s input). `rlib` as well, so the
+# crate also builds on the desktop, where it is empty.
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+gizmo = { package = "gizmo-engine", path = "../../tools/Gizmo/crates/gizmo", default-features = false, features = [
+    "window",
+    "render",
+    "audio",
+    # The browser lends no font: what the engine's own text falls back on.
+    "bundled-font",
+] }
+sovereignty = { path = ".." }
+tracing = "0.1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"

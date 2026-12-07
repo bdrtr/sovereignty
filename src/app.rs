@@ -162,9 +162,9 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     hud::show_data_error(world, error.as_deref());
 
     let mut parts = Parts::default();
-    let mut clock = std::time::Instant::now();
+    let mut clock = gizmo::core::time::Instant::now();
     let mut lap = |parts: &mut Parts, i: usize| {
-        let now = std::time::Instant::now();
+        let now = gizmo::core::time::Instant::now();
         parts.0[i] += now - clock;
         clock = now;
     };
@@ -239,7 +239,7 @@ pub struct FrameStats {
     parts: Parts,
     /// Headless: no drawing, and a frame's time is the wall clock's between two frames (the
     /// frames themselves are given a fixed `dt`).
-    headless: Option<std::time::Instant>,
+    headless: Option<gizmo::core::time::Instant>,
 }
 
 impl FrameStats {
@@ -249,7 +249,7 @@ impl FrameStats {
 
     /// The same, for frames run without a window: each frame timed by the wall clock.
     pub fn headless(warmup: f32, length: f32) -> Self {
-        Self { headless: Some(std::time::Instant::now()), ..Self::new(warmup, length) }
+        Self { headless: Some(gizmo::core::time::Instant::now()), ..Self::new(warmup, length) }
     }
 
     /// Takes one frame's `dt` and how many units there were; `Some(report)` once the window is over.
@@ -257,7 +257,7 @@ impl FrameStats {
         self.elapsed += dt;
         let took = match &mut self.headless {
             Some(last) => {
-                let now = std::time::Instant::now();
+                let now = gizmo::core::time::Instant::now();
                 (now - std::mem::replace(last, now)).as_secs_f32()
             }
             None => dt,
@@ -311,6 +311,11 @@ pub enum Start {
     Settings(MapChoice),
 }
 
+/// How many pixels a frame in the browser is drawn with, at most (the page stretches it over the
+/// canvas). The engine's own is 640 × 360, which blurs every line of the HUD's text; a full HD
+/// frame's worth keeps a laptop's screen sharp and a 4K one from costing four times that.
+const WEB_RENDER_PIXELS: u32 = 1920 * 1080;
+
 /// Builds the match's scene on a renderer: the models, the HUD's faces and icons, `stats` if the
 /// frames are to be measured, and the match as `start` says: at once, or once its settings are
 /// chosen ([`frame`]). The window's setup, and the windowless bench's.
@@ -335,6 +340,9 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     scene.world.insert_resource(icons);
     if cfg!(target_os = "android") {
         scene.world.insert_resource(hud::TouchScreen);
+    }
+    if cfg!(target_arch = "wasm32") {
+        scene.renderer.set_render_budget(Some(WEB_RENDER_PIXELS));
     }
     if let Some(stats) = stats {
         scene.world.insert_resource(stats);
@@ -396,7 +404,8 @@ pub fn run_windowed(map: Option<MapChoice>, nations: Option<Vec<String>>) -> Res
 /// A seed for the settings' first map: from the clock, so each launch offers another map (the
 /// match itself is the seed's, whatever made it).
 fn first_seed() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_secs() % 100_000)
+    // (the engine's clock: `std`'s panics in the browser)
+    (gizmo::core::time::unix_time() as u64 % 100_000).max(1)
 }
 
 /// The window, on `files`: the match as `start` says; with `stats`, the frame times are measured

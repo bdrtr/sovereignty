@@ -39,6 +39,16 @@ tools/android-apk.sh run         # build, install on the phone adb sees, start i
 adb logcat -s sovereignty        # its log
 ```
 
+For the browser (WebGPU), with `rustup target add wasm32-unknown-unknown` (the build installs the
+`wasm-bindgen` it needs under `target/tools` if the one on PATH is another version):
+
+```bash
+tools/web-build.sh               # → target/web: the page, the module, the game's files packed
+tools/web-build.sh serve         # build, then serve it at http://localhost:8080
+node tools/web-shot.mjs http://localhost:8080/ shot.png --click 640 632 --after 15
+                                 # a headless Chrome's picture of it, its console printed
+```
+
 Linux needs `libasound2-dev libudev-dev pkg-config libwayland-dev libxkbcommon-dev` (Debian/Ubuntu
 names). Game assets are stored with [Git LFS](https://git-lfs.com): run `git lfs install` once.
 

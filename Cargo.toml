@@ -10,9 +10,10 @@ repository = "https://github.com/bdrtr/sovereignty"
 publish = false
 default-run = "sovereignty"
 
-# The game, and its Android app (`android/`, a library the phone loads; empty on the desktop).
+# The game, its Android app (`android/`, a library the phone loads) and its browser build (`web/`, a
+# WebAssembly module); both are empty on the desktop.
 [workspace]
-members = ["android"]
+members = ["android", "web"]
 
 [dependencies]
 # During development the engine is the local checkout: this repository at `~/Documents/sovereignty`,

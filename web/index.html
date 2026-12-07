@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sovereignty</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1c120b; }
+    /* The engine adds its canvas to the body. `touch-action: none`: or the browser takes a finger
+       for a page pan or a pinch-zoom, and the game never hears it. */
+    canvas { display: block; outline: none; touch-action: none; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column; gap: 1.2rem;
+      align-items: center; justify-content: center; padding: 1rem; text-align: center;
+      color: #dccdaa; font: 15px Georgia, "Noto Serif", serif;
+    }
+    #loading h1 { margin: 0; font-weight: normal; letter-spacing: .3em; color: #b08a4a; font-size: 1.9rem; }
+    #bar { width: min(26rem, 80vw); height: .7rem; border: 1px solid #b08a4a; background: #2c2118; }
+    #fill { height: 100%; width: 0; background: #b08a4a; transition: width .15s linear; }
+    #what { min-height: 1.3em; color: #a89878; white-space: pre-line; }
+    #loading.failed #what { color: #e0705a; }
+    #loading.failed #bar { display: none; }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <h1>SOVEREIGNTY</h1>
+    <div id="bar"><div id="fill"></div></div>
+    <div id="what">Loading…</div>
+  </div>
+  <script type="module">
+    // What the build put beside this page (`tools/web-build.sh`): each file and its size, so the bar
+    // is the bytes read of the bytes there are, whatever the server compresses them with.
+    const loading = document.getElementById('loading');
+    const fill = document.getElementById('fill');
+    const what = document.getElementById('what');
+    const fail = (message) => {
+      if (loading.classList.contains('failed')) return;
+      loading.classList.add('failed');
+      loading.style.display = '';
+      what.textContent = 'The game could not start.\n' + message;
+    };
+    // The engine opens the GPU after `play` returns, and a failure there is a panic: it surfaces
+    // here, not as a rejection of anything awaited below.
+    window.addEventListener('error', (e) => fail(e.message || String(e.error || e)));
+    window.addEventListener('unhandledrejection', (e) => fail(String(e.reason)));
+
+    const mb = (n) => (n / 1048576).toFixed(1);
+    async function download(file, progress) {
+      const response = await fetch(file.name);
+      if (!response.ok) throw new Error(`${file.name}: HTTP ${response.status}`);
+      const out = new Uint8Array(file.bytes);
+      let at = 0;
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (at + value.length > out.length) throw new Error(`${file.name}: larger than the build said`);
+        out.set(value, at);
+        at += value.length;
+        progress(value.length);
+      }
+      if (at !== out.length) throw new Error(`${file.name}: ${at} of ${out.length} bytes`);
+      return out;
+    }
+
+    try {
+      if (!navigator.gpu) throw new Error('This browser has no WebGPU. A current Chrome or Edge has it.');
+      const manifest = await (await fetch('files.json', { cache: 'no-cache' })).json();
+      const total = manifest.files.reduce((sum, f) => sum + f.bytes, 0);
+      let read = 0;
+      const progress = (n) => {
+        read += n;
+        fill.style.width = `${(100 * read / total).toFixed(1)}%`;
+        what.textContent = `Loading… ${mb(read)} of ${mb(total)} MB`;
+      };
+      const got = await Promise.all(manifest.files.map((f) => download(f, progress)));
+      what.textContent = 'Starting…';
+      const game = await import(`./pkg/sovereignty_web.js?v=${manifest.version}`);
+      await game.default({ module_or_path: got[0] });
+      manifest.files.slice(1).forEach((f, i) => game.mount(f.name, got[i + 1]));
+      got.length = 0;
+      game.play();
+      // The canvas is there once the engine has its GPU: then the loading screen goes.
+      const shown = () => {
+        if (loading.classList.contains('failed')) return;
+        const canvas = document.querySelector('canvas');
+        if (canvas && canvas.width > 1) loading.style.display = 'none';
+        else requestAnimationFrame(shown);
+      };
+      requestAnimationFrame(shown);
+    } catch (e) {
+      fail(String(e.message || e));
+    }
+  </script>
+</body>
+</html>

@@ -26,6 +26,8 @@ pub mod economy;
 pub mod factory;
 #[cfg(test)]
 mod factory_tests;
+#[cfg(test)]
+mod industrial_units_tests;
 pub mod farm;
 pub mod gather;
 pub mod garrison;

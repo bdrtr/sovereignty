@@ -715,4 +715,81 @@
         water: Deep,
         train_time: 60,
     ),
+    // The Industrial Age's (section 5, "Sanayi Çağı birlikleri"), each with what the document's
+    // table gives — cost, hit points, attack, range, speed, armour. The rest it does not give, and
+    // is taken from the nearest unit already in (phase 7, 2026-12-08): a gun's ball the janissary's
+    // 40 m/s, a shot every 2 s as every attack the document does not slow; a training time and a
+    // body of the unit it follows on.
+    (
+        id: "rifleman",
+        name: "Rifleman",
+        description: "The line infantry of the Industrial Age: shoots 9 m, good against infantry and cavalry.",
+        age: Industrial,
+        cost: (food: 60, gold: 50),
+        hp: 80,
+        // "18", "9 m": "piyade ve süvariye iyi", by its reach and its shot, no bonus given.
+        attack: (damage: 18, kind: Pierce, range: 9, interval: 2, projectile_speed: 40),
+        speed: 2.1,
+        radius: 0.45,
+        armor: (melee: 2, pierce: 2),
+        sight: 10,
+        tags: ["infantry", "gunpowder"],
+        // The janissary's.
+        train_time: 25,
+    ),
+    (
+        id: "dragoon",
+        name: "Dragoon",
+        description: "A mounted rifleman: a raider and a hunter of carriers, +20 against field guns.",
+        age: Industrial,
+        cost: (food: 100, gold: 80),
+        hp: 130,
+        // "14", "6 m", "Sahra Topuna +20". "Taşıyıcı avcısı" gives no number: its speed is its edge.
+        attack: (damage: 14, kind: Pierce, range: 6, interval: 2, projectile_speed: 40, bonuses: [(against: "field_gun", amount: 20)]),
+        speed: 3.4,
+        radius: 1.0,
+        armor: (melee: 1, pierce: 2),
+        sight: 10,
+        tags: ["cavalry", "gunpowder"],
+        // The light cavalry's.
+        train_time: 30,
+    ),
+    (
+        id: "field_gun",
+        name: "Field Gun",
+        description: "A light gun: lighter and quicker than the cannon, its shot bursts among packed infantry 15 m off.",
+        age: Industrial,
+        cost: (wood: 200, gold: 150),
+        hp: 110,
+        // "45 (alan)", "15 m": its shot strikes round where it lands, as the cannon's. Nothing more
+        // against buildings, which the document gives the cannon alone. The cannon's interval and
+        // ball.
+        attack: (damage: 45, kind: Pierce, range: 15, interval: 6, projectile_speed: 30, area: 1),
+        speed: 1.4,
+        radius: 1.2,
+        armor: (melee: 2, pierce: 6),
+        sight: 10,
+        tags: ["siege", "gunpowder", "field_gun"],
+        // Lighter than the cannon's 50.
+        train_time: 40,
+    ),
+    (
+        id: "steam_frigate",
+        name: "Steam Frigate",
+        description: "The strongest ship: faster and sturdier than the galleon, its guns reach 15 m. Wants deep water.",
+        age: Industrial,
+        cost: (wood: 300, gold: 200),
+        hp: 400,
+        // "50", "15 m". The galleon's interval, ball and draught; nothing more against buildings,
+        // which the document gives the galleon alone.
+        attack: (damage: 50, kind: Pierce, range: 15, interval: 6, projectile_speed: 30),
+        speed: 4.5,
+        radius: 2.0,
+        armor: (melee: 3, pierce: 9),
+        sight: 10,
+        tags: ["ship", "warship"],
+        water: Deep,
+        // The galleon's.
+        train_time: 60,
+    ),
 ]

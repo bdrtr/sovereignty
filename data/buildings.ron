@@ -47,7 +47,7 @@
         build_time: 50,
         // Four houses' worth of ground: smaller than the town center, far from the castle.
         footprint: (8, 8),
-        trains: ["militia", "standard_bearer", "swordsman"],
+        trains: ["militia", "standard_bearer", "swordsman", "rifleman"],
         menu: (page: Military, slot: 0),
     ),
     (
@@ -251,7 +251,7 @@
         build_time: 50,
         // The barracks' ground.
         footprint: (8, 8),
-        trains: ["light_cavalry", "heavy_cavalry"],
+        trains: ["light_cavalry", "heavy_cavalry", "dragoon"],
         menu: (page: Military, slot: 4),
     ),
     (
@@ -342,7 +342,7 @@
         footprint: (10, 10),
         // "Kışla, Ahır ve Okçu Meydanı'nın birlikleri tek binadan çıkar", along the owner's upgrade
         // lines as there. Packed and set up elsewhere: "Moğol taşınabilir binalar".
-        trains: ["militia", "standard_bearer", "swordsman", "archer", "light_cavalry", "heavy_cavalry"],
+        trains: ["militia", "standard_bearer", "swordsman", "archer", "light_cavalry", "heavy_cavalry", "rifleman", "dragoon"],
         sight: 8,
         menu: (page: Military, slot: 9),
     ),
@@ -464,7 +464,7 @@
         // The design document gives none: the barracks' ground (phase 4, 2026-12-03). Its gunpowder
         // technologies come with the technologies.
         footprint: (8, 8),
-        trains: ["cannon"],
+        trains: ["cannon", "field_gun"],
         menu: (page: Imperial, slot: 3),
     ),
     (
@@ -591,7 +591,7 @@
         footprint: (10, 10),
         shore: true,
         // "Savaş gemileri".
-        trains: ["galley", "fire_ship", "siege_ship", "galleon"],
+        trains: ["galley", "fire_ship", "siege_ship", "galleon", "steam_frigate"],
         sight: 8,
         menu: (page: Military, slot: 10),
         // Mends ships as the harbour does.
@@ -639,16 +639,15 @@
         description: "An angled earthwork: its riflemen shoot the nearest enemy within 9 m, and siege does 40% less to it.",
         // "Yıldız Tabya (V, 600 O 400 A, 6.000 can, 180 sn): köşeli toprak tahkimat; tüfek atışı,
         // kuşatmadan %40 az hasar alır". The rest the document does not give (phase 7, 2026-12-08):
-        // its rifle fire the rifleman's shot (18 damage at 9 m, section 5) with the janissary's
-        // musket's interval and ball, four at once as the castle's arrows; the castle's ground,
-        // armour and sight.
+        // its rifle fire the rifleman's shot (18 damage at 9 m, section 5, every 2 s, a 40 m/s
+        // ball), four at once as the castle's arrows; the castle's ground, armour and sight.
         age: Industrial,
         cost: (wood: 600, gold: 400),
         armor: (melee: 6, pierce: 10),
         hp: 6000,
         build_time: 180,
         footprint: (14, 14),
-        attack: (damage: 18, kind: Pierce, range: 9, interval: 3.5, projectile_speed: 40, shots: 4),
+        attack: (damage: 18, kind: Pierce, range: 9, interval: 2, projectile_speed: 40, shots: 4),
         siege_taken: 0.6,
         sight: 12,
         menu: (page: Imperial, slot: 10),

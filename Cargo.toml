@@ -10,6 +10,10 @@ repository = "https://github.com/bdrtr/sovereignty"
 publish = false
 default-run = "sovereignty"
 
+# The game, and its Android app (`android/`, a library the phone loads; empty on the desktop).
+[workspace]
+members = ["android"]
+
 [dependencies]
 # During development the engine is the local checkout: this repository at `~/Documents/sovereignty`,
 # the engine at `~/Documents/tools/Gizmo`. CI lays out the same relative paths (see

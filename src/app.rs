@@ -299,7 +299,7 @@ pub enum Start {
 /// chosen ([`frame`]). The window's setup, and the windowless bench's.
 pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, start: &Start, stats: Option<FrameStats>) {
     // Before the match starts, so its first views are drawn as models and its water as water.
-    scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models")));
+    scene.world.insert_resource(view::Models::load(&crate::data::root().join("assets/models"), files.get().nations.keys().map(String::as_str)));
     match scene.renderer.add_surface_material("water", view::WATER_WGSL) {
         Ok(surface) => scene.world.insert_resource(view::WaterSurface(surface)),
         Err(error) => tracing::error!(%error, "the water's surface was refused: the water is drawn still"),

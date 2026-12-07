@@ -66,20 +66,20 @@ impl GameData {
 
         let units: Vec<UnitDef> = read_ron(&units_file)?;
         let buildings: Vec<BuildingDef> = read_ron(&buildings_file)?;
-        let techs: Vec<TechDef> = if techs_file.exists() { read_ron(&techs_file)? } else { Vec::new() };
+        let techs: Vec<TechDef> = if present(&techs_file) { read_ron(&techs_file)? } else { Vec::new() };
         let resources: Vec<ResourceDef> = read_ron(&resources_file)?;
         let rules: MatchRules = read_ron(&rules_file)?;
-        let ages: Vec<AgeDef> = if ages_file.exists() { read_ron(&ages_file)? } else { Vec::new() };
+        let ages: Vec<AgeDef> = if present(&ages_file) { read_ron(&ages_file)? } else { Vec::new() };
         let palette: Palette = read_ron(&palette_file)?;
-        let maps: MapRules = if maps_file.exists() { read_ron(&maps_file)? } else { MapRules::default() };
-        let difficulty: Difficulties = if difficulty_file.exists() { read_ron(&difficulty_file)? } else { Difficulties::default() };
-        if let Some(problem) = difficulty_file.exists().then(|| difficulty.problem()).flatten() {
+        let maps: MapRules = if present(&maps_file) { read_ron(&maps_file)? } else { MapRules::default() };
+        let difficulty: Difficulties = if present(&difficulty_file) { read_ron(&difficulty_file)? } else { Difficulties::default() };
+        if let Some(problem) = present(&difficulty_file).then(|| difficulty.problem()).flatten() {
             return Err(invalid(&difficulty_file, problem));
         }
-        if ai_file.exists() && !difficulty_file.exists() {
+        if present(&ai_file) && !present(&difficulty_file) {
             return Err(invalid(&difficulty_file, "the computer opponent's difficulty levels are missing beside its strategy"));
         }
-        let ai: Option<AiData> = match (ai_file.exists(), plan_file.exists()) {
+        let ai: Option<AiData> = match (present(&ai_file), present(&plan_file)) {
             (true, true) => Some(AiData { strategy: read_ron(&ai_file)?, plan: read_ron(&plan_file)?, units: read_ron(&units_rules_file)?, openings: read_openings(dir)? }),
             (false, false) => None,
             (true, false) => return Err(invalid(&plan_file, "the computer opponent's plan is missing beside its strategy")),
@@ -540,7 +540,7 @@ impl NationDef {
 pub fn files(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = ["units.ron", "buildings.ron", "resources.ron", "techs.ron", "ages.ron", "match.ron", "palette.ron", "maps.ron", "difficulty.ron"].iter().map(|f| dir.join(f)).filter(|p| p.exists()).collect();
     files.extend(ron_files_in(&dir.join("nations")).unwrap_or_default());
-    files.extend(["strategy.ron", "plan.ron", "units.ron"].iter().map(|f| dir.join("ai").join(f)).filter(|p| p.exists()));
+    files.extend(["strategy.ron", "plan.ron", "units.ron"].iter().map(|f| dir.join("ai").join(f)).filter(|p| present(p)));
     files.extend(ron_files_in(&dir.join("ai").join("openings")).unwrap_or_default());
     files
 }
@@ -570,13 +570,23 @@ pub fn default_dir() -> PathBuf {
 }
 
 /// Where the game's files are — `data/` and `assets/`: beside the executable when they were
-/// shipped there (`tools/package.sh`), else the repository it was built from.
+/// shipped there (`tools/package.sh`), else the repository it was built from. On a phone or in the
+/// browser they are the asset packs mounted at the start (written by the `pack` binary), at paths from
+/// the root.
 pub fn root() -> PathBuf {
+    if cfg!(any(target_os = "android", target_arch = "wasm32")) {
+        return PathBuf::new();
+    }
     let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf));
     match beside {
         Some(dir) if dir.join("data").is_dir() => dir,
         _ => PathBuf::from(env!("CARGO_MANIFEST_DIR")),
     }
+}
+
+/// Whether the game's file `file` is there: on disk, or in the mounted asset pack.
+fn present(file: &Path) -> bool {
+    gizmo::core::vfs::exists(file)
 }
 
 /// Parses RON text. `file` is only used to name the source in an error.
@@ -593,20 +603,14 @@ pub fn parse_ron<T: DeserializeOwned>(file: &Path, text: &str) -> Result<T, Data
 }
 
 fn read_ron<T: DeserializeOwned>(file: &Path) -> Result<T, DataError> {
-    let text = std::fs::read_to_string(file).map_err(|source| DataError::Read { file: file.to_path_buf(), source })?;
+    let text = gizmo::core::vfs::read_to_string(file).map_err(|source| DataError::Read { file: file.to_path_buf(), source })?;
     parse_ron(file, &text)
 }
 
-/// The `.ron` files directly in `dir`, sorted; none when `dir` does not exist.
+/// The `.ron` files directly in `dir` (on disk or in the mounted pack), sorted; none when `dir`
+/// does not exist.
 fn ron_files_in(dir: &Path) -> Result<Vec<PathBuf>, DataError> {
-    if !dir.is_dir() {
-        return Ok(Vec::new());
-    }
-    let entries = std::fs::read_dir(dir).map_err(|source| DataError::Read { file: dir.to_path_buf(), source })?;
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "ron"))
-        .collect();
+    let mut files: Vec<PathBuf> = gizmo::core::vfs::list(dir).into_iter().filter(|n| n.ends_with(".ron")).map(|n| dir.join(n)).collect();
     files.sort();
     Ok(files)
 }

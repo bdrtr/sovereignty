@@ -46,27 +46,22 @@ pub struct Models {
 }
 
 impl Models {
-    /// The models under `dir` (`assets/models`): the shared ones in `dir/blockout/`, one
-    /// `<kind>.glb` per kind that has one, and each nation's own in `dir/<nation>/`
-    /// (`ottoman/house.glb`, kept as `ottoman/house`).
-    pub fn load(dir: &Path) -> Self {
+    /// The models under `dir` (`assets/models`, on disk or in the mounted pack): the shared ones
+    /// in `dir/blockout/`, one `<kind>.glb` per kind that has one, and each of `nations`' own in
+    /// `dir/<nation>/` (`ottoman/house.glb`, kept as `ottoman/house`).
+    pub fn load<'a>(dir: &Path, nations: impl IntoIterator<Item = &'a str>) -> Self {
         let in_dir = |d: &Path, prefix: &str| -> Vec<String> {
-            std::fs::read_dir(d)
+            gizmo::core::vfs::list(d)
                 .into_iter()
-                .flatten()
-                .flatten()
-                .filter_map(|entry| {
-                    let name = entry.file_name().into_string().ok()?;
+                .filter_map(|name| {
                     let kind = name.strip_suffix(".glb")?;
                     (!kind.ends_with("_lod1")).then(|| format!("{prefix}{kind}"))
                 })
                 .collect()
         };
         let mut kinds: BTreeSet<String> = in_dir(&dir.join(SHARED), "").into_iter().collect();
-        for nation in std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.path().is_dir()) {
-            if let Some(name) = nation.file_name().into_string().ok().filter(|n| n != SHARED) {
-                kinds.extend(in_dir(&nation.path(), &format!("{name}/")));
-            }
+        for name in nations.into_iter().filter(|n| *n != SHARED) {
+            kinds.extend(in_dir(&dir.join(name), &format!("{name}/")));
         }
         tracing::info!(dir = %dir.display(), models = kinds.len(), "models found");
         Self { dir: dir.to_path_buf(), kinds }
@@ -551,7 +546,7 @@ mod tests {
         let mut world = World::new();
         let nations = ["ottoman".to_string(), "mongol".to_string()];
         sim::setup(&mut world, data, &Scenario::test_duel().with_nations(&nations)).unwrap();
-        world.insert_resource(Models::load(&dir));
+        world.insert_resource(Models::load(&dir, ["ottoman"]));
         crate::view::sync(&mut world, 0.05);
         let files = |owner: PlayerId| {
             let views = world.query::<(&super::super::SimView, &ModelBody)>();
@@ -586,7 +581,7 @@ mod tests {
         }
         std::fs::create_dir_all(dir.join("ottoman")).unwrap();
         std::fs::write(dir.join("ottoman/house.glb"), b"").unwrap();
-        let models = Models::load(&dir);
+        let models = Models::load(&dir, ["ottoman"]);
         assert_eq!(models.style("house", Age::Tribal, Some("ottoman")).0, "ottoman/house", "the nation's own first");
         assert_eq!(models.style("house", Age::Tribal, Some("mongol")).0, "house", "else the shared one");
         assert_eq!((models.variant("tree", 4), models.variant("tree", 4), models.variant("tree", 5)), ("tree_2".into(), "tree_2".into(), "tree_3".into()), "one of a kind's models by id, the same each time");

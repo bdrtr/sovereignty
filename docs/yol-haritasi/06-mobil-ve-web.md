@@ -8,8 +8,8 @@
 
 ## Hafta 1–2: Android derlemesi ve dokunmatik kontroller
 
-- [ ] `[OYUN]` Android derlemesi (`demo-android` ve `scripts/android-apk.sh` kalıbıyla), `aarch64`
-- [ ] `[OYUN]` Arka plana alınıp geri gelince yüzeyin yeniden kurulması test edildi
+- [x] `[OYUN]` Android derlemesi (`demo-android` ve `scripts/android-apk.sh` kalıbıyla), `aarch64` — 2026-12-07: `tools/android-apk.sh`, `android/` crate'i; veri ve varlıklar APK'nin içinde iki paket (`data.pak`, `assets.pak`; APK 28 MB). API 35 emülatöründe açıldı, maç oynandı.
+- [x] `[OYUN]` Arka plana alınıp geri gelince yüzeyin yeniden kurulması test edildi — 2026-12-07, emülatörde: aynı süreç, maç kaldığı yerden sürdü. Gerçek telefonda kapıdaki 30 fps maçında yeniden bakılacak.
 - [ ] `[OYUN]` Dokunmatik kontroller:
   - [ ] Dokun = seç, çift dokun = aynı türü seç
   - [ ] Tek parmak sürükle = kamera kaydır

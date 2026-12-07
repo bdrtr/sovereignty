@@ -108,24 +108,26 @@ pub struct Icons(BTreeMap<String, SpriteImageId>);
 const RESEARCH: &str = "research";
 
 impl Icons {
-    /// Every `<name>@64.png` in each of `dirs`, by `<name>`. An icon that does not load is left out
-    /// and warned about: the HUD draws an empty slot for it.
+    /// Every `<name>@64.png` in each of `dirs` (on disk or in the mounted pack), by `<name>`. An
+    /// icon that does not load is left out and warned about: the HUD draws an empty slot for it.
     pub fn load(renderer: &mut gizmo::renderer::Renderer, dirs: &[&Path]) -> Self {
         let mut icons = BTreeMap::new();
         for dir in dirs {
-            let Ok(entries) = std::fs::read_dir(dir) else {
+            let names = gizmo::core::vfs::list(dir);
+            if names.is_empty() {
                 tracing::warn!(dir = %dir.display(), "no icon directory; the HUD draws none of its icons");
                 continue;
-            };
-            Self::load_from(renderer, entries, &mut icons);
+            }
+            Self::load_from(renderer, dir, &names, &mut icons);
         }
         tracing::info!(icons = icons.len(), "HUD icons loaded");
         Self(icons)
     }
 
-    fn load_from(renderer: &mut gizmo::renderer::Renderer, entries: std::fs::ReadDir, icons: &mut BTreeMap<String, SpriteImageId>) {
-        for path in entries.flatten().map(|e| e.path()) {
-            let Some(name) = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix("@64.png")) else { continue };
+    fn load_from(renderer: &mut gizmo::renderer::Renderer, dir: &Path, names: &[String], icons: &mut BTreeMap<String, SpriteImageId>) {
+        for file in names {
+            let Some(name) = file.strip_suffix("@64.png") else { continue };
+            let path = dir.join(file);
             match renderer.load_sprite_image_file(&path, SpriteFilter::Linear) {
                 Ok(id) => {
                     icons.insert(name.to_string(), id);

@@ -4,8 +4,8 @@
 #
 #     tools/package.sh            → dist/sovereignty-<os>-<arch>/ and a .tar.gz of it
 #
-# Only what the game loads goes in: data/, the unit models, the interface icons — not the Blender
-# sources, the references or the docs.
+# Only what the game loads goes in: data/, the models, the interface icons, the textures — not the
+# Blender sources, the references or the docs. (The phone's and the browser's packs: src/bin/pack.rs.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo build --release
@@ -19,6 +19,9 @@ cp -r data "$out/data"
 for d in assets/models/*/; do cp -r "$d" "$out/assets/models/"; done
 mkdir -p "$out/assets/ui/icons"
 cp assets/ui/icons/*.png "$out/assets/ui/icons/"
+# The ground's and the roads' textures.
+mkdir -p "$out/assets/textures"
+cp assets/textures/*.png "$out/assets/textures/"
 # The HUD's brass fittings and its two faces, with their licence.
 mkdir -p "$out/assets/ui/frame" "$out/assets/fonts"
 cp assets/ui/frame/*.png "$out/assets/ui/frame/"

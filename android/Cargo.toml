@@ -1,0 +1,48 @@
+[package]
+name = "sovereignty-android"
+description = "Sovereignty as an Android app: the game in an APK (tools/android-apk.sh)."
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.96"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+# Android loads the game as a shared library into a NativeActivity. `lib` as well, so the crate
+# also builds on the desktop, where it is empty.
+crate-type = ["cdylib", "lib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+gizmo = { package = "gizmo-engine", path = "../../tools/Gizmo/crates/gizmo", default-features = false, features = [
+    "window",
+    "render",
+    # The game's own faces come from its pack; the bundled one is what the engine's own text
+    # falls back on, as the system's fonts under /system/fonts are not looked in.
+    "bundled-font",
+] }
+sovereignty = { path = ".." }
+# The game and the engine log through `tracing`; with no subscriber its `log` feature forwards every
+# event to `log`, and `android_logger` writes those to logcat (`adb logcat -s sovereignty`).
+tracing = { version = "0.1", features = ["log"] }
+log = "0.4"
+android_logger = "0.14"
+
+[package.metadata.android]
+package = "com.bdrtr.sovereignty"
+apk_name = "sovereignty"
+build_targets = ["aarch64-linux-android"]
+# `data.pak` and `assets.pak`, written by `cargo run --release --bin pack`.
+assets = "../target/pack"
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 35
+
+[package.metadata.android.application]
+label = "Sovereignty"
+theme = "@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
+
+[package.metadata.android.application.activity]
+# A strategy map is played lying down, either way round.
+orientation = "sensorLandscape"
+config_changes = "orientation|keyboardHidden|screenSize|screenLayout|uiMode"

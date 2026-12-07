@@ -30,6 +30,15 @@ cargo test                       # unit tests
 Logging goes to stderr; `GIZMO_LOG=info` (or `debug`, `trace`) shows more, `GIZMO_LOG=off` none.
 Balance values live in [`data/`](data) as RON files; `SOVEREIGNTY_DATA=<dir>` loads another copy.
 
+For Android (`aarch64`), with the Android SDK and NDK where Android Studio puts them,
+`rustup target add aarch64-linux-android` and `cargo install cargo-apk`:
+
+```bash
+tools/android-apk.sh             # → target/release/apk/sovereignty.apk (the game's files packed in)
+tools/android-apk.sh run         # build, install on the phone adb sees, start it
+adb logcat -s sovereignty        # its log
+```
+
 Linux needs `libasound2-dev libudev-dev pkg-config libwayland-dev libxkbcommon-dev` (Debian/Ubuntu
 names). Game assets are stored with [Git LFS](https://git-lfs.com): run `git lfs install` once.
 

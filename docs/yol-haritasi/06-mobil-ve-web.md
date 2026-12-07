@@ -33,7 +33,7 @@
 
 - [x] `[OYUN]` Mobil ve web'de nüfus sınırı 100 — 2026-12-08: `data/match.ron` `settings.mobile_pop_cap`; Android'de ve tarayıcıda maç ayarları 100'ün üstünü sunmaz, varsayılan 100
 - [ ] `[OYUN]` LOD geçişleri: birlik ve binalarda uzak modeller — 2026-12-08 ölçüm: asıl modeller zaten LOD bütçesinde (birlik ortalama 208 üçgen, bina 607; 400 birim ≈ 83 bin üçgen), oyun `_lod1`'leri henüz yüklemiyor. Telefondaki 400 birimlik ölçüm üçgenlerin pahalı olduğunu gösterirse yapılacak
-- [ ] `[OYUN]` Web/Android sade render yolunda blob gölge ve seçim halkası
+- [x] `[OYUN]` Web/Android sade render yolunda blob gölge ve seçim halkası — 2026-12-08: blob gölgeye gerek kalmadı, motorun sade yolu güneşin gölgesini (tek kademe) çiziyor; seçim halkası `gizmo::rts`'in torus mesh'i, her yolda çiziliyor. Tarayıcıda bakıldı (`docs/art/ui.md`, "In the browser"). Telefondaki ölçüm gölgeyi kapattırırsa blob gölge o zaman
 - [ ] `[TEST]` Orta seviye bir Android telefonda 400 birim: hedef 30 fps
 - [ ] `[TEST]` Profil: simülasyon adımı ≤ 8 ms — 2026-12-08, masaüstü: 400 birimde 8,0 → 2,2 ms (savaşın sayıları tür ve oyuncu başına adımda bir kez; aynı state hash). `--bench 400 --sim`; telefonda ölçülecek (`tools/android-bench.sh`)
 - [ ] `[TEST]` 25 dakikalık maçta ısınma ve pil tüketimi ölçümü

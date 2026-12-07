@@ -132,6 +132,12 @@ headless Chrome, `node tools/web-shot.mjs` (`--size 873 393 --scale 2.75 --touch
 not cover a phone's camera hole (no `viewport-fit=cover`): the engine does not know the browser's
 insets, so the browser keeps the page clear of it.
 
+![A villager selected in the browser: its ring, its bar, and every unit's shadow](web-selection.png)
+
+The browser's reduced path (one cascade of the sun's shadow, as Android's) grounds the units with
+their own shadows, so they need no blob under them; the selection ring is a mesh and is drawn on
+every path.
+
 ## The match settings (phase 5, 2026-12-06)
 
 ![The match settings, a plateau for two](match-settings.png)

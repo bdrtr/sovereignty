@@ -30,10 +30,11 @@ if [ "$(wasm-bindgen --version 2>/dev/null | cut -d' ' -f2)" != "$version" ]; th
 fi
 
 cargo run --release --bin pack
-cargo build -p sovereignty-web --target wasm32-unknown-unknown --release
+cargo build -p sovereignty-web --target wasm32-unknown-unknown --profile web
 rm -rf "$out"
 mkdir -p "$out"
-"$bindgen" --target web --no-typescript --out-dir "$out/pkg" target/wasm32-unknown-unknown/release/sovereignty_web.wasm
+# The functions' names stay in (5 MB, 0.24 MB of the download): a panic's trace names them.
+"$bindgen" --target web --no-typescript --out-dir "$out/pkg" target/wasm32-unknown-unknown/web/sovereignty_web.wasm
 cp web/index.html "$out/"
 cp target/pack/data.pak target/pack/assets.pak "$out/"
 

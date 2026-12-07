@@ -147,8 +147,10 @@ cannot. So the server should send the `.br` files the build writes beside each f
 `brotli_static on;` with `gzip_static on;` for a browser without brotli), and give `.wasm` the
 `application/wasm` type, which streaming compilation needs.
 
-The module is 25.6 MB unoptimised (`wasm-opt` is not run; it is not installed here) — the next thing
-to take off the download, before splitting the packs into a first part and the rest.
+The module is built with the `web` profile (release, fat LTO, one codegen unit): 21.4 MB, 4.65 MB
+with brotli, from release's 25.6 and 4.86. Of it, 16 MB is code and 5 MB the functions' names, which
+stay — a panic's trace in the console names its functions; without them it is 4.41 MB. `wasm-opt`
+is not run (not installed here).
 
 **In a browser,** 2026-12-08, this machine (Radeon 780M), headless, a 1280 × 720 page, the first
 ten seconds of a match on the plateau (`node tools/web-shot.mjs … --eval` counting animation

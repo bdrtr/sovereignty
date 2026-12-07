@@ -615,4 +615,22 @@
         sight: 14,
         menu: (page: Imperial, slot: 9),
     ),
+    // The Industrial Age's (section 4, "Sanayi Çağı binaları").
+    (
+        id: "factory",
+        name: "Factory",
+        description: "Makes 1 food, wood or gold a second with no villager, the one you pick. Away from the town center it keeps what it makes, for carts to haul home. At most 3.",
+        // "Fabrika (V, 400 O 300 A, 3.000 can, 120 sn): köylüsüz üretim: seçilen kaynaktan saniyede
+        // 1 üretir, yerel depodur; oyuncu başına en fazla 3". How much its store holds the document
+        // does not say: as much as is made. Its ground neither: the barracks' (phase 7, 2026-12-08).
+        age: Industrial,
+        cost: (wood: 400, gold: 300),
+        hp: 3000,
+        build_time: 120,
+        footprint: (8, 8),
+        accepts: [Food, Wood, Gold],
+        produces: 1,
+        limit: 3,
+        menu: (page: Economy, slot: 8),
+    ),
 ]

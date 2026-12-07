@@ -183,6 +183,12 @@ fn one_thing(world: &World, data: &GameData, e: Entity) -> Shown {
             return Shown { portrait: Some(b.kind.clone()), name, health, status, slots: Vec::new() };
         }
         let (status, slots) = world.query::<&ProductionQueue>().get(e).map_or((String::new(), Vec::new()), |q| queue_status(world, b.owner, data, q));
+        // A factory: what it makes.
+        let status = match crate::sim::factory::output(world, e) {
+            Some(r) if status.is_empty() => format!("Making {}", format!("{r:?}").to_lowercase()),
+            Some(r) => format!("{status} · making {}", format!("{r:?}").to_lowercase()),
+            None => status,
+        };
         // A local store: what it holds, of how much.
         let status = match store_status(world, e, data, &b.kind) {
             Some(held) if status.is_empty() => held,

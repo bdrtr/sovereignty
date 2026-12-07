@@ -23,6 +23,9 @@ mod command;
 pub mod construction;
 pub mod depot;
 pub mod economy;
+pub mod factory;
+#[cfg(test)]
+mod factory_tests;
 pub mod farm;
 pub mod gather;
 pub mod garrison;
@@ -333,6 +336,7 @@ pub fn step(world: &mut World) {
     packing::step(world);
     construction::step(world);
     production::step(world);
+    factory::step(world);
     market::step(world);
     trade::step(world);
     haul::step(world);
@@ -425,6 +429,7 @@ pub fn state_hash(world: &World) -> u64 {
     let traders = world.query::<&Trader>();
     let haulers = world.query::<&Hauler>();
     let stores = world.query::<&Store>();
+    let outputs = world.query::<&factory::Output>();
     let garrisons = world.query::<&garrison::Garrison>();
     let entering = world.query::<&garrison::Entering>();
     let boarding = world.query::<&transport::Boarding>();
@@ -488,6 +493,7 @@ pub fn state_hash(world: &World) -> u64 {
             packing.get(entity).copied().hash(&mut h);
             setting_up.get(entity).is_some().hash(&mut h);
             stores.get(entity).copied().hash(&mut h);
+            outputs.get(entity).copied().hash(&mut h);
             if let Some(g) = garrisons.get(entity) {
                 g.hash_into(&mut h);
             }

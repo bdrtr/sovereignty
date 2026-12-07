@@ -8,6 +8,7 @@ use super::combat::{self, Combat, Stance};
 use super::construction;
 use super::production::{self, Rally};
 use super::age;
+use super::factory;
 use super::farm;
 use super::gather;
 use super::market;
@@ -68,6 +69,8 @@ pub enum CommandKind {
     Upgrade { building: SimId },
     /// Buy (or sell) a lot of `resource` at `market` for gold.
     Barter { market: SimId, resource: Resource, buy: bool },
+    /// `building` (a factory) makes `resource` from now on.
+    SetOutput { building: SimId, resource: Resource },
     /// The traders among `units` trade between their nearest building of the kind they trade at
     /// (a caravan's market, a trade ship's harbour) and `market`; the others go to it.
     Trade { units: Vec<SimId>, market: SimId },
@@ -232,6 +235,13 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                         notice::tell(world, command.player, kind);
                     }
                 }
+            }
+            return;
+        }
+        CommandKind::SetOutput { building, resource } => {
+            match factory::set(world, command.player, *building, *resource) {
+                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?resource, "factory output set"),
+                Err(refused) => tracing::warn!(step = command.step, player = command.player.0, building = building.0, ?refused, "factory output not set"),
             }
             return;
         }
@@ -470,7 +480,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
             march::order(world, &rest, *at);
         }
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::Ungarrison { .. } | CommandKind::Pack { .. } | CommandKind::SetUp { .. } | CommandKind::Surrender => {}
+        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::SetOutput { .. } | CommandKind::Ungarrison { .. } | CommandKind::Pack { .. } | CommandKind::SetUp { .. } | CommandKind::Surrender => {}
     }
 }
 
@@ -489,6 +499,7 @@ fn lay(world: &mut World, command: &Command, own: &[Entity], building: &str, at:
             let kind = match refused {
                 construction::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
                 construction::Refused::Taken => Some(NoticeKind::PlaceTaken),
+                construction::Refused::AtLimit(limit) => Some(NoticeKind::AtLimit { limit }),
                 construction::Refused::Unknown | construction::Refused::NoFootprint | construction::Refused::TooEarly => None,
             };
             if let Some(kind) = kind {

@@ -52,6 +52,8 @@ pub enum Action {
     Upgrade,
     /// Buy (`true`) or sell a lot of a resource at the selected market.
     Barter(crate::data::Resource, bool),
+    /// Have the selected factories make a resource.
+    Output(crate::data::Resource),
     /// Turn repeat mode on (or off, when it is on everywhere).
     Repeat,
     /// Queue a farm reseed at the selected mill (Shift: five).
@@ -108,6 +110,8 @@ struct Selected {
     packable: Vec<(SimId, bool)>,
     /// Packed buildings: id, the building's kind.
     packed: Vec<(SimId, String)>,
+    /// Finished buildings that make a resource (factories), and the one each makes.
+    factories: Vec<(SimId, crate::data::Resource)>,
 }
 
 fn selected(world: &World) -> Selected {
@@ -124,6 +128,10 @@ fn selected(world: &World) -> Selected {
     let packs = crate::sim::nation::packs(world, viewer).map(|p| p.buildings).unwrap_or_default();
     let packed = world.query::<&crate::sim::packing::Packed>();
     for v in selection.entities().iter().filter_map(|&e| views.get(e)) {
+        let finished = plain.get(v.sim).is_some_and(|b| b.owner == viewer) && sites.get(v.sim).is_none();
+        if let Some(making) = crate::sim::factory::output(world, v.sim).filter(|_| finished) {
+            out.factories.push((v.id, making));
+        }
         if plain.get(v.sim).is_some_and(|b| b.owner == viewer && packs.contains(&b.kind) && sites.get(v.sim).is_none()) {
             out.packable.push((v.id, crate::sim::packing::packing(world, v.sim)));
         }
@@ -205,6 +213,11 @@ pub fn grid(world: &World) -> Grid {
                     }
                     let (row, col) = (at as usize / 4, at as usize % 4);
                     g[row][col] = priced(row, col, Action::Place(id.clone()), id, def.name.clone(), price(id), &stock);
+                    // One the viewer has as many of as they may: shown, dimmed, its limit said.
+                    if let (Some(slot), Some(limit)) = (g[row][col].as_mut(), world.get_resource::<Viewer>().and_then(|v| crate::sim::construction::at_limit(world, v.player, id))) {
+                        slot.available = false;
+                        slot.label = format!("{} (at most {limit})", def.name);
+                    }
                 }
                 g[2][3] = slot(2, 3, Action::Page(None), "cancel", "Back".into(), false);
             }
@@ -307,6 +320,9 @@ pub fn grid(world: &World) -> Grid {
         } else {
             g[1][3] = pack_slot(&sel);
         }
+        if !trains {
+            output_row(&mut g, &sel);
+        }
         let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
         let free: Vec<(usize, usize)> = free.into_iter().filter(|&(r, c)| g[r][c].is_none()).collect();
         for ((id, def), (row, col)) in open.into_iter().zip(free) {
@@ -314,6 +330,8 @@ pub fn grid(world: &World) -> Grid {
         }
     } else if !sel.packable.is_empty() {
         g[1][3] = pack_slot(&sel);
+    } else if !sel.factories.is_empty() {
+        output_row(&mut g, &sel);
     } else if !sel.mills.is_empty() {
         if let Some(id) = data.buildings.iter().find(|(_, d)| d.field.is_some()).map(|(id, _)| id) {
             let queued = world.get_resource::<Viewer>().and_then(|v| world.get_resource::<Reseeds>().map(|r| r.of(v.player))).unwrap_or(0);
@@ -321,6 +339,18 @@ pub fn grid(world: &World) -> Grid {
         }
     }
     g
+}
+
+/// A factory's pick along the top row: food, wood, gold, lit for what every selected one makes.
+fn output_row(g: &mut Grid, sel: &Selected) {
+    use crate::data::Resource::{Food, Gold, Wood};
+    if sel.factories.is_empty() {
+        return;
+    }
+    for (col, (resource, name)) in [(Food, "food"), (Wood, "wood"), (Gold, "gold")].into_iter().enumerate() {
+        let on = sel.factories.iter().all(|(_, r)| *r == resource);
+        g[0][col] = slot(0, col, Action::Output(resource), name, format!("Make {name}"), on);
+    }
 }
 
 /// Packing the selected buildings up (J), lit while they are at it.
@@ -375,6 +405,7 @@ pub fn perform(world: &mut World, action: &Action, shift: bool) {
             .map(|(b, _, _)| CommandKind::Barter { market: *b, resource: *resource, buy: *buy })
             .into_iter()
             .collect(),
+        Action::Output(resource) => sel.factories.iter().map(|(b, _)| CommandKind::SetOutput { building: *b, resource: *resource }).collect(),
         Action::Upgrade => sel.trainers.iter().map(|(b, _, _)| CommandKind::Upgrade { building: *b }).collect(),
         Action::Ungarrison => sel.trainers.iter().map(|(b, _, _)| CommandKind::Ungarrison { building: *b }).collect(),
         Action::Pack => sel.packable.iter().filter(|(_, packing)| !packing).map(|(b, _)| CommandKind::Pack { building: *b }).collect(),

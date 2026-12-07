@@ -47,6 +47,8 @@ pub enum Refused {
     CannotAfford(super::economy::Shortfall),
     /// It belongs to an age the player is not in yet.
     TooEarly,
+    /// The player has as many as its limit allows, foundations counted.
+    AtLimit(u32),
 }
 
 /// Lays a foundation of `kind` for `player` as near `at` as the grid allows and takes its cost
@@ -66,6 +68,9 @@ pub(super) fn place_sized(world: &mut World, player: PlayerId, kind: &str, at: V
         None => return Err(Refused::Unknown),
         Some(age) if super::age::of(world, player) < age => return Err(Refused::TooEarly),
         Some(_) => {}
+    }
+    if let Some(limit) = at_limit(world, player, kind) {
+        return Err(Refused::AtLimit(limit));
     }
     if let Some(size) = size {
         let wide = def.footprint.map(|(x, _)| x).ok_or(Refused::NoFootprint)?;
@@ -93,6 +98,13 @@ pub(super) fn place_sized(world: &mut World, player: PlayerId, kind: &str, at: V
         health.hp = health.max * foundation_hp;
     }
     Ok((id, entity))
+}
+
+/// `kind`'s limit if `player` has that many already, standing or going up.
+pub fn at_limit(world: &World, player: PlayerId, kind: &str) -> Option<u32> {
+    let limit = world.get_resource::<GameData>()?.buildings.get(kind)?.limit?;
+    let have = world.query::<&SimBuilding>().iter().filter(|b| b.owner == player && b.kind == kind).count();
+    (have >= limit as usize).then_some(limit)
 }
 
 /// Sends a worker to build `site`. Nothing happens if the site is not one of the worker owner's

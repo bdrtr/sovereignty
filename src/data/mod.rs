@@ -297,6 +297,12 @@ impl GameData {
                     return Err(invalid(file, format!("\"{}\" and \"{}\" share a menu slot", b.id, other.id)));
                 }
             }
+            if b.limit == Some(0) {
+                return Err(invalid(file, format!("\"{}\": a limit of 0 (leave it out for none)", b.id)));
+            }
+            if b.produces.is_some_and(|r| r <= 0.0) || (b.produces.is_some() && b.accepts.len() < 3) {
+                return Err(invalid(file, format!("\"{}\": it must make more than 0 a second, and its store take every resource", b.id)));
+            }
             if b.heal.as_ref().is_some_and(|h| h.rate <= 0.0 || h.range <= 0.0 || h.out_of_combat.is_some_and(|s| s < 0.0)) {
                 return Err(invalid(file, format!("\"{}\": a healing building heals above zero, within above zero", b.id)));
             }

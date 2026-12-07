@@ -384,6 +384,13 @@ pub struct BuildingDef {
     /// under.
     #[serde(default)]
     pub span: Option<f32>,
+    /// The most of it a player may have, foundations counted (the factory's 3).
+    #[serde(default)]
+    pub limit: Option<u32>,
+    /// It makes this many a second of a resource its owner picks, with no worker (the factory's
+    /// 1), as if brought to it: its store takes every resource.
+    #[serde(default)]
+    pub produces: Option<f32>,
 }
 
 impl BuildingDef {

@@ -19,7 +19,7 @@
   - [x] Bina yerleştirme: hayaleti sürükle, onay düğmesi — 2026-12-07: hayalet parmağın bıraktığı yerde durur; "Build here" / "Cancel" (`--test`'te ev kuruldu)
   - [x] Yol/ray çizme: parmakla çiz, onayla — 2026-12-07: sürükleyerek çizilir, "Lay it" ile döşenir (motor testinde; oyunda telefonda bakılacak)
   - [x] Hat atama: "Hat" düğmesi + iki depoya dokunma — 2026-12-07: arabalar seçiliyken "Haul line" (R), önce yükleme sonra boşaltma deposu; fareyle de çalışır (`--test` "rail line" iki istasyona dokunarak hat verir)
-- [ ] `[OYUN]` Sağ kenarda hızlı düğmeler: Tüm ordu, Boşta köylü, Ana üs, Son uyarı, Lojistik görünümü
+- [x] `[OYUN]` Sağ kenarda hızlı düğmeler: Tüm ordu, Boşta köylü, Ana üs, Son uyarı, Lojistik görünümü — 2026-12-07: komut ızgarasının üstünde bir sıra (`hud/quick.rs`); "son uyarı" için oyuncunun saldırıya uğradığı yer artık izleniyor (`view/alerts.rs`); `--test`: combat ve touch controls. Uyarı simgesi şimdilik çapraz kılıçlar
 - [ ] `[OYUN]` `DisplayScale` ve `SafeArea` ile HUD yerleşimi
 - [ ] `[YAYIN]` Google Play geliştirici hesabı, uygulama kaydı, iç test kanalı
 

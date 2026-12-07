@@ -157,7 +157,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         parts.0[i] += now - clock;
         clock = now;
     };
-    control::next_idle(world);
+    control::quick::keys(world);
     control::grid::keys(world);
     let minimap = hud::minimap::input(world);
     let mut orders = gizmo::rts::rts_frame(world, dt);

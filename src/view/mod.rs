@@ -13,6 +13,7 @@
 //! blow or an arrow that lands throws sparks, and dust rises where a unit falls, a building is
 //! finished or collapses ([`effects`]); a building below a third of its hit points burns ([`fire`]).
 
+pub mod alerts;
 pub mod camera;
 mod decor;
 mod effects;
@@ -40,6 +41,7 @@ use gizmo::rts::{HealthBar, RingColour, Selectable};
 use crate::data::{Colour, GameData};
 use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimProjectile, SimResource, SimUnit, HZ};
 
+pub use logistics::LogisticsView;
 pub use models::Models;
 pub use fog::Remembered;
 pub use ground::GroundLook;
@@ -237,6 +239,7 @@ pub fn sync(world: &mut World, dt: f32) {
     models::cargo(world);
     roads::update(world);
     logistics::update(world);
+    alerts::update(world);
     regions::update(world);
     flag_points::update(world);
     ground::update(world);

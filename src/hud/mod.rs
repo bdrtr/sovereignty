@@ -32,6 +32,7 @@ mod sovereignty_bar;
 mod surrender;
 mod notice;
 mod placing;
+mod quick;
 mod selection;
 mod stores;
 mod strip;
@@ -165,6 +166,7 @@ pub struct Hud {
     line_cost: placing::LineCost,
     confirm: placing::Confirm,
     haul_line: haul_line::HaulLine,
+    quick: quick::QuickButtons,
     data_error: Entity,
 }
 
@@ -184,9 +186,10 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let line_cost = placing::LineCost::spawn(world, fonts);
     let confirm = placing::Confirm::spawn(world, fonts);
     let haul_line = haul_line::HaulLine::spawn(world, fonts);
+    let quick = quick::QuickButtons::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, data_error });
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -207,6 +210,7 @@ pub fn update(world: &mut World) {
     hud.line_cost.update(world, room);
     hud.confirm.update(world, window);
     hud.haul_line.update(world, window);
+    hud.quick.update(world, window);
     world.insert_resource(hud);
     minimap::update(world);
 }

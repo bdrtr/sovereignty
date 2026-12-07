@@ -132,7 +132,7 @@ pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
 pub use command::{Command, CommandKind, CommandQueue};
 pub use economy::{population, Population, Stock, Stocks};
 pub use farm::Reseeds;
-pub use combat::{Combat, SimProjectile, Stance};
+pub use combat::{Combat, LastHurt, SimProjectile, Stance};
 pub use construction::{Construction, Refused};
 pub use victory::{Outcome, Victory};
 pub use notice::{Notice, NoticeKind, Notices};

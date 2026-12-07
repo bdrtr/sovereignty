@@ -88,7 +88,7 @@ impl Confirm {
         // Until a finger has shown where, there is nothing to confirm.
         let ready = shown.is_some_and(|p| p.held.is_some() && (!p.line || p.anchor.is_some()));
         let right = window.x - super::command_grid::MARGIN;
-        let y = window.y - super::command_grid::HEIGHT - super::command_grid::MARGIN - BUTTON.y - GAP;
+        let y = window.y - super::command_grid::HEIGHT - super::command_grid::MARGIN - super::quick::ROW - BUTTON.y - GAP;
         let (no_at, yes_at) = (Vec2::new(right - BUTTON.x, y), Vec2::new(right - 2.0 * BUTTON.x - GAP, y));
         set_text(world, self.yes.1, if shown.is_some_and(|p| p.line) { "Lay it" } else { "Build here" });
         for ((b, text), at, on) in [(self.yes, yes_at, ready), (self.no, no_at, shown.is_some())] {

@@ -94,6 +94,11 @@ pub(super) fn touch(dir: &Path) -> bool {
     }
 
     ok &= house_by_touch(&mut run, centre);
+    // The quick buttons, in a match of their own: its villagers stand idle.
+    ok &= super::headless_match(dir).is_some_and(|mut run| {
+        run.frame(FRAME_DT, app::frame);
+        quick_actions(&mut run)
+    });
     tracing::info!(selected = got.len(), moves, east = panned.x - focus.x, height = closer, "touch controls");
     ok
 }
@@ -134,6 +139,33 @@ fn house_by_touch(run: &mut HeadlessFrames, centre: Vec3) -> bool {
         return false;
     }
     true
+}
+
+/// The quick buttons' actions: Home selects the town center and looks at it; Next idle villager
+/// selects one villager.
+fn quick_actions(run: &mut HeadlessFrames) -> bool {
+    use crate::control::quick::{perform, Quick};
+    let selected = |run: &HeadlessFrames| -> Vec<String> {
+        let Some(selection) = run.world.get_resource::<Selection>() else { return Vec::new() };
+        let views = run.world.query::<&crate::view::SimView>();
+        let units = run.world.query::<&crate::sim::SimUnit>();
+        let buildings = run.world.query::<&crate::sim::SimBuilding>();
+        selection
+            .entities()
+            .iter()
+            .filter_map(|&e| views.get(e))
+            .filter_map(|v| units.get(v.sim).map(|u| u.kind.clone()).or_else(|| buildings.get(v.sim).map(|b| b.kind.clone())))
+            .collect()
+    };
+    perform(&mut run.world, Quick::Home);
+    let home = selected(run);
+    perform(&mut run.world, Quick::Idle);
+    let idle = selected(run);
+    let ok = home == ["town_center"] && idle.len() == 1 && idle[0] == "villager";
+    if !ok {
+        tracing::error!(?home, ?idle, "Home and Next idle villager did not select the town center and a villager");
+    }
+    ok
 }
 
 fn tap(run: &mut HeadlessFrames, id: u64, at: Vec2) {

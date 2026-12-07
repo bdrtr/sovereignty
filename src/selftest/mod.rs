@@ -819,7 +819,11 @@ fn production_run(run: &mut HeadlessFrames) -> bool {
 
 /// One combat run in the data at `dir`: (state hash, the wave's units left, the first player's
 /// militia left, whether an arrow flew).
-fn combat_run(dir: &Path) -> Option<(u64, usize, usize, bool)> {
+/// The fight's hash, the wave and the militia left, whether an arrow flew, and the viewer's alerts:
+/// how many, and whether the Last alert action brought the camera to the latest.
+type Fight = (u64, usize, usize, bool, u32, bool);
+
+fn combat_run(dir: &Path) -> Option<Fight> {
     let mut run = headless_match(dir)?;
     let mut arrows = false;
     let count = |world: &World, player: u8, kind: Option<&str>| {
@@ -830,7 +834,12 @@ fn combat_run(dir: &Path) -> Option<(u64, usize, usize, bool)> {
         arrows |= run.world.query::<&sim::SimProjectile>().iter().next().is_some();
     }
     let wave = count(&run.world, 1, Some("light_cavalry")) + count(&run.world, 1, Some("archer"));
-    Some((sim::state_hash(&run.world), wave, count(&run.world, 0, Some("militia")), arrows))
+    let latest = run.world.get_resource::<crate::view::alerts::Alerts>().map(|a| (a.count(), a.latest()));
+    let (alerts, latest) = latest.unwrap_or((0, None));
+    crate::control::quick::perform(&mut run.world, crate::control::quick::Quick::Alert);
+    let focus = run.world.get_resource::<crate::view::camera::RtsCamera>().map(|c| c.focus);
+    let looked = latest.zip(focus).is_some_and(|(a, f)| a.at.distance(f) < 0.5);
+    Some((sim::state_hash(&run.world), wave, count(&run.world, 0, Some("militia")), arrows, alerts, looked))
 }
 
 fn combat(dir: &Path) -> bool {
@@ -858,7 +867,7 @@ fn combat(dir: &Path) -> bool {
         Some((combat_run(&copy)?, combat_run(&copy)?))
     })();
     let _ = std::fs::remove_dir_all(&copy);
-    let Some(((hash, wave_left, militia_left, arrows), (again, ..))) = result else {
+    let Some(((hash, wave_left, militia_left, arrows, alerts, looked), (again, ..))) = result else {
         tracing::error!("the combat check could not run");
         return false;
     };
@@ -875,7 +884,12 @@ fn combat(dir: &Path) -> bool {
         tracing::error!(first = hash, second = again, "two runs of the same fight diverged");
         ok = false;
     }
-    tracing::info!(wave_left, militia_left, arrows, hash, "combat");
+    // The wave attacked the viewer's base: one alert at least, and Last alert looks at it.
+    if alerts == 0 || !looked {
+        tracing::error!(alerts, looked, "the attack raised no alert, or Last alert did not bring the camera to it");
+        ok = false;
+    }
+    tracing::info!(wave_left, militia_left, arrows, hash, alerts, "combat");
     ok
 }
 

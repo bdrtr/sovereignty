@@ -8,44 +8,16 @@
 
 pub mod grid;
 pub mod line;
+pub mod quick;
 
-use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
-use gizmo::rts::{LineConfirmed, OrderKind, OrderRequest, OrderTarget, PlacementConfirmed, PlacementGrid, RtsFrame, SelectMode, Selection};
+use gizmo::rts::{LineConfirmed, OrderKind, OrderRequest, OrderTarget, PlacementConfirmed, PlacementGrid, RtsFrame, Selection};
 
 use crate::data::GameData;
 use crate::sim::{
     Command, CommandKind, CommandQueue, Construction, ProductionQueue, Rally, SimBuilding, SimClock, SimId, SimIndex, SimResource, SimUnit, Worker,
 };
 use crate::view::{SimView, Viewer};
-
-/// The key that selects the next idle worker and brings the camera to it (design document,
-/// section 10).
-const NEXT_IDLE_KEY: &str = "period";
-
-/// On the next-idle key: selects the viewer's next idle worker — the first after the one selected,
-/// in id order, so pressing again walks through them all — and centres the camera on it.
-pub fn next_idle(world: &mut World) {
-    let pressed = world
-        .get_resource::<Input>()
-        .is_some_and(|input| code_from_name(NEXT_IDLE_KEY).is_some_and(|k| input.is_key_just_pressed(k)));
-    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player).filter(|_| pressed) else { return };
-    let idle = crate::sim::worker::idle(world, viewer);
-    let current = {
-        let selection = world.get_resource::<Selection>();
-        let views = world.query::<&SimView>();
-        selection.and_then(|s| (s.len() == 1).then(|| s.entities()[0])).and_then(|e| views.get(e)).map(|v| v.id)
-    };
-    let Some(next) = idle.iter().copied().find(|id| Some(*id) > current).or_else(|| idle.first().copied()) else { return };
-    let Some((view, at)) = crate::view::view_of(world, next) else { return };
-    if let Some(mut selection) = world.get_resource_mut::<Selection>() {
-        selection.apply(&[view], SelectMode::Replace);
-    }
-    if let Some(mut camera) = world.get_resource_mut::<crate::view::camera::RtsCamera>() {
-        camera.look_at(Vec2::new(at.x, at.z));
-    }
-    tracing::debug!(unit = next.0, idle = idle.len(), "next idle worker");
-}
 
 /// The viewing player gives up the match.
 pub fn surrender(world: &mut World) {

@@ -111,7 +111,8 @@ impl Panel {
         // Above the panel, right-aligned with it; as tall as its lines.
         let lines = tip.as_ref().map_or(1, |t| t.lines().count().max(1));
         let size = Vec2::new(TIP_WIDTH.min(window.x), lines as f32 * TIP_LINE + 12.0);
-        let tip_at = Vec2::new(window.x - size.x - MARGIN, at.y - size.y - 6.0);
+        // (above the quick buttons' row)
+        let tip_at = Vec2::new(window.x - size.x - MARGIN, at.y - super::quick::ROW - size.y - 6.0);
         place(world, self.tip_panel, tip_at, size, tip.is_some());
         place(world, self.tip, tip_at + Vec2::new(10.0, 6.0), size - Vec2::new(20.0, 12.0), tip.is_some());
         set_text(world, self.tip, &tip.unwrap_or_default());

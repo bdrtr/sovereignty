@@ -8,10 +8,9 @@
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
-use gizmo::renderer::text::FontId;
-use gizmo::ui::{BackgroundColor, BorderColor, BorderRadius, ButtonBundle, Clicked, Interaction, PositionType, Style, UiRect, Val};
+use gizmo::ui::{Clicked, Interaction};
 
-use super::{describe, ink_label, label, panel, parchment, place, set_fill, set_text, Fittings, BRASS, INK};
+use super::{button, describe, ink_label, label, panel, parchment, place, set_fill, set_text, Button, Fittings, INK};
 use crate::data::{Age, GameData};
 use crate::sim::settings::MatchSettings;
 use crate::sim::{MapChoice, Scenario};
@@ -59,9 +58,6 @@ const SETTINGS: [(Setting, &str); 7] = [
 
 /// The most players a map has (`data/maps.ron`'s largest size).
 const MOST_PLAYERS: usize = 4;
-
-/// A button and the label over it.
-type Button = (Entity, Entity);
 
 /// What is picked: an index into each setting's choices.
 #[derive(Clone, Debug)]
@@ -147,16 +143,6 @@ impl MatchSetup {
     }
 }
 
-fn button(world: &mut World, font: FontId, size: f32) -> Button {
-    let b = world.spawn_bundle(ButtonBundle {
-        style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(1.5)), ..Default::default() },
-        background_color: BackgroundColor(INK),
-        ..Default::default()
-    });
-    world.add_component(b, BorderColor(BRASS));
-    world.add_component(b, BorderRadius::all(3.0));
-    (b, label(world, font, size, TextAnchor::Center))
-}
 
 /// Shows the panel over the empty world, on `data`'s choices, the map first picked as `map` says
 /// and every other setting as the rules have it.

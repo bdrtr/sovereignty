@@ -2,7 +2,9 @@
 //! north always up.
 //!
 //! The camera looks at a focus point on the ground from 18–45 m up. The focus pans with WASD or
-//! the arrow keys, the screen edge and a middle-button drag, and stops at the map's edge.
+//! the arrow keys, the screen edge and a middle-button drag, and stops at the map's edge. On a
+//! touch screen one finger or two drag the ground with them and a pinch zooms ([`RtsCamera::touch`]);
+//! the screen's edge, where a finger rests, pans nothing there.
 
 use gizmo::core::input::{mouse, Input};
 use gizmo::prelude::*;
@@ -57,13 +59,14 @@ impl RtsCamera {
         Quat::from_rotation_x(-TILT_DEG.to_radians())
     }
 
-    /// One frame of input. `window` is the window's size in pixels.
-    pub fn update(&mut self, input: &Input, window: Vec2, dt: f32) {
+    /// One frame of input. `window` is the window's size in pixels; `edges`, whether the pointer at
+    /// the screen's edge pans (not under a finger).
+    pub fn update(&mut self, input: &Input, window: Vec2, dt: f32, edges: bool) {
         let (ax, ay) = input.move_axis();
         let mut pan = Vec2::new(ax, -ay);
         let (mx, my) = input.mouse_position();
         let pointer = Vec2::new(mx, my);
-        if self.drag_from.is_none() && input.cursor_inside() && input.is_focused() {
+        if edges && self.drag_from.is_none() && input.cursor_inside() && input.is_focused() {
             pan += edge_pan(pointer, window);
         }
         self.focus += pan.clamp_length_max(1.0) * self.height * PAN_PER_HEIGHT * dt;
@@ -71,8 +74,7 @@ impl RtsCamera {
         // Middle-button drag: the ground under the pointer moves with it.
         if input.is_mouse_button_pressed(mouse::MIDDLE) {
             if let Some(from) = self.drag_from {
-                let metres_per_px = 2.0 * self.height * (FOV_DEG.to_radians() * 0.5).tan() / window.y.max(1.0);
-                self.focus -= (pointer - from) * metres_per_px;
+                self.focus -= self.ground_moved(pointer - from, window);
             }
             self.drag_from = Some(pointer);
         } else {
@@ -81,6 +83,25 @@ impl RtsCamera {
 
         self.height = (self.height - input.mouse_scroll() * ZOOM_PER_LINE).clamp(MIN_HEIGHT, MAX_HEIGHT);
         self.focus = self.focus.clamp(self.bounds.0, self.bounds.1);
+    }
+
+    /// One frame of fingers on a touch screen: the ground under one finger or two moves with them, and
+    /// two fingers spreading come closer (by the ratio they spread), pinching go back.
+    pub fn touch(&mut self, touch: &gizmo::rts::TouchFrame, window: Vec2) {
+        self.focus -= self.ground_moved(touch.pan + touch.two_pan, window);
+        if touch.pinch.is_finite() && touch.pinch > 0.0 {
+            self.height = (self.height / touch.pinch).clamp(MIN_HEIGHT, MAX_HEIGHT);
+        }
+        self.focus = self.focus.clamp(self.bounds.0, self.bounds.1);
+    }
+
+    /// How far the ground at the middle of the view moves for a drag of `px` window pixels: a pixel
+    /// is as many metres across as the view is high over its height, and more along, the ground
+    /// seen at a slant.
+    fn ground_moved(&self, px: Vec2, window: Vec2) -> Vec2 {
+        let distance = self.height / TILT_DEG.to_radians().sin();
+        let metres_per_px = 2.0 * distance * (FOV_DEG.to_radians() * 0.5).tan() / window.y.max(1.0);
+        Vec2::new(px.x, px.y / TILT_DEG.to_radians().sin()) * metres_per_px
     }
 
     /// Moves the world's primary camera to this state.
@@ -121,6 +142,26 @@ mod tests {
         let forward = RtsCamera::rotation() * Vec3::NEG_Z;
         let ground = eye + forward * (-eye.y / forward.y);
         assert!(ground.distance(Vec3::new(10.0, 0.0, -20.0)) < 1e-3, "{ground:?}");
+    }
+
+    #[test]
+    fn fingers_drag_the_ground_and_a_pinch_zooms() {
+        let window = Vec2::new(1280.0, 720.0);
+        let mut cam = RtsCamera::new(Vec2::ZERO, 80.0);
+        // The ground point under the middle of the view follows a finger dragged from it.
+        let drag = gizmo::rts::TouchFrame { pan: Vec2::new(100.0, 0.0), ..Default::default() };
+        cam.touch(&drag, window);
+        assert!(cam.focus.x < 0.0 && cam.focus.y == 0.0, "{:?}", cam.focus);
+        let up = gizmo::rts::TouchFrame { pan: Vec2::new(0.0, -100.0), ..Default::default() };
+        let before = cam.focus;
+        cam.touch(&up, window);
+        assert!(cam.focus.y > before.y, "dragging up looks further south: {:?}", cam.focus);
+        let spread = gizmo::rts::TouchFrame { pinch: 1.5, ..Default::default() };
+        cam.touch(&spread, window);
+        assert_eq!(cam.height, START_HEIGHT / 1.5);
+        let pinch = gizmo::rts::TouchFrame { pinch: 0.1, ..Default::default() };
+        cam.touch(&pinch, window);
+        assert_eq!(cam.height, MAX_HEIGHT);
     }
 
     #[test]

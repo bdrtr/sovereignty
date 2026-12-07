@@ -135,8 +135,9 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         return;
     }
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let touching = world.get_resource::<gizmo::rts::RtsTouch>().is_some_and(|t| t.active());
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
-        camera.update(input, window, dt);
+        camera.update(input, window, dt, !touching);
         camera.apply(world);
         world.insert_resource(camera);
     }
@@ -160,9 +161,14 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     control::grid::keys(world);
     let minimap = hud::minimap::input(world);
     let mut orders = gizmo::rts::rts_frame(world, dt);
-    if let Some(at) = minimap.look {
+    if minimap.look.is_some() || orders.touch.is_some() {
         if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
-            camera.look_at(Vec2::new(at.x, at.z));
+            if let Some(touch) = &orders.touch {
+                camera.touch(touch, window);
+            }
+            if let Some(at) = minimap.look {
+                camera.look_at(Vec2::new(at.x, at.z));
+            }
             camera.apply(world);
             world.insert_resource(camera);
         }

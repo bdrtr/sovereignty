@@ -11,13 +11,13 @@
 - [x] `[OYUN]` Android derlemesi (`demo-android` ve `scripts/android-apk.sh` kalıbıyla), `aarch64` — 2026-12-07: `tools/android-apk.sh`, `android/` crate'i; veri ve varlıklar APK'nin içinde iki paket (`data.pak`, `assets.pak`; APK 28 MB). API 35 emülatöründe açıldı, maç oynandı.
 - [x] `[OYUN]` Arka plana alınıp geri gelince yüzeyin yeniden kurulması test edildi — 2026-12-07, emülatörde: aynı süreç, maç kaldığı yerden sürdü. Gerçek telefonda kapıdaki 30 fps maçında yeniden bakılacak.
 - [ ] `[OYUN]` Dokunmatik kontroller:
-  - [ ] Dokun = seç, çift dokun = aynı türü seç
-  - [ ] Tek parmak sürükle = kamera kaydır
-  - [ ] Basılı tut (0,3 sn) + sürükle = kutuyla seçim
-  - [ ] İki parmak kıstır = yakınlaş/uzaklaş
-  - [ ] Seçiliyken hedefe dokun = yürü / saldır / topla
-  - [ ] Bina yerleştirme: hayaleti sürükle, onay düğmesi
-  - [ ] Yol/ray çizme: parmakla çiz, onayla
+  - [x] Dokun = seç, çift dokun = aynı türü seç — 2026-12-07: `gizmo::rts` dokunma kuralları (`TouchGestures`, `RtsTouch`); telefonda köylü seçildi
+  - [x] Tek parmak sürükle = kamera kaydır — 2026-12-07: zemin parmağı izliyor (telefonda denendi); arayüzde başlayan sürükleme kaydırmaz
+  - [x] Basılı tut (0,3 sn) + sürükle = kutuyla seçim — 2026-12-07: `--test` "touch controls" (telefonda bir daha bakılacak)
+  - [x] İki parmak kıstır = yakınlaş/uzaklaş — 2026-12-07: `--test` "touch controls"; iki parmak sürükleyince de kaydırır
+  - [x] Seçiliyken hedefe dokun = yürü / saldır / topla — 2026-12-07: birlik seçiliyken kendi birliği dışındaki her şeye dokunmak emir verir
+  - [x] Bina yerleştirme: hayaleti sürükle, onay düğmesi — 2026-12-07: hayalet parmağın bıraktığı yerde durur; "Build here" / "Cancel" (`--test`'te ev kuruldu)
+  - [x] Yol/ray çizme: parmakla çiz, onayla — 2026-12-07: sürükleyerek çizilir, "Lay it" ile döşenir (motor testinde; oyunda telefonda bakılacak)
   - [ ] Hat atama: "Hat" düğmesi + iki depoya dokunma
 - [ ] `[OYUN]` Sağ kenarda hızlı düğmeler: Tüm ordu, Boşta köylü, Ana üs, Son uyarı, Lojistik görünümü
 - [ ] `[OYUN]` `DisplayScale` ve `SafeArea` ile HUD yerleşimi

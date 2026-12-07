@@ -46,6 +46,7 @@ mod computer;
 mod rails;
 mod regions;
 mod river;
+mod touch;
 mod economist;
 
 use std::path::{Path, PathBuf};
@@ -74,6 +75,7 @@ pub fn run() -> bool {
     let empty = empty_match(&dir);
     let deterministic = determinism(&dir);
     let hand = player_control(&dir);
+    let fingers = touch::touch(&dir);
     let balance = balance_reload(&dir);
     let economy = economy(&dir);
     let construction = construction(&dir);
@@ -87,12 +89,13 @@ pub fn run() -> bool {
     let rail = rails::rails(&dir);
     let regions = regions::regions(&dir);
     let opponent = computer::computer(&dir);
-    let passed = empty && deterministic && hand && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent;
+    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
+        verdict(fingers),
         verdict(balance),
         verdict(economy),
         verdict(construction),

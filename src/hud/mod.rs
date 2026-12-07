@@ -162,6 +162,7 @@ pub struct Hud {
     cursor: cursor::Cursor,
     stores: stores::StoreCounters,
     line_cost: placing::LineCost,
+    confirm: placing::Confirm,
     data_error: Entity,
 }
 
@@ -179,9 +180,10 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let data_error = world.spawn_bundle((Text::pinned("", fonts.body, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
     let stores = stores::StoreCounters::spawn(fonts);
     let line_cost = placing::LineCost::spawn(world, fonts);
+    let confirm = placing::Confirm::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, data_error });
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -200,6 +202,7 @@ pub fn update(world: &mut World) {
     hud.cursor.update(world, room);
     hud.stores.update(world, room);
     hud.line_cost.update(world, room);
+    hud.confirm.update(world, window);
     world.insert_resource(hud);
     minimap::update(world);
 }
@@ -355,6 +358,37 @@ impl Fittings {
 
 /// The fitting's drawing, `assets/ui/frame/corner@64.png`, among the icons.
 const CORNER: &str = "corner";
+
+/// A button with a label on it, brass-edged ink: `(button, label)`.
+type Button = (Entity, Entity);
+
+fn button(world: &mut World, font: FontId, size: f32) -> Button {
+    let b = world.spawn_bundle(gizmo::ui::ButtonBundle {
+        style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(1.5)), ..Default::default() },
+        background_color: BackgroundColor(INK),
+        ..Default::default()
+    });
+    world.add_component(b, BorderColor(BRASS));
+    world.add_component(b, BorderRadius::all(3.0));
+    (b, label(world, font, size, TextAnchor::Center))
+}
+
+/// Whether the player is on the touch screen: the last pointer was a finger. Nothing hovers
+/// under a finger, so what the HUD shows under the pointer it shows only while pressed there.
+fn touching(world: &World) -> bool {
+    world.get_resource::<gizmo::rts::RtsTouch>().is_some_and(|t| t.active())
+}
+
+/// Whether the pointer is over button `e` — on a touch screen, pressing it ([`touching`]).
+fn pointed_at(world: &World, e: Entity) -> bool {
+    let wanted = if touching(world) { [gizmo::ui::Interaction::Pressed; 2] } else { [gizmo::ui::Interaction::Hovered, gizmo::ui::Interaction::Pressed] };
+    world.query::<&gizmo::ui::Interaction>().get(e).is_some_and(|i| wanted.contains(i))
+}
+
+/// Whether button `e` was clicked (or tapped) this frame.
+fn clicked(world: &World, e: Entity) -> bool {
+    world.query::<&gizmo::ui::Clicked>().get(e).is_some_and(|c| c.0)
+}
 
 /// A text node: `size` pixel letters, anchored as `anchor` in its box.
 fn label(world: &mut World, font: FontId, size: f32, anchor: TextAnchor) -> Entity {

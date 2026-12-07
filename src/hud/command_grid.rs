@@ -7,7 +7,7 @@
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
-use gizmo::ui::{BackgroundColor, BorderColor, BorderRadius, ButtonBundle, Clicked, Interaction, PositionType, Style, UiRect, Val};
+use gizmo::ui::{BackgroundColor, BorderColor, BorderRadius, ButtonBundle, PositionType, Style, UiRect, Val};
 
 use super::{badge, ink_label, panel, parchment, place, place_badge, raise, set_fill, set_icon, set_text, Fittings, BRASS, INK, OVER};
 use super::describe;
@@ -21,7 +21,7 @@ const PAD: f32 = 12.0;
 pub(super) const WIDTH: f32 = 4.0 * BUTTON + 3.0 * GAP + 2.0 * PAD;
 /// Its gap from the window's right and bottom edges, so its fittings show whole.
 pub(super) const MARGIN: f32 = 8.0;
-const HEIGHT: f32 = 3.0 * BUTTON + 2.0 * GAP + 2.0 * PAD;
+pub(super) const HEIGHT: f32 = 3.0 * BUTTON + 2.0 * GAP + 2.0 * PAD;
 const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 /// The fill of a slot whose setting is on (repeat mode, the stance in force).
 const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
@@ -86,7 +86,8 @@ impl Panel {
                 }
             }
             place_badge(world, *key, b_at, Vec2::splat(BUTTON), &slot.as_ref().map_or(String::new(), |s| s.key.to_uppercase()), slot.is_some());
-            let hovered = world.query::<&Interaction>().get(*button).is_some_and(|i| *i != Interaction::None);
+            // (under a finger, only while pressed: nothing hovers there)
+            let hovered = super::pointed_at(world, *button);
             let fill = match &slot {
                 Some(s) if s.on => ON,
                 Some(_) if hovered => HOVER,
@@ -103,7 +104,7 @@ impl Panel {
             if hovered {
                 tip = slot.as_ref().map(|s| tooltip(world, s));
             }
-            if world.query::<&Clicked>().get(*button).is_some_and(|c| c.0) {
+            if super::clicked(world, *button) {
                 clicked = slot;
             }
         }

@@ -81,7 +81,7 @@ fn main() {
 fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Input) {
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
-        camera.update(input, window, dt);
+        camera.update(input, window, dt, true);
         camera.apply(world);
         world.insert_resource(camera);
     }

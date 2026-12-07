@@ -199,7 +199,7 @@
         accepts: [Food, Wood, Gold],
         capacity: 1500,
         sight: 6,
-        trains: ["horse_wagon"],
+        trains: ["horse_wagon", "steam_locomotive"],
         menu: (page: Logistics, slot: 4),
     ),
     (

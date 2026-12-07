@@ -177,7 +177,12 @@ fn entity(world: &World, id: SimId) -> Entity {
 
 /// A horse wagon of the first player's out at `station`, as if trained there.
 fn wagon(world: &mut World, station: SimId) -> (SimId, Entity) {
-    let def = world.get_resource::<GameData>().unwrap().units["horse_wagon"].clone();
+    rolling(world, station, "horse_wagon")
+}
+
+/// A unit of `kind` that runs on rails, the first player's, out at `station`.
+fn rolling(world: &mut World, station: SimId, kind: &str) -> (SimId, Entity) {
+    let def = world.get_resource::<GameData>().unwrap().units[kind].clone();
     let at = world.query::<&Transform>().get(entity(world, station)).unwrap().position;
     let id = unit::spawn(world, &def, ME, at);
     let e = entity(world, id);
@@ -357,4 +362,47 @@ fn axle_grease_is_the_ox_carts_alone() {
     tech::complete(&mut world, ME, "axle_grease");
     assert!((modifiers::unit_speed(&world, ME, "ox_cart").unwrap() - 2.3).abs() < 1e-4);
     assert_eq!(modifiers::unit_speed(&world, ME, "horse_wagon"), Some(7.0));
+}
+
+/// The locomotive (section 2): loads of 400 at 14 m/s, 5 wood from the main stock each trip, and
+/// with no wood in it, it waits at its source.
+#[test]
+fn a_locomotive_hauls_four_hundred_a_trip_and_burns_five_wood_each() {
+    let mut world = world(Scenario::NATION, Age::Industrial);
+    let (near, far, cells) = line_between(&mut world, 100.0);
+    fill(&mut world, far, 1500);
+    let (id, e) = rolling(&mut world, near, "steam_locomotive");
+    let stock = |world: &World| world.get_resource::<Stocks>().unwrap().0[&ME];
+    let set_wood = |world: &mut World, wood: u64| world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&ME).unwrap().wood = wood * economy::MICRO;
+    set_wood(&mut world, 0);
+    order(&mut world, CommandKind::Haul { units: vec![id], from: far, to: Some(near) });
+    let start = stock(&world).gold;
+    run(&mut world, 60 * HZ);
+    assert_eq!(stock(&world).gold, start, "no wood, no trip: it waits at the far station");
+    set_wood(&mut world, 10);
+    let mut off = 0;
+    for _ in 0..90 * HZ {
+        step(&mut world);
+        if !on_line(&world, &cells, world.query::<&Transform>().get(e).unwrap().position) {
+            off += 1;
+        }
+    }
+    assert_eq!(off, 0, "never off the rails");
+    assert_eq!((stock(&world).gold - start) / economy::MICRO, 800, "two loads of 400, then the wood ran out");
+    assert_eq!(stock(&world).wood, 0, "5 wood a trip");
+    // With wood: section 2's "about 23 a second over the same 100 m" (the platforms' ends being a
+    // little nearer than the stations' 100 m, as for the horse wagon).
+    set_wood(&mut world, 1000);
+    let (mut first, mut last) = (None, (0u32, 0u64));
+    for s in 0..120 * HZ {
+        step(&mut world);
+        let g = stock(&world).gold / economy::MICRO;
+        if g > last.1 {
+            first.get_or_insert((s, g));
+            last = (s, g);
+        }
+    }
+    let (s0, g0) = first.expect("it delivered");
+    let rate = (last.1 - g0) as f32 / ((last.0 - s0) as f32 / HZ as f32);
+    assert!((20.0..=24.0).contains(&rate), "{rate} gold a second");
 }

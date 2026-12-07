@@ -145,6 +145,9 @@ impl GameData {
             if u.hp <= 0.0 || u.speed <= 0.0 || u.sight <= 0.0 || u.radius <= 0.0 {
                 return Err(invalid(file, format!("\"{}\": hp, speed, sight and radius must be above zero", u.id)));
             }
+            if u.fuel.is_some() && u.haul.is_none() {
+                return Err(invalid(file, format!("\"{}\" burns fuel on its trips but hauls nothing", u.id)));
+            }
             if u.heal.as_ref().is_some_and(|h| h.rate <= 0.0 || h.range <= 0.0 || h.range > MAX_AURA_RADIUS) {
                 return Err(invalid(file, format!("\"{}\": a healer heals above zero, within above zero and at most {MAX_AURA_RADIUS} m", u.id)));
             }

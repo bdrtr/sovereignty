@@ -227,6 +227,10 @@ pub struct UnitDef {
     /// The units it carries over the water (the transport's ten); left out for what carries none.
     #[serde(default)]
     pub hold: Option<Hold>,
+    /// What a carrier burns on each trip, paid from its owner's main stock as it loads; without it
+    /// in the stock, it waits (the locomotive's 5 wood).
+    #[serde(default)]
+    pub fuel: Option<Cost>,
 }
 
 /// What a ship carries and how it puts them ashore (section 7: "10 units land in 5 seconds").

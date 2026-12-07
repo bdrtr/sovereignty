@@ -8,7 +8,9 @@
 //! (section 2: "200 resources or 10 units"): it loads and unloads from the water, takes no route
 //! with units aboard, and takes no units with a route or a load. A horse wagon hauls the same way
 //! between stores with rails beside them, running along its owner's rails ([`super::rails`]) and
-//! loading and unloading at their platforms.
+//! loading and unloading at their platforms. A carrier that burns `fuel` (the locomotive: section
+//! 2, "her sefer 5 Odun yakar") pays it from its owner's main stock each time it loads, and waits at
+//! its source while the stock cannot.
 
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
@@ -152,7 +154,15 @@ pub(super) fn step(world: &mut World) {
                     walk_to(world, cart, from);
                     continue;
                 }
+                let fuel = fuel(world, cart);
+                let stock = world.get_resource::<super::Stocks>().and_then(|s| s.0.get(&owner).copied()).unwrap_or_default();
+                if fuel.is_some_and(|f| !stock.covers(&f)) {
+                    continue;
+                }
                 if let Some(load) = depot::take(world, from, None, h.capacity) {
+                    if let (Some(f), Some(mut stocks)) = (fuel, world.get_resource_mut::<super::Stocks>()) {
+                        stocks.0.entry(owner).or_default().pay(&f);
+                    }
                     // Taken now, then it stands loading before it sets off.
                     set_load(world, cart, Some(load));
                     if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(cart) {
@@ -180,6 +190,12 @@ pub(super) fn step(world: &mut World) {
             }
         }
     }
+}
+
+/// What `cart` burns on a trip, in micro-units, if it burns anything.
+fn fuel(world: &World, cart: Entity) -> Option<super::Stock> {
+    let kind = world.query::<&SimUnit>().get(cart)?.kind.clone();
+    world.get_resource::<crate::data::GameData>()?.unit(&kind)?.fuel.map(super::Stock::from_cost)
 }
 
 /// The two ends of `cart`'s route — where it loads, where it unloads — if it is on one.

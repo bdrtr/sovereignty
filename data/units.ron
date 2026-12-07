@@ -550,7 +550,7 @@
         speed: 7.0,
         radius: 1.1,
         sight: 8,
-        tags: ["carrier"],
+        tags: ["carrier", "rail"],
         haul: 150,
         load_time: 3,
         // As the ox cart (not in the document).
@@ -791,5 +791,27 @@
         water: Deep,
         // The galleon's.
         train_time: 60,
+    ),
+    (
+        id: "steam_locomotive",
+        name: "Steam Locomotive",
+        description: "Hauls 400 along the rails between two stations at 14 m/s, burning 5 wood from your stock each trip: give it a route as a horse wagon. It runs on rails and nowhere else.",
+        // Section 2 and 5: at the station, 250 wood and 150 gold, 300 hit points, armour 2/4,
+        // carries 400 at 14 m/s on rails, "her sefer 5 Odun yakar" — read as paid from the main
+        // stock as it loads. The rest the horse wagon's: loading, unloading, body, sight, training.
+        age: Industrial,
+        cost: (wood: 250, gold: 150),
+        hp: 300,
+        speed: 14.0,
+        radius: 1.1,
+        armor: (melee: 2, pierce: 4),
+        sight: 8,
+        tags: ["carrier", "rail"],
+        haul: 400,
+        load_time: 3,
+        unload_time: 3,
+        rails: true,
+        fuel: (wood: 5),
+        train_time: 30,
     ),
 ]

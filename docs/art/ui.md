@@ -191,8 +191,8 @@ strip is left out of the veil.
 The window opens on the main menu (`src/hud/main_menu.rs`): the design document's title,
 "Sovereignty" alone, in the heading face in light brass (`#e6c98f`), the four nations' banner
 motifs under it in the same brass (`assets/ui/motifs/`, `tools/ui/motifs.py`), and a column of
-buttons on the dark wood: Play (the match settings, which now have a Back), Replays (on the
-desktop, where they are kept), Settings, and Quit (on the desktop). The game's version sits small
+buttons on the dark wood: Play (the match settings, which now have a Back), Tutorial, Replays (on
+the desktop, where they are kept), Settings, and Quit (on the desktop). The game's version sits small
 at the bottom right; the settings' cog stays at the top right.
 
 ![The main menu](main-menu.png)
@@ -218,3 +218,36 @@ takes the match off the world and opens the main menu again.
 Faults: a dark player colour's motif (the blue's) reads weakly on the wood; the menu's wood is
 plain, with no picture behind it; a match still played is left only by surrendering (F10); the
 replays' times are UTC.
+
+## The tutorial's tips and arrow (phase 7, 2026-12-08)
+
+While the tutorial is played (`src/tutorial.rs` follows it, `data/tutorial.ron` is its six
+chapters, `src/hud/tutorial.rs` shows it), a tip stands at the top left: parchment in ink with the
+panels' brass fittings, as everything that explains — the chapter's number small, its title in the
+heading face, the step's words wrapped under it, how far along the step is ("4 / 6") in the heading
+face, and Next on a step that is only read. It is 360 px wide (400 on a touch screen) and as tall
+as its words; where the window is too narrow to hold it beside the sovereignty bar it stands under
+the bar and the attack's words.
+
+What the step is about is pointed at by a gold arrow, 48 px (64 on a touch screen), bobbing 8 px
+at 1.25 Hz. Over a place on the map it points down with its tip half a metre over the top of what
+stands there, so the thing is still seen and clicked (the arrow is in a click's way). Over a
+button of the command grid it points down at it and a gold ring, beating with the arrow, marks the
+button; a step points at the button it is about, and failing that — nothing selected that has it —
+at the page that leads to it, or at what to select. A place off the screen is pointed to from the
+screen's edge, as an attack is, and a click or a tap there takes the camera to it.
+
+![A villager to select; the town center selected, its Train villager button ringed; a villager selected, the economic buildings' page ringed](tutorial-tips.png)
+
+![In Turkish: the raiders, then the region's flag, off the screen to the right](tutorial-edge.png)
+
+The arrow is drawn by `tools/ui/guide_arrow.py` (`assets/ui/frame/guide_arrow.svg`, pointing right,
+turned by the HUD): broad, with a shaft, in bright gold `#e7b347` outlined in the wood's dark, so it
+does not read as the attack's red dart.
+
+![The arrow down at 48 and 64 px and turned four ways, on the ground, the wood and the parchment](guide-arrow.png)
+
+Faults: over a button of the grid's top row the arrow covers part of a quick button above it; the
+light on the arrow's top edge does not show at 48 px; the minimap does not mark what the arrow
+points at; the tip's words say "right-click … (on a touch screen, tap)" in one sentence rather than
+the one that fits the screen.

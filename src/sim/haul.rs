@@ -179,7 +179,11 @@ pub(super) fn step(world: &mut World) {
                     walk_to(world, cart, to);
                     continue;
                 }
+                let home = depot::is_main(world, to);
                 if depot::deliver(world, owner, to, resource, amount) {
+                    if home {
+                        super::stats::count(world, owner, |r| r.hauled += amount);
+                    }
                     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
                     tracing::debug!(step, owner = owner.0, ?resource, amount = amount / MICRO, "cart unloaded");
                     set_load(world, cart, None);

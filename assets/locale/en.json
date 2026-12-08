@@ -141,7 +141,8 @@
     "replays": "Replays",
     "settings": "Settings",
     "test_map": "Test map",
-    "title": "Sovereignty"
+    "title": "Sovereignty",
+    "tutorial": "Tutorial"
   },
   "notice": {
     "a_building": "a {name}",
@@ -360,6 +361,7 @@
     "fallen": "Buildings lost",
     "food": "Food gathered",
     "gold": "Gold gathered",
+    "hauled": "Hauled to the main stock",
     "killed": "Enemy units killed",
     "lost": "Units lost",
     "playing": "Still playing",
@@ -382,6 +384,59 @@
   },
   "surrender": {
     "ask": "Surrender the match?\n\nEnter — surrender      F10 — go on playing"
+  },
+  "tutorial": {
+    "chapter": "Chapter {n} of {of}",
+    "chapters": {
+      "ages": {
+        "advance": "Select the town center and choose Advance to the Kingdom Age.",
+        "ages": "Each age opens new buildings, units and techniques. Advancing costs food, and asks for two kinds of buildings of the age you are in: your house and lumber camp will do.",
+        "food": "Gather the food the Kingdom Age costs. If it comes in slowly, put more villagers on food or lay more farms.",
+        "title": "Advancing an age",
+        "wait": "The town center is advancing; it takes a while. Keep your villagers at work meanwhile."
+      },
+      "army": {
+        "barracks": "Raiders have camped not far from your town. Soldiers are trained in a barracks: select a villager, open the military buildings and build one.",
+        "fight": "Now drive the raiders off. Select your soldiers (drag a box around them) and right-click a raider, or tap it. Soldiers near an enemy fight on their own.",
+        "militia": "Select the barracks and train militia.",
+        "title": "The army"
+      },
+      "building": {
+        "farm": "Bushes are picked bare in time; a farm feeds a villager's work far longer. Select a villager and lay a farm near the town center: whoever builds it works it.",
+        "house": "Every unit needs room; the strip at the top shows how many you have and may have. Houses raise it. Select a villager, open the economic buildings, choose the house and place it by your town.",
+        "lumber_camp": "Villagers walk back with every load. A lumber camp beside the trees shortens their way: build one at the forest's edge.",
+        "title": "Building"
+      },
+      "gathering": {
+        "food": "With villagers selected, right-click the berry bushes (on a touch screen, tap them). They pick the berries and carry the food to the town center by themselves.",
+        "select": "Villagers do the work. Select one: click it, or drag a box around several. On a touch screen, tap it.",
+        "title": "Gathering",
+        "villagers": "More hands gather faster. Select the town center and train villagers; each is paid in food.",
+        "welcome": "Welcome, ruler. Your town lives on food, wood and gold. Everything you build and train is paid from the main stock, counted along the top of the screen.",
+        "wood": "Send other villagers to the trees in the same way, for wood. A villager standing idle earns nothing: keep them all at work."
+      },
+      "logistics": {
+        "camp": "There is gold by the region you took, far from your town center. Build a mining camp beside the mine.",
+        "cart": "An ox cart carries a store's goods home. Train one at the town center.",
+        "haul": "Watch the gold reach the main stock. A road along the cart's way makes it faster.",
+        "line": "Select the cart and choose Haul line. Then pick the mining camp, where it loads, and the town center, where it unloads. It goes back and forth by itself from then on.",
+        "stock": "What villagers bring to a drop-off near your town center goes into the main stock at once. A drop-off farther out keeps it in its own store: counted, but not to spend until it is carried home.",
+        "store": "Send villagers to mine the gold. It piles up in the camp's store, whose count shows over the camp.",
+        "title": "Logistics"
+      },
+      "regions": {
+        "regions": "The map is divided into regions. Each one you hold earns sovereignty points (the bar at the top) and taxes. Your town stands in your start region.",
+        "take": "Take the nearest free region: send soldiers to its flag and keep them there until its meter fills. A region an enemy holds must be worn down first.",
+        "title": "Taking a region"
+      }
+    },
+    "end": {
+      "title": "Tutorial complete",
+      "words": "You know the basics now: gathering, building, fighting, advancing an age, holding regions and carrying goods home. Play a match from the main menu, or stay and play on here."
+    },
+    "next": "Next",
+    "progress": "{have} / {need}",
+    "stay": "Play on"
   },
   "worker": {
     "building": "Building",

@@ -31,6 +31,8 @@ pub enum StartError {
     Data(DataError),
     Setup(SetupError),
     Watch(sim::replay::WatchError),
+    /// The data's tutorial cannot be played: why.
+    Tutorial(String),
 }
 
 impl std::fmt::Display for StartError {
@@ -39,6 +41,7 @@ impl std::fmt::Display for StartError {
             StartError::Data(e) => write!(f, "game data: {e}"),
             StartError::Setup(e) => write!(f, "match setup: {e}"),
             StartError::Watch(e) => e.fmt(f),
+            StartError::Tutorial(why) => write!(f, "tutorial: {why}"),
         }
     }
 }
@@ -141,6 +144,17 @@ pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scena
         "match started"
     );
     Ok(())
+}
+
+/// Builds the tutorial's match and its scene in `world` (`crate::tutorial`): its scenario from the
+/// data, the other side played by no one, no replay kept of it — a lesson, not a match to watch
+/// again. Needs no window or GPU.
+pub fn start_tutorial(world: &mut World, files: DataFiles) -> Result<Scenario, StartError> {
+    let scenario = crate::tutorial::scenario(files.get()).map_err(StartError::Tutorial)?;
+    start_match_against(world, files, &scenario, Opponents::Nobody)?;
+    sim::replay::finish(world);
+    crate::tutorial::start(world);
+    Ok(scenario)
 }
 
 /// Sets up `replay`'s match in `world` to be watched, as its player saw it, and its scene. Needs no
@@ -279,6 +293,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         sim::step(world);
     }
     replays::keep(world);
+    crate::tutorial::update(world);
     lap(&mut parts, 1);
     view::sync(world, match_dt);
     lap(&mut parts, 2);
@@ -417,6 +432,8 @@ pub enum Start {
     Settings(MapChoice),
     /// A recorded match, watched again.
     Replay(Box<sim::replay::MatchReplay>),
+    /// In the tutorial.
+    Tutorial,
 }
 
 /// How many pixels a frame in the browser is drawn with, at most (the page stretches it over the
@@ -465,7 +482,7 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     crate::lang::follow(scene.world);
     crate::sound::want(scene.world);
     // A match started with the scene: what the world holds now is the run's (`session`).
-    if matches!(start, Start::Now(..) | Start::Replay(_)) {
+    if matches!(start, Start::Now(..) | Start::Replay(_) | Start::Tutorial) {
         session::begin(scene.world, fonts, &default_map());
     }
     match start {
@@ -483,6 +500,11 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
                 Err(e) => tracing::error!(%e, "the replay could not start"),
             }
         }
+        Start::Tutorial => match start_tutorial(scene.world, files) {
+            Ok(scenario) => hud::spawn(scene.world, fonts, &scenario.map),
+            // Checked before the window opened: never, but said if so.
+            Err(e) => tracing::error!(%e, "the tutorial could not start"),
+        },
     }
     session::built(scene.world);
 }
@@ -517,6 +539,17 @@ fn set_up(world: &mut World) {
             Some(Choice::Play) => {
                 main_menu::close(world);
                 match_setup::spawn(world, setting.fonts, setting.files.get(), &setting.map);
+            }
+            Some(Choice::Tutorial) => {
+                main_menu::close(world);
+                let Setting { files, fonts, map } = setting;
+                session::begin(world, fonts, &map);
+                match start_tutorial(world, files) {
+                    Ok(scenario) => hud::spawn(world, fonts, &scenario.map),
+                    // The data was checked when it loaded: never, but said if so.
+                    Err(e) => tracing::error!(%e, "the tutorial could not start"),
+                }
+                return;
             }
             Some(Choice::Watch(path)) => return watch_kept(world, setting, &path),
             Some(Choice::Quit) => world.insert_resource(gizmo::core::window::AppExit),
@@ -595,12 +628,18 @@ pub struct Host {
     pub packs_coming: Option<view::PacksComing>,
     /// The language asked for (`--lang`, a browser page's); the system's without.
     pub language: Option<String>,
+    /// Straight into the tutorial (`--tutorial`).
+    pub tutorial: bool,
 }
 
 /// [`run_windowed`], in the host `host` describes.
 pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, host: Host) -> Result<(), Box<dyn std::error::Error>> {
     let files = load_data()?;
+    if host.tutorial {
+        crate::tutorial::scenario(files.get())?.validate(files.get())?;
+    }
     let start = match nations {
+        _ if host.tutorial => Start::Tutorial,
         Some(n) => {
             let scenario = match &map {
                 Some(map) => map.scenario(files.get()).map_err(|e| e.to_string())?,

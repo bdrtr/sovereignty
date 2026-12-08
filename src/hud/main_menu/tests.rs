@@ -23,7 +23,7 @@ fn a_kept_replay_reads_as_when_where_who_and_how_long_in_both_languages() {
         assert!(line.contains(&ottoman), "{line}");
         let test_map = KeptReplay { map: None, ..kept() };
         assert!(describe(&world, &data, &test_map).contains(&lang::text(&world, "menu.test_map")));
-        for item in [Item::Play, Item::Replays, Item::Settings, Item::Quit] {
+        for item in [Item::Play, Item::Tutorial, Item::Replays, Item::Settings, Item::Quit] {
             lang::text(&world, item.key());
         }
         for key in ["menu.title", "menu.back", "menu.main_menu", "menu.no_replays"] {

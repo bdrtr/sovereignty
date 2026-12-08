@@ -4,8 +4,8 @@
 //! ([`surrender`]), a replay's speed and pause in the command grid's place while one is watched
 //! (`replay`), why an order did
 //! not happen ([`notice`]), an attack off the screen said under the sovereignty bar and pointed to
-//! from the screen's edge (`attack`), and what a right click would do, beside the pointer
-//! ([`cursor`]).
+//! from the screen's edge (`attack`), a tutorial's tips and its gold arrow (`tutorial`), and what a
+//! right click would do, beside the pointer ([`cursor`]).
 //! Before a match, the main menu ([`main_menu`]) and the match's settings ([`match_setup`]); at
 //! its end, its statistics ([`statistics`]), and a way back to the main menu ([`LeaveAsked`]).
 //!
@@ -40,6 +40,7 @@ pub mod match_setup;
 pub mod minimap;
 mod sovereignty_bar;
 mod surrender;
+mod tutorial;
 mod notice;
 mod placing;
 mod quick;
@@ -185,6 +186,7 @@ pub struct Hud {
     quick: quick::QuickButtons,
     replay: replay::ReplayPanel,
     attack: attack::AttackWarning,
+    tips: tutorial::Tips,
     data_error: Entity,
 }
 
@@ -208,9 +210,10 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let quick = quick::QuickButtons::spawn(world, fonts);
     let replay = replay::ReplayPanel::spawn(world, fonts);
     let attack = attack::AttackWarning::spawn(world, fonts);
+    let tips = tutorial::Tips::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, stats, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, stats, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, tips, data_error });
     // (over the HUD, so spawned after it; kept from the match settings screen if it was there)
     settings::spawn(world, fonts);
 }
@@ -246,6 +249,10 @@ pub fn update(world: &mut World) {
     hud.replay.update(world, window);
     let top = hud.sovereignty.bottom;
     hud.attack.update(world, room, top);
+    let beside = (window.x - sovereignty_bar::WIDTH) / 2.0;
+    if let Some(tutorial::Asked::Leave) = hud.tips.update(world, room, strip::HEIGHT, beside, top + attack::ROW) {
+        world.insert_resource(LeaveAsked);
+    }
     world.insert_resource(hud);
     // Any of its buttons pressed: a click.
     if world.query::<&gizmo::ui::Clicked>().iter().any(|c| c.0) {
@@ -263,10 +270,28 @@ pub fn attack_warning(world: &World) -> (Option<String>, Option<Entity>) {
 /// The player asked to leave the match for the main menu (a resource, until the app does).
 pub struct LeaveAsked;
 
-/// Whether the match may be left for the main menu: a replay watched, or a match over for the
-/// player (they won, lost or surrendered). A match still played is left by surrendering.
+/// Whether the match may be left for the main menu: a replay watched, a tutorial (nothing is at
+/// stake), or a match over for the player (they won, lost or surrendered). A match still played is
+/// left by surrendering.
 pub fn may_leave(world: &World) -> bool {
-    world.get_resource::<crate::sim::replay::Watching>().is_some() || banner::end_for(world).is_some()
+    world.get_resource::<crate::sim::replay::Watching>().is_some() || crate::tutorial::playing(world) || banner::end_for(world).is_some()
+}
+
+/// The tutorial's tip as shown (for `--test`).
+pub struct TutorialTip {
+    /// The step's words.
+    pub words: String,
+    /// Its arrow points at something, and at a button of the command grid, ringed.
+    pub arrow: bool,
+    pub ring: bool,
+    /// Its Next button (the main menu's, at the end).
+    pub next: Entity,
+}
+
+/// The tutorial's tip while it shows (for `--test`).
+pub fn tutorial_tip(world: &World) -> Option<TutorialTip> {
+    let hud = world.get_resource::<Hud>()?;
+    hud.tips.showing(world).map(|(words, arrow, ring)| TutorialTip { words, arrow, ring, next: hud.tips.next() })
 }
 
 /// The match's end's Statistics and Main menu buttons, and the statistics as shown, a line a row

@@ -54,6 +54,7 @@ enum Row {
     Razed,
     Fallen,
     Gathered(Resource),
+    Hauled,
     Earned,
 }
 
@@ -66,7 +67,7 @@ impl Row {
         rows.extend(ages.into_iter().map(Row::Age));
         rows.extend([Row::Trained, Row::Killed, Row::Lost, Row::Built, Row::Razed, Row::Fallen]);
         rows.extend([Resource::Food, Resource::Wood, Resource::Gold].map(Row::Gathered));
-        rows.push(Row::Earned);
+        rows.extend([Row::Hauled, Row::Earned]);
         rows
     }
 
@@ -85,6 +86,7 @@ impl Row {
             Row::Gathered(Resource::Food) => "stats.food",
             Row::Gathered(Resource::Wood) => "stats.wood",
             Row::Gathered(Resource::Gold) => "stats.gold",
+            Row::Hauled => "stats.hauled",
             Row::Earned => "stats.earned",
         };
         lang::text(world, key)
@@ -103,11 +105,8 @@ impl Row {
             Row::Built => n(record.built.into()),
             Row::Razed => n(record.razed.into()),
             Row::Fallen => n(record.fallen.into()),
-            Row::Gathered(r) => n(match r {
-                Resource::Food => record.gathered.food,
-                Resource::Wood => record.gathered.wood,
-                Resource::Gold => record.gathered.gold,
-            } / MICRO),
+            Row::Gathered(r) => n(record.gathered.get(r) / MICRO),
+            Row::Hauled => n(record.hauled / MICRO),
             Row::Earned => n(record.earned / MICRO),
         }
     }

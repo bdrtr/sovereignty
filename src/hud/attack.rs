@@ -30,6 +30,8 @@ const WIDTH: f32 = 380.0;
 const HEIGHT: f32 = 44.0;
 /// Its gap under the sovereignty bar.
 const GAP: f32 = 8.0;
+/// The room the words take under the sovereignty bar, said or not.
+pub(super) const ROW: f32 = GAP + HEIGHT;
 /// The arrow's side, and on a touch screen a finger's.
 const ARROW: f32 = 56.0;
 const TOUCH_ARROW: f32 = 72.0;
@@ -150,7 +152,7 @@ fn off_screen(world: &World, room: Room, alert: Alert) -> Option<Vec2> {
 /// The arrow's centre and its turn (radians, clockwise from pointing right) for a point `toward`
 /// off a `window` whose top `top` pixels the HUD's panels hold: where the line from the middle of
 /// the rest to it crosses a box `side / 2 + INSET` inside its edges.
-fn edge(window: Vec2, top: f32, side: f32, toward: Vec2) -> Option<(Vec2, f32)> {
+pub(super) fn edge(window: Vec2, top: f32, side: f32, toward: Vec2) -> Option<(Vec2, f32)> {
     let half = side / 2.0 + INSET;
     let (low, high) = (Vec2::new(half, top + half), Vec2::new(window.x - half, window.y - half));
     if low.x >= high.x || low.y >= high.y {

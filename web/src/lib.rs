@@ -57,7 +57,7 @@ mod browser {
         let coming = (packs_coming > 0).then(|| PacksComing::new(packs_coming));
         COMING.with_borrow_mut(|c| c.clone_from(&coming));
         // (the page's language is the browser's `navigator.language`, the game's own default)
-        let host = sovereignty::app::Host { touch_screen, packs_coming: coming, language: None };
+        let host = sovereignty::app::Host { touch_screen, packs_coming: coming, language: None, tutorial: false };
         sovereignty::app::run_windowed_on(None, None, host).map_err(|e| JsError::new(&e.to_string()))
     }
 }

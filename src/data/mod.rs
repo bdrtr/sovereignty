@@ -11,6 +11,7 @@ mod error;
 pub mod maps;
 pub mod palette;
 pub mod schema;
+pub mod tutorial;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -23,6 +24,7 @@ pub use error::DataError;
 pub use maps::MapRules;
 pub use palette::{Colour, Palette};
 pub use schema::*;
+pub use tutorial::TutorialDef;
 
 /// The whole of `data/`, checked. Maps are ordered so that iterating them is the same everywhere.
 #[derive(Clone, Debug)]
@@ -44,12 +46,15 @@ pub struct GameData {
     /// The computer opponent's rules (`ai/strategy.ron` and `ai/plan.ron`); none without them,
     /// and then no computer opponent plays.
     pub ai: Option<AiData>,
+    /// The tutorial mission (`tutorial.ron`); none without the file, and then the menu offers none.
+    pub tutorial: Option<TutorialDef>,
 }
 
 impl GameData {
     /// Reads `units.ron`, `buildings.ron`, `resources.ron`, `match.ron` and `palette.ron`
-    /// (required), `techs.ron`, `ages.ron`, `maps.ron`, `nations/*.ron` and `ai/strategy.ron`
-    /// (when present, with `ai/plan.ron`, `ai/units.ron` and `ai/openings/`) from `dir`.
+    /// (required), `techs.ron`, `ages.ron`, `maps.ron`, `nations/*.ron`, `ai/strategy.ron` (with
+    /// `ai/plan.ron`, `ai/units.ron` and `ai/openings/`) and `tutorial.ron` (when present) from
+    /// `dir`.
     pub fn load(dir: &Path) -> Result<Self, DataError> {
         let units_file = dir.join("units.ron");
         let buildings_file = dir.join("buildings.ron");
@@ -63,6 +68,7 @@ impl GameData {
         let ai_file = dir.join("ai").join("strategy.ron");
         let plan_file = dir.join("ai").join("plan.ron");
         let units_rules_file = dir.join("ai").join("units.ron");
+        let tutorial_file = dir.join("tutorial.ron");
 
         let units: Vec<UnitDef> = read_ron(&units_file)?;
         let buildings: Vec<BuildingDef> = read_ron(&buildings_file)?;
@@ -85,6 +91,7 @@ impl GameData {
             (true, false) => return Err(invalid(&plan_file, "the computer opponent's plan is missing beside its strategy")),
             (false, true) => return Err(invalid(&ai_file, "the computer opponent's strategy is missing beside its plan")),
         };
+        let tutorial: Option<TutorialDef> = if present(&tutorial_file) { Some(read_ron(&tutorial_file)?) } else { None };
         if let Some(problem) = palette.problem() {
             return Err(invalid(&palette_file, problem));
         }
@@ -123,6 +130,7 @@ impl GameData {
             maps,
             difficulty,
             ai,
+            tutorial,
         };
         data.check_units(&units_file)?;
         data.check_resources(&resources_file)?;
@@ -133,6 +141,9 @@ impl GameData {
         data.check_nations(&nation_files)?;
         data.check_maps(&maps_file)?;
         data.check_ai(&ai_file, &plan_file, &units_rules_file)?;
+        if let Some(problem) = data.tutorial.as_ref().and_then(|t| t.problem(&data)) {
+            return Err(invalid(&tutorial_file, problem));
+        }
         Ok(data)
     }
 

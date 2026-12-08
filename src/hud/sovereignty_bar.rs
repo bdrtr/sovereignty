@@ -16,7 +16,7 @@ use crate::sim::{Outcome, PlayerId, SimClock, Stocks, HZ};
 use crate::view::Viewer;
 
 /// The bar's box, pixels (`tools/ui/wireframe.py`), and how far under the strip it sits.
-const WIDTH: f32 = 520.0;
+pub(super) const WIDTH: f32 = 520.0;
 const HEIGHT: f32 = 34.0;
 const TOP: f32 = 52.0;
 /// Each player's line: its thickness and the gap between two, and the inset from the box.

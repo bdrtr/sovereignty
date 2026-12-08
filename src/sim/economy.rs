@@ -37,6 +37,15 @@ impl Stock {
         Self { food: u64::from(cost.food) * MICRO, wood: u64::from(cost.wood) * MICRO, gold: u64::from(cost.gold) * MICRO }
     }
 
+    /// What it holds of `resource`, micro-units.
+    pub fn get(&self, resource: Resource) -> u64 {
+        match resource {
+            Resource::Food => self.food,
+            Resource::Wood => self.wood,
+            Resource::Gold => self.gold,
+        }
+    }
+
     pub fn add(&mut self, resource: Resource, micro: u64) {
         *self.slot(resource) += micro;
     }
@@ -62,12 +71,7 @@ impl Stock {
 
     /// Whole units of `resource`, rounded down: what the player is shown.
     pub fn whole(&self, resource: Resource) -> u64 {
-        let micro = match resource {
-            Resource::Food => self.food,
-            Resource::Wood => self.wood,
-            Resource::Gold => self.gold,
-        };
-        micro / MICRO
+        self.get(resource) / MICRO
     }
 
     fn slot(&mut self, resource: Resource) -> &mut u64 {

@@ -180,7 +180,7 @@ pub use haul::{ends as route_ends, Hauler};
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
-pub use scenario::{MapChoice, MapNode, PlayerStart, Scenario, SetupError, START_SPACING};
+pub use scenario::{MapChoice, MapNode, PlacedUnit, PlayerStart, Scenario, SetupError, START_SPACING};
 pub use unit::{PrevPosition, SimUnit};
 
 use crate::data::{GameData, ResourceDef};
@@ -320,6 +320,11 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
             Some(amount) => resource::spawn(world, &ResourceDef { amount, ..def.clone() }, at),
             None => resource::spawn(world, def, at),
         };
+    }
+    // The units the scenario puts on the map beyond the bases' (checked by `Scenario::validate`).
+    for placed in &scenario.units {
+        let def = data.unit(&placed.kind).expect("checked by Scenario::validate");
+        unit::spawn(world, def, placed.player, Vec3::new(placed.at.x, 0.0, placed.at.y));
     }
     world.insert_resource(stocks);
     Ok(())
@@ -913,6 +918,7 @@ mod tests {
         let cart_entity = world.get_resource::<SimIndex>().unwrap().entity(cart).unwrap();
         let on_board = world.query::<&Hauler>().get(cart_entity).unwrap().load.map_or(0, |(_, n)| n / economy::MICRO);
         assert_eq!(world.query::<&Store>().get(entity).unwrap().total() + on_board + got, 600, "what left the granary came home, or is on its way");
+        assert_eq!(world.get_resource::<stats::Records>().unwrap().0[&PlayerId(0)].hauled / economy::MICRO, got, "and the match's record counts what came home");
     }
 
     /// A store destroyed is plundered: half of what it held goes to whoever struck it last.
@@ -1379,11 +1385,11 @@ mod tests {
         building_at_open(&mut world, "castle");
         advance(&mut world);
         step(&mut world);
-        assert!(!age::advancing_for_tests(&world, PlayerId(0)), "a castle alone is not enough");
+        assert!(!age::advancing(&world, PlayerId(0)), "a castle alone is not enough");
         building_at_open(&mut world, "university");
         advance(&mut world);
         step(&mut world);
-        assert!(age::advancing_for_tests(&world, PlayerId(0)), "both: advancing");
+        assert!(age::advancing(&world, PlayerId(0)), "both: advancing");
         for _ in 0..(data.ages[&Age::Sovereignty].time * HZ as f32) as u64 + 5 {
             step(&mut world);
         }
@@ -1407,13 +1413,13 @@ mod tests {
         advance(&mut world);
         step(&mut world);
         assert_eq!(told(&world), Some(NoticeKind::NeedsNamed { age: Age::Industrial }), "not without Iron Rail");
-        assert!(!age::advancing_for_tests(&world, PlayerId(0)));
+        assert!(!age::advancing(&world, PlayerId(0)));
         world.get_resource_mut::<Researched>().unwrap().0.entry(PlayerId(0)).or_default().insert("iron_rail".into());
         let stock = |w: &World| [Resource::Food, Resource::Wood, Resource::Gold].map(|r| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(r));
         let before = stock(&world);
         advance(&mut world);
         step(&mut world);
-        assert!(age::advancing_for_tests(&world, PlayerId(0)), "all three: advancing");
+        assert!(age::advancing(&world, PlayerId(0)), "all three: advancing");
         let cost = data.ages[&Age::Industrial].cost;
         assert_eq!((cost.food, cost.wood, cost.gold), (1500, 500, 1200));
         let after = stock(&world);

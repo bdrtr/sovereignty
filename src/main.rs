@@ -14,7 +14,8 @@
 //! from that template (`data/maps.ron`), `--size 2v2` or `--size 4` for more players (`1v1` the
 //! default) and `--seed 42` for another of its maps. `sovereignty --nations mongol,england` skips
 //! the settings: the players play those nations in turn, on the test duel or on the `--map` given,
-//! with the rules' own settings.
+//! with the rules' own settings. The main menu's Tutorial plays the six-chapter tutorial;
+//! `sovereignty --tutorial` goes straight into it.
 //!
 //! Every match played in the window is kept as a replay when it ends (`~/.local/share/sovereignty/
 //! replays/` on Linux; the match's end says where), and listed under the main menu's Replays to be
@@ -62,7 +63,8 @@ fn main() {
         None => {
             let nations = args.iter().position(|a| a == "--nations").and_then(|i| args.get(i + 1)).map(|n| n.split(',').map(str::to_string).collect());
             let language = args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)).cloned();
-            let host = sovereignty::app::Host { language, ..Default::default() };
+            let tutorial = args.iter().any(|a| a == "--tutorial");
+            let host = sovereignty::app::Host { language, tutorial, ..Default::default() };
             map_choice(&args).and_then(|map| sovereignty::app::run_windowed_on(map, nations, host))
         }
     };

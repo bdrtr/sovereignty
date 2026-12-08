@@ -47,6 +47,8 @@ const BACK_KEY: &str = "escape";
 pub enum Choice {
     /// To choose a match's settings.
     Play,
+    /// To play the tutorial.
+    Tutorial,
     /// To watch the replay kept at this path.
     Watch(PathBuf),
     /// To close the game.
@@ -71,6 +73,7 @@ pub struct KeptReplay {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
     Play,
+    Tutorial,
     Replays,
     Settings,
     Quit,
@@ -80,6 +83,7 @@ impl Item {
     fn key(self) -> &'static str {
         match self {
             Item::Play => "menu.play",
+            Item::Tutorial => "menu.tutorial",
             Item::Replays => "menu.replays",
             Item::Settings => "menu.settings",
             Item::Quit => "menu.quit",
@@ -94,6 +98,8 @@ pub struct MainMenu {
     /// Each nation's motif, by its id.
     motifs: Vec<Entity>,
     items: Vec<(Item, Button)>,
+    /// The data has a tutorial.
+    tutorial: bool,
     version: Entity,
     list: ReplayList,
     /// The replays are listed in the column's place.
@@ -125,10 +131,12 @@ impl MainMenu {
         (self.list.rows.iter().take(self.list.kept.as_ref().map_or(0, Vec::len)).map(|b| b.0).collect(), self.list.back.0)
     }
 
-    /// Whether `item` is offered here: Replays where they are kept, Quit on the desktop.
+    /// Whether `item` is offered here: the tutorial where the data has one, Replays where they are
+    /// kept, Quit on the desktop.
     fn offers(&self, item: Item) -> bool {
         match item {
             Item::Play | Item::Settings => true,
+            Item::Tutorial => self.tutorial,
             Item::Replays => self.list.kept.is_some(),
             Item::Quit => !cfg!(any(target_arch = "wasm32", target_os = "android")),
         }
@@ -156,7 +164,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
             e
         })
         .collect();
-    let items = [Item::Play, Item::Replays, Item::Settings, Item::Quit].into_iter().map(|item| (item, button(world, fonts.heading, 22.0))).collect();
+    let items = [Item::Play, Item::Tutorial, Item::Replays, Item::Settings, Item::Quit].into_iter().map(|item| (item, button(world, fonts.heading, 22.0))).collect();
     let version = label(world, fonts.body, 14.0, TextAnchor::BottomRight);
     let kept = replays.map(|mut r| {
         r.truncate(MOST_REPLAYS);
@@ -173,7 +181,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
         refused: None,
     };
     tracing::info!(replays = list.kept.as_ref().map(Vec::len), "main menu shown");
-    world.insert_resource(MainMenu { backdrop, title, motifs, items, version, list, listing: false });
+    world.insert_resource(MainMenu { backdrop, title, motifs, items, tutorial: data.tutorial.is_some(), version, list, listing: false });
 }
 
 /// Lays the menu out in a `window` of layout pixels and says what the player asked for, if they
@@ -219,6 +227,7 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
         tracing::debug!(?item, "main menu");
         match item {
             Item::Play => choice = Some(Choice::Play),
+            Item::Tutorial => choice = Some(Choice::Tutorial),
             Item::Replays => {
                 menu.listing = true;
                 menu.list.refused = None;

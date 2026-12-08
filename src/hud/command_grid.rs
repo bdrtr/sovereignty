@@ -136,6 +136,19 @@ fn folded(world: &World, g: &Grid) -> bool {
     world.get_resource::<crate::sim::replay::Watching>().is_some() || (super::touch_first(world) && g.iter().flatten().all(Option::is_none))
 }
 
+/// The box `(at, size)` of the button that does what `wanted` says, while it shows (the tutorial
+/// points at it).
+pub(super) fn button_box(world: &World, window: Vec2, wanted: impl Fn(&Action) -> bool) -> Option<(Vec2, Vec2)> {
+    let g = grid::grid(world);
+    if folded(world, &g) {
+        return None;
+    }
+    let at = Vec2::new(window.x - WIDTH - MARGIN, window.y - HEIGHT - MARGIN);
+    let i = (0..12).find(|i| g[i / 4][i % 4].as_ref().is_some_and(|s| wanted(&s.action)))?;
+    let (row, col) = (i / 4, i % 4);
+    Some((at + Vec2::new(PAD + col as f32 * (BUTTON + GAP), PAD + row as f32 * (BUTTON + GAP)), Vec2::splat(BUTTON)))
+}
+
 /// The top of what stands at the bottom right: the grid's, a replay's panel in its place, or with
 /// the grid folded away the window's bottom less the margin — for what stands over it (the quick
 /// buttons).

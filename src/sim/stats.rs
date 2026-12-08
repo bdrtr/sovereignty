@@ -1,7 +1,7 @@
 //! The match's record (roadmap, phase 7: "maç sonu istatistik ekranı"): for each player, the units
 //! they trained, killed and lost, the buildings they finished, razed and lost, what their workers
-//! gathered (and their factories made), the gold their trade and taxes brought, and the step they
-//! reached each age. Counted by the simulation as it happens, so a replay counts the same; read by
+//! gathered (and their factories made), the gold their trade and taxes brought, what their carriers
+//! brought home to the main stock, and the step they reached each age. Counted by the simulation as it happens, so a replay counts the same; read by
 //! the match's end (`crate::hud`) and decides nothing, so it is not in the state's hash.
 //!
 //! A kill is the killer's owner's: the unit or building that struck the dead one last
@@ -33,6 +33,8 @@ pub struct Record {
     pub gathered: Stock,
     /// Gold from trade and taxes, micro-units.
     pub earned: u64,
+    /// Carried into the main stock by carriers, every resource together, micro-units.
+    pub hauled: u64,
     /// Each age reached in the match, and the step it was reached at.
     pub ages: Vec<(Age, u64)>,
 }

@@ -31,6 +31,10 @@ pub enum SetupError {
     NoFootprint(String),
     UnknownNation(PlayerId, String),
     Settings(super::settings::SettingsError),
+    /// A unit put on the map of a kind not in `units.ron`.
+    UnknownUnit(String),
+    /// A unit put on the map for no player of the scenario, or off it.
+    UnitAstray(String),
 }
 
 impl std::fmt::Display for SetupError {
@@ -41,6 +45,8 @@ impl std::fmt::Display for SetupError {
             SetupError::NoFootprint(b) => write!(f, "start building \"{b}\" has no footprint in buildings.ron"),
             SetupError::UnknownNation(p, n) => write!(f, "player {} plays \"{n}\", which is not in data/nations", p.0),
             SetupError::Settings(e) => e.fmt(f),
+            SetupError::UnknownUnit(u) => write!(f, "a unit \"{u}\" is put on the map, which is not in units.ron"),
+            SetupError::UnitAstray(u) => write!(f, "a unit \"{u}\" is put on the map off it, or for no player of the match"),
         }
     }
 }
@@ -60,6 +66,19 @@ pub struct Scenario {
     pub nodes: Vec<MapNode>,
     /// The match's settings; `None`, the data's rules as they are (`sim::settings`).
     pub settings: Option<super::settings::MatchSettings>,
+    /// Units standing on the map from the start, beyond the bases' (the tutorial's band).
+    #[serde(default)]
+    pub units: Vec<PlacedUnit>,
+}
+
+/// A unit a scenario puts on the map.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PlacedUnit {
+    pub player: PlayerId,
+    /// Id in `data/units.ron`.
+    pub kind: String,
+    /// World `(x, z)`.
+    pub at: Vec2,
 }
 
 /// Which map a match is played on: a test map by its name ([`Scenario::MAPS`]), or one made from
@@ -117,6 +136,7 @@ impl Scenario {
             ],
             nodes: Vec::new(),
             settings: None,
+            units: Vec::new(),
         }
     }
 
@@ -131,6 +151,7 @@ impl Scenario {
             ],
             nodes: Vec::new(),
             settings: None,
+            units: Vec::new(),
         }
     }
 
@@ -145,6 +166,7 @@ impl Scenario {
             ],
             nodes: Vec::new(),
             settings: None,
+            units: Vec::new(),
         }
     }
 
@@ -193,6 +215,14 @@ impl Scenario {
         }
         if let Some(settings) = &self.settings {
             settings.check(data).map_err(SetupError::Settings)?;
+        }
+        for u in &self.units {
+            if data.unit(&u.kind).is_none() {
+                return Err(SetupError::UnknownUnit(u.kind.clone()));
+            }
+            if !seen.contains(&u.player) || u.at.abs().max_element() > half {
+                return Err(SetupError::UnitAstray(u.kind.clone()));
+            }
         }
         Ok(())
     }
@@ -334,6 +364,34 @@ impl Scenario {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn units_a_scenario_puts_on_the_map_stand_there_and_one_astray_is_refused() {
+        let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        let placed = |player: u8, kind: &str, at: Vec2| PlacedUnit { player: PlayerId(player), kind: kind.into(), at };
+        let mut scenario = Scenario::test_duel();
+        scenario.units = vec![placed(1, "militia", Vec2::new(10.0, 6.0)), placed(1, "militia", Vec2::new(12.0, 6.0))];
+        scenario.validate(&data).expect("two militia of the second player's, on the map");
+        let mut world = gizmo::prelude::World::new();
+        crate::sim::setup(&mut world, data.clone(), &scenario).expect("it sets up");
+        let there: Vec<Vec2> = world
+            .query::<(&crate::sim::SimUnit, &Transform)>()
+            .iter()
+            .filter(|(u, _)| u.owner == PlayerId(1) && u.kind == "militia")
+            .map(|(_, t)| Vec2::new(t.position.x, t.position.z))
+            .collect();
+        assert_eq!(there.len(), 2, "the rules start no one with militia: these are the scenario's");
+        assert!(there.iter().all(|at| at.distance(Vec2::new(11.0, 6.0)) < 1.5), "{there:?}");
+
+        let with = |unit: PlacedUnit| Scenario { units: vec![unit], ..Scenario::test_duel() };
+        assert_eq!(with(placed(1, "dragon", Vec2::ZERO)).validate(&data), Err(SetupError::UnknownUnit("dragon".into())));
+        assert_eq!(with(placed(5, "militia", Vec2::ZERO)).validate(&data), Err(SetupError::UnitAstray("militia".into())), "no fifth player");
+        assert_eq!(with(placed(0, "militia", Vec2::new(500.0, 0.0))).validate(&data), Err(SetupError::UnitAstray("militia".into())), "off the map");
+        // A scenario written before there were any reads as one with none.
+        let old = ron::to_string(&Scenario::test_duel()).expect("a scenario is written").replace(",units:[]", "");
+        assert!(!old.contains("units:"), "{old}");
+        assert_eq!(ron::from_str::<Scenario>(&old).expect("and read").units, Vec::new());
+    }
 
     #[test]
     fn opposite_bases_get_mirrored_starts() {

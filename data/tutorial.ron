@@ -1,0 +1,93 @@
+// The tutorial mission (design document, section 12: "Yeni başlayanlar için 6 bölümlük eğitim
+// görevi (toplama, inşa, ordu, çağ atlama, bölge alma, lojistik)"; roadmap, phase 7). Its words are
+// `tutorial.chapters.<chapter>.<step>` in assets/locale/*.json; `crate::tutorial` follows it,
+// `src/data/tutorial.rs` is its schema.
+//
+// Played on the test duel: the learner's base in one corner, at (-48, 48), the other side's in the
+// opposite one, played by no one. The design document gives the chapters, not their numbers:
+// these are set so the whole of it is played from the match rules' start in about a quarter of an
+// hour (phase 7, 2026-12-08), to be tuned by playing.
+(
+    map: "duel",
+    nation: "ottoman",
+    enemy: "england",
+    // Two raiders camped on the way from the learner's town to the nearest neutral region (its flag
+    // at (0, 56)): out of the villagers' way (beyond the main stock's reach of the town center) and
+    // off the flag (they would take the region), for the army chapter's four militia to drive off
+    // before the regions chapter goes there.
+    units: [
+        (player: 1, kind: "militia", at: (-15.0, 45.0)),
+        (player: 1, kind: "militia", at: (-13.0, 44.0)),
+    ],
+    nodes: [
+        // A gold mine by that region, 37 m from the learner's town center: beyond the main stock's
+        // reach (30 m), so a camp by it keeps what it is brought.
+        (kind: "gold_mine", at: (-12.0, 62.0)),
+        // Six more berry bushes beside the base's own six, so a learner taking their time does not
+        // pick them bare before the farm is taught: a villager whose bush is gone walks to the
+        // nearest other one, which would be the other side's.
+        (kind: "berry_bush", at: (-35.0, 45.0)),
+        (kind: "berry_bush", at: (-35.0, 47.0)),
+        (kind: "berry_bush", at: (-35.0, 49.0)),
+        (kind: "berry_bush", at: (-35.0, 51.0)),
+        (kind: "berry_bush", at: (-33.0, 47.0)),
+        (kind: "berry_bush", at: (-33.0, 49.0)),
+    ],
+    chapters: [
+        (
+            id: "gathering",
+            steps: [
+                (id: "welcome", goal: Read),
+                (id: "select", goal: Select("villager"), point: [Own("villager")]),
+                (id: "food", goal: Gather(Food, 30), point: [Node("berry_bush")]),
+                (id: "wood", goal: Gather(Wood, 30), point: [Node("tree")]),
+                // The four the match starts with, and two more.
+                (id: "villagers", goal: Have("villager", 6), point: [Button(Train("villager")), Own("town_center")]),
+            ],
+        ),
+        (
+            id: "building",
+            steps: [
+                (id: "house", goal: Have("house", 1), point: [Button(Build("house")), Button(Page(Economy)), Own("villager")]),
+                (id: "lumber_camp", goal: Have("lumber_camp", 1), point: [Button(Build("lumber_camp")), Button(Page(Economy)), Node("tree")]),
+                (id: "farm", goal: Have("farm", 1), point: [Button(Build("farm")), Button(Page(Economy)), Own("town_center")]),
+            ],
+        ),
+        (
+            id: "army",
+            steps: [
+                (id: "barracks", goal: Have("barracks", 1), point: [Button(Build("barracks")), Button(Page(Military)), Own("villager")]),
+                (id: "militia", goal: Have("militia", 4), point: [Button(Train("militia")), Own("barracks")]),
+                (id: "fight", goal: Kill(2), point: [Enemy]),
+            ],
+        ),
+        (
+            id: "ages",
+            steps: [
+                (id: "ages", goal: Read),
+                (id: "food", goal: Stock(Food, 500), point: [Node("berry_bush")]),
+                (id: "advance", goal: Advance(Kingdom), point: [Button(Advance), Own("town_center")]),
+                (id: "wait", goal: Reach(Kingdom), point: [Own("town_center")]),
+            ],
+        ),
+        (
+            id: "regions",
+            steps: [
+                (id: "regions", goal: Read),
+                // Their start region and one more.
+                (id: "take", goal: Hold(2), point: [Region]),
+            ],
+        ),
+        (
+            id: "logistics",
+            steps: [
+                (id: "stock", goal: Read),
+                (id: "camp", goal: Have("mining_camp", 1), point: [Button(Build("mining_camp")), Button(Page(Economy)), At((-12.0, 62.0))]),
+                (id: "store", goal: Store(20), point: [At((-12.0, 62.0))]),
+                (id: "cart", goal: Have("ox_cart", 1), point: [Button(Train("ox_cart")), Own("town_center")]),
+                (id: "line", goal: Line, point: [Button(Line), Own("ox_cart")]),
+                (id: "haul", goal: Haul(20), point: [Own("ox_cart")]),
+            ],
+        ),
+    ],
+)

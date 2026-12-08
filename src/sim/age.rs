@@ -72,13 +72,8 @@ fn finished_kinds(world: &World, player: PlayerId) -> BTreeSet<String> {
     kinds
 }
 
-/// Whether `player` is advancing now (an advance waits in one of their queues).
-#[cfg(test)]
-pub(super) fn advancing_for_tests(world: &World, player: PlayerId) -> bool {
-    advancing(world, player)
-}
-
-fn advancing(world: &World, player: PlayerId) -> bool {
+/// Whether `player` is advancing now: an advance waits in one of their queues.
+pub fn advancing(world: &World, player: PlayerId) -> bool {
     let Some(index) = world.get_resource::<SimIndex>() else { return false };
     let queues = world.query::<(&SimBuilding, &ProductionQueue)>();
     let found = index.iter().filter_map(|(_, e)| queues.get(e)).any(|(b, q)| b.owner == player && q.items.iter().any(|j| matches!(j, Job::Advance(_))));

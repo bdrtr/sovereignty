@@ -322,7 +322,8 @@
     "replays": "Tekrarlar",
     "settings": "Ayarlar",
     "test_map": "Test haritası",
-    "title": "Sovereignty"
+    "title": "Sovereignty",
+    "tutorial": "Eğitim"
   },
   "name": {
     "age": {
@@ -788,6 +789,7 @@
     "fallen": "Kaybedilen bina",
     "food": "Toplanan yiyecek",
     "gold": "Toplanan altın",
+    "hauled": "Ana stoka taşınan",
     "killed": "Öldürülen düşman birliği",
     "lost": "Kaybedilen birlik",
     "playing": "Oyunda",
@@ -810,6 +812,59 @@
   },
   "surrender": {
     "ask": "Teslim olacak mısın?\n\nEnter — teslim ol      F10 — oynamaya devam"
+  },
+  "tutorial": {
+    "chapter": "Bölüm {n} / {of}",
+    "chapters": {
+      "ages": {
+        "advance": "Merkezi seç ve Krallık Çağı'na geçişi başlat.",
+        "ages": "Her çağ yeni binalar, birlikler ve teknolojiler açar. Çağ atlamak yiyecek ister, bir de içinde olduğun çağdan iki tür bina: evin ve kereste kampın yeter.",
+        "food": "Krallık Çağı'nın istediği yiyeceği topla. Yavaş geliyorsa yiyeceğe daha çok köylü ver ya da yeni çiftlikler kur.",
+        "title": "Çağ atlama",
+        "wait": "Merkez çağ atlıyor; bu biraz sürer. Bu arada köylülerin çalışmayı sürdürsün."
+      },
+      "army": {
+        "barracks": "Kasabanın yakınında haydutlar kamp kurdu. Askerler kışlada eğitilir: bir köylü seç, askerî binaları aç ve bir kışla kur.",
+        "fight": "Şimdi haydutları kov. Askerlerini seç (çevrelerine kutu çiz) ve bir hayduda sağ tıkla ya da dokun. Düşmana yakın askerler kendiliğinden savaşır.",
+        "militia": "Kışlayı seç ve milis eğit.",
+        "title": "Ordu"
+      },
+      "building": {
+        "farm": "Çalılar zamanla tükenir; bir çiftlik ise bir köylüyü çok daha uzun süre besler. Bir köylü seç ve merkezin yanına bir çiftlik kur: kuran köylü onu işler.",
+        "house": "Her birliğe yer gerekir; üstteki şerit kaç kişin olduğunu ve en çok kaç olabileceğini gösterir. Evler bunu artırır. Bir köylü seç, ekonomi binalarını aç, evi seç ve kasabanın yanına yerleştir.",
+        "lumber_camp": "Köylüler her yükle geri yürür. Ağaçların yanındaki bir kereste kampı yollarını kısaltır: ormanın kıyısına bir tane kur.",
+        "title": "İnşa"
+      },
+      "gathering": {
+        "food": "Köylüler seçiliyken meyve çalılarına sağ tıkla (dokunmatik ekranda dokun). Meyveyi toplar, yiyeceği merkeze kendileri taşırlar.",
+        "select": "İşi köylüler yapar. Birini seç: üstüne tıkla ya da birkaçının çevresine kutu çiz. Dokunmatik ekranda üstüne dokun.",
+        "title": "Toplama",
+        "villagers": "Çok el çabuk toplar. Merkezi seç ve köylü eğit; her biri yiyecekle ödenir.",
+        "welcome": "Hoş geldin, hükümdar. Kasaban yiyecek, odun ve altınla yaşar. İnşa ettiğin ve eğittiğin her şey, ekranın üstünde sayılan ana stoktan ödenir.",
+        "wood": "Başka köylüleri de aynı yolla ağaçlara, odun için gönder. Boş duran köylü hiçbir şey kazandırmaz: hepsini işte tut."
+      },
+      "logistics": {
+        "camp": "Aldığın bölgenin yanında, merkezinden uzakta altın var. Madenin yanına bir maden kampı kur.",
+        "cart": "Bir deponun malını eve kâğnı taşır. Merkezde bir kâğnı eğit.",
+        "haul": "Altının ana stoka ulaşmasını izle. Kâğnının güzergâhındaki bir yol onu hızlandırır.",
+        "line": "Kâğnıyı seç ve Taşıma hattı'nı seç. Sonra yükleyeceği maden kampını, ardından boşaltacağı merkezi göster. Ondan sonra kendi kendine gidip gelir.",
+        "stock": "Köylülerin merkeze yakın bir depoya getirdiği her şey hemen ana stoka girer. Uzaktaki bir depo ise getirileni kendinde tutar: sayılır, ama eve taşınmadan harcanamaz.",
+        "store": "Altını çıkarmaları için köylü gönder. Altın kampın deposunda birikir; miktarı kampın üstünde görünür.",
+        "title": "Lojistik"
+      },
+      "regions": {
+        "regions": "Harita bölgelere ayrılır. Tuttuğun her bölge egemenlik puanı (üstteki çubuk) ve vergi getirir. Kasaban, başlangıç bölgende durur.",
+        "take": "En yakın boş bölgeyi al: bayrağına asker gönder ve göstergesi dolana dek orada tut. Düşmanın tuttuğu bir bölge önce yıpratılmalıdır.",
+        "title": "Bölge alma"
+      }
+    },
+    "end": {
+      "title": "Eğitim tamamlandı",
+      "words": "Artık temelleri biliyorsun: toplamak, inşa etmek, savaşmak, çağ atlamak, bölge tutmak ve malı eve taşımak. Ana menüden bir maç oyna ya da burada oynamayı sürdür."
+    },
+    "next": "İleri",
+    "progress": "{have} / {need}",
+    "stay": "Oynamayı sürdür"
   },
   "worker": {
     "building": "İnşa ediyor",

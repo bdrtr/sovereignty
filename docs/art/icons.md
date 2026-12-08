@@ -171,10 +171,37 @@ generation.
 
 At 64 px the three bars of III stand close; they still read apart from II.
 
-**Still without an icon of their own** (the HUD draws `research`, or a unit's or building's
-button its name alone): 32 units (the nations' own, the navy, siege, the Industrial Age's),
-22 buildings (the empire's and the Industrial Age's, the navy's, the logistics') and 46
-technologies. The set they belong to is generated (Artlist, about nine credits an icon in v1), so
-drawing them is the owner's call on the credits; the units and buildings could instead be rendered
-from their models, but that would not match the painted set.
+## The rest, drawn from the models (phase 7, 2026-12-08)
+
+Artlist's sign-in failed on its side, and the owner chose to draw every missing icon in Blender —
+the units too, knowing they would be plainer than the painted set. 32 units, 22 buildings and 46
+technologies had none.
+
+**Units and buildings** (`tools/blender/icons.py`, then `tools/ui/model_icons.py`): each model as
+the game has it (`assets/models/blockout/`, else a nation's), the player colour in the painted
+icons' blue `#2B55B5`, seen in orthographic from the front and a little to the left — a soldier on
+foot from the waist up, a rider from the side where its horse shows, a building from above —
+warmly lit from the top left with a cool rim light, its edges inked (Blender's Freestyle, so a low
+model's few faces read as drawn rather than as boxes), on nothing. A wall is a run of three pieces
+and a gate stands between two of its wall's, as one piece alone reads as a tower. Four things the
+game draws without a model — the Mongols' ger cart, the bridge, the wagon rail and the siege
+workshop — are built for their icons alone (`tools/blender/icon_props.py`). The finishing crops each
+render to what it shows, gives it the painted set's margin and a soft dark edge, and writes it at
+128 and 64 px.
+
+![The 54 units and buildings drawn from their models, at 64 px on the command grid's buttons](icons-models.png)
+
+**Technologies** (`tools/ui/tech_icons.py`): what a technology is about — the unit, the building or
+the ship it improves, by that thing's own icon, painted or drawn — with the line icons' brass badge
+carrying a four-pointed star: Compass a transport, Magna Carta a villager, Tümen a keshik. Firearm
+Reform, which turns three lines' soldiers into riflemen, is the rifleman with the upgrade lines'
+chevrons (`line_icons.py`), as are the Empire age's five lines.
+
+![The technologies' icons, and the new upgrade lines', at 64 px](icons-techs.png)
+
+Every unit, building and technology now has its icon. What is wrong: the soldiers drawn from the
+grey-box models are boxes and sticks beside the painted soldiers — a horse a blue box on four
+posts — and the two sets sit side by side on the same grid; a technology about a unit is that unit
+again, told apart by its badge alone; the kingdom age's crown still carries its cross. The painted
+set's style would come back with generation, when Artlist's sign-in works.
 

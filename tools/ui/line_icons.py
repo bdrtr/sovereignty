@@ -20,6 +20,14 @@ LINES = {
     "long_swordsman_line": "long_swordsman",
     "crossbowman_line": "crossbowman",
     "cavalry_company_line": "cavalry_company",
+    # The Empire age's lines (phase 7), their units' icons drawn from the models.
+    "halberdier_line": "halberdier",
+    "guard_line": "guard",
+    "heavy_crossbowman_line": "heavy_crossbowman",
+    "elite_light_cavalry_line": "elite_light_cavalry",
+    "armoured_cavalry_line": "armoured_cavalry",
+    # Firearm Reform turns those lines' units into riflemen: the rifleman, "these become those".
+    "firearm_reform": "rifleman",
 }
 SIZES = (128, 64)
 #: The badge, in the 128 px icon: a disc of this radius at this centre.

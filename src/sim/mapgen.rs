@@ -14,6 +14,11 @@
 //! the two sides of a map turned once (none for four for themselves: it parts a map in two). Its
 //! fords are neutral regions, rich (section 9: "geçit bölgeleri zengin bölge sayılır").
 //!
+//! An archipelago is sea all over but for an island about each base and an islet about each
+//! neutral flag point, kept a strait apart from the bases' islands ("her oyuncu kendi adasında
+//! başlar; Nakliye ve donanma olmadan kazanılamaz"); its fish are laid with it, about each base's
+//! island and over its deep water (`match.ron`'s sea nodes).
+//!
 //! The bases' places are the size's (`data/maps.ron`); then, in that order, the neutral flag
 //! points (one in the middle when their count leaves one over, on the symmetry's centre or axis;
 //! on a river its fords first; else the ones nearest the centre rich), the sea's regions on its
@@ -32,7 +37,7 @@ use gizmo::ai::Surface;
 use gizmo::prelude::*;
 
 use super::ground::Hill;
-use super::map::{MapSpec, River, Runs, Sea};
+use super::map::{Island, Islands, MapSpec, River, Runs, Sea};
 use super::region::NeutralRegion;
 use super::scenario::{MapNode, PlayerStart, Scenario};
 use super::PlayerId;
@@ -44,6 +49,8 @@ use crate::grid::CELL_SIZE;
 const TRIES: u32 = 4000;
 /// How many times a flag point's distance is shortened by a tenth when no place keeps it.
 const SHRINKS: u32 = 6;
+/// How far apart an archipelago's fish lie, metres: as far as a coast's along it.
+const FISH_APART: f32 = super::scenario::SEA_NODE_SPACING;
 
 /// Why no map was made.
 #[derive(Debug, PartialEq)]
@@ -177,10 +184,12 @@ pub fn generate(data: &GameData, template: &str, size: &str, seed: u64) -> Resul
     let mut maker = Maker::new(data, t, s, symmetry, seed);
     maker.bases(bases);
     maker.flag_points(size)?;
+    maker.islands();
     maker.sea_regions();
     maker.hills();
     maker.forests();
     maker.game_and_mines();
+    maker.fish();
     tracing::debug!(template, size, seed, regions = maker.regions.len(), hills = maker.hills.len(), nodes = maker.nodes.len(), "map generated");
     let mut scenario = maker.finish();
     scenario.map.template = Some(Cow::Owned(template.to_string()));
@@ -197,6 +206,8 @@ struct Maker<'a> {
     half: f32,
     sea: Option<Sea>,
     river: Option<River>,
+    /// An archipelago's islands, once its flag points are laid.
+    islands: Option<Islands>,
     bases: Vec<Vec2>,
     regions: Vec<NeutralRegion>,
     hills: Vec<Hill>,
@@ -226,7 +237,7 @@ impl<'a> Maker<'a> {
                 narrows: Cow::Owned(stretches(&r.narrows, r.narrow_length, half)),
             }
         });
-        Self { data, template, size, symmetry, dice, half, sea, river, bases: Vec::new(), regions: Vec::new(), hills: Vec::new(), forests: Vec::new(), nodes: Vec::new() }
+        Self { data, template, size, symmetry, dice, half, sea, river, islands: None, bases: Vec::new(), regions: Vec::new(), hills: Vec::new(), forests: Vec::new(), nodes: Vec::new() }
     }
 
     fn layout(&self) -> crate::data::maps::MapLayout {
@@ -238,19 +249,21 @@ impl<'a> Maker<'a> {
     }
 
     fn surface(&self, p: Vec2) -> Surface {
-        match (&self.sea, &self.river) {
-            (Some(s), _) => s.surface_at(p.x, p.y),
-            (None, Some(r)) => r.surface_at(p.x, p.y).unwrap_or(Surface::Land),
-            (None, None) => Surface::Land,
+        match (&self.sea, &self.river, &self.islands) {
+            (_, _, Some(i)) => i.surface_at(p.x, p.y),
+            (Some(s), _, None) => s.surface_at(p.x, p.y),
+            (None, Some(r), None) => r.surface_at(p.x, p.y).unwrap_or(Surface::Land),
+            (None, None, None) => Surface::Land,
         }
     }
 
     /// Whether the disc of `radius` about `p` is on the map, a cell in from its edge, and land at
-    /// its middle and its four sides — and wholly clear of a river.
+    /// its middle and its four sides — and wholly clear of a river, wholly on an island.
     fn on_land(&self, p: Vec2, radius: f32) -> bool {
         p.abs().max_element() + radius <= self.half - CELL_SIZE
             && [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().all(|d| self.surface(p + *d * radius) == Surface::Land)
             && self.river.as_ref().is_none_or(|r| r.clear_of(p.x, p.y, radius))
+            && self.islands.as_ref().is_none_or(|i| i.out_at(p.x, p.y) <= -radius)
     }
 
     /// A river's fords' flag points, on the ford, in the middle of the river: the one at the
@@ -309,6 +322,12 @@ impl<'a> Maker<'a> {
         }
         let radius = self.flag_radius();
         let mut gap = self.layout().region_gap;
+        // On an archipelago each point's islet keeps a strait from the bases' islands and from the
+        // others' islets (which may come nearer, as the gap shrinks).
+        let isles = self.template.islands.map(|i| {
+            gap = gap.max(2.0 * i.islet + i.strait);
+            i.home + i.islet + i.strait
+        });
         let mut points: Vec<Vec2> = Vec::new();
         if middle == 1 {
             let centre = match (ford_middle.first(), self.symmetry) {
@@ -320,7 +339,7 @@ impl<'a> Maker<'a> {
                     let mut found = None;
                     for _ in 0..TRIES {
                         let p = Vec2::new(self.dice.range((-reach, reach)), 0.0);
-                        if self.on_land(p, radius) && self.bases.iter().all(|b| b.distance(p) >= gap) {
+                        if self.on_land(p, radius) && self.bases.iter().all(|b| b.distance(p) >= gap.max(isles.unwrap_or(0.0))) {
                             found = Some(p);
                             break;
                         }
@@ -336,9 +355,10 @@ impl<'a> Maker<'a> {
             let mut found = None;
             for _ in 0..=SHRINKS {
                 let (bases, taken) = (self.bases.clone(), points.clone());
+                let from_bases = gap.max(isles.unwrap_or(0.0));
                 found = self.place(
                     gap,
-                    |m, q| m.on_land(q, radius) && bases.iter().chain(&taken).all(|o| o.distance(q) >= gap),
+                    |m, q| m.on_land(q, radius) && bases.iter().all(|b| b.distance(q) >= from_bases) && taken.iter().all(|o| o.distance(q) >= gap),
                     |m| m.somewhere(),
                 );
                 if found.is_some() {
@@ -360,18 +380,44 @@ impl<'a> Maker<'a> {
         Ok(())
     }
 
-    /// The sea's regions, on its deep water, their rings on it.
+    /// An archipelago's islands: one about each base, an islet about each neutral flag point.
+    /// Each run of copies shares its shore's phases, each copy turned as it is.
+    fn islands(&mut self) {
+        let Some(rules) = self.template.islands else { return };
+        let parts = self.symmetry.parts() as usize;
+        // The quarter turns of the n-th copy in a run ([`Symmetry::images`]).
+        let turn = |i: usize| if parts == 2 { 2 * (i % 2) as u8 } else { (i % 4) as u8 };
+        let mut list: Vec<Island> = Vec::new();
+        let points: Vec<Vec2> = self.regions.iter().map(|r| Vec2::new(r.at.0, r.at.1)).collect();
+        let middle = points.len() % parts;
+        for (radius, run) in self.bases.clone().chunks(parts).map(|r| (rules.home, r.to_vec())).chain(points[middle..].chunks(parts).map(|r| (rules.islet, r.to_vec()))) {
+            let phase = (self.dice.range((0.0, rules.bay)), self.dice.range((0.0, rules.bay)));
+            list.extend(run.iter().enumerate().map(|(i, p)| Island { at: (p.x, p.y), radius, turn: turn(i), phase, middle: false }));
+        }
+        list.extend(points[..middle].iter().map(|p| Island { at: (p.x, p.y), radius: rules.islet, turn: 0, phase: (0.0, 0.0), middle: true }));
+        self.islands = Some(Islands { list: Cow::Owned(list), shallows: rules.shallows, wander: rules.wander, bay: rules.bay });
+    }
+
+    /// The sea's regions, on its deep water, their rings on it: off a coast's shore, or anywhere
+    /// on an archipelago's.
     fn sea_regions(&mut self) {
-        let (Some(sea), Some(rules)) = (self.sea, self.template.sea) else { return };
+        let count = match (self.template.sea, self.template.islands) {
+            (Some(s), _) => s.regions,
+            (None, Some(i)) => i.regions,
+            (None, None) => return,
+        };
         let radius = self.flag_radius();
         let gap = self.layout().region_gap;
-        for _ in 0..rules.regions.div_ceil(self.symmetry.parts()) {
+        for _ in 0..count.div_ceil(self.symmetry.parts()) {
             let taken: Vec<Vec2> = self.regions.iter().map(|r| Vec2::new(r.at.0, r.at.1)).chain(self.bases.iter().copied()).collect();
             let reach = self.half - self.layout().edge;
             let fits = |m: &Self, q: Vec2| {
                 [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().all(|d| m.surface(q + *d * radius) == Surface::Deep) && taken.iter().all(|o| o.distance(q) >= gap)
             };
-            let at = |m: &mut Self| Vec2::new(m.dice.range((sea.shore + sea.wander + sea.shallows, reach)), m.dice.range((-reach, reach)));
+            let at = |m: &mut Self| match m.sea {
+                Some(sea) => Vec2::new(m.dice.range((sea.shore + sea.wander + sea.shallows, reach)), m.dice.range((-reach, reach))),
+                None => m.somewhere(),
+            };
             match self.place(gap, fits, at) {
                 Some(set) => self.regions.extend(set.iter().map(|p| NeutralRegion { at: (p.x, p.y), rich: false, sea: true })),
                 None => tracing::warn!(template = %self.template.name, "no room for a sea region; left out"),
@@ -470,6 +516,48 @@ impl<'a> Maker<'a> {
         }
     }
 
+    /// An archipelago's fish (`match.ron`'s sea nodes, which a coast lays along its shore): each
+    /// base's on the water `per_player` asks, about its island; the rest over the water, apart.
+    /// Laid about the first base of each run of copies and copied, as the rest of the map is.
+    fn fish(&mut self) {
+        let (Some(rules), Some(islands)) = (self.template.islands, self.islands.clone()) else { return };
+        let parts = self.symmetry.parts();
+        let mut laid: Vec<Vec2> = Vec::new();
+        for nodes in self.data.rules.sea_nodes.clone() {
+            let Some(water) = self.data.resources.get(&nodes.kind).and_then(|r| r.water) else { continue };
+            let wants = match water {
+                crate::data::Draught::Shallow => Surface::Shallow,
+                crate::data::Draught::Deep => Surface::Deep,
+            };
+            let clear = |m: &Self, q: Vec2, laid: &[Vec2]| m.surface(q) == wants && q.abs().max_element() <= m.half - CELL_SIZE && laid.iter().all(|o| o.distance(q) >= FISH_APART);
+            let reach = (rules.home - rules.wander, rules.home + rules.wander + rules.shallows + FISH_APART);
+            let firsts: Vec<Vec2> = self.bases.iter().step_by(parts as usize).copied().collect();
+            for first in firsts.into_iter().flat_map(|b| std::iter::repeat_n(b, nodes.per_player as usize)) {
+                for _ in 0..TRIES {
+                    let p = cell_middle(first + self.dice.around(reach));
+                    let images = self.symmetry.images(p);
+                    if images.iter().all(|q| clear(self, *q, &laid)) {
+                        laid.extend(&images);
+                        self.nodes.extend(images.into_iter().map(|at| MapNode { kind: nodes.kind.clone(), at, amount: None }));
+                        break;
+                    }
+                }
+            }
+            for _ in 0..nodes.across.div_ceil(parts) {
+                for _ in 0..TRIES {
+                    let p = cell_middle(self.somewhere());
+                    let images = self.symmetry.images(p);
+                    let far = images.iter().enumerate().all(|(i, a)| images[i + 1..].iter().all(|b| a.distance(*b) >= FISH_APART));
+                    if far && images.iter().all(|q| clear(self, *q, &laid) && islands.out_at(q.x, q.y) >= rules.shallows + FISH_APART) {
+                        laid.extend(&images);
+                        self.nodes.extend(images.into_iter().map(|at| MapNode { kind: nodes.kind.clone(), at, amount: None }));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     /// A cell's middle `distance` from `centre`, on land and clear of the bases' room with its
     /// copies; none if twenty tries find none.
     fn near(&mut self, centre: Vec2, distance: (f32, f32)) -> Option<Vec2> {
@@ -490,7 +578,7 @@ impl<'a> Maker<'a> {
             .enumerate()
             .map(|(i, base)| PlayerStart { player: PlayerId(i as u8), base: *base, nation: Scenario::NATION.into() })
             .collect();
-        let map = MapSpec { size: self.size.size, sea: self.sea, river: self.river, regions: Cow::Owned(self.regions), hills: Cow::Owned(self.hills), template: None };
+        let map = MapSpec { size: self.size.size, sea: self.sea, river: self.river, islands: self.islands, regions: Cow::Owned(self.regions), hills: Cow::Owned(self.hills), template: None };
         Scenario { map, players, nodes: self.nodes, settings: None }
     }
 }

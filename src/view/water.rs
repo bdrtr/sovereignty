@@ -1,8 +1,10 @@
 //! The water as the player sees it. A coast map's sea (`sim::map::Sea`): a strip of sand along the
 //! shore, the shallows, then the deep water out to the map's edge, each a flat sheet just above the
 //! ground following the shore as it wanders in and out. A river map's river (`sim::map::River`):
-//! sand along both banks, the water between them, and sand across it where it is forded. Drawn
-//! once, when the match starts: the water does not change.
+//! sand along both banks, the water between them, and sand across it where it is forded. An
+//! archipelago's sea (`sim::map::Islands`): the same three sheets cut from a grid over the whole
+//! map by how far each point is from the nearest shore. Drawn once, when the match starts: the
+//! water does not change.
 //!
 //! The water is a surface of the game's own (`water.wgsl`, the engine's `CustomSurface`, lit as
 //! its own materials are): each vertex brings its colour and how far out from the shore it is, in
@@ -47,6 +49,9 @@ const SHORE_LIGHT: f32 = 1.12;
 const DROP_OFF: f32 = 0.55;
 /// How dark wet sand is beside dry, a factor on its colour.
 const WET: f32 = 0.72;
+/// The grid an archipelago's sheets are cut from, metres a square: the shore runs straight across
+/// each of its triangles.
+const FIELD_STEP: f32 = 2.0;
 /// How far a ford's water fades in from the river's colour at either end, metres.
 const FORD_FADE: f32 = 2.0;
 /// How near the sand's colour a ford's water is at its middle, a share.
@@ -74,6 +79,13 @@ pub fn spawn(world: &mut World, map: &MapSpec, palette: &Palette) {
             let deep = mirrored(sheet((-half, half), LIFT[2], |z| sea.deep_at(z).min(half), |_| half), side);
             water(world, Waters::Sea, deep, &out, &|_, d| colours.deep(d - sea.shallows));
         }
+    }
+    if let Some(islands) = &map.islands {
+        // Each sheet the part of the map between two distances from the shore.
+        let out = |p: Vec3| islands.out_at(p.x, p.z);
+        sand(world, &colours, field(half, LIFT[0], &out, (-BEACH, 0.0)), &|p| -out(p), BEACH);
+        water(world, Waters::Sea, field(half, LIFT[1], &out, (0.0, islands.shallows)), &out, &|_, d| colours.shallows(d / islands.shallows));
+        water(world, Waters::Sea, field(half, LIFT[2], &out, (islands.shallows, f32::INFINITY)), &out, &|_, d| colours.deep(d - islands.shallows));
     }
     if let Some(river) = &map.river {
         // A sheet along the river between two lines off its middle, each `k` of its half width
@@ -185,6 +197,56 @@ fn sheet(along: (f32, f32), lift: f32, from: impl Fn(f32) -> f32, to: impl Fn(f3
     out
 }
 
+/// A flat sheet at height `lift` over the map of half extent `half` where `f` is within `range`:
+/// a grid of [`FIELD_STEP`] squares, two triangles each, every triangle cut where `f` (taken as
+/// running straight across it) leaves the range. Facing up.
+fn field(half: f32, lift: f32, f: &dyn Fn(Vec3) -> f32, range: (f32, f32)) -> Vec<Vertex> {
+    let n = (2.0 * half / FIELD_STEP).ceil() as i32;
+    let at = |i: i32, j: i32| Vec3::new(-half + i as f32 * FIELD_STEP, lift, -half + j as f32 * FIELD_STEP);
+    // The values at the grid's corners, once each.
+    let values: Vec<f32> = (0..=n).flat_map(|j| (0..=n).map(move |i| (i, j))).map(|(i, j)| f(at(i, j))).collect();
+    let value = |i: i32, j: i32| values[(j * (n + 1) + i) as usize];
+    let v = |p: Vec3| Vertex { position: p.to_array(), normal: [0.0, 1.0, 0.0], ..Default::default() };
+    let mut out = Vec::new();
+    for j in 0..n {
+        for i in 0..n {
+            // Wound to face up, as `sheet`'s are: (i, j), (i, j+1), (i+1, j) and (i+1, j), (i, j+1), (i+1, j+1).
+            for tri in [[(i, j), (i, j + 1), (i + 1, j)], [(i + 1, j), (i, j + 1), (i + 1, j + 1)]] {
+                let corners: Vec<(Vec3, f32)> = tri.iter().map(|&(a, b)| (at(a, b), value(a, b))).collect();
+                if corners.iter().all(|c| c.1 < range.0) || corners.iter().all(|c| c.1 > range.1) {
+                    continue;
+                }
+                let cut = clip(&clip(&corners, range.0, 1.0), range.1, -1.0);
+                for k in 1..cut.len().saturating_sub(1) {
+                    out.extend([v(cut[0].0), v(cut[k].0), v(cut[k + 1].0)]);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The part of the convex polygon `poly` (each corner with its value) where `sign` × (value −
+/// `edge`) is at least zero, its value taken as running straight between corners.
+fn clip(poly: &[(Vec3, f32)], edge: f32, sign: f32) -> Vec<(Vec3, f32)> {
+    if !edge.is_finite() {
+        return poly.to_vec();
+    }
+    let inside = |c: &(Vec3, f32)| sign * (c.1 - edge) >= 0.0;
+    let mut out = Vec::with_capacity(poly.len() + 1);
+    for (k, a) in poly.iter().enumerate() {
+        let b = &poly[(k + 1) % poly.len()];
+        if inside(a) {
+            out.push(*a);
+        }
+        if inside(a) != inside(b) {
+            let t = (edge - a.1) / (b.1 - a.1);
+            out.push((a.0.lerp(b.0, t), edge));
+        }
+    }
+    out
+}
+
 /// A sheet as it is (`side` 1), or mirrored east to west (−1), each triangle wound back to face up.
 fn mirrored(mut vertices: Vec<Vertex>, side: f32) -> Vec<Vertex> {
     if side < 0.0 {
@@ -233,6 +295,24 @@ mod tests {
         let step = c.shallows(1.0).x - c.deep(0.0).x;
         assert!((step - DROP_OFF * (c.shallow.x - c.deep.x)).abs() < 1e-6, "a step at the deep water's edge");
         assert!((c.deep(DEEPEST) - c.deep).length() < 1e-6 && (c.deep(DEEPEST * 3.0) - c.deep).length() < 1e-6);
+    }
+
+    #[test]
+    fn a_field_sheet_covers_its_band_and_no_more_and_faces_up() {
+        // A disc of radius 10: the band from its shore 4 m out.
+        let out = |p: Vec3| Vec2::new(p.x, p.z).length() - 10.0;
+        let vertices = field(20.0, 0.02, &out, (0.0, 4.0));
+        assert!(!vertices.is_empty());
+        let mut area = 0.0;
+        for t in vertices.chunks(3) {
+            let [a, b, c] = [t[0].position, t[1].position, t[2].position].map(Vec3::from);
+            let up = (b - a).cross(c - a).y;
+            assert!(up >= 0.0, "wound to face up");
+            area += up * 0.5;
+            assert!(t.iter().all(|v| (-0.2..=4.2).contains(&out(Vec3::from(v.position)))), "within the band");
+        }
+        let ring = std::f32::consts::PI * (14.0f32.powi(2) - 10.0f32.powi(2));
+        assert!((area - ring).abs() < ring * 0.03, "the ring's area: {area} of {ring}");
     }
 
     #[test]

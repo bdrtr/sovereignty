@@ -89,5 +89,20 @@
             // Green banks: scrub, boulders, an old wall.
             decor: Some((models: ["bush_1", "bush_1", "bush_1", "bush_3", "rocks_1", "rocks_2", "ruin_1"], every: 9.0, share: 0.4)),
         ),
+        // "Takımada: her oyuncu kendi adasında başlar; Nakliye ve donanma olmadan kazanılamaz.
+        // Adalar arası lojistik yalnız deniz hatlarıyla kurulur." Section 8: "kıyı ve takımada
+        // haritalarında 2–4 deniz bölgesi". Every neutral flag point on an islet of its own, so
+        // none is reached on foot. The measures are chosen (2026-12-08): a base's island 40 m
+        // round (its own nodes reach 22 m), an islet 15 m (a rich one's mine 11–13 m out), at
+        // least 10 m of water between an islet and a base's island, 6 m of shallows.
+        "archipelago": (
+            name: "Archipelago",
+            islands: Some((home: 40.0, islet: 15.0, strait: 10.0, shallows: 6.0, wander: 3.0, bay: 24.0, regions: 2)),
+            hills: (count: 0, radius: (8.0, 10.0), height: (1.0, 2.0)),
+            forests: (count: 8, trees: (5, 8), radius: (4.0, 6.0)),
+            game: 2,
+            // Sea-worn rock and scrub.
+            decor: Some((models: ["rocks_1", "rocks_2", "rocks_3", "bush_3", "bush_3", "bush_2"], every: 9.0, share: 0.4)),
+        ),
     },
 )

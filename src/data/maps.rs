@@ -17,7 +17,7 @@ pub struct MapRules {
     pub layout: MapLayout,
     /// What the neutral ground holds, on every map.
     pub neutral: NeutralNodes,
-    /// By name (`plateau`, `steppe`, `coast`, `river`).
+    /// By name (`plateau`, `steppe`, `coast`, `river`, `archipelago`).
     pub templates: BTreeMap<String, MapTemplate>,
 }
 
@@ -110,6 +110,9 @@ pub struct MapTemplate {
     /// A river parting the map in two, if it has one: only on a map turned once, two sides.
     #[serde(default)]
     pub river: Option<RiverRules>,
+    /// Islands in a sea over the whole map, if it is an archipelago.
+    #[serde(default)]
+    pub islands: Option<IslandRules>,
     /// What decorates its open ground, if anything: only looked at, the simulation never knows.
     #[serde(default)]
     pub decor: Option<Decor>,
@@ -180,6 +183,27 @@ impl RiverRules {
         out.sort_by(f32::total_cmp);
         out
     }
+}
+
+/// A template's islands (section 9, "Takımada: her oyuncu kendi adasında başlar; Nakliye ve donanma
+/// olmadan kazanılamaz"): the sea over the whole map, an island about each base and an islet
+/// about each neutral flag point, so every one of them is reached by sea.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IslandRules {
+    /// A base's island's radius, metres.
+    pub home: f32,
+    /// A neutral flag point's islet's radius, metres.
+    pub islet: f32,
+    /// The least water between an islet and a base's island, metres.
+    pub strait: f32,
+    /// Shallows round every shore, metres wide; how far a shore wanders in and out, and over how
+    /// far, metres.
+    pub shallows: f32,
+    pub wander: f32,
+    pub bay: f32,
+    /// Sea regions on its deep water, rounded up to one in each part the map is copied into.
+    pub regions: u32,
 }
 
 /// A template's sea along the east edge.

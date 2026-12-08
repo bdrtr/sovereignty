@@ -491,6 +491,14 @@ impl GameData {
             if t.sea.is_some_and(|s| !(0.0..1.0).contains(&s.shore) || s.shore_with_two.is_some_and(|w| !(0.0..1.0).contains(&w)) || s.shallows <= 0.0 || s.bay <= 0.0) {
                 return Err(invalid(file, format!("template \"{name}\": its shore is a share of the half extent, its shallows and bays above zero")));
             }
+            if let Some(i) = &t.islands {
+                if t.mirrored || t.sea.is_some() || t.river.is_some() {
+                    return Err(invalid(file, format!("template \"{name}\": islands are on a turned map without a sea or a river")));
+                }
+                if [i.home, i.islet, i.strait, i.shallows, i.bay].iter().any(|v| *v <= 0.0) || i.wander < 0.0 || i.wander >= i.islet.min(i.strait * 0.5) {
+                    return Err(invalid(file, format!("template \"{name}\": its islands' measures are above zero, their shores wandering less than an islet's radius and half a strait")));
+                }
+            }
             if let Some(r) = &t.river {
                 let share = |s: &f32| (0.0..1.0).contains(s);
                 if t.mirrored || t.sea.is_some() {

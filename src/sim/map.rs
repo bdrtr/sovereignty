@@ -2,7 +2,8 @@
 //! ([`super::ground`]), and on a coast map a
 //! sea along its east edge (design document, section 9's map types: "Kıyı: haritanın bir yanı
 //! deniz"); on a river map a river across it from edge to edge, waded at its fords and bridged at
-//! its narrows ("Nehir Boyu: haritayı ikiye bölen nehir, 3 sığ geçit ve köprü yerleri").
+//! its narrows ("Nehir Boyu: haritayı ikiye bölen nehir, 3 sığ geçit ve köprü yerleri"); on an
+//! archipelago the sea all over but for its islands ("Takımada").
 //!
 //! The sea is shallows along the shore, then deep water out to the edge (section 7: shallow water
 //! for the fishing boat, the transport and the galley; deep water for the galleon and the siege
@@ -32,6 +33,8 @@ pub struct MapSpec {
     pub sea: Option<Sea>,
     /// A river across the map, if it has one.
     pub river: Option<River>,
+    /// Islands in a sea over the whole map, if it is an archipelago.
+    pub islands: Option<Islands>,
     /// Its neutral regions; each player's start region is about their base (`sim::region`). A
     /// test map's are constants, a generated map's its own (`sim::mapgen`).
     pub regions: Cow<'static, [NeutralRegion]>,
@@ -40,6 +43,78 @@ pub struct MapSpec {
     /// The template of `data/maps.ron` it was made from; `None` for a test map. Only the view
     /// reads it (the template's decoration).
     pub template: Option<Cow<'static, str>>,
+}
+
+/// A sea over the whole map but for its islands (section 9, "Takımada: her oyuncu kendi adasında
+/// başlar"): each a disc whose shore wanders in and out, shallows round it, deep water beyond.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Islands {
+    pub list: Cow<'static, [Island]>,
+    /// How wide the shallows are round each, metres.
+    pub shallows: f32,
+    /// How far each shore wanders in and out of its circle, metres, and over how far it wanders
+    /// out and back.
+    pub wander: f32,
+    pub bay: f32,
+}
+
+/// An island: its centre, world `(x, z)`, and its radius, metres; and how its shore wanders.
+///
+/// The shore wanders with the distance from the centre along the island's own two axes, each
+/// moved on by its `phase`: the axes are the world's turned `turn` quarter turns, so an island
+/// turned about the map's centre with its copy — a quarter turn is `(x, z) → (−z, x)`, exact — is
+/// the same island to the last bit. An island that is its own copy (at the centre) is `middle`:
+/// its shore wanders alike along both axes either way, the same turned or not.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Island {
+    pub at: (f32, f32),
+    pub radius: f32,
+    pub turn: u8,
+    pub phase: (f32, f32),
+    pub middle: bool,
+}
+
+impl Island {
+    /// How far its shore lies from its centre toward world offset `(dx, dz)` from it, metres.
+    fn shore(&self, dx: f32, dz: f32, wander: f32, bay: f32) -> f32 {
+        let (a, b) = if self.middle {
+            (wave(dx.abs(), bay), wave(dz.abs(), bay))
+        } else {
+            // The offset turned back by the island's own turn: (x, z) → (z, −x) a quarter.
+            let (mut x, mut z) = (dx, dz);
+            for _ in 0..self.turn % 4 {
+                (x, z) = (z, -x);
+            }
+            (wave(x + self.phase.0, bay), wave(z + self.phase.1, bay))
+        };
+        self.radius + wander * (a + b) * 0.5
+    }
+}
+
+impl Islands {
+    /// How far world `(x, z)` is out on the water from the nearest shore, metres; below zero on
+    /// land, as far in.
+    pub fn out_at(&self, x: f32, z: f32) -> f32 {
+        self.list
+            .iter()
+            .map(|i| {
+                let (dx, dz) = (x - i.at.0, z - i.at.1);
+                (dx * dx + dz * dz).sqrt() - i.shore(dx, dz, self.wander, self.bay)
+            })
+            .fold(f32::INFINITY, f32::min)
+    }
+
+    /// The ground at world `(x, z)`.
+    pub fn surface_at(&self, x: f32, z: f32) -> Surface {
+        let out = self.out_at(x, z);
+        if out < 0.0 {
+            Surface::Land
+        } else if out < self.shallows {
+            Surface::Shallow
+        } else {
+            Surface::Deep
+        }
+    }
 }
 
 /// Which way a river runs across a map.
@@ -269,13 +344,13 @@ impl MapSpec {
     /// Two hills between the middle and the open corners, mirrored, 5 m high and 14 m round: high
     /// ground to fight over off the flag points (the document gives the rule, not the hills; a
     /// test map's, 2026-12-06).
-    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, regions: Cow::Borrowed(DUEL_REGIONS), hills: Cow::Borrowed(DUEL_HILLS), template: None };
+    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, islands: None, regions: Cow::Borrowed(DUEL_REGIONS), hills: Cow::Borrowed(DUEL_HILLS), template: None };
 
     /// The 1v1 coast test map: the duel's 160 m with a sea along the east edge. The document gives
     /// the map type, not its measures: the shore about 34 m east of the centre, wandering 4 m in
     /// and out every 70 m of coast, then 10 m of shallows and some 30 m of deep water (phase 4,
     /// 2026-12-03).
-    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0, west: false }), river: None, regions: Cow::Borrowed(COAST_REGIONS), hills: Cow::Borrowed(&[]), template: None };
+    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0, west: false }), river: None, islands: None, regions: Cow::Borrowed(COAST_REGIONS), hills: Cow::Borrowed(&[]), template: None };
 
     /// The 1v1 river test map, for the bridge: the duel's 160 m cut in two from west to east by a
     /// river 8 m wide, wandering 3 m north and south every 60 m, waded at one ford 6 m long in the
@@ -296,6 +371,7 @@ impl MapSpec {
             fords: Cow::Borrowed(&[(-56.0, -50.0)]),
             narrows: Cow::Borrowed(&[]),
         }),
+        islands: None,
         regions: Cow::Borrowed(RIVER_REGIONS),
         hills: Cow::Borrowed(&[]),
         template: None,
@@ -312,6 +388,9 @@ impl MapSpec {
 
     /// The ground at world `(x, z)`: land on a map without water.
     pub fn surface_at(&self, x: f32, z: f32) -> Surface {
+        if let Some(islands) = &self.islands {
+            return islands.surface_at(x, z);
+        }
         match self.sea.map(|s| s.surface_at(x, z)) {
             Some(Surface::Land) | None => self.river.as_ref().and_then(|r| r.surface_at(x, z)).unwrap_or(Surface::Land),
             Some(water) => water,

@@ -53,7 +53,8 @@ fn every_map_has_its_sizes_players_and_regions() {
             let sea = map.map.regions.iter().filter(|r| r.sea).count() as u32;
             assert_eq!(land, size.neutral, "{t} {s} {seed}: section 9's neutral regions");
             let parts = size.players / if template.mirrored { size.mirrored.len() } else { size.turned.len() } as u32;
-            assert_eq!(sea, template.sea.map_or(0, |s| s.regions.div_ceil(parts) * parts), "{t} {s} {seed}: rounded up to one a part");
+            let wanted = template.sea.map(|s| s.regions).or(template.islands.map(|i| i.regions)).unwrap_or(0);
+            assert_eq!(sea, wanted.div_ceil(parts) * parts, "{t} {s} {seed}: rounded up to one a part");
             assert_eq!(map.map.sea.is_some(), template.sea.is_some());
         }
     }
@@ -90,7 +91,8 @@ fn whatever_is_laid_has_its_copy_and_keeps_its_distances() {
             for n in &map.nodes {
                 assert!(map.nodes.iter().any(|o| o.kind == n.kind && near(o.at, copy(n.at))), "{t} {s} {seed}: {} at {} has its copy", n.kind, n.at);
                 assert!(bases.iter().all(|b| b.distance(n.at) >= layout.base_clear * 0.9), "{t} {s} {seed}: {} at {} in a base's room", n.kind, n.at);
-                assert_eq!(map.map.surface_at(n.at.x, n.at.y), gizmo::ai::Surface::Land, "{t} {s} {seed}: {} on land", n.kind);
+                let on_water = data.resources[&n.kind].water.is_some();
+                assert_eq!(map.map.surface_at(n.at.x, n.at.y) != gizmo::ai::Surface::Land, on_water, "{t} {s} {seed}: {} on land, or on the water if it lives there", n.kind);
                 assert!(n.at.abs().max_element() < map.map.half_extent(), "on the map");
             }
             for h in map.map.hills.iter() {
@@ -211,6 +213,68 @@ fn a_river_parts_the_map_and_is_crossed_at_its_fords() {
             let bank = river.middle_at(z) + river.width_at(z) * 0.5;
             let fits = (-4..=4).any(|k| place.fits(place.footprint_at(Vec3::new(bank + k as f32, 0.0, z), size), def.footing()));
             assert!(fits, "{s} {seed}: a {kind} on the river's bank");
+        }
+    }
+}
+
+/// The archipelago (section 9, "Takımada"): every base on an island of its own, every neutral
+/// flag point on an islet; none reached from a base on foot, every one by a transport; the same on
+/// every side to the cell; each base's fish on its island's shallows, the rest and the sea regions
+/// on deep water.
+#[test]
+fn on_an_archipelago_every_base_has_its_island_and_the_rest_is_reached_by_sea() {
+    use gizmo::ai::{Mover, Surface, Travel};
+    let data = data();
+    for (s, seed) in [("1v1", 1), ("2v2", 2), ("4", 3)] {
+        let map = generate(&data, "archipelago", s, seed).unwrap();
+        let spec = &map.map;
+        let islands = spec.islands.clone().expect("islands");
+        let nav = spec.nav_grid();
+        let v3 = |p: Vec2| Vec3::new(p.x, 0.0, p.y);
+        // On foot, from a base: never to another base, never to a neutral flag point.
+        let walk = |a: Vec2, b: Vec2| nav.find_path(v3(a), v3(b)).is_some_and(|w| w.last().is_some_and(|e| Vec2::new(e.x, e.z).distance(b) < 4.0));
+        let points: Vec<Vec2> = spec.regions.iter().filter(|r| !r.sea).map(|r| Vec2::new(r.at.0, r.at.1)).collect();
+        for (i, p) in map.players.iter().enumerate() {
+            assert_eq!(spec.surface_at(p.base.x, p.base.y), Surface::Land, "{s} {seed}: a base on land");
+            for o in map.players.iter().skip(i + 1) {
+                assert!(!walk(p.base, o.base), "{s} {seed}: no walking from base to base");
+            }
+            for q in &points {
+                assert!(!walk(p.base, *q), "{s} {seed}: no walking to the flag point at {q}");
+            }
+        }
+        // By sea: a transport from off the first base's island to off every other island.
+        let boat = Mover::new(Travel::ShallowDraught, None);
+        let off = |c: Vec2| {
+            let towards = -c.normalize_or(Vec2::X);
+            (1..60).map(|k| c + towards * k as f32).find(|q| nav.walkable_as(nav.world_to_grid(v3(*q)), boat)).expect("water off every island")
+        };
+        let from = off(map.players[0].base);
+        for c in map.players.iter().map(|p| p.base).chain(points.iter().copied().filter(|p| p.length() > 1.0)) {
+            assert!(nav.find_path_as(v3(from), v3(off(c)), boat).is_some(), "{s} {seed}: a transport reaches the island at {c}");
+        }
+        // The same to the cell on every side: a half turn, and for four a quarter turn.
+        let cells = (spec.size / crate::grid::CELL_SIZE) as i32;
+        let centre = |i: i32| -spec.half_extent() + (i as f32 + 0.5) * crate::grid::CELL_SIZE;
+        let four = map.players.len() == 4 && data.maps.sizes[s].turned.len() == 1;
+        for x in 0..cells {
+            for z in 0..cells {
+                let (px, pz) = (centre(x), centre(z));
+                let turned = if four { (-pz, px) } else { (-px, -pz) };
+                assert_eq!(islands.out_at(px, pz), islands.out_at(turned.0, turned.1), "{s} {seed}: the cell at {px} {pz}");
+            }
+        }
+        // Each base's fish on its own island's shallows; the shoals and sea regions on deep water.
+        for nodes in &data.rules.sea_nodes {
+            let water = data.resources[&nodes.kind].water.unwrap();
+            let laid: Vec<Vec2> = map.nodes.iter().filter(|n| n.kind == nodes.kind).map(|n| n.at).collect();
+            let parts = map.players.len() as u32 / if four { 1 } else { data.maps.sizes[s].turned.len() as u32 };
+            assert_eq!(laid.len() as u32, nodes.per_player * map.players.len() as u32 + nodes.across.div_ceil(parts) * parts, "{s} {seed}: {}", nodes.kind);
+            let wanted = if water == crate::data::Draught::Deep { Surface::Deep } else { Surface::Shallow };
+            assert!(laid.iter().all(|f| spec.surface_at(f.x, f.y) == wanted), "{s} {seed}: {} on its water", nodes.kind);
+        }
+        for r in spec.regions.iter().filter(|r| r.sea) {
+            assert_eq!(spec.surface_at(r.at.0, r.at.1), Surface::Deep, "{s} {seed}: a sea region on deep water");
         }
     }
 }

@@ -396,17 +396,26 @@ struct Look {
 }
 
 impl Look {
-    /// The enemy it takes up within `radius`: the nearest unit on its own side of the shore; else,
-    /// for one that shoots, the nearest across it that it strikes from where it stands; else, with
-    /// `buildings`, the nearest building — within `radius` from land, within reach from a ship
-    /// that shoots.
+    /// The enemy it takes up within `radius`: the nearest unit on its own side of the shore — on
+    /// foot, one it can walk to ([`super::reach`]): not across a river with no way over, nor on
+    /// another island; else, for one that shoots, the nearest anywhere that it strikes from where
+    /// it stands; else, with `buildings`, the nearest building — within `radius` from land (one it
+    /// can walk to, or strike from here), within reach from a ship that shoots.
     fn find(&self, world: &World, radius: f32, buildings: bool) -> Option<SimId> {
         let Self { owner, at, least, afloat, shoots, striking, building_reach } = *self;
-        nearest_enemy_beyond(world, owner, at, least, radius, false, Some(afloat))
-            .or_else(|| shoots.then(|| nearest_enemy_beyond(world, owner, at, least, striking.min(radius), false, Some(!afloat))).flatten())
+        let index = world.get_resource::<SimIndex>()?;
+        let walks = |id: SimId| afloat || index.entity(id).is_none_or(|e| super::reach::walkable(world, at, position(world, e)));
+        let ground = |id: SimId| index.entity(id).is_some_and(|e| self::afloat(world, e) == afloat);
+        nearest_enemy_where(world, owner, at, least, radius, |id| ground(id) && walks(id))
+            .or_else(|| shoots.then(|| nearest_enemy_beyond(world, owner, at, least, striking.min(radius), false, None)).flatten())
             .or_else(|| {
-                let reach = if !afloat { radius } else if shoots { building_reach.min(radius) } else { return None };
-                buildings.then(|| nearest_enemy_building(world, owner, at, least, reach)).flatten()
+                if !buildings {
+                    return None;
+                }
+                if afloat {
+                    return shoots.then(|| nearest_enemy_building(world, owner, at, least, building_reach.min(radius), |_| true)).flatten();
+                }
+                nearest_enemy_building(world, owner, at, least, radius, walks).or_else(|| shoots.then(|| nearest_enemy_building(world, owner, at, least, building_reach.min(radius), |_| true)).flatten())
             })
     }
 }
@@ -802,22 +811,27 @@ pub(super) fn afloat(world: &World, unit: Entity) -> bool {
 /// only ships when `afloat` is `Some(true)`, only those on land when `Some(false)`.
 pub(super) fn nearest_enemy_beyond(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32, buildings: bool, on: Option<bool>) -> Option<SimId> {
     let index = world.get_resource::<SimIndex>()?;
-    let grid = &world.get_resource::<UnitGrid>()?.0;
     let ground = |id: SimId| on.is_none_or(|on| index.entity(id).is_some_and(|e| afloat(world, e) == on));
-    // The nearest of another player's units, ties by id (the grid's key order: id first).
-    let best = if least > 0.0 {
+    let best = nearest_enemy_where(world, owner, at, least, radius, ground);
+    if best.is_some() || !buildings {
+        return best;
+    }
+    nearest_enemy_building(world, owner, at, least, radius, |_| true)
+}
+
+/// The nearest of another player's units between `least` and `radius` metres from `at` that
+/// `wanted` keeps, ties by id (the grid's key order: id first).
+fn nearest_enemy_where(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32, wanted: impl Fn(SimId) -> bool) -> Option<SimId> {
+    let grid = &world.get_resource::<UnitGrid>()?.0;
+    if least > 0.0 {
         grid.within(at, radius)
             .into_iter()
-            .filter(|((id, o), d)| *o != owner && *d >= least && ground(*id))
+            .filter(|((id, o), d)| *o != owner && *d >= least && wanted(*id))
             .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0 .0.cmp(&b.0 .0)))
-            .map(|((id, _), d)| (id, d))
+            .map(|((id, _), _)| id)
     } else {
-        grid.nearest(at, radius, |(id, o)| o != owner && ground(id)).map(|((id, _), d)| (id, d))
-    };
-    if best.is_some() || !buildings {
-        return best.map(|(id, _)| id);
+        grid.nearest(at, radius, |(id, o)| o != owner && wanted(id)).map(|((id, _), _)| id)
     }
-    nearest_enemy_building(world, owner, at, least, radius)
 }
 
 /// The buildings, in id order, during a combat step (a resource only then): what the search for
@@ -834,8 +848,8 @@ fn index_buildings(world: &mut World) {
 }
 
 /// The nearest building of another player's that can be struck, its footprint between `least` and
-/// `radius` metres from `at`, ties by id.
-fn nearest_enemy_building(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32) -> Option<SimId> {
+/// `radius` metres from `at`, that `wanted` keeps, ties by id.
+fn nearest_enemy_building(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32, wanted: impl Fn(SimId) -> bool) -> Option<SimId> {
     let index = world.get_resource::<SimIndex>()?;
     let sites = world.query::<(&SimBuilding, &Transform)>();
     let listed = world.get_resource::<Buildings>();
@@ -845,7 +859,7 @@ fn nearest_enemy_building(world: &World, owner: PlayerId, at: Vec3, least: f32, 
     };
     all
         .filter_map(|(id, e)| sites.get(e).filter(|(b, _)| b.owner != owner && !indestructible(world, b)).map(|(b, t)| (id, b.distance_to(t.position, at))))
-        .filter(|(_, d)| *d <= radius && *d >= least)
+        .filter(|(id, d)| *d <= radius && *d >= least && wanted(*id))
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
         .map(|(id, _)| id)
 }

@@ -503,7 +503,9 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
         Ok(s) => s.with_nations(&nations).with_settings(settings),
         Err(e) => {
             tracing::warn!(?map, "the map could not be made: {e}");
-            let words = lang::text_with(world, "setup.no_map", &[("why", &e.to_string())]);
+            // (the error's own words are the log's; the player is told which kind it is)
+            let why = lang::text(world, if matches!(e, crate::sim::mapgen::MapError::NoRoom(_)) { "setup.why.no_room" } else { "setup.why.data" });
+            let words = lang::text_with(world, "setup.no_map", &[("why", &why)]);
             set_text(world, setup.error, &words);
             world.insert_resource(setup);
             return None;

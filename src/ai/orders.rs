@@ -8,7 +8,7 @@ use gizmo::prelude::*;
 
 use super::own::{Own, Villager};
 use crate::data::Cost;
-use crate::sim::{CommandKind, SimId, Stock, Task};
+use crate::sim::{CommandKind, SimId, SimIndex, Stock, Task};
 
 /// The orders and what is left.
 pub struct Orders {
@@ -62,5 +62,31 @@ impl Orders {
     /// Whether `villager` already has an order this weighing.
     pub fn is_busy(&self, villager: SimId) -> bool {
         self.busy.contains(&villager)
+    }
+}
+
+/// `order` to move or attack with only the units that can get there (`sim::reach`): a unit on
+/// foot is not sent over the water to an island, or across a river with no ford or bridge, where
+/// its route would fail on every search; it stays where it is for the next weighing. `None` when
+/// none of them can. Any other order as it is.
+pub fn within_reach(world: &World, order: CommandKind) -> Option<CommandKind> {
+    let index = world.get_resource::<SimIndex>()?;
+    let place = |id: SimId| index.entity(id).and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
+    let (units, to) = match &order {
+        CommandKind::Move { units, to } => (units, Some(Vec3::new(to.x, 0.0, to.y))),
+        CommandKind::Attack { units, target } => (units, place(*target)),
+        _ => return Some(order),
+    };
+    let Some(to) = to else { return Some(order) };
+    let kept: Vec<SimId> = units.iter().copied().filter(|&u| index.entity(u).is_none_or(|e| crate::sim::reach::can_get_to(world, e, to))).collect();
+    if kept.len() == units.len() {
+        return Some(order);
+    }
+    tracing::debug!(units = units.len(), kept = kept.len(), x = to.x, z = to.z, "a computer order left out those who cannot get there");
+    match order {
+        _ if kept.is_empty() => None,
+        CommandKind::Move { to, .. } => Some(CommandKind::Move { units: kept, to }),
+        CommandKind::Attack { target, .. } => Some(CommandKind::Attack { units: kept, target }),
+        other => Some(other),
     }
 }

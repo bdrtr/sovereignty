@@ -157,6 +157,7 @@ fn may_order(world: &World, me: &Me, rules: &Numbers) -> bool {
 
 /// Gives `me` the order `kind`, due this step, and notes it in its mind as `mind` says.
 fn order(world: &mut World, me: &Me, kind: CommandKind, mind: impl FnOnce(&mut Mind)) {
+    let Some(kind) = super::orders::within_reach(world, kind) else { return };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     tracing::trace!(step, player = me.owner.0, unit = me.id.0, ?kind, "computer soldier's order");
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {

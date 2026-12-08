@@ -7,8 +7,9 @@
 //! takes the load.
 //!
 //! When a node runs out the worker finds the next one itself: the nearest of the same kind within
-//! [`NEXT_NODE_RADIUS`] of the old one, else the one of that kind nearest its drop-off. Every
-//! "nearest" breaks ties by id, so the choice is the same on every machine.
+//! [`NEXT_NODE_RADIUS`] of the old one, else the one of that kind nearest its drop-off — on foot,
+//! only one it can walk to ([`super::reach`]): not across the sea or a river with no way over.
+//! Every "nearest" breaks ties by id, so the choice is the same on every machine.
 
 use gizmo::prelude::*;
 
@@ -133,16 +134,24 @@ fn resume(world: &mut World, unit: Entity, node: Option<SimId>) {
 }
 
 /// The node ran out (or vanished): the nearest of the same kind within [`NEXT_NODE_RADIUS`] of it,
-/// else the one of that kind nearest the worker's drop-off; else nothing to do.
+/// else the one of that kind nearest the worker's drop-off — of those it can get to; else nothing
+/// to do.
 fn next_node(world: &mut World, unit: Entity) {
     let Some((kind, was)) = world.query::<&Worker>().get(unit).and_then(|w| w.last_node.clone()) else {
         return set_task(world, unit, Task::Idle);
     };
     let Some(owner) = world.query::<&SimUnit>().get(unit).map(|u| u.owner) else { return };
+    let here = position(world, unit);
+    let afloat = super::combat::afloat(world, unit);
     let candidates: Vec<(SimId, Vec3)> = {
         let Some(index) = world.get_resource::<SimIndex>() else { return };
         let nodes = world.query::<(&SimResource, &Transform)>();
-        index.iter().filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.kind == kind && n.open_to(owner)).map(|(_, t)| (id, t.position))).collect()
+        index
+            .iter()
+            .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.kind == kind && n.open_to(owner)).map(|(_, t)| (id, t.position)))
+            // On foot, only what it can walk to: not a node across the sea or the river.
+            .filter(|(_, at)| afloat || super::reach::walkable(world, here, *at))
+            .collect()
     };
     let nearest_to = |p: Vec3| candidates.iter().copied().min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p)).then(a.0.cmp(&b.0)));
     let near = nearest_to(was).filter(|(_, at)| at.distance(was) <= NEXT_NODE_RADIUS);

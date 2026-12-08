@@ -2,7 +2,7 @@
 //! `ui`, `voice` — with the battle's sounds placed where they happen, and an attack off the screen
 //! announced.
 //!
-//! - **The battle** (`sfx`): every burst the view shows ([`view::Bursts`]) is heard where it is —
+//! - **The battle** (`sfx`): every burst the view shows ([`crate::view::Bursts`]) is heard where it is —
 //!   a blow on a unit or a building, a unit falling, a ship going down, a building finished or
 //!   collapsing — and every shot loosed in sight: a bow, a gun, a cannon or a siege engine's arm,
 //!   by what loosed it. Only where the viewer sees, as the bursts are: a sound never tells what

@@ -112,6 +112,7 @@ mod sea_haul_tests;
 #[cfg(test)]
 mod fish_tests;
 pub mod production;
+pub mod reach;
 pub mod tech;
 pub mod telegraph;
 #[cfg(test)]
@@ -357,6 +358,7 @@ pub fn step(world: &mut World) {
     }
     let now = world.get_resource::<SimClock>().map_or(0, |clock| clock.step);
     replay::before_step(world, now);
+    reach::step(world);
     let due = world.get_resource_mut::<CommandQueue>().map(|mut queue| queue.take_due(now)).unwrap_or_default();
     for command in &due {
         command::apply(world, command);

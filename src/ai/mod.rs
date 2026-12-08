@@ -165,7 +165,8 @@ pub fn think(world: &mut World) {
         let every = ((level.reaction * HZ as f32).round() as u64).max(1);
         for (&player, ai) in ais.0.iter_mut().filter(|(_, a)| step >= a.next) {
             ai.next = step + every;
-            given.extend(weigh_and_act(world, data, rules, &level, player, ai, step).into_iter().map(|kind| Command { player, step, kind }));
+            let orders = weigh_and_act(world, data, rules, &level, player, ai, step);
+            given.extend(orders.into_iter().filter_map(|kind| orders::within_reach(world, kind)).map(|kind| Command { player, step, kind }));
         }
     }
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {

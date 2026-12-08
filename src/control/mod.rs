@@ -56,7 +56,7 @@ pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
     queued
 }
 
-/// A pick for the haul line being given ([`line`]): its command once the line is whole.
+/// A pick for the haul line being given ([`mod@line`]): its command once the line is whole.
 fn line_pick(world: &mut World, order: &OrderRequest) -> Option<CommandKind> {
     let OrderKind::Command(code) = order.kind else { return None };
     if !line::is_line(code) {

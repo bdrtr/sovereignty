@@ -295,6 +295,10 @@
       "river": "River (test map)"
     },
     "title": "Match settings",
+    "why": {
+      "data": "the map's data does not allow it",
+      "no_room": "not everything fits on it"
+    },
     "wonder": "Wonder victory"
   },
   "sovereignty": {

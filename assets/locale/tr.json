@@ -723,6 +723,10 @@
       "river": "Nehir (deneme haritası)"
     },
     "title": "Maç ayarları",
+    "why": {
+      "data": "harita verisi buna izin vermiyor",
+      "no_room": "her şey haritaya sığmıyor"
+    },
     "wonder": "Harika zaferi"
   },
   "sovereignty": {

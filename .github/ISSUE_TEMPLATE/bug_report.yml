@@ -1,0 +1,72 @@
+name: Bug report
+description: Something in the game went wrong, looked wrong or stopped.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for playing Sovereignty and for taking the time to tell us.
+
+        The most useful thing you can attach is **the match's replay**. A match is its orders played
+        again, so a replay shows us exactly what you saw. Every match played to its end on a
+        computer is kept — the match's end says where (`~/.local/share/sovereignty/replays/` on
+        Linux) — and the main menu's Replays lists them. Drag the `.ron` file into this form.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. A picture helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      description: What you did just before, step by step. If it happens every time, say so; if only once, say that.
+      placeholder: |
+        1. Play, Archipelago, 1v1, as the Mongols
+        2. Build a harbour on the east shore
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When in the match?
+      description: The match's time if you know it (the replay's panel shows it), or the age you were in.
+      placeholder: "about 14:30, Kingdom Age"
+  - type: input
+    id: version
+    attributes:
+      label: The game's version
+      description: Written small at the bottom right of the main menu.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where do you play?
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Android
+        - Web (the browser)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Your device
+      description: The graphics card and system for a computer, the model for a phone, the browser and its version for the web.
+      placeholder: "Ryzen 5 5600, RX 6600, Fedora 43 — or Pixel 7 — or Firefox 141 on Windows 11"
+  - type: textarea
+    id: files
+    attributes:
+      label: The replay, and the log if the game stopped
+      description: |
+        Drag the replay here. If the game closed or would not open, its log helps too: start it from
+        a terminal with `GIZMO_LOG=info sovereignty` (a phone: `adb logcat -s sovereignty`; the
+        browser: the page's console) and paste what it printed.
+      render: text

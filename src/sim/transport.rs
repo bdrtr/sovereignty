@@ -2,8 +2,9 @@
 //! units land in 5 seconds; if a loaded transport sinks, those inside die").
 //!
 //! Boarding: units ordered onto one of their owner's ships whose hold takes their kind walk to the
-//! shore nearest it — the ship, if it stands idle, coming in to the landing nearest them — and in
-//! reach of it go aboard: into its [`Garrison`], off the map, still their owner's and still counted
+//! shore nearest it — the ship, if it stands idle, coming in to the landing nearest them; if that
+//! shore is not on their land (an island, the river's other bank), to their own shore nearest
+//! them, to wait — and in reach of it go aboard: into its [`Garrison`], off the map, still their owner's and still counted
 //! in the population. Landing: a loaded ship sent to a point on land sails to the water beside the
 //! shore nearest that point and, alongside, puts one unit ashore every `landing / capacity`
 //! seconds, each on the land beside it under its own id. A ship that sinks takes its hold with it.
@@ -24,6 +25,9 @@ use crate::grid::CELL_SIZE;
 const BOARD_REACH: f32 = 2.5;
 /// How far around the point clicked a landing is looked for, cells.
 const LANDING_RINGS: i32 = 16;
+/// How far a loaded ship sent to a point well inland looks for a landing, when there is none within
+/// [`LANDING_RINGS`] of it: the nearest farther out, its units to walk on from there, cells.
+const FAR_LANDING_RINGS: i32 = 64;
 /// How near the shore it lands at a ship puts its units ashore from, past its own body, metres.
 const ALONGSIDE: f32 = 2.0 * CELL_SIZE;
 /// How far apart the landed stand on the shore, metres.
@@ -102,9 +106,23 @@ pub(super) fn board(world: &mut World, player: PlayerId, units: &[Entity], trans
         worker::drop_task(world, e);
         combat::disengage(world, e);
         world.add_component(e, Boarding { transport });
-        let to = meet.unwrap_or_else(|| mover(world, e).map_or(ship_at, |m| march::own_ground(world, m, ship_at)));
+        let to = meet.unwrap_or_else(|| shore_for(world, e, ship, ship_at));
         set_target(world, e, to);
     }
+}
+
+/// Where `unit` waits for its `ship` (at `ship_at`): on the land nearest the ship, if it can walk
+/// there ([`super::reach`]); else — the ship off another island's shore, or across a river — on
+/// the shore of its own land nearest itself, where the ship, once it stands idle, comes for those
+/// it is to take aboard; else where it stands.
+fn shore_for(world: &World, unit: Entity, ship: Entity, ship_at: Vec3) -> Vec3 {
+    let at = position(world, unit);
+    let near_ship = mover(world, unit).map_or(ship_at, |m| march::own_ground(world, m, ship_at));
+    if super::reach::walkable(world, at, near_ship) {
+        return near_ship;
+    }
+    let travel = world.query::<&NavAgent>().get(ship).map_or(Travel::ShallowDraught, |a| a.travel);
+    landing_spot(world, travel, at).map(|(_, shore)| shore).filter(|shore| super::reach::walkable(world, at, *shore)).unwrap_or(at)
 }
 
 /// `units`' loaded ships set off to put their units ashore near `at`; the rest — and a loaded ship
@@ -113,7 +131,8 @@ pub(super) fn land(world: &mut World, units: &[Entity], at: Vec2) -> Vec<Entity>
     let mut rest = Vec::new();
     for &e in units {
         let travel = world.query::<&NavAgent>().get(e).map(|a| a.travel).filter(|t| *t != Travel::Land);
-        let spot = travel.filter(|_| loaded(world, e)).and_then(|t| landing_spot(world, t, Vec3::new(at.x, 0.0, at.y)));
+        let point = Vec3::new(at.x, 0.0, at.y);
+        let spot = travel.filter(|_| loaded(world, e)).and_then(|t| landing_spot(world, t, point).or_else(|| landing_far(world, t, point)));
         match spot {
             Some((water, shore)) => {
                 combat::disengage(world, e);
@@ -171,8 +190,9 @@ fn boarding(world: &mut World) {
             garrison::enter(world, id, unit, ship);
             tracing::debug!(step, unit = id.0, transport = transport.0, "unit boarded");
         } else if worker::standing(world, unit) {
-            // Waiting on the shore: if the ship has moved, to the shore nearest it now.
-            let to = mover(world, unit).map_or(ship_at, |m| march::own_ground(world, m, ship_at));
+            // Waiting on the shore: if the ship has moved, to the shore nearest it now (of the
+            // land it can walk on).
+            let to = shore_for(world, unit, ship, ship_at);
             if flat(to).distance(flat(at)) > AT_SPOT {
                 set_target(world, unit, to);
             }
@@ -249,6 +269,13 @@ fn interval(world: &World, ship: Entity) -> u64 {
 fn landing_spot(world: &World, travel: Travel, at: Vec3) -> Option<(Vec3, Vec3)> {
     let nav = world.get_resource::<NavGrid>()?;
     let (water, shore) = nav.landing_near(at, travel, LANDING_RINGS)?;
+    Some((nav.grid_to_world(water), nav.grid_to_world(shore)))
+}
+
+/// [`landing_spot`], out to [`FAR_LANDING_RINGS`].
+fn landing_far(world: &World, travel: Travel, at: Vec3) -> Option<(Vec3, Vec3)> {
+    let nav = world.get_resource::<NavGrid>()?;
+    let (water, shore) = nav.landing_near(at, travel, FAR_LANDING_RINGS)?;
     Some((nav.grid_to_world(water), nav.grid_to_world(shore)))
 }
 

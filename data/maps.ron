@@ -86,8 +86,15 @@
             hills: (count: 4, radius: (10.0, 14.0), height: (2.0, 4.0)),
             forests: (count: 10, trees: (6, 10), radius: (5.0, 8.0)),
             game: 4,
-            // Green banks: scrub, boulders, an old wall.
-            decor: Some((models: ["bush_1", "bush_1", "bush_1", "bush_3", "rocks_1", "rocks_2", "ruin_1"], every: 9.0, share: 0.4)),
+            // Green banks: scrub, boulders, a fallen tree, an old wall; along the water reed beds,
+            // driftwood and here and there what a flood left of a mill (phase 7's river set,
+            // 2026-12-08).
+            decor: Some((
+                models: ["bush_1", "bush_1", "bush_1", "bush_3", "rocks_1", "rocks_2", "log_1", "ruin_1"],
+                every: 9.0,
+                share: 0.4,
+                shore: Some((models: ["reeds_1", "reeds_1", "reeds_1", "reeds_1", "bush_3", "log_1", "wheel_1"], every: 5.0, share: 0.5)),
+            )),
         ),
         // "Takımada: her oyuncu kendi adasında başlar; Nakliye ve donanma olmadan kazanılamaz.
         // Adalar arası lojistik yalnız deniz hatlarıyla kurulur." Section 8: "kıyı ve takımada
@@ -101,8 +108,15 @@
             hills: (count: 0, radius: (8.0, 10.0), height: (1.0, 2.0)),
             forests: (count: 8, trees: (5, 8), radius: (4.0, 6.0)),
             game: 2,
-            // Sea-worn rock and scrub.
-            decor: Some((models: ["rocks_1", "rocks_2", "rocks_3", "bush_3", "bush_3", "bush_2"], every: 9.0, share: 0.4)),
+            // Sea-worn rock and scrub; on the beaches sea stacks, tall grass, a wreck and a lost
+            // cargo of jars (phase 7's island set, 2026-12-08) — the islets are all beach, so this
+            // is most of what dresses them.
+            decor: Some((
+                models: ["rocks_1", "rocks_2", "rocks_3", "bush_3", "bush_3", "bush_2"],
+                every: 9.0,
+                share: 0.4,
+                shore: Some((models: ["seastack_1", "seastack_1", "bush_3", "bush_3", "wreck_1", "amphora_1"], every: 5.0, share: 0.5)),
+            )),
         ),
     },
 )

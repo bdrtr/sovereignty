@@ -233,6 +233,29 @@ sized a little differently. A test map has none. Known faults: the simulation kn
 them, so units walk through a rock; the wall corner's broken top still reads a little like steps;
 the ruins are one grey, the ground's own stone; a tussock is small at the camera's widest.
 
+![The water's edge: a reed bed, a fallen tree, a mill's wheel; sea stacks, a wreck, a lost cargo of jars](decor-waterside.png)
+
+**The water's edge** (phase 7, 2026-12-08: the River and Archipelago sets) has six more from the
+same script (`--sheet <out.png> reeds_1 log_1 wheel_1 seastack_1 wreck_1 amphora_1` renders them):
+for a river a reed bed with bulrush heads, a fallen tree with its stump and moss, and what a flood
+left of a mill — its wheel standing by the stump of the wall that carried its axle; for the
+islands sea stacks undercut where the waves reach, a boat's keel and ribs with its mast broken
+across it, and three jars of a lost cargo beside a column's drum; 128 to 344 triangles each (the
+wheel the most). A template's `decor` names them
+under `shore` with a spacing and a share of their own: they stand where the rest keeps off, on the
+land within 3 m of water, and nearer a flag point than the rest (2 m clear of the point's own
+radius), since an islet is all beach. The river also has the fallen tree on its open ground.
+Whatever a building is raised over is hidden while the building stands: a harbour goes on the very
+shore the reeds do.
+
+![In the game: reeds and a fallen tree on a river's bank, the mill wheel; sea stacks and tall grass on an islet, a wreck on a beach](decor-waterside-maps.png)
+
+Known faults: two pieces of the shore's set can stand within a couple of metres of each other
+(tall grass through a sea stack); the wreck's ribs read as a fence from some sides; the jars read
+as red bottles at the camera's widest; the sea stacks are the ashlar's grey and the plaster's
+white, the atlas having no pale rock; the sand under the wreck and the jars is the felt's colour,
+a little lighter than the beach's.
+
 ![A track with a bend, and a stone road, in the game](roads.png)
 
 **Roads** are not models: the game draws each road kind's finished pieces as ribbons on the

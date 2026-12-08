@@ -1,12 +1,18 @@
-//! The map's decoration (roadmap phase 5): rocks, bushes and ruins scattered over open ground, the
-//! set and how thick its template's (`data/maps.ron`'s `decor`), the models `tools/blender/decor.py`'s.
+//! The map's decoration (roadmap phase 5; phase 7's river and island sets): rocks, bushes and ruins
+//! scattered over open ground, the set and how thick its template's (`data/maps.ron`'s `decor`),
+//! the models `tools/blender/decor.py`'s.
 //!
 //! Only looked at: the simulation never knows of them, so units walk through them and nothing is
 //! built around them. They keep off what the eye must find — water and its edge, the bases (the
 //! main stock's radius and a margin), the resource nodes, the flag points' rings — and off the
-//! map's rim. Where they go follows from the map alone (a SplitMix stream seeded by its size and
-//! regions), so the same map is always dressed the same; each stands turned and sized a little
-//! differently.
+//! map's rim. A template's `shore` set stands where the rest keeps off: on the land within
+//! [`SHORE_CLEAR`] of water — a river's reeds, a beach's wreck — and nearer a flag point than the
+//! rest, clear of the point itself (an islet is all shore). Where they go follows from the map
+//! alone (a SplitMix stream seeded by its size and regions), so the same map is always dressed
+//! the same; each stands turned and sized a little differently.
+//!
+//! A building raised over one hides it ([`hide_under_buildings`]): a harbour stands on the very
+//! shore the reeds do.
 
 use gizmo::ai::Surface;
 use gizmo::prelude::*;
@@ -27,6 +33,13 @@ const POINT_CLEAR: f32 = 18.0;
 const SHORE_CLEAR: f32 = 3.0;
 /// Kept clear of the map's rim, metres.
 const RIM: f32 = 4.0;
+/// Kept clear around a flag point by what stands at the water's edge: the point's own radius and
+/// this, metres.
+const SHORE_POINT_MARGIN: f32 = 2.0;
+/// Kept clear around a building's footprint, metres: what stands nearer is hidden.
+const BUILDING_CLEAR: f32 = 0.5;
+/// How far under the ground a hidden decoration is put, metres.
+const HIDDEN: f32 = 200.0;
 /// The size a decoration may be drawn at, smallest and largest.
 const SCALE: (f32, f32) = (0.85, 1.2);
 
@@ -86,7 +99,8 @@ pub fn spots(world: &World, map: &MapSpec) -> Vec<Spot> {
         bases.iter().all(|b| b.distance(p) > base_clear) && nodes.iter().all(|n| n.distance(p) > NODE_CLEAR) && points.iter().all(|c| c.distance(p) > POINT_CLEAR)
     };
 
-    let mut dice = Dice(points.iter().fold(map.size.to_bits() as u64, |h, c| h.rotate_left(7) ^ ((c.x.to_bits() as u64) << 32 | c.y.to_bits() as u64)));
+    let seed = points.iter().fold(map.size.to_bits() as u64, |h, c| h.rotate_left(7) ^ ((c.x.to_bits() as u64) << 32 | c.y.to_bits() as u64));
+    let mut dice = Dice(seed);
     let half = map.half_extent() - RIM;
     let cells = ((2.0 * half) / decor.every).floor() as i32;
     let mut out = Vec::new();
@@ -103,7 +117,64 @@ pub fn spots(world: &World, map: &MapSpec) -> Vec<Spot> {
             out.push(Spot { model, at, turn: turn * std::f32::consts::TAU, scale: SCALE.0 + size * (SCALE.1 - SCALE.0) });
         }
     }
+    // The water's edge, from a stream of its own: the open ground's places stay as they were.
+    if let Some(shore) = &decor.shore {
+        let point_clear = data.rules.regions.flag_radius + SHORE_POINT_MARGIN;
+        let clear = |p: Vec2| {
+            bases.iter().all(|b| b.distance(p) > base_clear) && nodes.iter().all(|n| n.distance(p) > NODE_CLEAR) && points.iter().all(|c| c.distance(p) > point_clear)
+        };
+        let mut dice = Dice(seed ^ 0x0053_484F_5245);
+        let cells = ((2.0 * half) / shore.every).floor() as i32;
+        for i in 0..cells {
+            for j in 0..cells {
+                let (u, v, take, pick, turn, size) = (dice.unit(), dice.unit(), dice.unit(), dice.next(), dice.unit(), dice.unit());
+                let at = Vec2::new(-half + (i as f32 + u) * shore.every, -half + (j as f32 + v) * shore.every);
+                let edge = map.surface_at(at.x, at.y) == Surface::Land && !dry(at);
+                if take >= shore.share || !edge || !clear(at) {
+                    continue;
+                }
+                let model = shore.models[(pick % shore.models.len() as u64) as usize].clone();
+                out.push(Spot { model, at, turn: turn * std::f32::consts::TAU, scale: SCALE.0 + size * (SCALE.1 - SCALE.0) });
+            }
+        }
+    }
     out
+}
+
+/// A decoration standing on the map: where, and whether a building over it hides it (a
+/// component on its view's root).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Decoration {
+    pub at: Vec2,
+    pub hidden: bool,
+}
+gizmo::core::impl_component!(Decoration);
+
+/// The buildings that stood when the decorations under them were last looked for: how many, and
+/// their ids added up (a resource).
+#[derive(PartialEq)]
+struct BuildingsSeen(usize, u64);
+
+/// Hides every decoration a building (or its foundation) now stands over, and shows it again
+/// when the building is gone. Looked at only when the number of buildings changes.
+pub fn hide_under_buildings(world: &mut World) {
+    let (footprints, ids): (Vec<(Vec2, Vec2)>, Vec<u64>) =
+        world.query::<(&SimBuilding, &Transform)>().iter().map(|(b, t)| ((Vec2::new(t.position.x, t.position.z), b.footprint / 2.0 + Vec2::splat(BUILDING_CLEAR)), u64::from(b.id.0))).unzip();
+    let now = BuildingsSeen(footprints.len(), ids.iter().sum());
+    if world.get_resource::<BuildingsSeen>().is_some_and(|seen| *seen == now) {
+        return;
+    }
+    world.insert_resource(now);
+    let covered = |at: Vec2| footprints.iter().any(|(centre, half)| (at - *centre).abs().cmple(*half).all());
+    let changed: Vec<(Entity, bool)> = world.query::<(Entity, &Decoration)>().iter().filter(|(_, d)| d.hidden != covered(d.at)).map(|(e, d)| (e, !d.hidden)).collect();
+    for (e, hidden) in changed {
+        if let Some(mut d) = world.query_mut::<&mut Decoration>().get_mut(e) {
+            d.hidden = hidden;
+        }
+        if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(e) {
+            t.position.y += if hidden { -HIDDEN } else { HIDDEN };
+        }
+    }
 }
 
 /// Stands `map`'s decoration on the ground; a model the models directory lacks is told once and
@@ -117,6 +188,7 @@ pub fn spawn(world: &mut World, map: &MapSpec) {
             Transform::new(Vec3::new(s.at.x, height(s.at.x, s.at.y), s.at.y)).with_rotation(Quat::from_rotation_y(s.turn)).with_scale(Vec3::splat(s.scale)),
             GlobalTransform::default(),
         ));
+        world.add_component(root, Decoration { at: s.at, hidden: false });
         if !models::attach(world, root, &Look::plain(&s.model, SimId(i as u32)), None, Moves::Still) {
             world.despawn(root);
             missing.insert(s.model.clone());
@@ -158,6 +230,50 @@ mod tests {
             assert!(spots.iter().all(|s| map.surface_at(s.at.x, s.at.y) == Surface::Land), "{template}: on land");
             assert_eq!(spots, super::spots(&world_on(template).0, &map), "{template}: the same map dressed the same");
         }
+    }
+
+    #[test]
+    fn a_river_and_the_islands_are_dressed_at_the_waters_edge_too() {
+        for template in ["river", "archipelago"] {
+            let (world, map) = world_on(template);
+            let data = world.get_resource::<GameData>().unwrap();
+            let decor = data.maps.templates[template].decor.clone().unwrap();
+            let shore = decor.shore.expect("a shore set");
+            let spots = spots(&world, &map);
+            let wet = |p: Vec2| [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().any(|d| map.surface_at(p.x + d.x * SHORE_CLEAR, p.y + d.y * SHORE_CLEAR) != Surface::Land);
+            let (edge, open): (Vec<&Spot>, Vec<&Spot>) = spots.iter().partition(|s| wet(s.at));
+            assert!(edge.len() >= 8, "{template}: {} pieces at the water's edge", edge.len());
+            assert!(edge.iter().all(|s| shore.models.contains(&s.model)), "{template}: the edge is the shore set's");
+            assert!(open.iter().all(|s| decor.models.contains(&s.model)), "{template}: the open ground the template's own");
+            assert!(spots.iter().all(|s| map.surface_at(s.at.x, s.at.y) == Surface::Land), "{template}: all of it on land");
+            let points: Vec<Vec2> = world.get_resource::<Regions>().unwrap().list.iter().map(|r| r.centre).collect();
+            assert!(spots.iter().all(|s| points.iter().all(|c| c.distance(s.at) > data.rules.regions.flag_radius)), "{template}: off the flag points themselves");
+            assert_eq!(spots, super::spots(&world_on(template).0, &map), "{template}: the same map dressed the same");
+        }
+    }
+
+    #[test]
+    fn a_building_raised_over_a_decoration_hides_it_until_it_is_gone() {
+        let mut world = World::new();
+        let at = Vec2::new(10.0, 10.0);
+        let stand = |world: &mut World, at: Vec2| {
+            let e = world.spawn_bundle((Transform::new(Vec3::new(at.x, 0.0, at.y)),));
+            world.add_component(e, Decoration { at, hidden: false });
+            e
+        };
+        // One under where a house will stand (a metre off its middle), one well beside it.
+        let (under, beside) = (stand(&mut world, at + Vec2::new(1.0, -1.0)), stand(&mut world, at + Vec2::new(6.0, 0.0)));
+        let height = |world: &World, e: Entity| world.query::<&Transform>().get(e).unwrap().position.y;
+        hide_under_buildings(&mut world);
+        assert_eq!((height(&world, under), height(&world, beside)), (0.0, 0.0), "nothing stands over them yet");
+        let house = world.spawn_bundle((Transform::new(Vec3::new(at.x, 0.0, at.y)),));
+        world.add_component(house, SimBuilding { id: SimId(7), owner: crate::sim::PlayerId(0), kind: "house".into(), footprint: Vec2::splat(4.0), accepts: Vec::new(), blocks: true, gate: false });
+        hide_under_buildings(&mut world);
+        assert!(height(&world, under) < -100.0, "the one under the house is put out of sight");
+        assert_eq!(height(&world, beside), 0.0, "the one beside it stays");
+        world.despawn(house);
+        hide_under_buildings(&mut world);
+        assert_eq!(height(&world, under), 0.0, "and stands again when the house is gone");
     }
 
     #[test]

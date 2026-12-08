@@ -129,6 +129,21 @@ pub struct Decor {
     pub every: f32,
     /// The share of the places that pass that get one.
     pub share: f32,
+    /// What stands at the water's edge, where the rest keeps off: on land within a few metres of
+    /// a sea or a river, tried and shared the same way with numbers of its own. None without.
+    #[serde(default)]
+    pub shore: Option<Shore>,
+}
+
+/// A template's decoration of the water's edge (reeds on a river's bank, a wreck on a beach).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shore {
+    pub models: Vec<String>,
+    /// The spacing of the places tried, metres.
+    pub every: f32,
+    /// The share of the places on the water's edge that get one.
+    pub share: f32,
 }
 
 /// A template's hills: how many over the map, and each one's radius and height, metres, ranges.

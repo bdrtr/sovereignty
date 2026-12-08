@@ -145,6 +145,7 @@ pub fn sync(world: &mut World, dt: f32) {
     if world.get_resource::<ViewIndex>().is_none() {
         world.insert_resource(ViewIndex::default());
     }
+    decor::hide_under_buildings(world);
     let alpha = world.get_resource::<SimClock>().map_or(1.0, |clock| clock.alpha());
     let mut shown: Vec<(Entity, SimId, Shown, Vec3)> = Vec::new();
     // The simulation is on the plane: what stands on the ground is drawn on its height there.

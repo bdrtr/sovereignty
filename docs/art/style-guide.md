@@ -128,6 +128,53 @@ the nation's own building — 24 each, every one with its two damaged states (20
 Across all three, the shared damage (`damage.py`): which faces fall is luck, so a first state can
 show little but soot, and a tower losing its walls leaves its merlons and banner in the air.
 
+**The Industrial Age** (2026-12-08). Each nation's six tribal kinds have a third model,
+`<kind>_industrial`, drawn from that age on (design document, section 3: the nation's architecture
+turns 18th–19th century; Byzantium and the Mongols as they might have been had they lived on). They
+are the nation's kit with the pieces every nation's Industrial town shares
+(`tools/blender/industrial.py`: a smokestack, a clock, an iron railing, a gas lamp, a pit's headframe
+and its wheel, rails and an ore cart, a sash window, a pediment, a field gun), through the same
+pipeline, each with its two damaged states — 72 models. The camps turn to steam alike in every
+nation — a sawmill, a steam mill, a pit with its headframe — and tell apart by their nation's walls
+and roofs. The Factory, the Telegraph Tower and the Star Fort stay the shared grey boxes for all.
+
+![The Ottoman Industrial buildings and two damaged states](ottoman-industrial-buildings.png)
+
+- **The Ottomans: the Tanzimat town.** The town center is the *hükümet konağı*, a stone-trimmed
+  plastered block with a pedimented centre bay and a balcony on two columns, its clock tower in the
+  square and an iron railing with gas lamps along the front; the house a three-storey *konak* with
+  its *cumba*; the barracks the Selimiye in small, corner pavilions under lead pyramids.
+
+![The Byzantine Industrial buildings](byzantine-industrial-buildings.png)
+
+- **Byzantium lived on.** The banded wall goes up three storeys with round-arched windows in rows
+  and iron balconies, a leaded dome kept on the town center and a campanile with its clock where the
+  kingdom had a crenellated tower; the barracks' corner towers are a storey higher under tile. Its
+  many windows are drawn on the wall (`window_row`, a third of a kit bay's triangles), and the town
+  center still stands at 999 of its 1,000 LOD 1 triangles: anything added to it must take something
+  away.
+
+![The Mongol Industrial buildings](mongol-industrial-buildings.png)
+
+- **The Mongols lived on as their own**, after Urga about 1900: the house is a *khashaa*, a yard
+  fenced in planks round a ger whose iron stove's pipe stands from the crown, its gate in the owner's
+  colour; the town center a two-storey whitewashed brick hall under grey tile with red pillars along
+  its front, the khan's ger in its yard, the two standards at the gate, a telegraph pole; the
+  barracks a long brick barrack beside a soldiers' ger.
+
+![The English Industrial buildings](england-industrial-buildings.png)
+
+- **England: the Georgian and Victorian town.** Red brick with ashlar quoins, white sashes laid flat
+  on the walls, slate hips and chimney stacks with pots; the town hall's portico of four columns
+  under its pediment and the clock in a cupola on its ridge; a terrace house with its bay window and
+  a front door in the owner's colour; the barracks' crenellated gate tower; at the pit, the Cornish
+  engine house of grey stone with its stack in the back corner.
+
+Known faults: the camps' stacks do not smoke (`src/view/stacks.rs` knows the shared Factory and
+Foundry only; each nation's stack top would need its own entry, `industrial.smokestack` returns it);
+the Ottoman sawmill's saw stands under its roof, unseen from the camera; a brick block losing its
+front in a damaged state shows its pale inside.
+
 ![Damaged states: whole, below 66%, below 33%](ottoman-damage.png)
 
 **Damaged states** (design document, section 10): below 66% of its hit points a building is drawn as

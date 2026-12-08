@@ -6,8 +6,10 @@ kingdom age stands on stone and goes up a storey: ashlar ground floors, jettied 
 under slate or tile, drum turrets under slate cones, heraldic banners. The later ages are grey
 ashlar and Gothic: the castle's drum towers and keep, the parish church's spire, the cathedral
 (design document, sections 3 and 10; docs/art/moodboards.md, "England": the silhouette is **the drum
-tower and the spire**). A building's footprint centre is its origin and its door faces -Y (the
-camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one.
+tower and the spire**). The Industrial Age is the Georgian and Victorian town: red brick, white
+sashes, slate, a clock in a cupola, the Cornish engine house. A building's footprint centre is its
+origin and its door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its
+kingdom one, `<kind>_industrial` its Industrial one.
 
     blender --background --factory-startup --python tools/blender/england_buildings.py -- [name ...]
     blender --background --factory-startup --python tools/blender/england_buildings.py -- --sheet out.png name ...
@@ -27,6 +29,7 @@ from mathutils import Vector  # noqa: E402
 import blockout  # noqa: E402
 import build_models  # noqa: E402
 import damage  # noqa: E402
+import industrial as ind  # noqa: E402
 import kit_england as kit  # noqa: E402
 from blockout import PLAYER, Builder  # noqa: E402
 
@@ -555,6 +558,206 @@ def mining_camp_kingdom(b):
         kit.banner_pole(b)
 
 
+
+# --- the six tribal-age kinds in the Industrial Age -------------------------------------------------
+# The Georgian and Victorian town (design document, section 3: the nation's architecture turns
+# 18th–19th century): red brick with ashlar quoins and cornices, white sash windows in rows, slate
+# hipped roofs, chimney stacks and their pots; the town hall's portico and its clock in a cupola,
+# the terrace house's bay window and painted door, the barracks' crenellated gate tower; the camps
+# turn to steam, and at the pit the Cornish engine house.
+
+BRICK = "brick"
+WHITE = "whitewash"
+
+
+def brick_block(b, w, d, h, at=(0.0, 0.0, 0.0), floors=2, trim=kit.ASHLAR):
+    """A red brick block with ashlar quoins at its corners, a plinth, a string course between its
+    floors and a cornice under the roof."""
+    x, y, z = at
+    b.box((w, d, h), (x, y, z + h / 2), BRICK)
+    b.box((w + 0.06, d + 0.06, 0.4), (x, y, z + 0.2), trim)
+    for k in range(1, floors):
+        b.box((w + 0.05, d + 0.05, 0.14), (x, y, z + h * k / floors), trim)
+    b.box((w + 0.2, d + 0.2, 0.24), (x, y, z + h - 0.12), trim)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box((0.42, 0.42, h - 0.5), (x + sx * (w / 2 - 0.16), y + sy * (d / 2 - 0.16), z + 0.4 + (h - 0.5) / 2), trim)
+
+
+def sashes(b, xs, y, zs, w=0.8, h=1.3):
+    """Sash windows laid flat on a wall's face at `y`, centred on each `x` and `z`: a white frame,
+    the dark glass, the meeting rail across."""
+    for x in xs:
+        for z in zs:
+            rect(b, x, z - h / 2 - 0.08, w + 0.16, h + 0.16, y, WHITE)
+            rect(b, x, z - h / 2, w, h, y - 0.01, kit.DARK)
+            rect(b, x, z - 0.03, w, 0.06, y - 0.02, WHITE)
+
+
+def stack(b, x, y, z, w=0.8, h=1.6, pots=2):
+    """A brick chimney stack under its ashlar cap, its pots on top; `z` is its foot."""
+    b.box((w, 0.5, h), (x, y, z + h / 2), BRICK)
+    b.box((w + 0.1, 0.6, 0.12), (x, y, z + h), kit.ASHLAR)
+    for k in range(pots):
+        b.cylinder(0.1, 0.4, (x - w / 2 + w * (k + 0.5) / pots, y, z + h + 0.26), TILE, segments=5)
+
+
+def town_center_industrial(b):
+    # The town hall: a two-storey red brick block, white sashes in rows, a portico of four ashlar
+    # columns under a pediment before its door, a slate hipped roof, the clock in a cupola on its
+    # ridge; the square railed in iron with gas lamps at its gate, an elm at its corner; 10 x 10 m.
+    brick_block(b, 8.4, 4.2, 5.8, (0, 2.5, 0))
+    y = 2.5 - 2.1 - 0.01
+    sashes(b, (-3.4, -2.35, 2.35, 3.4), y, (1.7, 4.4))
+    sashes(b, (-0.8, 0.8), y, (4.4,), w=0.7)
+    rect(b, 0, 0.4, 1.3, 2.4, y, kit.DARK)  # the door
+    b.box((4.4, 1.6, 0.3), (0, -0.5, 0.15), kit.ASHLAR)  # the portico's floor and steps
+    b.box((4.0, 0.5, 0.15), (0, -1.45, 0.08), kit.ASHLAR)
+    for x in (-1.65, -0.55, 0.55, 1.65):
+        b.cylinder(0.2, 4.7, (x, -0.9, 0.3 + 2.35), kit.ASHLAR, segments=8)
+    b.box((4.0, 1.5, 0.55), (0, -0.4, 5.3), kit.ASHLAR)  # the entablature
+    ind.pediment(b, 4.2, 1.2, (0, -0.4, 5.57), kit.ASHLAR, depth=1.5)
+    with b.at((0, 2.5, 0)):
+        hip_roof(b, 8.4, 4.2, 5.8, pitch=0.6, eave=0.3, swatch=kit.SLATE)
+        b.box((1.6, 1.6, 2.2), (0, 0, 5.8 + 1.1), kit.ASHLAR)  # the cupola's base, up through the roof
+        b.box((1.5, 1.5, 1.3), (0, 0, 8.0 + 0.65), WHITE)
+        ind.clock(b, (0, -0.76, 8.65), 0.5, face=WHITE, rim=kit.GOLD)
+        ind.clock(b, (0.76, 0, 8.65), 0.5, face=WHITE, rim=kit.GOLD, turn=90)
+        b.box((1.7, 1.7, 0.16), (0, 0, 9.38), kit.ASHLAR)
+        b.cylinder(0.6, 1.0, (0, 0, 9.96), WHITE, segments=8)  # the lantern
+        b.dome(0.68, (0, 0, 10.46), kit.IRON, segments=8, rings=2, rise=0.7)
+        b.cylinder(0.04, 0.8, (0, 0, 11.5), kit.GOLD, segments=4)  # the weathervane
+        b.box((0.5, 0.04, 0.2), (0.15, 0, 11.75), kit.GOLD)
+        stack(b, -3.0, 0.6, 6.3, h=1.4)
+        stack(b, 3.0, 0.6, 6.3, h=1.4)
+    ind.railing(b, -4.8, -1.2, -4.8)
+    ind.railing(b, 1.2, 4.8, -4.8)
+    for x in (-1.2, 1.2):
+        b.box((0.5, 0.5, 1.7), (x, -4.8, 0.85), kit.ASHLAR)
+        ind.gas_lamp(b, (x * 1.6, -4.3))
+    with b.at((-3.9, -3.2, 0), 0, (0.7, 0.7, 0.7)):
+        kit.elm_tree(b)
+    with b.at((3.6, -2.8, 0), 0, (0.8, 0.8, 0.8)):
+        kit.banner_pole(b)
+
+
+def house_industrial(b):
+    # A Victorian terrace house: two storeys of red brick, a bay window on the ground floor, the
+    # front door painted in the owner's colour under its fanlight, a slate hipped roof between two
+    # stacks, area railings before it; 4 x 4 m.
+    brick_block(b, 3.4, 2.8, 5.4, (0, 0.55, 0))
+    y = 0.55 - 1.4 - 0.01
+    sashes(b, (-0.75, 0.85), y, (4.0,), w=0.7, h=1.2)
+    b.box((1.5, 0.6, 2.4), (-0.75, y - 0.3, 1.2), BRICK)  # the bay window
+    sashes(b, (-0.75,), y - 0.61, (1.6,), w=1.0, h=1.3)
+    b.box((1.7, 0.8, 0.12), (-0.75, y - 0.32, 2.46), kit.SLATE)
+    rect(b, 0.85, 0.4, 0.85, 1.9, y, PLAYER)  # the door
+    rect(b, 0.85, 2.36, 0.85, 0.4, y, WHITE)  # its fanlight
+    b.box((1.1, 0.5, 0.2), (0.85, y - 0.25, 0.1), kit.ASHLAR)  # the step
+    with b.at((0, 0.55, 0)):
+        hip_roof(b, 3.4, 2.8, 5.4, pitch=0.8, eave=0.25, swatch=kit.SLATE)
+        for x in (-1.25, 1.25):
+            stack(b, x, 0.2, 5.6, w=0.7, h=1.3)
+    ind.railing(b, -1.7, 0.3, -1.75, height=0.9, spacing=0.5)
+
+
+def barracks_industrial(b):
+    # Victorian barracks: a long two-storey red brick block in rows of sashes, its crenellated gate
+    # tower in the middle flying the owner's banner, a slate roof; the parade ground railed in iron,
+    # a sentry box and a field gun by the gate; 8 x 8 m.
+    brick_block(b, 7.4, 3.0, 5.4, (0, 2.4, 0))
+    y = 2.4 - 1.5 - 0.01
+    sashes(b, (-3.0, -2.1, 2.1, 3.0), y, (1.6, 4.1), w=0.6, h=1.1)
+    with b.at((0, 2.4, 0)):
+        hip_roof(b, 7.4, 3.0, 5.4, pitch=0.6, eave=0.25, swatch=kit.SLATE)
+    brick_block(b, 2.2, 3.4, 8.0, (0, 2.2, 0), floors=3)  # the gate tower
+    arch(b, 0, 0.4, 1.3, 1.5, 2.2 - 1.7 - 0.01, kit.DARK)
+    sashes(b, (0,), 2.2 - 1.7 - 0.01, (4.0, 6.4), w=0.6, h=1.1)
+    for side in range(4):
+        w = 2.2 if side % 2 == 0 else 3.4
+        d = 3.4 if side % 2 == 0 else 2.2
+        with b.at((0, 2.2, 8.0), 90 * side):
+            for x in (-w / 2 + 0.3, 0.0, w / 2 - 0.3):
+                b.box((0.5, 0.4, 0.6), (x, -d / 2 + 0.2, 0.3), kit.ASHLAR)
+    with b.at((0, 2.2, 8.0), 0, (0.6, 0.6, 0.6)):
+        kit.banner_pole(b)
+    ind.railing(b, -3.8, -1.0, -3.8)
+    ind.railing(b, 1.0, 3.8, -3.8)
+    for x in (-1.0, 1.0):
+        b.box((0.5, 0.5, 1.8), (x, -3.8, 0.9), kit.ASHLAR)
+    b.box((0.8, 0.8, 2.0), (-1.7, -3.1, 1.0), PLAYER)  # the sentry box
+    with b.at((-1.7, -3.1, 2.0)):
+        hip_roof(b, 0.8, 0.8, 0.0, pitch=1.2, eave=0.12, swatch=kit.SLATE)
+    ind.field_gun(b, (1.9, -1.6), carriage=kit.OAK)
+
+
+def lumber_camp_industrial(b):
+    # The steam sawmill: a brick engine house and its stack, the saw at its bench under an open
+    # slate shed on oak posts, logs in, planks out, the owner's banner; 6 x 6 m.
+    brick_block(b, 2.0, 2.4, 3.4, (-1.9, 1.5, 0), floors=1)
+    sashes(b, (-1.9,), 1.5 - 1.2 - 0.01, (1.9,), w=0.7, h=1.2)
+    with b.at((-1.9, 1.5, 0)):
+        hip_roof(b, 2.0, 2.4, 3.4, pitch=0.8, eave=0.2, swatch=kit.SLATE)
+    ind.smokestack(b, (-2.3, 2.5, 0), 7.5, radius=0.3, swatch=BRICK)
+    with b.at((1.1, 0.8, 0)):
+        for x in (-1.6, 1.6):
+            for y in (-1.1, 1.1):
+                b.box((0.2, 0.2, 2.5), (x, y, 1.25), kit.OAK)
+        hip_roof(b, 3.2, 2.2, 2.5, pitch=0.7, eave=0.3, swatch=kit.SLATE)
+        b.box((2.0, 0.8, 0.8), (0, -0.7, 0.4), kit.DARK)  # the saw bench
+        ind.wheel(b, (0, -0.7, 1.1), 0.45, "steel", spokes=2, segments=8, thickness=0.06)
+        b.cylinder(0.08, 2.2, (-1.4, 0.4, 1.5), kit.DARK, rot=(0, 90, 0), segments=5)  # the drive shaft from the engine
+    log_stack(b, 1.6, -2.2, length=2.2, rows=(3, 2), along="x")
+    for z in (0.1, 0.3, 0.5):
+        b.box((2.0, 0.9, 0.16), (-1.2, -2.2, z), kit.WOOD)  # sawn planks
+    with b.at((-0.3, -2.4, 0), 0, (0.7, 0.7, 0.7)):
+        kit.banner_pole(b)
+
+
+def mill_industrial(b):
+    # The steam mill: three storeys of red brick, sashes in rows, its loading doors one over the
+    # other under the hoist, a slate hipped roof; the engine house and its tall stack at the side,
+    # sacks at the door, the owner's banner; 6 x 6 m.
+    brick_block(b, 4.0, 3.0, 7.2, (-0.7, 1.3, 0), floors=3)
+    y = 1.3 - 1.5 - 0.01
+    sashes(b, (-2.1, -1.3, 0.7), y, (1.4, 3.8, 6.2), w=0.55, h=1.0)
+    for z in (0.4, 2.8, 5.2):
+        rect(b, -0.3, z, 0.8, 1.6, y, kit.DARK)  # the loading doors
+    b.box((0.14, 1.0, 0.14), (-0.3, y - 0.5, 7.0), kit.OAK)  # the hoist beam
+    with b.at((-0.7, 1.3, 0)):
+        hip_roof(b, 4.0, 3.0, 7.2, pitch=0.6, eave=0.25, swatch=kit.SLATE)
+    brick_block(b, 1.4, 2.0, 2.6, (2.2, 1.0, 0), floors=1)  # the engine house
+    with b.at((2.2, 1.0, 0)):
+        hip_roof(b, 1.4, 2.0, 2.6, pitch=0.8, eave=0.15, swatch=kit.SLATE)
+    ind.smokestack(b, (2.2, 2.5, 0), 9.5, radius=0.34, swatch=BRICK)
+    for at in ((-1.0, -1.0), (-0.4, -1.4), (0.3, -1.1), (-0.7, -1.9)):
+        sack(b, at)
+    with b.at((1.9, -1.9, 0), 0, (0.7, 0.7, 0.7)):
+        kit.banner_pole(b)
+
+
+def mining_camp_industrial(b):
+    # The pit: the Cornish engine house — a tall narrow house of grey stone under slate, its arched
+    # door and window, its stack built into the back corner, stone below and brick above — an iron
+    # headframe over the shaft leaning on it, a track out with an ore cart, the spoil heap; 6 x 6 m.
+    b.box((2.2, 2.6, 6.2), (1.6, 1.5, 3.1), kit.GREY)
+    b.box((2.3, 2.7, 0.3), (1.6, 1.5, 0.15), kit.FLINT)
+    y = 1.5 - 1.3 - 0.01
+    arch(b, 1.6, 0.0, 1.1, 2.2, y, kit.DARK)
+    arch(b, 1.6, 3.6, 0.8, 1.2, y, kit.DARK)
+    with b.at((1.6, 1.5, 0)):
+        roof(b, 2.2, 2.6, 6.2, along="y", pitch=0.9, eave=0.2, swatch=kit.SLATE, gable=kit.GREY)
+    b.box((0.8, 0.8, 4.0), (2.4, 2.5, 2.0), kit.GREY)  # the stack: stone below,
+    ind.smokestack(b, (2.4, 2.5, 4.0), 5.5, radius=0.28, swatch=BRICK)  # brick above
+    b.box((1.8, 1.6, 0.3), (-1.4, 0.4, 0.15), kit.ASHLAR)  # the shaft's collar
+    b.box((1.2, 1.0, 0.06), (-1.4, 0.4, 0.31), kit.DARK)
+    ind.headframe(b, (-1.4, 0.4), height=5.4, run=1.8)
+    ind.rails(b, -1.4, -2.8, -0.4)
+    ind.ore_cart(b, (-1.4, -1.6), load=kit.FLINT)
+    b.cylinder(1.0, 0.9, (1.4, -1.8, 0.45), kit.FLINT, segments=7, top=0.25)  # the spoil heap
+    with b.at((0.2, -2.6, 0), 0, (0.7, 0.7, 0.7)):
+        kit.banner_pole(b)
+
 # --- the kingdom-age kinds: one model each --------------------------------------------------------
 
 def archery_range(b):
@@ -1007,6 +1210,8 @@ BUILDINGS = {
     for f in (
         town_center, town_center_kingdom, house, house_kingdom, barracks, barracks_kingdom,
         lumber_camp, lumber_camp_kingdom, mill, mill_kingdom, mining_camp, mining_camp_kingdom,
+        town_center_industrial, house_industrial, barracks_industrial, lumber_camp_industrial,
+        mill_industrial, mining_camp_industrial,
         archery_range, stable, blacksmith, market, castle, foundry, temple, wonder,
         harbour, dockyard, coastal_tower, motte,
     )

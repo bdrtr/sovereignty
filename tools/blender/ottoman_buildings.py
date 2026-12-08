@@ -3,8 +3,10 @@
 The tribal age is a frontier town: whitewashed walls on an ochre plinth, low hipped tile roofs,
 timber sheds. The kingdom age stands on stone and goes up a storey: the projecting timber upper
 floor, Iznik tile bands, a first lead dome over the town center's hall, banners (design document,
-sections 3 and 10; docs/art/moodboards.md). A building's footprint centre is its origin and its
-door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one.
+sections 3 and 10; docs/art/moodboards.md). The Industrial Age is the Tanzimat town: neoclassical
+stone and plaster, a clock tower, brick stacks. A building's footprint centre is its origin and its
+door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one,
+`<kind>_industrial` its Industrial one.
 
     blender --background --factory-startup --python tools/blender/ottoman_buildings.py -- [name ...]
     blender --background --factory-startup --python tools/blender/ottoman_buildings.py -- --sheet out.png name ...
@@ -22,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import blockout  # noqa: E402
 import build_models  # noqa: E402
 import damage  # noqa: E402
+import industrial as ind  # noqa: E402
 import kit_ottoman as kit  # noqa: E402
 from blockout import PLAYER, Builder  # noqa: E402
 
@@ -285,6 +288,198 @@ def mining_camp_kingdom(b):
     b.box((1.2, 0.5, 0.5), (-1.6, -2.2, 0.25), kit.STONE)
     with b.at((1.6, -2.2, 0)):
         kit.banner_pole(b)
+
+
+# --- the six tribal-age kinds in the Industrial Age -------------------------------------------------
+# The Tanzimat town (design document, section 3: the nation's architecture turns 18th–19th century):
+# cut stone and plaster in neoclassical order, sash windows in marble frames, a clock tower over the
+# government house, the Selimiye's lead-capped corner pavilions on the barracks, the konak's third
+# storey and its *cumba*; the camps turn to steam, brick stacks among the tile roofs.
+
+def _block(b, w, d, h, at=(0, 0, 0), wall=kit.PLASTER, trim=kit.OCHRE, floors=2):
+    """A plastered masonry block in the Tanzimat order: a stone plinth, a course between floors,
+    stone quoins at the corners, a cornice under the roof."""
+    x, y, z = at
+    b.box((w, d, h), (x, y, z + h / 2), wall)
+    b.box((w + 0.08, d + 0.08, 0.5), (x, y, z + 0.25), trim)
+    for k in range(1, floors):
+        b.box((w + 0.06, d + 0.06, 0.16), (x, y, z + h * k / floors), trim)
+    b.box((w + 0.2, d + 0.2, 0.22), (x, y, z + h - 0.11), trim)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box((0.4, 0.4, h - 0.7), (x + sx * (w / 2 - 0.15), y + sy * (d / 2 - 0.15), z + 0.5 + (h - 0.7) / 2), trim)
+
+
+def _windows(b, xs, y, zs, w=0.7, h=1.2):
+    for x in xs:
+        for z in zs:
+            ind.sash_window(b, (x, y, z), w, h, frame=kit.MARBLE, glass=kit.DARK)
+
+
+def _clock_tower(b, height=10.0):
+    """The *saat kulesi* at the origin: a stone shaft, its clock stage with faces to the front and
+    the side, an open belfry of four columns under a lead dome and its finial."""
+    x, y = 0.0, 0.0
+    shaft = height - 3.6
+    b.box((1.9, 1.9, 0.6), (x, y, 0.3), kit.OCHRE)
+    b.box((1.5, 1.5, shaft), (x, y, shaft / 2), kit.OCHRE)
+    b.box((1.1, 0.06, shaft - 1.6), (x, y - 0.76, shaft / 2 + 0.3), kit.PLASTER)  # the panel up its front
+    b.box((1.8, 1.8, 0.2), (x, y, shaft + 0.1), kit.MARBLE)
+    b.box((1.6, 1.6, 1.4), (x, y, shaft + 0.9), kit.PLASTER)
+    ind.clock(b, (x, y - 0.81, shaft + 0.9), 0.55, face=kit.MARBLE, rim=kit.GOLD)
+    ind.clock(b, (x + 0.81, y, shaft + 0.9), 0.55, face=kit.MARBLE, rim=kit.GOLD, turn=90)
+    b.box((1.6, 1.6, 0.18), (x, y, shaft + 1.69), kit.OCHRE)
+    for sx in (-0.55, 0.55):
+        for sy in (-0.55, 0.55):
+            b.cylinder(0.08, 1.1, (x + sx, y + sy, shaft + 2.33), kit.MARBLE, segments=5)
+    b.box((1.5, 1.5, 0.16), (x, y, shaft + 2.96), kit.OCHRE)
+    b.dome(0.72, (x, y, shaft + 3.04), kit.LEAD, segments=8, rings=2, rise=0.9)
+    kit.alem(b, shaft + 3.9, 0.7)
+
+
+def town_center_industrial(b):
+    # The *hükümet konağı*: a two-storey stone-trimmed block under a hipped roof, a pedimented centre
+    # bay with columns and a balcony over its door, a clock tower in the square before it, an iron
+    # railing and gas lamps along the front, cypresses at its corners; 10 x 10 m.
+    _block(b, 8.6, 4.2, 5.6, (0, 2.3, 0))
+    _windows(b, (-3.4, -2.2, 2.2, 3.4), 2.3 - 2.1, (1.5, 4.2))
+    b.box((2.8, 0.5, 5.6), (0, 0.05, 2.8), kit.OCHRE)  # the centre bay, forward of the walls
+    _windows(b, (-0.6, 0.6), -0.2, (4.2,), w=0.6)
+    b.prism([(-0.65, 0), (0.65, 0), (0.65, 1.9), (0, 2.4), (-0.65, 1.9)], 0.1, (0, -0.25, 0.5), kit.DARK)  # the door
+    ind.pediment(b, 3.2, 1.0, (0, -0.1, 5.6), kit.OCHRE, depth=0.6)
+    for x in (-1.1, 1.1):
+        with b.at((x, -0.9, 0.0)):
+            kit.column(b)
+    b.box((3.0, 1.4, 0.2), (0, -0.55, 2.75), kit.MARBLE)  # the balcony on the columns
+    with b.at((0, 0, 2.85)):
+        ind.railing(b, -1.5, 1.5, -1.2, height=0.7, spacing=0.5)
+    with b.at((0, 2.3, 0)):
+        roof(b, 8.6, 4.2, 5.6, rise=1.5, eave=0.45)
+    with b.at((-2.8, 2.3, 5.6 + 1.5)):
+        b.cylinder(0.05, 3.0, (0, 0, 1.5), kit.DARK, segments=5)
+        b.box((1.4, 0.04, 0.9), (0.72, 0, 2.5), PLAYER)
+    with b.at((3.3, -2.4, 0)):
+        _clock_tower(b)
+    ind.railing(b, -4.8, -1.2, -4.8)
+    ind.railing(b, 1.2, 4.8, -4.8)
+    for x in (-1.2, 1.2):
+        b.box((0.5, 0.5, 1.6), (x, -4.8, 0.8), kit.OCHRE)  # the gate piers
+        b.ball(0.2, (x, -4.8, 1.8), kit.MARBLE)
+        ind.gas_lamp(b, (x * 1.6, -4.3))
+    for x, y in ((-4.2, -3.6), (-4.2, 0.0)):
+        with b.at((x, y, 0), 0, (0.8, 0.8, 0.8)):
+            kit.cypress(b)
+
+
+def house_industrial(b):
+    # The *konak*: a stone ground floor, two timber storeys over it, the top one's *cumba* over the
+    # street, a wide-eaved hipped roof, its chimney; 4 x 4 m.
+    # Shallower than the kingdom house (2.6 m), so the *cumba* stays on the footprint.
+    d = 2.6
+    with b.at((0, 0.55, 0)):
+        walls(b, 3.4, d, front=(kit.wall_door, kit.wall_window), piece=kit.wall_stone)
+        upper_floor(b, 3.4, d, front=(kit.jetty_window, kit.jetty_window))
+        z2 = TOP + kit.UPPER + 0.2
+        upper_floor(b, 3.4, d, z=z2, front=(kit.jetty, kit.jetty))
+        with b.at((-0.4, -d / 2 + W / 2, z2)):
+            kit.bay_window(b)
+        with b.at((0, -kit.JETTY / 2, 0)):
+            roof(b, 3.4, d + kit.JETTY, z2 + kit.UPPER + 0.2, rise=1.1, eave=0.3)
+        with b.at((0.9, 0.6, z2 + kit.UPPER + 0.7)):
+            kit.chimney(b)
+        b.box((0.5, 0.04, 0.4), (1.0, -d / 2 - 0.02, 1.9), PLAYER)  # a painted board by the door
+
+
+def barracks_industrial(b):
+    # The Selimiye in small: a two-storey stone-trimmed block across the back, its corner pavilions
+    # a storey higher under lead pyramids, a parade ground before it behind an iron railing, a field
+    # gun and a sentry box by the gate; 8 x 8 m.
+    _block(b, 5.0, 3.0, 5.2, (0, 2.3, 0))
+    _windows(b, (-1.6, -0.55, 0.55, 1.6), 2.3 - 1.5, (1.4, 3.9), w=0.55, h=1.0)
+    for x in (-2.85, 2.85):
+        _block(b, 1.9, 3.4, 7.4, (x, 2.1, 0), floors=3)
+        _windows(b, (x,), 2.1 - 1.7, (1.4, 3.9, 6.0), w=0.6, h=1.0)
+        with b.at((x, 2.1, 7.4)):
+            kit.hip_roof(b, 1.9, 3.4, rise=1.6, eave=0.1, swatch=kit.LEAD)
+    with b.at((0, 2.3, 0)):
+        roof(b, 5.0, 3.0, 5.2, rise=1.0, eave=0.3)
+    b.prism([(-0.5, 0), (0.5, 0), (0.5, 1.7), (0, 2.1), (-0.5, 1.7)], 0.1, (0, 0.75, 0.5), kit.DARK)  # the door
+    ind.railing(b, -3.8, -1.0, -3.8)
+    ind.railing(b, 1.0, 3.8, -3.8)
+    for x in (-1.0, 1.0):
+        b.box((0.5, 0.5, 1.8), (x, -3.8, 0.9), kit.OCHRE)
+    b.box((0.8, 0.8, 2.0), (-1.7, -3.1, 1.0), PLAYER)  # the sentry box
+    b.cylinder(0.6, 0.6, (-1.7, -3.1, 2.3), kit.LEAD, segments=4, top=0.02, rot=(0, 0, 45))
+    ind.field_gun(b, (1.8, -1.6), carriage=kit.TIMBER)  # its muzzle toward the gate
+    b.cylinder(0.06, 7.0, (-2.9, -0.8, 3.5), kit.DARK, segments=5)  # the flagstaff, clear of the door
+    b.box((1.6, 0.04, 1.0), (-2.08, -0.8, 6.4), PLAYER)
+
+
+def lumber_camp_industrial(b):
+    # The steam sawmill: a brick hall open to the front on iron columns under a tile roof, the
+    # circular saw at its bench, the boiler and its stack at the back corner, logs in, planks out;
+    # 6 x 6 m.
+    b.box((5.2, 0.4, 2.8), (0, 1.9, 1.4), "brick")
+    for x in (-2.4, 2.4):
+        b.box((0.4, 3.0, 2.8), (x, 0.6, 1.4), "brick")
+        b.box((0.46, 0.46, 2.9), (x, -0.9, 1.45), kit.OCHRE)
+    b.box((0.14, 0.14, 2.8), (0, -0.9, 1.4), kit.IRON)
+    with b.at((0, 0.5, 2.8)):
+        kit.hip_roof(b, 5.2, 3.0, rise=1.0, eave=0.35)
+    b.box((2.2, 0.8, 0.8), (-0.6, 0.4, 0.4), kit.DARK)  # the bench
+    ind.wheel(b, (-0.6, 0.4, 1.1), 0.45, "steel", spokes=2, segments=8, thickness=0.06)
+    b.cylinder(0.45, 1.8, (1.4, 1.1, 0.7), kit.IRON, rot=(90, 0, 0), segments=8)  # the boiler
+    ind.smokestack(b, (2.0, 2.3, 0), 7.5, radius=0.32)
+    for x, z in ((-2.2, 0.28), (-1.6, 0.28), (-1.9, 0.76)):
+        b.cylinder(0.28, 2.2, (x, -1.8, z), "raw_wood", rot=(90, 0, 0), segments=6)
+    for z in (0.1, 0.3, 0.5):
+        b.box((1.6, 2.2, 0.16), (1.7, -1.9, z), "raw_wood")  # sawn planks
+    with b.at((0.4, -2.6, 0)):
+        kit.banner_pole(b)
+
+
+def mill_industrial(b):
+    # The steam flour mill: a two-storey block of brick with stone trims, sash windows in rows, its
+    # hoist over the loading door, the engine's stack at the back, sacks on the dock under an
+    # awning; 6 x 6 m.
+    _block(b, 4.2, 3.2, 5.4, (-0.3, 0.9, 0), wall="brick")
+    for z in (1.4, 4.0):
+        for x in (-1.5, 0.9):
+            ind.sash_window(b, (x - 0.3, 0.9 - 1.61, z), 0.6, 1.1, frame=kit.OCHRE, glass=kit.DARK)
+    b.box((0.9, 0.06, 1.9), (-0.6, 0.9 - 1.62, 1.45), kit.DARK)  # the loading door
+    b.box((0.9, 0.06, 1.2), (-0.6, 0.9 - 1.62, 4.0), kit.DARK)  # and the one above it
+    b.box((0.14, 1.0, 0.14), (-0.6, 0.9 - 2.0, 5.1), kit.TIMBER)  # the hoist beam
+    b.box((0.03, 0.03, 1.6), (-0.6, 0.9 - 2.45, 4.25), kit.IRON)
+    with b.at((-0.3, 0.9, 0)):
+        roof(b, 4.2, 3.2, 5.4, rise=1.2, eave=0.35)
+    ind.smokestack(b, (2.3, 2.2, 0), 8.0, radius=0.34)
+    b.box((1.1, 1.2, 1.8), (2.45, 0.8, 0.9), "brick")  # the engine house
+    b.box((1.3, 1.4, 0.16), (2.45, 0.8, 1.88), kit.TILE)
+    b.box((5.0, 1.4, 0.5), (0, -1.6, 0.25), kit.STONE)  # the dock
+    for (x, y) in ((1.0, -1.5), (1.5, -1.8), (1.2, -2.1), (1.8, -1.4)):
+        b.ball(0.34, (x, y, 0.8), "felt")
+    with b.at((1.4, -1.1, 2.0)):
+        kit.awning(b)
+    pennant(b, (-2.4, -2.4, 0), 4.5)
+
+
+def mining_camp_industrial(b):
+    # The pit: an iron headframe over the shaft with its wheel to the camera, the winding engine's
+    # brick house and stack behind it, a track out of the shaft with an ore cart, the spoil heap;
+    # 6 x 6 m.
+    b.box((1.8, 1.6, 0.3), (-1.0, -0.2, 0.15), kit.STONE)  # the shaft's collar
+    b.box((1.2, 1.0, 0.06), (-1.0, -0.2, 0.31), kit.DARK)
+    ind.headframe(b, (-1.0, -0.2), height=5.6, run=2.8)
+    _block(b, 2.2, 2.0, 3.2, (1.7, 1.7, 0), wall="brick", floors=1)
+    ind.sash_window(b, (1.7, 0.69, 1.7), 0.7, 1.4, frame=kit.OCHRE, glass=kit.DARK)
+    with b.at((1.7, 1.7, 3.2)):
+        kit.hip_roof(b, 2.2, 2.0, rise=0.8, eave=0.2)
+    ind.smokestack(b, (-2.3, 2.2, 0), 7.0, radius=0.3)
+    ind.rails(b, -1.0, -2.8, -0.9)
+    ind.ore_cart(b, (-1.0, -2.0))
+    for (x, y, r) in ((1.6, -1.9, 0.9), (2.3, -1.3, 0.6)):  # the spoil heap
+        b.cylinder(r, r * 0.9, (x, y, r * 0.45), kit.STONE, segments=7, top=r * 0.2)
+    pennant(b, (0.2, -2.6, 0), 4.0)
 
 
 # --- the kingdom-age kinds: one model each --------------------------------------------------------
@@ -567,6 +762,8 @@ BUILDINGS = {
     for f in (
         town_center, town_center_kingdom, house, house_kingdom, barracks, barracks_kingdom,
         lumber_camp, lumber_camp_kingdom, mill, mill_kingdom, mining_camp, mining_camp_kingdom,
+        town_center_industrial, house_industrial, barracks_industrial, lumber_camp_industrial,
+        mill_industrial, mining_camp_industrial,
         archery_range, stable, blacksmith, market, castle, foundry, kulliye, wonder,
         harbour, dockyard, coastal_tower,
     )

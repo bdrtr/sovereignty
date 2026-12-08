@@ -4,8 +4,10 @@ The tribal age is a provincial town: plain brick on a stone plinth, low orange t
 sheds, a squat stone watchtower. The kingdom age goes up a storey in brick banded with pale stone
 (the nation's striped wall), gains domes on windowed drums, arcades and the owner's labarum
 (design document, sections 3 and 10; docs/art/moodboards.md, "Byzantium": the striped wall and the
-low dome). A building's footprint centre is its origin and its door faces -Y (the camera); `<kind>`
-is its tribal model, `<kind>_kingdom` its kingdom one. The sea buildings stand on the shore, their
+low dome). The Industrial Age is a Byzantium that lived on: the banded wall three storeys high, iron
+balconies, a campanile with its clock, brick stacks. A building's footprint centre is its origin
+and its door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one,
+`<kind>_industrial` its Industrial one. The sea buildings stand on the shore, their
 land half to -X and their water half to +X.
 
     blender --background --factory-startup --python tools/blender/byzantine_buildings.py -- [name ...]
@@ -24,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import blockout  # noqa: E402
 import build_models  # noqa: E402
 import damage  # noqa: E402
+import industrial as ind  # noqa: E402
 import kit_byzantine as kit  # noqa: E402
 from blockout import PLAYER, Builder  # noqa: E402
 
@@ -438,6 +441,217 @@ def mining_camp_kingdom(b):
     labarum(b, (-2.5, -2.3, 0), 0.9)
 
 
+
+# --- the six tribal-age kinds in the Industrial Age -------------------------------------------------
+# A Byzantium that lived on (design document, section 3: the designer's own "living Byzantium"):
+# the banded wall carried up three storeys, round-arched windows in rows, iron balconies and
+# railings, a campanile with its clock where the kingdom had a crenellated tower, leaded domes kept;
+# the camps turn to steam, banded engine houses and brick stacks.
+
+def window_row(b, w, d, n, z, width=0.7, spring=0.75, frame=kit.STONE):
+    """`n` round-arched windows spaced evenly along the front of a `w` x `d` block, on its storey
+    from `z`: the opening, its frame and its sill on the block's own wall. A third of a kit bay's
+    triangles, for buildings with many windows."""
+    y = -d / 2 - 0.02
+    for i in range(n):
+        x = -w / 2 + w * (i + 0.5) / n
+        b.prism(kit.round_arch(width, spring, 4), 0.05, (x, y - 0.01, z + 1.0), kit.DARK)
+        b.prism(kit.arch_ring(width / 2, width / 2 + 0.14, spring, 4), 0.06, (x, y - 0.02, z + 1.0), frame)
+        b.box((width + 0.25, 0.14, 0.08), (x, y - 0.04, z + 0.98), frame)
+
+
+def _cross(b, z, size=1.0):
+    """A gilded cross on a rod, without the kit's ball: for the buildings already at their budget."""
+    b.box((0.08 * size, 0.08 * size, 0.9 * size), (0, 0, z + 0.45 * size), kit.GOLD)
+    b.box((0.44 * size, 0.08 * size, 0.08 * size), (0, 0, z + 0.62 * size), kit.GOLD)
+
+
+def _labarum(b, at):
+    """The kit's labarum with the cheaper cross (`_cross`)."""
+    with b.at(at):
+        b.cylinder(0.06, 5.4, (0, 0, 2.7), kit.DARK, segments=5)
+        b.box((1.3, 0.08, 0.08), (0, -0.06, 4.95), kit.GOLD)
+        b.prism([(-0.55, -1.4), (0, -1.1), (0.55, -1.4), (0.55, 0), (-0.55, 0)], 0.04, (0, -0.1, 4.9), PLAYER)
+        _cross(b, 5.4, 0.5)
+
+
+def _dome(b):
+    """A leaded dome on a plain drum, crowned with a cross: the kit's, without the drum's windows."""
+    b.cylinder(1.6, 1.1, (0, 0, 0.55), kit.BRICK, segments=10)
+    b.cylinder(1.7, 0.14, (0, 0, 1.17), kit.STONE, segments=10)
+    b.dome(1.66, (0, 0, 1.24), kit.LEAD, segments=10, rings=3, rise=1.1)
+    _cross(b, 2.3, 0.8)
+
+
+def _campanile(b, height=11.0):
+    """A banded bell tower at the origin: brick with stone bands, its clock to the front under an
+    open belfry of round arches, a tile pyramid and a cross."""
+    shaft = height - 3.4
+    b.box((1.9, 1.9, 0.5), (0, 0, 0.25), kit.STONE)
+    b.box((1.6, 1.6, shaft), (0, 0, shaft / 2), kit.BRICK)
+    for z in range(1, int(shaft / 1.4) + 1):
+        b.box((1.64, 1.64, 0.2), (0, 0, z * 1.4), kit.STONE)
+    ind.clock(b, (0, -0.83, shaft - 0.75), 0.55, face=kit.MARBLE, rim=kit.GOLD)
+    b.box((1.1, 1.1, 1.5), (0, 0, shaft + 0.75), kit.DARK)  # the belfry's dark inside, seen through its arches
+    for k in range(4):  # the belfry: a pier at each corner, a round arch on each face
+        with b.at((0, 0, shaft), 90 * k):
+            b.box((0.36, 0.36, 1.5), (-0.62, -0.62, 0.75), kit.BRICK)
+            b.prism(kit.arch_ring(0.44, 0.62, 1.0, 4), 0.3, (0, -0.65, 0), kit.STONE)
+    b.box((1.8, 1.8, 0.3), (0, 0, shaft + 1.75), kit.STONE)
+    with b.at((0, 0, shaft + 1.9)):
+        kit._pyramid(b, 0.9, 1.2, kit.TILE, eave=0.15)
+        _cross(b, 1.2, 0.8)
+
+
+def town_center_industrial(b):
+    # The city's *praetorium*: a banded hall three storeys high, round-arched windows in rows, a
+    # portico of marble columns before its door with a railed terrace on it, a leaded dome on its
+    # roof; a campanile with its clock at the square's corner, the square railed in iron with gas
+    # lamps at the gate; 10 x 10 m.
+    with b.at((0, 2.6, 0)):
+        block(b, 8.0, 4.0, storeys=3)
+        window_row(b, 8.0, 4.0, 2, 0.0)
+        for z in (S, 2 * S):
+            window_row(b, 8.0, 4.0, 4, z)
+        with b.at((0, -2.0, 0)):
+            b.prism(kit.round_arch(1.3, 1.6, 4), 0.05, (0, -0.03, 0), kit.DARK)  # the door, between the windows
+            b.prism(kit.arch_ring(0.65, 0.85, 1.6, 4), 0.06, (0, -0.04, 0), kit.MARBLE)
+        for x in (-1.9, 1.9):
+            with b.at((x, -3.2, 0)):
+                kit.column(b, 3.0)
+        b.box((4.4, 1.5, 0.22), (0, -2.75, 3.11), kit.STONE)  # the terrace on the portico
+        with b.at((0, 0, 3.22)):
+            ind.railing(b, -2.1, 2.1, -3.45, height=0.8, spacing=1.4)
+        hanging(b, (0, -3.5, 4.0), 1.6, 0.6)
+        with b.at((0, 0, 3 * S)):
+            kit.hip_roof(b, 8.0, 4.0, rise=1.3, eave=0.35)
+        with b.at((0, 0.1, 3 * S + 0.3)):
+            _dome(b)
+    with b.at((-3.6, -2.9, 0)):
+        _campanile(b)
+    ind.railing(b, -4.8, -1.2, -4.8, spacing=1.2)
+    ind.railing(b, 1.2, 4.8, -4.8, spacing=1.2)
+    for x in (-1.2, 1.2):
+        b.box((0.55, 0.55, 1.7), (x, -4.8, 0.85), kit.STONE)
+        ind.gas_lamp(b, (x * 1.6, -4.3))
+    _labarum(b, (3.0, -3.6, 0))
+
+
+def house_industrial(b):
+    # A townhouse of the living city: three banded storeys, an iron-railed balcony along each upper
+    # floor, the owner's cloth hung on the first, a hipped tile roof and its chimney; 4 x 4 m.
+    with b.at((0, 0.3, 0)):
+        block(b, 3.4, 3.0, storeys=3)
+        facade(b, 3.4, 3.0, (kit.wall_door, kit.wall_window))
+        for z in (S, 2 * S):
+            facade(b, 3.4, 3.0, (kit.wall_window, kit.wall_window), z=z)
+            b.box((3.0, 0.7, 0.12), (0, -1.5 - 0.35, z + 0.06), kit.STONE)
+            with b.at((0, 0, z + 0.12)):
+                ind.railing(b, -1.45, 1.45, -1.5 - 0.65, height=0.8, spacing=0.42)
+        b.box((1.0, 0.04, 0.6), (0.6, -2.19, S + 0.55), PLAYER)
+        with b.at((0, 0, 3 * S)):
+            kit.hip_roof(b, 3.4, 3.0, rise=1.0, eave=0.3)
+        b.box((0.5, 0.5, 1.5), (0.9, 0.7, 3 * S + 0.65), kit.BRICK)  # the chimney
+        b.box((0.6, 0.6, 0.12), (0.9, 0.7, 3 * S + 1.4), kit.STONE)
+
+
+def barracks_industrial(b):
+    # Barracks for a standing army: a two-storey banded block across the back between square corner
+    # towers a storey higher under tile pyramids, the parade ground railed in iron, a field gun, the
+    # labarum at the gate; 8 x 8 m.
+    with b.at((0, 2.4, 0)):
+        block(b, 4.6, 3.0, storeys=2)
+        facade(b, 4.6, 3.0, (None, kit.wall_door, None))
+        window_row(b, 4.6, 3.0, 2, 0.0, width=0.6)
+        window_row(b, 4.6, 3.0, 3, S, width=0.6)
+        hanging(b, (0, -1.5 - kit.FACE, 2 * S - 0.3), 1.4, 1.2)
+        with b.at((0, 0, 2 * S)):
+            kit.hip_roof(b, 4.6, 3.0, rise=0.9, eave=0.3)
+    for x in (-3.0, 3.0):
+        with b.at((x, 2.2, 0)):
+            block(b, 1.8, 3.4, storeys=3)
+            for z in (0.0, S, 2 * S):
+                window_row(b, 1.8, 3.4, 1, z, width=0.6)
+            with b.at((0, 0, 3 * S)):
+                kit.hip_roof(b, 1.8, 3.4, rise=1.4, eave=0.12)
+    ind.railing(b, -3.8, -1.0, -3.8)
+    ind.railing(b, 1.0, 3.8, -3.8)
+    for x in (-1.0, 1.0):
+        b.box((0.5, 0.5, 1.8), (x, -3.8, 0.9), kit.STONE)
+        labarum(b, (x, -3.8, 1.8), 0.6)
+    ind.field_gun(b, (1.9, -1.4), carriage=kit.DARK)
+
+
+def lumber_camp_industrial(b):
+    # The steam sawmill: a brick hall open to the front between banded piers under a low gable
+    # roof, its boiler and stack at the back; the circular saw at its bench in the yard, logs in,
+    # planks out, the owner's labarum; 6 x 6 m.
+    with b.at((0, 0.9, 0)):
+        b.box((5.0, 0.4, 2.6), (0, 1.3, 1.3), kit.BRICK)
+        for x in (-2.3, 2.3):
+            b.box((0.4, 3.0, 2.6), (x, 0, 1.3), kit.BRICK)
+        for x in (-2.3, -0.75, 0.75, 2.3):
+            b.box((0.5, 0.5, 2.6), (x, -1.3, 1.3), kit.STONE if x in (-2.3, 2.3) else kit.BRICK)
+        for z in (0.9, 1.8):
+            ring(b, 5.04, 3.04, z, 0.2, kit.STONE)
+        b.box((5.1, 0.5, 0.3), (0, -1.3, 2.45), kit.STONE)  # the lintel
+        with b.at((0, 0, 2.6)):
+            kit.gable_roof(b, 5.0, 3.0, eave=0.35)
+        b.cylinder(0.45, 1.8, (-1.2, 0.4, 0.7), kit.IRON, rot=(90, 0, 0), segments=8)  # the boiler
+    ind.smokestack(b, (-1.9, 2.5, 0), 7.5, radius=0.3, swatch=kit.BRICK)
+    b.box((2.0, 0.8, 0.8), (-1.0, -1.7, 0.4), kit.DARK)  # the saw bench
+    ind.wheel(b, (-1.0, -1.7, 1.1), 0.45, "steel", spokes=2, segments=8, thickness=0.06)
+    for x, z in ((1.0, 0.28), (1.6, 0.28), (1.3, 0.76)):
+        b.cylinder(0.28, 2.2, (x, -1.6, z), kit.WOOD, rot=(90, 0, 0), segments=6)
+    for z in (0.1, 0.3, 0.5):
+        b.box((2.0, 0.9, 0.16), (-1.0, -2.7, z), kit.WOOD)  # sawn planks
+    labarum(b, (2.6, -2.5, 0), 0.9)
+
+
+def mill_industrial(b):
+    # The steam oil and flour mill: a banded block two storeys high, round-arched windows, its
+    # hoist over the loading door, the engine house and its stack at the side; the old crusher kept
+    # in the yard, jars under an awning, the owner's labarum; 6 x 6 m.
+    with b.at((-0.6, 1.2, 0)):
+        block(b, 3.8, 3.2, storeys=2)
+        facade(b, 3.8, 3.2, (kit.wall_window, kit.wall_door))
+        facade(b, 3.8, 3.2, (kit.wall_window, kit.wall_window), z=S)
+        b.box((0.12, 0.9, 0.12), (0.95, -2.0, 2 * S - 0.4), kit.DARK)  # the hoist beam
+        with b.at((0, 0, 2 * S)):
+            kit.gable_roof(b, 3.8, 3.2, eave=0.3)
+    with b.at((2.1, 1.4, 0)):  # the engine house
+        block(b, 1.6, 2.0, bands=kit.PLAIN, corners=False)
+        with b.at((0, 0, S)):
+            kit.hip_roof(b, 1.6, 2.0, rise=0.6, eave=0.2)
+    ind.smokestack(b, (2.2, 2.6, 0), 8.0, radius=0.32, swatch=kit.BRICK)
+    with b.at((-1.6, -1.9, 0), 0, (0.8, 0.8, 0.8)):
+        crusher(b, (0, 0))
+    awning(b, (1.7, -0.3), 1.8, 1.0, 1.9)
+    with b.at((1.7, -0.9, 0), 0, (0.8, 0.8, 0.8)):
+        kit.amphorae(b)
+    labarum(b, (0.3, -2.6, 0), 0.9)
+
+
+def mining_camp_industrial(b):
+    # The pit: an iron headframe over the shaft with its wheel to the camera, the winding engine's
+    # banded house and stack behind, a track out of the shaft with an ore cart, the spoil heap,
+    # the owner's labarum; 6 x 6 m.
+    b.box((1.8, 1.6, 0.3), (-1.0, -0.2, 0.15), kit.STONE)  # the shaft's collar
+    b.box((1.2, 1.0, 0.06), (-1.0, -0.2, 0.31), kit.DARK)
+    ind.headframe(b, (-1.0, -0.2), height=5.6, run=2.8)
+    with b.at((1.7, 1.7, 0)):
+        block(b, 2.2, 2.0, storeys=1)
+        facade(b, 2.2, 2.0, (kit.wall_window,))
+        with b.at((0, 0, S)):
+            kit.gable_roof(b, 2.2, 2.0, eave=0.2)
+    hanging(b, (1.7, 0.7 - kit.FACE, 2.6), 1.2, 0.5)
+    ind.smokestack(b, (-2.3, 2.2, 0), 7.0, radius=0.3, swatch=kit.BRICK)
+    ind.rails(b, -1.0, -2.8, -0.9)
+    ind.ore_cart(b, (-1.0, -2.0))
+    for (x, y, r) in ((1.6, -1.9, 0.9), (2.3, -1.3, 0.6)):  # the spoil heap
+        b.cylinder(r, r * 0.9, (x, y, r * 0.45), kit.SAND, segments=7, top=r * 0.2)
+    labarum(b, (0.3, -2.6, 0), 0.9)
+
 # --- the kingdom-age kinds: one model each --------------------------------------------------------
 
 def archery_range(b):
@@ -739,6 +953,8 @@ BUILDINGS = {
     for f in (
         town_center, town_center_kingdom, house, house_kingdom, barracks, barracks_kingdom,
         lumber_camp, lumber_camp_kingdom, mill, mill_kingdom, mining_camp, mining_camp_kingdom,
+        town_center_industrial, house_industrial, barracks_industrial, lumber_camp_industrial,
+        mill_industrial, mining_camp_industrial,
         archery_range, stable, blacksmith, market, castle, foundry, temple, wonder,
         harbour, dockyard, coastal_tower, thema_fort,
     )

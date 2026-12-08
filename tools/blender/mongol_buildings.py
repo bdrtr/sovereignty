@@ -7,8 +7,11 @@ market, logs, ore or sacks at the camps. The tribal age is a small camp of white
 age grows richer: larger gers under blue roofs laid with appliqué, timber decks, gilt crowns, more
 standards. What must stand for good is built as Karakorum and the Yuan built it: rammed earth
 walls, timber halls with red pillars under grey glazed tile, a white stupa (design document,
-sections 3 and 10; docs/art/moodboards.md). A building's footprint centre is its origin and its
-door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one. The
+sections 3 and 10; docs/art/moodboards.md). The Industrial Age is a Mongolia that lived on as its
+own, after Urga about 1900: yards fenced in planks, gers with iron stovepipes, whitewashed brick
+halls under the grey tile, the telegraph. A building's footprint centre is its origin and its
+door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one,
+`<kind>_industrial` its Industrial one. The
 owner's colour is in the trim band of each building's own ger and on its banners and canopies.
 
     blender --background --factory-startup --python tools/blender/mongol_buildings.py -- [name ...]
@@ -27,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import blockout  # noqa: E402
 import build_models  # noqa: E402
 import damage  # noqa: E402
+import industrial as ind  # noqa: E402
 import kit_mongol as kit  # noqa: E402
 from blockout import PLAYER, Builder  # noqa: E402
 
@@ -369,6 +373,171 @@ def mining_camp_kingdom(b):
     banner(b, -2.8, 2.9)
 
 
+
+# --- the six tribal-age kinds in the Industrial Age -------------------------------------------------
+# A Mongolia that lived on as its own (design document, section 3: the designer's "living Mongol"),
+# after Urga at the turn of the 20th century: the camp settles into yards fenced with planks, the
+# *khashaa*, each with its ger, warmed now by an iron stove whose pipe stands up from the crown;
+# whitewashed brick halls under grey tile with upturned corners where the state sits and the
+# soldiers sleep; the telegraph come over the steppe; steam at the camps, iron stacks.
+
+def plank_fence(b, x0, y0, x1, y1, h=1.8):
+    """A *khashaa* fence from (x0, y0) to (x1, y1), along X or along Y: close-set planks under a
+    capping board, a post at each end."""
+    along_x = abs(x1 - x0) >= abs(y1 - y0)
+    length = abs(x1 - x0) if along_x else abs(y1 - y0)
+    mid = ((x0 + x1) / 2, (y0 + y1) / 2)
+    b.box((length, 0.08, h) if along_x else (0.08, length, h), (mid[0], mid[1], h / 2), kit.STAKE)
+    b.box((length + 0.1, 0.16, 0.1) if along_x else (0.16, length + 0.1, 0.1), (mid[0], mid[1], h + 0.05), kit.DARK)
+    for x, y in ((x0, y0), (x1, y1)):
+        b.box((0.18, 0.18, h + 0.2), (x, y, (h + 0.2) / 2), kit.DARK)
+
+
+def stovepipe(b, x, y, z, height=1.8):
+    """An iron stove's pipe standing up out of a ger's crown, under its cap."""
+    b.cylinder(0.09, height, (x, y, z + height / 2), kit.IRON, segments=5)
+    b.cylinder(0.2, 0.12, (x, y, z + height + 0.08), kit.IRON, segments=5, top=0.05)
+
+
+def brick_hall(b, w, d, storeys=1, storey=2.6, windows=3, rise=None, door=True):
+    """A whitewashed brick hall on a stone plinth at the origin: a red course between its storeys,
+    a painted frieze under the eaves, windows in blue frames along its front, the door in the middle
+    of the ground floor, a grey tile pavilion roof."""
+    p = 0.35
+    h = storeys * storey
+    b.box((w + 0.4, d + 0.4, p), (0, 0, p / 2), kit.STONE)
+    b.box((w, d, h), (0, 0, p + h / 2), kit.WHITE)
+    for k in range(1, storeys):
+        b.box((w + 0.06, d + 0.06, 0.18), (0, 0, p + k * storey), kit.RED)
+    b.box((w + 0.1, d + 0.1, 0.25), (0, 0, p + h - 0.125), kit.BLUE)
+    y = -d / 2 - 0.03
+    for k in range(storeys):
+        z = p + k * storey + storey * 0.55
+        for i in range(windows):
+            x = -w / 2 + w * (i + 0.5) / windows
+            if door and k == 0 and i == windows // 2:
+                b.box((1.1, 0.08, 1.9), (x, y, p + 0.95), kit.DOOR)
+                b.box((0.8, 0.1, 1.7), (x, y - 0.01, p + 0.85), kit.RED)
+                continue
+            b.box((0.8, 0.06, 1.0), (x, y, z), kit.BLUE)
+            b.box((0.6, 0.08, 0.8), (x, y - 0.01, z), kit.DARK)
+    with b.at((0, 0, p + h)):
+        kit.pavilion_roof(b, w, d, rise if rise is not None else min(w, d) * 0.4, eave=0.45)
+
+
+def telegraph_pole(b, x, y, height=5.2):
+    """A telegraph pole: its crossarm and two insulators."""
+    b.cylinder(0.1, height, (x, y, height / 2), kit.WOOD, segments=5)
+    b.box((1.2, 0.1, 0.1), (x, y, height - 0.3), kit.DARK)
+    for dx in (-0.5, 0.5):
+        b.box((0.1, 0.1, 0.18), (x + dx, y, height - 0.16), kit.WHITE)
+
+
+def town_center_industrial(b):
+    # The government house of a settled Mongolia: a two-storey whitewashed hall under grey tile with
+    # upturned corners, red pillars along its front; the khan's ger kept in the yard, its stove's
+    # pipe through the crown; the yard fenced in planks, the black and the white standards at its
+    # gate, a telegraph pole come in over the steppe; 10 x 10 m.
+    with b.at((0.4, 2.7, 0)):
+        brick_hall(b, 7.4, 3.6, storeys=2, windows=5)
+        for k in range(6):
+            b.cylinder(0.14, 2.6, (-3.6 + 7.2 * k / 5, -2.25, 0.35 + 1.3), kit.RED, segments=6)
+        b.box((7.6, 0.9, 0.16), (0, -2.1, 3.0), kit.BLUE)  # the veranda's roof beam
+        b.box((7.8, 1.1, 0.1), (0, -2.2, 3.12), kit.TILE)
+    with b.at((-2.8, -1.4, 0)):
+        ger(b, 1.8, 1.6, 1.2, roof=kit.BLUE, motif=kit.GOLD, applique=kit.RED, segments=12, n=8)
+        stovepipe(b, 0.18, 0.12, 2.8)
+    plank_fence(b, -4.9, -4.8, -1.3, -4.8)
+    plank_fence(b, 1.3, -4.8, 4.9, -4.8)
+    plank_fence(b, 4.9, -4.8, 4.9, 0.4)
+    tug(b, -1.3, -4.4, 5.6)
+    tug(b, 1.3, -4.4, 5.6, hair=kit.WHITE)
+    telegraph_pole(b, 3.6, -2.6)
+    banner(b, 2.2, -1.2)
+
+
+def house_industrial(b):
+    # A *khashaa*: a family's yard fenced in planks, its ger at the back warmed by an iron stove,
+    # the pipe through the crown, the gate painted in the owner's colour; 4 x 4 m.
+    with b.at((-0.3, 0.35, 0)):
+        ger(b, 1.4, 1.4, 1.0, roof=kit.FELT, segments=12, n=6)
+        stovepipe(b, 0.18, 0.12, 2.4, 1.6)
+    plank_fence(b, -1.9, 1.85, 1.9, 1.85)
+    plank_fence(b, -1.9, -1.9, -1.9, 1.85)
+    plank_fence(b, 1.9, -0.6, 1.9, 1.85)
+    plank_fence(b, -1.9, -1.9, 0.2, -1.9)
+    b.box((1.5, 0.1, 1.7), (1.05, -1.9, 0.95), PLAYER)  # the gate
+    b.box((1.9, 0.3, 0.14), (1.05, -1.9, 2.05), kit.DARK)  # its lintel
+    b.box((0.18, 0.18, 2.1), (1.9, -1.9, 1.05), kit.DARK)
+    logs(b, 1.35, -0.1, rows=(2, 1), length=1.0, r=0.16, along_y=False)
+
+
+def barracks_industrial(b):
+    # Barracks for a standing army: a long whitewashed brick barrack under grey tile, a soldiers'
+    # ger beside the drill ground, a field gun, the black war standard and the owner's banner, the
+    # ground fenced in planks with its gate; 8 x 8 m.
+    with b.at((0, 2.3, 0)):
+        brick_hall(b, 7.2, 3.0, windows=5)
+    with b.at((2.2, -1.3, 0)):
+        ger(b, 1.3, 1.35, 0.95, roof=kit.RED, motif=kit.WHITE, segments=12, n=6)
+        stovepipe(b, 0.18, 0.12, 2.3, 1.4)
+    ind.field_gun(b, (-1.2, -1.2), carriage=kit.DARK)
+    tug(b, -2.9, -0.6, 5.6)
+    plank_fence(b, -3.9, -3.8, -1.0, -3.8)
+    plank_fence(b, 1.0, -3.8, 3.9, -3.8)
+    banner(b, -0.8, -3.5)
+
+
+def lumber_camp_industrial(b):
+    # The steam sawmill: an open shed of red posts under grey tile over the saw and its engine, an
+    # iron stack, logs come in by cart, planks stacked, the sawyers' ger; 6 x 6 m.
+    with b.at((-0.8, 0.8, 0)):
+        open_shed(b, 3.6, 2.6, height=2.5, roof_rise=0.9)
+        b.box((2.0, 0.8, 0.8), (-0.5, -0.3, 0.4), kit.DARK)  # the saw bench
+        ind.wheel(b, (-0.5, -0.3, 1.1), 0.45, kit.STEEL, spokes=2, segments=8, thickness=0.06)
+        b.cylinder(0.42, 1.6, (1.2, 0.4, 0.62), kit.IRON, rot=(90, 0, 0), segments=8)  # the boiler
+    ind.smokestack(b, (0.7, 2.5, 0), 7.0, radius=0.28, swatch=kit.IRON, crown=kit.DARK)
+    logs(b, 2.2, -1.2, rows=(3, 2), length=2.2)
+    for z in (0.1, 0.3, 0.5):
+        b.box((2.0, 0.9, 0.16), (-1.4, -2.3, z), kit.WOOD)  # sawn planks
+    with b.at((2.1, 1.9, 0)):
+        ger(b, 0.85, 1.2, 0.8, segments=10, n=5)
+    banner(b, 0.3, -2.6)
+
+
+def mill_industrial(b):
+    # The steam flour mill: a two-storey whitewashed hall under grey tile, its engine shed and iron
+    # stack at the side, sacks before the door and more under a canopy; 6 x 6 m.
+    with b.at((-0.7, 1.2, 0)):
+        brick_hall(b, 3.8, 3.0, storeys=2, windows=2, door=False)
+        b.box((1.0, 0.08, 1.9), (0.95, -1.53, 1.3), kit.DOOR)  # the loading door
+    with b.at((2.05, 1.2, 0)):
+        b.box((1.5, 2.2, 2.0), (0, 0, 1.0), kit.WHITE)
+        with b.at((0, 0, 2.0)):
+            kit.pavilion_roof(b, 1.5, 2.2, 0.6, eave=0.25, flare=0.15)
+    ind.smokestack(b, (2.1, 2.6, 0), 7.5, radius=0.28, swatch=kit.IRON, crown=kit.DARK)
+    sacks(b, ((0.6, -0.8), (1.2, -1.1), (0.9, -1.6), (1.6, -0.7)))
+    with b.at((-1.5, -1.7, 0), 0, (0.8, 0.9, 0.95)):
+        kit.canopy(b)
+    sacks(b, ((-2.0, -1.6), (-1.3, -1.9), (-1.6, -1.3)))
+    banner(b, 0.2, -2.5)
+
+
+def mining_camp_industrial(b):
+    # The pit: an iron headframe over the shaft with its wheel to the camera, the winding engine in
+    # a whitewashed house and its iron stack behind, a track out of the shaft with an ore cart, the
+    # spoil heap, the miners' banner; 6 x 6 m.
+    b.box((1.8, 1.6, 0.3), (-1.0, -0.2, 0.15), kit.STONE)  # the shaft's collar
+    b.box((1.2, 1.0, 0.06), (-1.0, -0.2, 0.31), kit.DARK)
+    ind.headframe(b, (-1.0, -0.2), height=5.6, run=2.8)
+    with b.at((1.7, 1.8, 0)):
+        brick_hall(b, 2.0, 1.8, windows=1, door=False)
+    ind.smokestack(b, (-2.3, 2.2, 0), 7.0, radius=0.28, swatch=kit.IRON, crown=kit.DARK)
+    ind.rails(b, -1.0, -2.8, -0.9)
+    ind.ore_cart(b, (-1.0, -2.0), load=kit.STONE)
+    b.cylinder(1.0, 0.9, (1.6, -1.7, 0.45), kit.STONE, segments=7, top=0.25)  # the spoil heap
+    banner(b, 0.3, -2.6)
+
 # --- the kingdom-age kinds: one model each --------------------------------------------------------
 
 def archery_range(b):
@@ -647,6 +816,8 @@ BUILDINGS = {
     for f in (
         town_center, town_center_kingdom, house, house_kingdom, barracks, barracks_kingdom,
         lumber_camp, lumber_camp_kingdom, mill, mill_kingdom, mining_camp, mining_camp_kingdom,
+        town_center_industrial, house_industrial, barracks_industrial, lumber_camp_industrial,
+        mill_industrial, mining_camp_industrial,
         archery_range, stable, blacksmith, market, castle, foundry, temple, wonder, ordu,
         harbour, dockyard, coastal_tower,
     )

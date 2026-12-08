@@ -6,7 +6,8 @@
 //! not happen ([`notice`]), an attack off the screen said under the sovereignty bar and pointed to
 //! from the screen's edge (`attack`), and what a right click would do, beside the pointer
 //! ([`cursor`]).
-//! Before a match, its settings are chosen ([`match_setup`]).
+//! Before a match, the main menu ([`main_menu`]) and the match's settings ([`match_setup`]); at
+//! its end, its statistics ([`statistics`]), and a way back to the main menu ([`LeaveAsked`]).
 //!
 //! This layer sits over `view` and `control`: it reads the simulation and the selection to draw,
 //! and its grid buttons do what the grid's keys do ([`crate::control::grid`]), so the two never
@@ -34,6 +35,7 @@ mod cursor;
 mod describe;
 mod haul_line;
 mod help;
+pub mod main_menu;
 pub mod match_setup;
 pub mod minimap;
 mod sovereignty_bar;
@@ -44,6 +46,7 @@ mod quick;
 mod replay;
 mod selection;
 pub mod settings;
+mod statistics;
 mod stores;
 mod strip;
 
@@ -169,6 +172,7 @@ pub struct Hud {
     selection: selection::Panel,
     grid: command_grid::Panel,
     banner: banner::Banner,
+    stats: statistics::StatsPanel,
     help: help::Help,
     surrender: surrender::Surrender,
     sovereignty: sovereignty_bar::SovereigntyBar,
@@ -190,6 +194,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let selection = selection::Panel::spawn(world, fonts);
     let grid = command_grid::Panel::spawn(world, fonts);
     let banner = banner::Banner::spawn(world, fonts);
+    let stats = statistics::StatsPanel::spawn(world, fonts);
     let help = help::Help::spawn(world, fonts);
     let surrender = surrender::Surrender::spawn(world, fonts);
     let sovereignty = sovereignty_bar::SovereigntyBar::spawn(world, fonts);
@@ -205,7 +210,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let attack = attack::AttackWarning::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, stats, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, data_error });
     // (over the HUD, so spawned after it; kept from the match settings screen if it was there)
     settings::spawn(world, fonts);
 }
@@ -219,7 +224,16 @@ pub fn update(world: &mut World) {
     hud.sovereignty.update(world, window);
     hud.selection.update(world, window);
     hud.grid.update(world, window);
-    hud.banner.update(world, window);
+    match hud.banner.update(world, window, hud.stats.open) {
+        Some(banner::Asked::Statistics) => hud.stats.open = true,
+        Some(banner::Asked::Leave) => world.insert_resource(LeaveAsked),
+        None => {}
+    }
+    match hud.stats.update(world, window) {
+        Some(statistics::Asked::Close) => hud.stats.open = false,
+        Some(statistics::Asked::Leave) => world.insert_resource(LeaveAsked),
+        None => {}
+    }
     hud.notice.update(world, window);
     hud.help.update(world, window);
     hud.surrender.update(world, window);
@@ -244,6 +258,22 @@ pub fn update(world: &mut World) {
 /// shows (for `--test`).
 pub fn attack_warning(world: &World) -> (Option<String>, Option<Entity>) {
     world.get_resource::<Hud>().map_or((None, None), |hud| (hud.attack.saying(world), hud.attack.arrow(world)))
+}
+
+/// The player asked to leave the match for the main menu (a resource, until the app does).
+pub struct LeaveAsked;
+
+/// Whether the match may be left for the main menu: a replay watched, or a match over for the
+/// player (they won, lost or surrendered). A match still played is left by surrendering.
+pub fn may_leave(world: &World) -> bool {
+    world.get_resource::<crate::sim::replay::Watching>().is_some() || banner::end_for(world).is_some()
+}
+
+/// The match's end's Statistics and Main menu buttons, and the statistics as shown, a line a row
+/// (for `--test`).
+pub fn match_end(world: &World) -> Option<((Entity, Entity), Vec<String>)> {
+    let hud = world.get_resource::<Hud>()?;
+    Some((hud.banner.buttons(), hud.stats.shown(world)))
 }
 
 /// Says, under the match's end, where its replay was kept (or that it could not be).

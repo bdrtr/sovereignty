@@ -9,7 +9,7 @@
 //! report — and with `--replays` each match's replay, to watch; it fails on any error logged, as
 //! `--test` does.
 //!
-//! The window opens on the match settings. `--map coast` picks the coast test map there first
+//! The window opens on the main menu; Play shows the match settings. `--map coast` picks the coast test map there first
 //! (`duel`, `river` the others); `--map plateau` (or `steppe`, or `coast` or `river` with `--size` or `--seed`) a map made
 //! from that template (`data/maps.ron`), `--size 2v2` or `--size 4` for more players (`1v1` the
 //! default) and `--seed 42` for another of its maps. `sovereignty --nations mongol,england` skips
@@ -17,8 +17,9 @@
 //! with the rules' own settings.
 //!
 //! Every match played in the window is kept as a replay when it ends (`~/.local/share/sovereignty/
-//! replays/` on Linux; the match's end says where). `sovereignty --replay <file>` watches one again,
-//! at ×1, ×2 or ×4, paused with Space.
+//! replays/` on Linux; the match's end says where), and listed under the main menu's Replays to be
+//! watched again; `sovereignty --replay <file>` watches one at once. A replay plays at ×1, ×2 or
+//! ×4, paused with Space. The match's end shows its statistics, and goes back to the main menu.
 //!
 //! The game speaks the system's language if it speaks it (English or Turkish), else English;
 //! `--lang tr` or `--lang en` picks one.

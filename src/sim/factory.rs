@@ -75,8 +75,8 @@ pub(super) fn step(world: &mut World) {
     for (e, owner, rate) in making {
         let resource = world.query::<&Output>().get(e).map_or(FIRST, |o| o.0);
         let micro = (f64::from(rate) * MICRO as f64 / f64::from(HZ)).round() as u64;
-        if micro > 0 {
-            super::depot::deliver(world, owner, e, resource, micro);
+        if micro > 0 && super::depot::deliver(world, owner, e, resource, micro) {
+            super::stats::gathered(world, owner, resource, micro);
         }
     }
 }

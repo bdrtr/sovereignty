@@ -117,6 +117,7 @@ fn pay(world: &mut World, unit: Entity, distance: f32) {
     if let Some(mut stocks) = world.get_resource_mut::<Stocks>() {
         stocks.0.entry(owner).or_default().add(Resource::Gold, gold);
     }
+    super::stats::count(world, owner, |r| r.earned += gold);
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     tracing::debug!(step, owner = owner.0, unit = %kind, distance, gold = gold / MICRO, "trader home with gold");
 }

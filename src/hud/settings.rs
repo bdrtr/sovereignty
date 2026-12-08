@@ -9,7 +9,8 @@
 //! click moves on; then "Controls", which opens the F1 panel (in a match, with a keyboard). A
 //! change is heard, seen and read at once; it is kept when a slider is let go or a button clicked.
 //! The match goes on under it, dimmed behind a veil that also keeps the pointer off what is under
-//! it.
+//! it. While a replay is watched, or once the player's match is over, "Main menu" beside Close
+//! leaves it (`super::may_leave`); a match still played is left by surrendering (F10).
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
@@ -167,6 +168,8 @@ pub struct SettingsMenu {
     title: Entity,
     rows: Vec<(Setting, Entity, Button)>,
     close: Button,
+    /// To the main menu, when the match may be left.
+    leave: Button,
     open: bool,
 }
 
@@ -202,10 +205,18 @@ pub fn spawn(world: &mut World, fonts: Fonts) {
         })
         .collect();
     let close = button(world, fonts.body, 18.0);
-    nodes.extend([close.0, close.1]);
+    let leave = button(world, fonts.body, 18.0);
+    nodes.extend([close.0, close.1, leave.0, leave.1]);
     raise(world, &nodes, MENU);
     raise(world, &fittings.0, MENU_FITTINGS);
-    world.insert_resource(SettingsMenu { cog, veil, panel, fittings, title, rows, close, open: false });
+    world.insert_resource(SettingsMenu { cog, veil, panel, fittings, title, rows, close, leave, open: false });
+}
+
+/// Opens the menu: the main menu's Settings.
+pub fn open(world: &mut World) {
+    if let Some(mut menu) = world.get_resource_mut::<SettingsMenu>() {
+        menu.open = true;
+    }
 }
 
 /// Whether the menu is open (for `--test`).
@@ -294,13 +305,24 @@ pub fn update(world: &mut World) {
         let words = setting.shown(world, &prefs);
         set_text(world, text, &words);
     }
-    let (close, close_text) = menu.close;
-    let close_at = at + Vec2::new((size.x - CLOSE) / 2.0, TITLE + 5.0 * (row + row_gap));
-    place(world, close, close_at, Vec2::new(CLOSE, row), open);
-    place(world, close_text, close_at, Vec2::new(CLOSE, row), open);
-    set_fill(world, close, if pointed_at(world, close) { HOVER } else { INK });
-    let words = lang::text(world, "settings.close");
-    set_text(world, close_text, &words);
+    // Close, and Main menu beside it when the match may be left.
+    let leaves = super::may_leave(world);
+    let across = if leaves { 2.0 * CLOSE + GAP } else { CLOSE };
+    let close_at = at + Vec2::new((size.x - across) / 2.0, TITLE + 5.0 * (row + row_gap));
+    let leave_at = close_at + Vec2::new(CLOSE + GAP, 0.0);
+    let mut leave = false;
+    for ((b, text), b_at, shown, key) in [(menu.close, close_at, open, "settings.close"), (menu.leave, leave_at, open && leaves, "menu.main_menu")] {
+        place(world, b, b_at, Vec2::new(CLOSE, row), shown);
+        place(world, text, b_at, Vec2::new(CLOSE, row), shown);
+        set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
+        let words = lang::text(world, key);
+        set_text(world, text, &words);
+        leave |= shown && b == menu.leave.0 && clicked(world, b);
+    }
+    if leave {
+        menu.open = false;
+        world.insert_resource(super::LeaveAsked);
+    }
 
     if prefs != prefs::get(world) {
         tracing::debug!(?prefs, "a setting changed");

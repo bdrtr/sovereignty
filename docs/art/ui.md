@@ -185,3 +185,36 @@ read through. The cog is drawn by `tools/ui/gear.py` (`assets/ui/frame/settings.
 
 Faults: a slider has no handle, only its fill; the menu does not pause the match; a phone's notch
 strip is left out of the veil.
+
+## The main menu and the match's end (phase 7, 2026-12-08)
+
+The window opens on the main menu (`src/hud/main_menu.rs`): the design document's title,
+"Sovereignty" alone, in the heading face in light brass (`#e6c98f`), the four nations' banner
+motifs under it in the same brass (`assets/ui/motifs/`, `tools/ui/motifs.py`), and a column of
+buttons on the dark wood: Play (the match settings, which now have a Back), Replays (on the
+desktop, where they are kept), Settings, and Quit (on the desktop). The game's version sits small
+at the bottom right; the settings' cog stays at the top right.
+
+![The main menu](main-menu.png)
+
+Replays lists the matches kept on this computer, newest first, eight at most: when the match
+ended (UTC, as the file is named), the map, the nations, how long. A click watches it; one this
+data cannot set up is said under the list, which stays. (The picture's three entries were drawn
+for it.)
+
+![The replays list](replays-list.png)
+
+The match's end now has two buttons under its words: Statistics and Main menu. The statistics
+(`src/hud/statistics.rs`, counted by `src/sim/stats.rs`) are a column a player — their motif in
+their colour, "You" or their colour's name, their nation, how their match went — and a row a
+count, every other row darker: sovereignty points, the time each age was reached, units trained,
+enemy units killed, units lost, buildings built, enemy buildings destroyed, buildings lost, food,
+wood and gold gathered, gold from trade and taxes. Close (or Escape) goes back to the end's
+banner. Main menu — there, on the statistics, or in the settings menu while a replay is watched —
+takes the match off the world and opens the main menu again.
+
+![The statistics after a match given up at 0:13, in Turkish](match-statistics.png)
+
+Faults: a dark player colour's motif (the blue's) reads weakly on the wood; the menu's wood is
+plain, with no picture behind it; a match still played is left only by surrendering (F10); the
+replays' times are UTC.

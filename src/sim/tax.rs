@@ -30,8 +30,13 @@ pub fn rate(world: &World, player: PlayerId) -> f64 {
 pub(super) fn step(world: &mut World) {
     let Some(players) = world.get_resource::<Stocks>().map(|s| s.0.keys().copied().collect::<Vec<PlayerId>>()) else { return };
     let paid: Vec<(PlayerId, u64)> = players.into_iter().map(|p| (p, (rate(world, p) * MICRO as f64 / HZ as f64).round() as u64)).collect();
-    let Some(mut stocks) = world.get_resource_mut::<Stocks>() else { return };
-    for (player, micro) in paid.into_iter().filter(|(_, m)| *m > 0) {
-        stocks.0.entry(player).or_default().add(Resource::Gold, micro);
+    let paid: Vec<(PlayerId, u64)> = paid.into_iter().filter(|(_, m)| *m > 0).collect();
+    if let Some(mut stocks) = world.get_resource_mut::<Stocks>() {
+        for &(player, micro) in &paid {
+            stocks.0.entry(player).or_default().add(Resource::Gold, micro);
+        }
+    }
+    for (player, micro) in paid {
+        super::stats::count(world, player, |r| r.earned += micro);
     }
 }

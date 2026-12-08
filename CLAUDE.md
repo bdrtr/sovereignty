@@ -49,8 +49,8 @@ Layers, each depending only on those above it (also in `src/lib.rs`):
 | `sound` | what is heard: the battle where it happens (only where the viewer sees), the interface, the music | `prefs`, `data`, `sim` read-only, `view` |
 | `ai` | the computer opponents: what they know (their own sight), what they pursue, their orders as commands | `grid`, `data`, `sim` read-only |
 | `control` | the player's orders (`gizmo::rts`, the command grid) → simulation commands | `sim`, `view`, `lang` |
-| `hud` | what the player reads and clicks: strip, selection panel, command grid | `prefs`, `sim` read-only, `view`, `control`, `lang`, `sound` |
-| `app` | engine loop, starting a match | everything |
+| `hud` | what the player reads and clicks: the main menu, strip, selection panel, command grid, the match's end and statistics | `prefs`, `sim` read-only, `view`, `control`, `lang`, `sound` |
+| `app` | engine loop, starting a match and taking it off the world for the menu | everything |
 
 Rules that keep it that way:
 

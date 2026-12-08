@@ -113,6 +113,7 @@ pub(super) fn to_drop(world: &mut World, unit: Entity, node: Option<SimId>) {
         if !super::depot::deliver(world, owner, entity, resource, load) {
             return;
         }
+        super::stats::gathered(world, owner, resource, load);
         if let Some(mut w) = world.query_mut::<&mut Worker>().get_mut(unit) {
             w.carrying = None;
         }

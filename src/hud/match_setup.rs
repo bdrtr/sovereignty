@@ -5,7 +5,7 @@
 //! name: section 12, "oyuncuya açıkça bildirilir"), and every player's nation. Each is a button showing its value; a click moves it on to the next. What a nation does
 //! is on parchment at the right: the player's, or that of the player whose button is under the
 //! pointer. Start makes the map and the match; a map that cannot be made is said on the panel.
-//! Until a lobby exists (phase 7) this is the whole of it.
+//! Back returns to the main menu ([`super::main_menu`]).
 //!
 //! Two layouts ([`Layout`]): roomy, each button beside its name; and compact, for a touch screen or
 //! a window too low for the roomy one — buttons a finger can press (48 dp), three to a row, each
@@ -31,6 +31,9 @@ const VALUE: f32 = 230.0;
 const ROW: f32 = 32.0;
 const GAP: f32 = 6.0;
 const START: Vec2 = Vec2::new(200.0, 48.0);
+/// Back's width: beside Start's row at the left, and in the compact layout left of Start.
+const BACK: f32 = 150.0;
+const BACK_COMPACT: f32 = 140.0;
 /// The compact layout: buttons to a row, their height (48 dp at the touch screen's least scale),
 /// the gap between them, and where their first row starts below the panel's top.
 const COLUMNS: usize = 3;
@@ -145,8 +148,17 @@ pub struct MatchSetup {
     about: Entity,
     error: Entity,
     start: Button,
+    back: Button,
     options: Options,
     picked: Picked,
+}
+
+/// What the player chose on the screen.
+pub enum Chosen {
+    /// To play this match.
+    Start(Box<Scenario>),
+    /// To go back to the main menu.
+    Back,
 }
 
 impl MatchSetup {
@@ -173,6 +185,11 @@ impl MatchSetup {
     /// The Start button.
     pub fn start(&self) -> Entity {
         self.start.0
+    }
+
+    /// The Back button.
+    pub fn back(&self) -> Entity {
+        self.back.0
     }
 }
 
@@ -212,9 +229,10 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
     let about = ink_label(world, fonts.body, 16.0, TextAnchor::TopLeft);
     let error = label(world, fonts.body, 16.0, TextAnchor::Center);
     let start = button(world, fonts.heading, 22.0);
+    let back = button(world, fonts.heading, 20.0);
     let fittings = Fittings::spawn(world, false);
     tracing::info!(maps = options.maps.len(), nations = options.nations.len(), "match settings shown");
-    world.insert_resource(MatchSetup { panel, fittings, title, rows, players_title, players, sheet, about, error, start, options, picked });
+    world.insert_resource(MatchSetup { panel, fittings, title, rows, players_title, players, sheet, about, error, start, back, options, picked });
 }
 
 impl Options {
@@ -388,7 +406,7 @@ fn reroll(seed: u64) -> u64 {
 /// Brings the panel up to date and acts on its buttons: once Start is pressed and the map is made,
 /// the match's scenario on `data` — its players on their nations, with the settings — and the
 /// panel is gone; `None` until then, or without a panel.
-pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenario> {
+pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen> {
     let mut setup = world.remove_resource::<MatchSetup>()?;
     let playing = setup.picked.players(&setup.options);
     let layout = Layout::new(window, super::touch_first(world) || window.y < HEIGHT + 2.0 * MARGIN, playing);
@@ -462,6 +480,18 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
     let words = coming.map_or_else(|| lang::text(world, "setup.start"), |f| lang::text_with(world, "setup.loading", &[("percent", &format!("{:.0}", f * 100.0))]));
     set_text(world, text, &words);
     set_fill(world, b, if coming.is_none() && hovered(world, b) { HOVER } else { INK });
+    let (back, back_text) = setup.back;
+    let (back_at, back_size) = layout.back();
+    place(world, back, back_at, back_size, true);
+    place(world, back_text, back_at, back_size, true);
+    set_fill(world, back, if hovered(world, back) { HOVER } else { INK });
+    let words = lang::text(world, "menu.back");
+    set_text(world, back_text, &words);
+    if clicked(world, back) {
+        tracing::debug!("back to the main menu from the match settings");
+        close(world, setup);
+        return Some(Chosen::Back);
+    }
     if coming.is_some() || !clicked(world, b) || setup.options.nations.is_empty() {
         world.insert_resource(setup);
         return None;
@@ -480,7 +510,13 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
         }
     };
     tracing::info!(?map, ?nations, settings = ?scenario.settings, "match settings chosen");
-    let mut nodes = vec![setup.panel, setup.title, setup.players_title, setup.sheet, setup.about, setup.error, b, text];
+    close(world, setup);
+    Some(Chosen::Start(Box::new(scenario)))
+}
+
+/// Takes the panel off the screen.
+fn close(world: &mut World, setup: MatchSetup) {
+    let mut nodes = vec![setup.panel, setup.title, setup.players_title, setup.sheet, setup.about, setup.error, setup.start.0, setup.start.1, setup.back.0, setup.back.1];
     nodes.extend(setup.fittings.0);
     for (_, name, (b, t)) in setup.rows {
         nodes.extend([name, b, t]);
@@ -491,7 +527,6 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
     for e in nodes {
         world.despawn(e);
     }
-    Some(scenario)
 }
 
 /// What a nation does, on parchment `letters` wide: its name, then each thing it does, cut between
@@ -565,6 +600,15 @@ impl Layout {
         (self.at + Vec2::new((self.size.x - START.x) / 2.0, self.size.y - START.y - PAD), START)
     }
 
+    /// Back: at the left of Start's row, or in the compact layout left of Start.
+    fn back(&self) -> (Vec2, Vec2) {
+        let (start, start_size) = self.start();
+        if self.compact {
+            return (Vec2::new(start.x - CELL_GAP - BACK_COMPACT, start.y), Vec2::new(BACK_COMPACT, start_size.y));
+        }
+        (Vec2::new(self.at.x + PAD, start.y), Vec2::new(BACK, start_size.y))
+    }
+
     /// Why Start did not start: over Start, or in the compact layout under the buttons.
     fn error(&self) -> Vec2 {
         if self.compact { Vec2::new(self.at.x, self.cells_bottom()) } else { Vec2::new(self.at.x, self.start().0.y - 30.0) }
@@ -576,7 +620,7 @@ impl Layout {
         if self.compact {
             let top = self.cells_bottom() + 28.0;
             let sheet_at = Vec2::new(at.x + PAD, top);
-            return (sheet_at, Vec2::new(self.start().0.x - CELL_GAP - sheet_at.x, at.y + size.y - PAD - top).max(Vec2::ZERO));
+            return (sheet_at, Vec2::new(self.back().0.x - CELL_GAP - sheet_at.x, at.y + size.y - PAD - top).max(Vec2::ZERO));
         }
         let sheet_at = Vec2::new(at.x + PAD + NAME + VALUE + PAD, at.y + 72.0);
         (sheet_at, Vec2::new(at.x + size.x - PAD - sheet_at.x, at.y + size.y - START.y - 2.0 * PAD - sheet_at.y).max(Vec2::ZERO))

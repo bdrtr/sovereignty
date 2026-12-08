@@ -124,6 +124,7 @@ pub(super) fn reach(world: &mut World, player: PlayerId, age: Age) {
     world.get_resource_mut::<Ages>().expect("sim::setup inserts Ages").0.insert(player, age);
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     tracing::info!(step, player = player.0, ?age, "advanced to a new age");
+    super::stats::reached(world, player, age);
     super::nation::reach(world, player, age);
     let players: Vec<PlayerId> = world.get_resource::<super::Stocks>().map(|s| s.0.keys().copied().collect()).unwrap_or_default();
     for to in players {

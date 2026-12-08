@@ -13,6 +13,7 @@
       "other": "{who} reached {target} sovereignty",
       "you": "You reached {target} sovereignty"
     },
+    "statistics": "Statistics",
     "victory": "Victory",
     "wonder": {
       "other": "{who}'s wonder stood",
@@ -129,6 +130,18 @@
   },
   "list": {
     "and": "{rest} and {last}"
+  },
+  "menu": {
+    "back": "Back",
+    "main_menu": "Main menu",
+    "no_replays": "No replays kept yet: every match you finish is kept here.",
+    "play": "Play",
+    "quit": "Quit",
+    "replay_refused": "That replay cannot be watched: {why}",
+    "replays": "Replays",
+    "settings": "Settings",
+    "test_map": "Test map",
+    "title": "Sovereignty"
   },
   "notice": {
     "a_building": "a {name}",
@@ -337,6 +350,27 @@
     "train_speed": "training speed",
     "wired": "regions wired",
     "wood_gather_rate": "woodcutting"
+  },
+  "stats": {
+    "beaten": "Beaten",
+    "built": "Buildings built",
+    "close": "Close",
+    "defeated": "Conquered",
+    "earned": "Gold from trade and taxes",
+    "fallen": "Buildings lost",
+    "food": "Food gathered",
+    "gold": "Gold gathered",
+    "killed": "Enemy units killed",
+    "lost": "Units lost",
+    "playing": "Still playing",
+    "points": "Sovereignty points",
+    "razed": "Enemy buildings destroyed",
+    "result": "Result",
+    "surrendered": "Surrendered",
+    "title": "Match statistics",
+    "trained": "Units trained",
+    "won": "Won",
+    "wood": "Wood gathered"
   },
   "stock": {
     "food": "food",

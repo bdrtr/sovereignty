@@ -4,8 +4,13 @@
 //! Every match is recorded as its commands ([`sim::replay`]); a window on the desktop keeps the
 //! recording when the match ends ([`replays`]), and a kept replay is watched again ([`watch_replay`])
 //! at the pace the HUD sets ([`view::Pace`]).
+//!
+//! A window opens on the main menu ([`open_menu`]); from it the match settings, a match, and at
+//! its end back to the menu, the match taken off the world ([`session`]) — or a kept replay, the
+//! same way.
 
 pub mod replays;
+mod session;
 
 use std::path::Path;
 
@@ -193,6 +198,7 @@ fn packs_arrived(world: &mut World) {
 /// One frame: the camera; selection and orders (`gizmo::rts`), queued as commands; the
 /// simulation's steps; the views; the overlays.
 pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Input) {
+    session::settle(world);
     packs_arrived(world);
     crate::lang::follow(world);
     if world.get_resource::<Setting>().is_some() {
@@ -285,6 +291,21 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     crate::sound::update(world, dt);
     lap(&mut parts, 5);
     measure(world, dt, parts);
+    if world.remove_resource::<hud::LeaveAsked>().is_some() {
+        back_to_menu(world);
+    }
+}
+
+/// The match (or the replay) taken off the world, and the main menu on it again.
+fn back_to_menu(world: &mut World) {
+    tracing::info!(step = world.get_resource::<sim::SimClock>().map_or(0, |c| c.step), "back to the main menu");
+    let files = world.remove_resource::<DataFiles>();
+    session::end_match(world);
+    let Some((fonts, map)) = world.get_resource::<session::Run>().map(|r| (r.fonts, r.map.clone())) else { return };
+    match files {
+        Some(files) => open_menu(world, files, fonts, &map),
+        None => tracing::error!("the match had no data files: there is no menu to go back to"),
+    }
 }
 
 /// How long the game's own work took in a frame, by part ([`Parts::NAMES`]).
@@ -377,18 +398,22 @@ impl FrameStats {
     }
 }
 
-/// A match waiting for its settings (a resource while they are on screen): the data it will be
-/// played on, and the HUD's faces.
+/// Before a match (a resource while the main menu or the match settings are on screen): the data
+/// it will be played on, and the HUD's faces.
 struct Setting {
     files: DataFiles,
     fonts: hud::Fonts,
+    /// The match settings' map, first picked.
+    map: MapChoice,
 }
 
 /// How a window's match begins.
 pub enum Start {
     /// At once, on this scenario, against these opponents.
     Now(Box<Scenario>, Opponents),
-    /// Once the match settings are chosen, the map first picked as this one.
+    /// On the main menu, the match settings' map first picked as this one.
+    Menu(MapChoice),
+    /// On the match settings, straight away (the phone's picture of them).
     Settings(MapChoice),
     /// A recorded match, watched again.
     Replay(Box<sim::replay::MatchReplay>),
@@ -415,7 +440,7 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     }
     let root = crate::data::root();
     let fonts = hud::Fonts::load(scene.renderer, &root.join("assets/fonts"));
-    let icons = hud::Icons::load(scene.renderer, &[&root.join("assets/ui/icons"), &root.join("assets/ui/frame")]);
+    let icons = hud::Icons::load(scene.renderer, &[&root.join("assets/ui/icons"), &root.join("assets/ui/frame"), &root.join("assets/ui/motifs")]);
     match hud::minimap::MinimapImage::load(scene.renderer) {
         Ok(image) => scene.world.insert_resource(image),
         Err(error) => tracing::error!(%error, "the minimap's image was refused: there is no minimap"),
@@ -439,11 +464,16 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     scene.world.insert_resource(crate::lang::locale(crate::lang::system()));
     crate::lang::follow(scene.world);
     crate::sound::want(scene.world);
+    // A match started with the scene: what the world holds now is the run's (`session`).
+    if matches!(start, Start::Now(..) | Start::Replay(_)) {
+        session::begin(scene.world, fonts, &default_map());
+    }
     match start {
         Start::Now(scenario, opponents) => {
             start_match_against(scene.world, files, scenario, *opponents).expect("the scenario was validated against this data");
             hud::spawn(scene.world, fonts, &scenario.map);
         }
+        Start::Menu(map) => open_menu(scene.world, files, fonts, map),
         Start::Settings(map) => set_up_match(scene.world, files, fonts, map),
         Start::Replay(replay) => {
             let map = replay.header.scenario.map.clone();
@@ -454,6 +484,16 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
             }
         }
     }
+    session::built(scene.world);
+}
+
+/// Puts the main menu on screen; the match settings' map is first picked as `map`, and the
+/// match is played on `files`, its HUD in `fonts`.
+pub fn open_menu(world: &mut World, files: DataFiles, fonts: hud::Fonts, map: &MapChoice) {
+    let kept = world.get_resource::<replays::ReplayFolder>().map(|f| replays::list(&f.0, hud::main_menu::MOST_REPLAYS));
+    hud::main_menu::spawn(world, fonts, files.get(), kept);
+    hud::settings::spawn(world, fonts);
+    world.insert_resource(Setting { files, fonts, map: map.clone() });
 }
 
 /// Puts the match settings on screen, the map first picked as `map`; the match is played on
@@ -461,20 +501,45 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
 pub fn set_up_match(world: &mut World, files: DataFiles, fonts: hud::Fonts, map: &MapChoice) {
     hud::match_setup::spawn(world, fonts, files.get(), map);
     hud::settings::spawn(world, fonts);
-    world.insert_resource(Setting { files, fonts });
+    world.insert_resource(Setting { files, fonts, map: map.clone() });
 }
 
-/// A frame of the match settings: once they are chosen, the match starts with them and its HUD
-/// appears.
+/// A frame of the main menu or the match settings: Play shows the settings, Back the menu again;
+/// once the settings are chosen the match starts with them, or a kept replay chosen is watched, and
+/// its HUD appears.
 fn set_up(world: &mut World) {
+    use hud::main_menu::{self, Choice};
+    use hud::match_setup::{self, Chosen};
     let window = hud::room(world).size;
     let Some(setting) = world.remove_resource::<Setting>() else { return };
-    let data = setting.files.get().clone();
-    let Some(scenario) = hud::match_setup::update(world, window, &data) else {
+    if world.get_resource::<main_menu::MainMenu>().is_some() {
+        match main_menu::update(world, window, setting.files.get()) {
+            Some(Choice::Play) => {
+                main_menu::close(world);
+                match_setup::spawn(world, setting.fonts, setting.files.get(), &setting.map);
+            }
+            Some(Choice::Watch(path)) => return watch_kept(world, setting, &path),
+            Some(Choice::Quit) => world.insert_resource(gizmo::core::window::AppExit),
+            None => {}
+        }
         world.insert_resource(setting);
         return;
+    }
+    let scenario = match match_setup::update(world, window, setting.files.get()) {
+        Some(Chosen::Start(scenario)) => scenario,
+        Some(Chosen::Back) => {
+            let kept = world.get_resource::<replays::ReplayFolder>().map(|f| replays::list(&f.0, main_menu::MOST_REPLAYS));
+            main_menu::spawn(world, setting.fonts, setting.files.get(), kept);
+            world.insert_resource(setting);
+            return;
+        }
+        None => {
+            world.insert_resource(setting);
+            return;
+        }
     };
-    let Setting { files, fonts } = setting;
+    let Setting { files, fonts, map } = setting;
+    session::begin(world, fonts, &map);
     match start_match(world, files, &scenario) {
         Ok(()) => hud::spawn(world, fonts, &scenario.map),
         // The choices come from the data the scenario is checked against: never, but said if so.
@@ -482,7 +547,36 @@ fn set_up(world: &mut World) {
     }
 }
 
-/// Opens the window on the match settings, the map first picked as `map` (a plateau for two
+/// The kept replay at `path` watched, from the main menu; one that cannot be read, or whose match
+/// this data cannot set up, is said on the menu, which stays.
+fn watch_kept(world: &mut World, setting: Setting, path: &Path) {
+    let checked = replays::load(path).and_then(|replay| replay.header.scenario.validate(setting.files.get()).map(|()| replay).map_err(|e| e.to_string()));
+    let replay = match checked {
+        Ok(replay) => replay,
+        Err(why) => {
+            tracing::warn!(path = %path.display(), %why, "a kept replay cannot be watched");
+            hud::main_menu::refuse(world, &why);
+            world.insert_resource(setting);
+            return;
+        }
+    };
+    hud::main_menu::close(world);
+    let Setting { files, fonts, map } = setting;
+    session::begin(world, fonts, &map);
+    let map = replay.header.scenario.map.clone();
+    match watch_replay(world, files, replay) {
+        Ok(()) => hud::spawn(world, fonts, &map),
+        // Checked just now: never, but said if so.
+        Err(e) => tracing::error!(%e, "the replay could not start"),
+    }
+}
+
+/// The match settings' first map when nothing else says: a plateau for two, from the clock's seed.
+fn default_map() -> MapChoice {
+    MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() }
+}
+
+/// Opens the window on the main menu, the match settings' map first picked as `map` (a plateau for two
 /// without), then plays the match until it is closed; with `nations`, straight into the match on
 /// `map` (the test duel without), the players playing them. The data (and the scenario) are
 /// checked before the window opens, so a bad file ends the program with its message, not a blank
@@ -514,10 +608,12 @@ pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, hos
             };
             Start::Now(Box::new(scenario.with_nations(&n)), Opponents::Computers)
         }
-        None => Start::Settings(map.unwrap_or_else(|| MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() })),
+        None => Start::Menu(map.unwrap_or_else(default_map)),
     };
     run_window_then(files, start, None, move |world| {
         if let Some(folder) = replays::folder() {
+            // (the main menu, already up, lists what it keeps)
+            hud::main_menu::offer_replays(world, replays::list(&folder, hud::main_menu::MOST_REPLAYS));
             world.insert_resource(replays::ReplayFolder(folder));
         }
         if host.touch_screen {

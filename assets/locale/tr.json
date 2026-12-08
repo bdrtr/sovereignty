@@ -13,6 +13,7 @@
       "other": "{who} {target} egemenliğe ulaştı",
       "you": "{target} egemenliğe ulaştın"
     },
+    "statistics": "İstatistikler",
     "victory": "Zafer",
     "wonder": {
       "other": "{who} harikasını ayakta tuttu",
@@ -310,6 +311,18 @@
   },
   "list": {
     "and": "{rest} ve {last}"
+  },
+  "menu": {
+    "back": "Geri",
+    "main_menu": "Ana menü",
+    "no_replays": "Henüz saklanan tekrar yok: bitirdiğin her maç burada saklanır.",
+    "play": "Oyna",
+    "quit": "Çık",
+    "replay_refused": "Bu tekrar izlenemiyor: {why}",
+    "replays": "Tekrarlar",
+    "settings": "Ayarlar",
+    "test_map": "Test haritası",
+    "title": "Sovereignty"
   },
   "name": {
     "age": {
@@ -765,6 +778,27 @@
     "train_speed": "eğitim hızı",
     "wired": "telgrafla bağlı bölgeler",
     "wood_gather_rate": "odun kesme"
+  },
+  "stats": {
+    "beaten": "Kaybetti",
+    "built": "Yapılan bina",
+    "close": "Kapat",
+    "defeated": "Yenildi",
+    "earned": "Ticaret ve vergiden altın",
+    "fallen": "Kaybedilen bina",
+    "food": "Toplanan yiyecek",
+    "gold": "Toplanan altın",
+    "killed": "Öldürülen düşman birliği",
+    "lost": "Kaybedilen birlik",
+    "playing": "Oyunda",
+    "points": "Egemenlik puanı",
+    "razed": "Yıkılan düşman binası",
+    "result": "Sonuç",
+    "surrendered": "Teslim oldu",
+    "title": "Maç istatistikleri",
+    "trained": "Eğitilen birlik",
+    "won": "Kazandı",
+    "wood": "Toplanan odun"
   },
   "stock": {
     "food": "yiyecek",

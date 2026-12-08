@@ -590,10 +590,9 @@ pub(super) fn hurt(world: &mut World, target: Entity, amount: f32, by: SimId) {
             reward(world, by);
         }
     }
-    // A building remembers who struck it last: a store destroyed is plundered by them.
-    if world.query::<&SimBuilding>().get(target).is_some() {
-        world.add_component(target, StruckBy(by));
-    }
+    // Whatever is struck remembers who struck it last: a store destroyed is plundered by them, and
+    // a kill is theirs ([`super::stats`]).
+    world.add_component(target, StruckBy(by));
     if let Some(mut c) = world.query_mut::<&mut Combat>().get_mut(target) {
         c.hit_by = Some(by);
     }
@@ -674,7 +673,24 @@ fn bury(world: &mut World) -> usize {
         index.iter().filter(|(_, e)| health.get(*e).is_some_and(|h| h.hp <= 0.0)).collect()
     };
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
-    for &(id, entity) in &dead {
+    // Who struck each down, found before any of them is gone: two that strike each other dead on
+    // one step each kill the other.
+    let killers: Vec<Option<PlayerId>> = dead
+        .iter()
+        .map(|&(_, e)| {
+            let by = world.query::<&StruckBy>().get(e).map(|s| s.0);
+            by.and_then(|by| super::stats::owner_of(world, by))
+        })
+        .collect();
+    for (&(id, entity), killer) in dead.iter().zip(killers) {
+        let owner = world.query::<&SimUnit>().get(entity).map(|u| u.owner).or_else(|| world.query::<&SimBuilding>().get(entity).map(|b| b.owner));
+        let building = world.query::<&SimBuilding>().get(entity).is_some();
+        if let Some(owner) = owner {
+            super::stats::count(world, owner, |r| if building { r.fallen += 1 } else { r.lost += 1 });
+            if let Some(killer) = killer.filter(|k| *k != owner) {
+                super::stats::count(world, killer, |r| if building { r.razed += 1 } else { r.killed += 1 });
+            }
+        }
         if let Some((b, at)) = world.query::<(&SimBuilding, &Transform)>().get(entity).map(|(b, t)| (b.clone(), t.position)) {
             let cells = world.get_resource::<gizmo::rts::PlacementGrid>().map(|g| {
                 let size = ((b.footprint.x / CELL_SIZE).round() as u32, (b.footprint.y / CELL_SIZE).round() as u32);

@@ -396,6 +396,7 @@ fn work_on(world: &mut World, id: SimId, entity: Entity) {
     }
     let door = if def.water.is_some() { quay(world, entity, &def, queue.rally, queue.trained) } else { door(world, entity, queue.rally, queue.trained) };
     let unit_id = unit::spawn(world, &def, owner, door);
+    super::stats::count(world, owner, |r| r.trained += 1);
     if def.rails {
         if let Some(unit) = world.get_resource::<SimIndex>().and_then(|i| i.entity(unit_id)) {
             super::rails::board(world, owner, unit, entity);

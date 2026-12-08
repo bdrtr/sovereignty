@@ -202,6 +202,7 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
     let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
     let (kind, owner) = world.query::<&SimBuilding>().get(entity).map_or((String::new(), 0), |b| (b.kind.clone(), b.owner.0));
     tracing::debug!(step, building = %kind, owner, id = id.0, "building finished");
+    super::stats::count(world, PlayerId(owner), |r| r.built += 1);
     super::farm::grow(world, entity);
     super::roads::pave(world, entity);
     super::bridge::open(world, entity);

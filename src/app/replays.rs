@@ -1,5 +1,6 @@
 //! Replays kept on disk: a match's recording ([`crate::sim::replay`]) written to the player's
-//! replay folder when the match ends, and one read back to be watched (`sovereignty --replay`).
+//! replay folder when the match ends, listed on the main menu ([`list`]), and one read back to be
+//! watched (from the menu, or `sovereignty --replay`).
 //!
 //! The folder is `replays/` beside the game's saved values (`gizmo::app::save`: on Linux
 //! `~/.local/share/sovereignty/replays/`). Only a window on the desktop keeps replays — the
@@ -66,6 +67,45 @@ fn homely(dir: &Path) -> String {
     }
 }
 
+/// The replays kept in `dir`, newest first, at most `most`, as the main menu lists them. A file
+/// that cannot be read is passed over, and warned of.
+pub fn list(dir: &Path, most: usize) -> Vec<hud::main_menu::KeptReplay> {
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "ron")).collect())
+        .unwrap_or_default();
+    // (named by when they ended: the newest last)
+    paths.sort();
+    paths
+        .into_iter()
+        .rev()
+        .filter_map(|path| match load(&path) {
+            Ok(replay) => Some(hud::main_menu::KeptReplay {
+                when: when(&path),
+                map: replay.header.scenario.map.template.as_deref().map(str::to_owned),
+                nations: replay.header.scenario.players.iter().map(|p| p.nation.clone()).collect(),
+                steps: replay.last_step,
+                path,
+            }),
+            Err(error) => {
+                tracing::warn!(%error, "a kept replay cannot be read: the menu leaves it out");
+                None
+            }
+        })
+        .take(most)
+        .collect()
+}
+
+/// When a replay's match ended, from its file's name ([`file_name`]): `2026-12-08 14:30 UTC`; the
+/// name itself if it is not one of ours.
+fn when(path: &Path) -> String {
+    let stem = path.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned());
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    match (stem.get(..10), stem.get(11..13), stem.get(13..15)) {
+        (Some(date), Some(hour), Some(minute)) if digits(&date.replace('-', "")) && digits(hour) && digits(minute) => format!("{date} {hour}:{minute} UTC"),
+        _ => stem,
+    }
+}
+
 /// The replay at `path`.
 pub fn load(path: &Path) -> Result<MatchReplay, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -113,5 +153,26 @@ mod tests {
         assert_eq!(file_name(unix, &replay), "2026-12-08-1430-test.ron");
         replay.header.scenario.map.template = Some("plateau".into());
         assert_eq!(file_name(unix, &replay), "2026-12-08-1430-plateau.ron");
+        assert_eq!(when(Path::new("/r/2026-12-08-1430-plateau.ron")), "2026-12-08 14:30 UTC");
+        assert_eq!(when(Path::new("/r/mine.ron")), "mine");
+    }
+
+    #[test]
+    fn the_menu_lists_the_kept_replays_newest_first_and_passes_over_one_it_cannot_read() {
+        let dir = std::env::temp_dir().join(format!("sovereignty-replays-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let replay = MatchReplay::new(replay::Header { game: "0".into(), data: 0, scenario: crate::sim::Scenario::test_duel(), viewer: crate::sim::PlayerId(0) });
+        let text = replay::to_text(&replay).unwrap();
+        for name in ["2026-12-07-0900-test.ron", "2026-12-08-1430-test.ron"] {
+            std::fs::write(dir.join(name), &text).unwrap();
+        }
+        std::fs::write(dir.join("2026-12-09-1000-test.ron"), "not a replay").unwrap();
+        std::fs::write(dir.join("notes.txt"), "not listed").unwrap();
+        let listed = list(&dir, 8);
+        std::fs::remove_dir_all(&dir).ok();
+        let when: Vec<&str> = listed.iter().map(|k| k.when.as_str()).collect();
+        assert_eq!(when, ["2026-12-08 14:30 UTC", "2026-12-07 09:00 UTC"]);
+        assert_eq!(listed[0].nations.len(), 2);
+        assert_eq!(listed[0].map, None, "a test map has no template");
     }
 }

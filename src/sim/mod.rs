@@ -82,6 +82,8 @@ mod defence_tech_tests;
 #[cfg(test)]
 mod aim_tests;
 #[cfg(test)]
+mod stats_tests;
+#[cfg(test)]
 mod nation_tech_tests;
 #[cfg(test)]
 mod coast_tests;
@@ -132,6 +134,7 @@ pub mod tax;
 pub mod supply;
 pub mod ground;
 pub mod sight;
+pub mod stats;
 mod unit;
 pub mod victory;
 mod waves;
@@ -240,6 +243,7 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
     // speed).
     world.insert_resource(data.clone());
     world.insert_resource(Nations(scenario.players.iter().map(|s| (s.player, s.nation.clone())).collect()));
+    world.insert_resource(stats::Records(scenario.players.iter().map(|s| (s.player, stats::Record::default())).collect()));
     let mut stocks = Stocks::default();
     let rules = data.rules.clone();
     for start in &scenario.players {

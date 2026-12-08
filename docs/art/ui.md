@@ -61,6 +61,15 @@ HUD draws it (`src/hud/mod.rs`):
   goes under it on a plaque at the right.
 - **The sovereignty bar** holds its caption (points, rate, a wonder's time) on the same panel, so
   it reads on any ground.
+- **An attack off the screen** (2026-12-08) is said for four seconds under the sovereignty bar on
+  a panel edged in the alarm's red `#c8352a` instead of brass, its words in a light red in the
+  heading face: "Your base is under attack!" or "You are under attack!". While the fight goes on,
+  a red dart edged in brass stands at the screen's edge toward it, 56 px (72 on a touch screen),
+  kept below the warning's place so it never covers the top panels; a click or a tap takes the
+  camera there. The minimap rings the fight in red, the ring beating. The dart is drawn by
+  `tools/ui/alert_arrow.py` (`assets/ui/frame/alert_arrow.svg`, pointing right, turned by the HUD):
+
+  ![The edge arrow turned eight ways](alert-arrow.png)
 - **The selection panel** takes the room between the minimap and the grid, 560 px at most and
   380 px at least: narrower, its health bar shortens and the slots that do not fit are left out.
   With several things selected it drops the portrait and starts the kinds at its left edge.

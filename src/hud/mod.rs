@@ -3,7 +3,9 @@
 //! match's end across the middle ([`banner`]), the controls on F1 ([`help`]), surrendering on F10
 //! ([`surrender`]), a replay's speed and pause in the command grid's place while one is watched
 //! (`replay`), why an order did
-//! not happen ([`notice`]), and what a right click would do, beside the pointer ([`cursor`]).
+//! not happen ([`notice`]), an attack off the screen said under the sovereignty bar and pointed to
+//! from the screen's edge (`attack`), and what a right click would do, beside the pointer
+//! ([`cursor`]).
 //! Before a match, its settings are chosen ([`match_setup`]).
 //!
 //! This layer sits over `view` and `control`: it reads the simulation and the selection to draw,
@@ -25,6 +27,7 @@
 //! Layers: the panels and what is on them (0), their fittings (1), and what opens over the HUD — a
 //! tooltip, the controls, the match's end (2) — with its fittings (3).
 
+mod attack;
 mod banner;
 mod command_grid;
 mod cursor;
@@ -174,6 +177,7 @@ pub struct Hud {
     haul_line: haul_line::HaulLine,
     quick: quick::QuickButtons,
     replay: replay::ReplayPanel,
+    attack: attack::AttackWarning,
     data_error: Entity,
 }
 
@@ -195,9 +199,10 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let haul_line = haul_line::HaulLine::spawn(world, fonts);
     let quick = quick::QuickButtons::spawn(world, fonts);
     let replay = replay::ReplayPanel::spawn(world, fonts);
+    let attack = attack::AttackWarning::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, data_error });
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -220,8 +225,16 @@ pub fn update(world: &mut World) {
     hud.haul_line.update(world, window);
     hud.quick.update(world, window);
     hud.replay.update(world, window);
+    let top = hud.sovereignty.bottom;
+    hud.attack.update(world, room, top);
     world.insert_resource(hud);
     minimap::update(world);
+}
+
+/// What the HUD says of an attack off the screen, while it says it, and its edge arrow while that
+/// shows (for `--test`).
+pub fn attack_warning(world: &World) -> (Option<String>, Option<Entity>) {
+    world.get_resource::<Hud>().map_or((None, None), |hud| (hud.attack.saying(world), hud.attack.arrow(world)))
 }
 
 /// Says, under the match's end, where its replay was kept (or that it could not be).

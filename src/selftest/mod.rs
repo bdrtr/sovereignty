@@ -37,10 +37,11 @@
 //!
 //! Then the coast and river maps, the rail line ([`coast`], [`river`], [`rails`]), a flag point
 //! taken and lost by orders ([`regions`]), a computer opponent playing ten minutes through the
-//! game's frame ([`computer`]), and a match against it kept as a replay and watched again at ×4
-//! (`replay`). Every other check plays against an opponent no one plays: they are
-//! of the simulation itself.
+//! game's frame ([`computer`]), a match against it kept as a replay and watched again at ×4
+//! (`replay`), and an attack off the screen told and pointed to by the HUD (`attack`). Every
+//! other check plays against an opponent no one plays: they are of the simulation itself.
 
+mod attack;
 mod autopilot;
 mod coast;
 mod computer;
@@ -92,9 +93,10 @@ pub fn run() -> bool {
     let regions = regions::regions(&dir);
     let opponent = computer::computer(&dir);
     let replayed = replay::replay(&dir);
-    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent && replayed;
+    let alerted = attack::attack(&dir);
+    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent && replayed && alerted;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {}, replay {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {}, replay {}, attack alert {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -113,6 +115,7 @@ pub fn run() -> bool {
         verdict(regions),
         verdict(opponent),
         verdict(replayed),
+        verdict(alerted),
         verdict(passed)
     );
     passed

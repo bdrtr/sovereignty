@@ -9,6 +9,8 @@
 //!   viewer's always, another player's only where the viewer sees it — a building once seen as
 //!   long as it is remembered, a start region's flag point once its ground is explored, a unit in a
 //!   region the viewer's telegraph wires (`sim::telegraph`) wherever the fog lies;
+//! - where the viewer is attacked (section 11: "saldırı uyarı noktaları"), a red ring beating
+//!   while the fight goes on (`view::alerts`, as long as the HUD's edge arrow would point to it);
 //! - the camera's view outlined.
 //!
 //! A click or a drag on it moves the camera there; a right click sends the selection there, as a
@@ -43,6 +45,9 @@ const BUILDING: u32 = 4;
 const FLAG: u32 = 3;
 /// How much lighter each metre of a hill shows.
 const HILL_LIGHT: f32 = 0.05;
+/// The attack ring: its radii in turn, a size each painting, pixels, and its red.
+const ALERT_RADII: [f32; 3] = [4.0, 6.5, 9.0];
+const ALERT: [u8; 4] = [240, 64, 44, 255];
 
 /// The image the minimap is shown through, made where the renderer is, before the map is chosen
 /// (a resource): only its size in pixels is the minimap's own.
@@ -225,6 +230,17 @@ fn paint(canvas: &mut MinimapCanvas, world: &World) {
             canvas.icon(at, UNIT, colour(u.owner));
         }
     }
+    // Where the viewer is attacked, over all.
+    let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    let alert = world.get_resource::<crate::view::alerts::Alerts>().and_then(|a| a.latest());
+    if let Some(alert) = alert.filter(|a| step.saturating_sub(a.last) <= super::attack::LIVE_S * u64::from(HZ)) {
+        let beat = (step / u64::from((HZ / PAINTS_A_SECOND).max(1))) as usize % ALERT_RADII.len();
+        let metres = ALERT_RADII[beat] * canvas.area().size().x / canvas.area().width() as f32;
+        let ring: Vec<Vec2> = (0..=12).map(|i| alert.at + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 12.0) * metres).collect();
+        for pair in ring.windows(2) {
+            canvas.line(pair[0], pair[1], ALERT);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -328,5 +344,28 @@ mod tests {
         assert!(placed.is_some(), "open ground for the tower by the town center");
         frame(&mut world);
         assert_eq!(pixel(&world, hidden), red, "reported by the telegraph");
+    }
+
+    #[test]
+    fn an_attack_is_ringed_in_red_while_the_fight_goes_on() {
+        let mut world = duel();
+        let spot = Vec2::new(-30.0, 10.0);
+        let ringed = |world: &World| {
+            let canvas = *world.get_resource::<gizmo::rts::Minimap>().unwrap().canvas().area();
+            let px = canvas.size().x / canvas.width() as f32;
+            (-12..=12).flat_map(|x| (-12..=12).map(move |y| spot + Vec2::new(x as f32, y as f32) * px)).any(|at| pixel(world, at) == ALERT)
+        };
+        frame(&mut world);
+        assert!(!ringed(&world), "no attack, no ring");
+        let now = world.get_resource::<SimClock>().unwrap().step;
+        let mut alerts = crate::view::alerts::Alerts::default();
+        alerts.hurt_for_test(spot, now, false);
+        world.insert_resource(alerts);
+        frame(&mut world);
+        assert!(ringed(&world), "ringed while it goes on");
+        for _ in 0..(super::super::attack::LIVE_S + 1) * u64::from(PAINTS_A_SECOND) {
+            frame(&mut world);
+        }
+        assert!(!ringed(&world), "quiet: the ring goes");
     }
 }

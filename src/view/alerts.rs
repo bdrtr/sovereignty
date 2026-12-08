@@ -1,7 +1,8 @@
 //! Where the viewer was last attacked: an alert when one of their units is hurt or one of their
 //! buildings loses health (design document, section 10: the quick buttons' "last alert", the
 //! minimap's attack alerts). One fight is one alert: a new one only somewhere else
-//! ([`APART_M`] from the last) or after a quiet while ([`QUIET_S`]).
+//! ([`APART_M`] from the last) or after a quiet while ([`QUIET_S`]). An alert within the rules'
+//! `main_radius` of one of the viewer's town centers is at their base (`hud::attack` says so).
 //!
 //! Read from the simulation, never written to it; what the viewer is told, not what is.
 
@@ -10,7 +11,8 @@ use std::collections::BTreeMap;
 use gizmo::prelude::*;
 
 use super::Viewer;
-use crate::sim::{Health, LastHurt, SimBuilding, SimClock, SimId, SimUnit, HZ};
+use crate::data::GameData;
+use crate::sim::{Health, LastHurt, SimBuilding, SimClock, SimId, SimUnit, HZ, TOWN_CENTER};
 
 /// A hurt this far from the last alert is a new one, metres.
 const APART_M: f32 = 25.0;
@@ -25,6 +27,8 @@ pub struct Alert {
     pub began: u64,
     /// The step of its latest hurt.
     pub last: u64,
+    /// Whether it began at the viewer's base: near one of their town centers.
+    pub base: bool,
 }
 
 /// The viewer's alerts (a resource).
@@ -50,14 +54,21 @@ impl Alerts {
         self.count
     }
 
-    /// A hurt at `at` on `step`: the latest alert goes on, or a new one begins.
-    fn hurt(&mut self, at: Vec2, step: u64) {
+    /// [`hurt`](Self::hurt), for the HUD's tests.
+    #[cfg(test)]
+    pub(crate) fn hurt_for_test(&mut self, at: Vec2, step: u64, base: bool) {
+        self.hurt(at, step, base);
+    }
+
+    /// A hurt at `at` on `step`, at the viewer's base or not: the latest alert goes on, or a new
+    /// one begins.
+    fn hurt(&mut self, at: Vec2, step: u64, base: bool) {
         match &mut self.latest {
             Some(a) if a.at.distance(at) <= APART_M && step.saturating_sub(a.last) <= QUIET_S * u64::from(HZ) => a.last = step,
             _ => {
-                self.latest = Some(Alert { at, began: step, last: step });
+                self.latest = Some(Alert { at, began: step, last: step, base });
                 self.count += 1;
-                tracing::debug!(step, x = at.x, z = at.y, "the viewer is attacked");
+                tracing::debug!(step, x = at.x, z = at.y, base, "the viewer is attacked");
             }
         }
     }
@@ -76,16 +87,22 @@ pub(super) fn update(world: &mut World) {
         .collect();
     let mut health = BTreeMap::new();
     let mut hurt_buildings = Vec::new();
+    let mut centers = Vec::new();
     for (b, h, t) in world.query::<(&SimBuilding, &Health, &Transform)>().iter().filter(|(b, _, _)| b.owner == viewer) {
+        let at = Vec2::new(t.position.x, t.position.z);
         if alerts.health.get(&b.id).is_some_and(|&before| h.hp < before) {
-            hurt_buildings.push(Vec2::new(t.position.x, t.position.z));
+            hurt_buildings.push(at);
+        }
+        if b.kind == TOWN_CENTER {
+            centers.push(at);
         }
         health.insert(b.id, h.hp);
     }
     alerts.health = health;
     alerts.seen = step;
+    let radius = world.get_resource::<GameData>().map_or(0.0, |d| d.rules.main_radius);
     for at in hurt_units.into_iter().chain(hurt_buildings) {
-        alerts.hurt(at, step);
+        alerts.hurt(at, step, centers.iter().any(|c| c.distance(at) <= radius));
     }
     world.insert_resource(alerts);
 }
@@ -97,12 +114,12 @@ mod tests {
     #[test]
     fn one_fight_is_one_alert_until_it_moves_or_goes_quiet() {
         let mut a = Alerts::default();
-        a.hurt(Vec2::new(0.0, 0.0), 100);
-        a.hurt(Vec2::new(10.0, 5.0), 140);
-        assert_eq!((a.count(), a.latest().map(|l| (l.at, l.last))), (1, Some((Vec2::ZERO, 140))));
-        a.hurt(Vec2::new(60.0, 0.0), 150);
+        a.hurt(Vec2::new(0.0, 0.0), 100, true);
+        a.hurt(Vec2::new(10.0, 5.0), 140, false);
+        assert_eq!((a.count(), a.latest().map(|l| (l.at, l.last, l.base))), (1, Some((Vec2::ZERO, 140, true))), "where it began");
+        a.hurt(Vec2::new(60.0, 0.0), 150, false);
         assert_eq!((a.count(), a.latest().map(|l| l.at)), (2, Some(Vec2::new(60.0, 0.0))), "somewhere else");
-        a.hurt(Vec2::new(60.0, 0.0), 150 + (QUIET_S + 1) * u64::from(HZ));
+        a.hurt(Vec2::new(60.0, 0.0), 150 + (QUIET_S + 1) * u64::from(HZ), false);
         assert_eq!(a.count(), 3, "after a quiet while");
     }
 }

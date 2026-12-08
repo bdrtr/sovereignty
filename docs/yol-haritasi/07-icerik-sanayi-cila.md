@@ -46,7 +46,7 @@
 ## Hafta 8–10: Ses, dil ve cila
 
 - [ ] `[OYUN]` Ses kanalları: music, sfx, ui, voice; 3B savaş sesleri
-- [ ] `[OYUN]` "Üssüne saldırı var" uyarısı ve kenar oku
+- [x] `[OYUN]` "Üssüne saldırı var" uyarısı ve kenar oku — *2026-12-08:* `hud/attack.rs`: ekran dışında başlayan yeni bir saldırı (06'dan beri `view/alerts.rs` izliyor: bir çatışma bir uyarı) egemenlik çubuğunun altında 4 saniye söyleniyor — oyuncunun bir Merkez'inin ana yarıçapı içindeyse "Your base is under attack!", başka yerdeyse "You are under attack!" (kırmızı kenarlı panel). Çatışma sürdükçe (son darbeden 10 sn) ve ekran dışında kaldıkça ekranın kenarında ona dönük kırmızı bir ok duruyor (56 px, dokunmatikte 72); tıklayınca ya da dokununca kamera oraya gidiyor (hızlı düğmelerdeki Son uyarı gibi); savaş ekrana gelince ok kalkıyor. Ok üst panellerin ve uyarının yerinin altında kalıyor. Belgenin mini harita maddesindeki "saldırı uyarı noktaları" da burada: mini harita çatışmayı atan kırmızı bir halkayla gösteriyor. Okun çizimi `tools/ui/alert_arrow.py` (`assets/ui/frame/alert_arrow.svg`, `docs/art/alert-arrow.png`); bir tekrarı ×4'te izlerken pencerede bakıldı. `--test`'e "attack alert" kontrolü: kamera rakibin yarısına bakarken oyuncunun Merkezi hasar alıyor; uyarı söyleniyor, ok çıkıyor, oka tıklanınca kamera savaşa gidiyor ve ok kalkıyor. Testler: `the_arrow_stands_on_the_edge_toward_the_fight_and_points_at_it`, `an_attack_is_ringed_in_red_while_the_fight_goes_on`, `one_fight_is_one_alert_until_it_moves_or_goes_quiet`. *Sesi ses kanallarıyla (yukarıdaki madde); Türkçesi dil maddesiyle.*
 - [ ] `[OYUN]` Dil: Türkçe ve İngilizce (`Locale`, `LocalizedText`)
 - [ ] `[OYUN]` Ayarlar menüsü: ses, grafik kalitesi, dil, kontroller
 - [ ] `[OYUN]` Ana menü, maç sonu istatistik ekranı

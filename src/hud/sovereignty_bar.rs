@@ -34,13 +34,15 @@ pub(super) struct SovereigntyBar {
     /// The warning's mark across the lines: made after them, so it is drawn over them.
     warn: Option<Entity>,
     text: Entity,
+    /// Its bottom edge as last placed, for what stands under it.
+    pub(super) bottom: f32,
 }
 
 impl SovereigntyBar {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
         let panel = panel(world, 2.0);
         let text = label(world, fonts.body, 14.0, TextAnchor::Center);
-        Self { panel, fittings: Fittings::spawn(world, false), lines: Vec::new(), warn: None, text }
+        Self { panel, fittings: Fittings::spawn(world, false), lines: Vec::new(), warn: None, text, bottom: TOP }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
@@ -66,6 +68,7 @@ impl SovereigntyBar {
         // As tall as the lines need (the wireframe's height at the least), and the caption.
         let bars = (players.len() as f32 * (LINE + GAP) - GAP + 2.0 * PAD).max(HEIGHT - CAPTION);
         let tall = bars + CAPTION;
+        self.bottom = if shown { at.y + tall } else { TOP };
         place(world, self.panel, at, Vec2::new(WIDTH, tall), shown);
         self.fittings.place(world, at, Vec2::new(WIDTH, tall), shown);
         let length = WIDTH - 2.0 * INSET;

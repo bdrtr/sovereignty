@@ -46,10 +46,18 @@ fn free(world: &World, data: &GameData, kind: &str, near: Vec2, reach: f32, keep
     // A cell of room on every side, so paths stay open.
     let size = ((w / CELL_SIZE).round() as u32 + 2, (d / CELL_SIZE).round() as u32 + 2);
     let grid = world.get_resource::<PlacementGrid>()?;
+    // Each ring from the side away from the map's middle — behind the base, where it is safe and
+    // keeps clear of the way out (an island's shore toward the others) — then a step either side of
+    // it in turn: the same choice for every base, however the map turns it. (A ring from the east
+    // made one base build toward the middle and the one turned from it toward the edge: 60% of the
+    // night's matches to the first seat, 2026-12-08.)
+    let ahead = near.try_normalize().unwrap_or(Vec2::Y);
+    let first = ahead.y.atan2(ahead.x);
     (0..8).find_map(|ring| {
         let r = reach + ring as f32 * 1.5 * CELL_SIZE;
-        (0..16).find_map(|k| {
-            let angle = (k as f32 * 22.5).to_radians();
+        (0..16u32).find_map(|k| {
+            let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+            let angle = first + side * (k.div_ceil(2) as f32 * 22.5).to_radians();
             let at = near + Vec2::new(r * angle.cos(), r * angle.sin());
             let cells = grid.footprint_at(Vec3::new(at.x, 0.0, at.y), size);
             let c = grid.centre_of(cells);

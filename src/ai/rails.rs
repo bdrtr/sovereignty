@@ -24,6 +24,8 @@ use crate::sim::{nation, CommandKind, Hauler, Job, Rails, SimId, SimIndex, SimUn
 const BY_STORE: f32 = 3.0 * CELL_SIZE;
 /// How many cells a line may run at most.
 const LONGEST: usize = 120;
+/// How much farther than that the search for its way may look.
+const SEARCH: usize = 4;
 
 /// A line it lays: its two stations and the cells between them.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,7 +56,9 @@ pub fn run(world: &World, data: &GameData, own: &Own, rules: &PlanRules, line: &
             if h.is_some_and(|h| !h.finished) || f.is_some_and(|f| !f.finished) {
                 return;
             }
-            let at = if h.is_none() { site::spot(world, data, own, &lg.station, base, rules.build_near) } else { site::spot_out(world, data, &lg.station, post.at, BY_STORE) };
+            // The home station on its base's side toward the outpost, where the line leaves for it.
+            let toward = base + (post.at - base).normalize_or_zero() * rules.build_near;
+            let at = if h.is_none() { site::spot(world, data, own, &lg.station, toward, rules.build_near) } else { site::spot_out(world, data, &lg.station, post.at, BY_STORE) };
             let Some(at) = at else { return };
             let builders: Vec<SimId> = orders.spare(own, at).iter().take(rules.builders as usize).map(|v| v.id).collect();
             if !builders.is_empty() && orders.pay(def.cost) {
@@ -76,7 +80,10 @@ pub fn run(world: &World, data: &GameData, own: &Own, rules: &PlanRules, line: &
         let size = def.footprint.map_or((3, 3), |(w, d)| ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32));
         let rect = |at: Vec2| grid.footprint_at(Vec3::new(at.x, 0.0, at.y), size);
         let (from, to) = (beside(&grid, rect(home.at), far.at), beside(&grid, rect(far.at), home.at));
-        let way = from.zip(to).and_then(|(a, b)| grid.route(a, b, LONGEST));
+        // (the grid's search gives up after eight times its limit of steps tried, which a way round
+        // a base's buildings can need more of than its length: it searches to four times the
+        // length, and the way found is held to it)
+        let way = from.zip(to).and_then(|(a, b)| grid.route(a, b, LONGEST * SEARCH)).filter(|w| w.len() <= LONGEST);
         let Some(cells) = way else { return };
         tracing::info!(player = own.player.0, pieces = cells.len(), "computer player plans a rail line to its outpost");
         *line = Some(Line { home: home.id, far: far.id, cells });

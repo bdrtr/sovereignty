@@ -387,6 +387,9 @@ pub struct PlanRules {
 #[serde(deny_unknown_fields)]
 pub struct Claim {
     pub tag: String,
+    /// How many of them claim at most (the first by id); `None`, all of them.
+    #[serde(default)]
+    pub most: Option<u32>,
 }
 
 /// The next age pursued beside whatever the strategy pursues: once its villagers are this share

@@ -195,6 +195,16 @@ fn boarding(world: &mut World) {
             let to = shore_for(world, unit, ship, ship_at);
             if flat(to).distance(flat(at)) > AT_SPOT {
                 set_target(world, unit, to);
+            } else if worker::standing(world, ship) || world.query::<&NavAgent>().get(ship).is_some_and(|a| a.route_failed()) {
+                // There, and the ship out of reach and idle — by a harbour whose quay keeps the
+                // land a few metres off, where it was left, or stuck on its way to a landing its
+                // route does not reach: it comes alongside them. (Until 2026-12-08 the two waited
+                // for each other for ever.)
+                let travel = world.query::<&NavAgent>().get(ship).map_or(Travel::ShallowDraught, |a| a.travel);
+                if let Some((water, _)) = landing_spot(world, travel, at).filter(|(w, _)| flat(*w).distance(flat(ship_at)) > AT_SPOT) {
+                    tracing::debug!(step, unit = id.0, transport = transport.0, "a transport comes alongside those waiting to board");
+                    set_target(world, ship, water);
+                }
             }
         }
     }

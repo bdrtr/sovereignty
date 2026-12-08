@@ -95,5 +95,7 @@
     // matches each (docs/measurements.md): as it was, 38.1 min and the Empire at 28–30; the advance
     // alone (at 80%), 37.5; the scout alone, 31.1; both (at 60%), 30.7 and the Empire at 23–25.
     age_up: Some((villagers: 0.6)),
-    claim: Some((tag: "scout")),
+    // One scout claims (2026-12-08, the balance round): the Mongols start with two (the document's
+    // "2 izci"), and with both claiming they won 72%; with one, 55–59% over 200 matches.
+    claim: Some((tag: "scout", most: Some(1))),
 )

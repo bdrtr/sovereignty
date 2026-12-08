@@ -182,3 +182,46 @@ early: 72% in the kept run, the Ottomans 36%. That is the balance round's (the o
 tunes the nations' bonuses after the computer opponent's work, noting every departure from the
 document).
 
+## The balance round, and the first seat's lead (phase 7, 2026-12-08)
+
+With the scout claiming, the Mongols won 72%: they start with two scouts (the document's "2 izci")
+and their riders are 15% faster. Over 200 matches each:
+
+| run | Byzantines | England | Mongols | Ottomans | first seat |
+|---|---:|---:|---:|---:|---:|
+| both scouts claim | 49% | 43% | 72% | 36% | 58% |
+| one scout claims (the computer's choice) | 46% | 50% | 59% | 45% | 61% |
+| the Mongols start with one scout (against the document) | 47% | 50% | 56% | 47% | 60% |
+
+The computer's own choice is kept: one scout claims, whatever the nation starts with; the
+document's two scouts stand.
+
+The first seat then won three matches in five. The regions, the nodes, the forests and the hills
+are placed alike for both bases (checked over 40 seeds a template), and two of the same unit fight
+each other to a draw; with the two bases swapped in the scenario the lead went with the base
+(62% → 44% for the first seat). The cause: the computer player looked for free ground for a
+building ring by ring starting from the east, so on a map turned about its middle one base built
+toward the middle and the other toward its edge. Its search now starts from the side away from the
+map's middle — behind the base — and steps either side in turn, the same for every base; and of two
+regions as near, its scout takes the one farther from its rivals.
+
+That moved two things the old order had hidden:
+
+- **boarding**: soldiers waiting on the shore for a transport that stood by its harbour (whose
+  quay keeps the land a few metres off) or was stuck on its way to a landing it could not reach
+  waited for ever; the transport now comes alongside those waiting
+  (`sim::transport`);
+- **the rail line**: the home station, now behind the base, could not be joined to the outpost
+  within the placement grid's search budget (eight times its limit of steps tried); the station
+  goes on the base's side toward the outpost, and the way is searched four times as far and held
+  to its length (`ai::rails`).
+
+| run (200 matches) | mean length | Byzantines | England | Mongols | Ottomans | first seat |
+|---|---:|---:|---:|---:|---:|---:|
+| **as kept** | **32.3 min** (32.0 decided) | **45%** | **48%** | **55%** | **53%** | **54%** |
+
+Every nation inside the aim of 45–55%. What is left: the first seat still wins 54% (another
+asymmetry, smaller, not found yet); the conqueror personality wins 65% and the architect 37%; and
+the night logs about one failed route for each match (as before the round) and some 3.5 GOAP plans
+that found no goal (fewer than before: 25 a match).
+

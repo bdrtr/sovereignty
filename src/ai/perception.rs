@@ -182,7 +182,9 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, rest: f32, memo
     for (id, e) in index.iter() {
         let Some(p) = at(e) else { continue };
         let visible = seen(p) == SightState::Visible;
-        if let Some(u) = units.get(e).filter(|u| u.owner != player && (visible || reported(p))) {
+        // (a unit a forest hides from it, it neither sees nor is told of)
+        let covered = crate::sim::cover::hides(world, player, id);
+        if let Some(u) = units.get(e).filter(|u| u.owner != player && !covered && (visible || reported(p))) {
             let w = worth(&data, &u.kind);
             if data.unit(&u.kind).is_some_and(|d| d.tags.contains(&rules.carrier)) {
                 memory.haulage.insert(id, Haulage { at: p, step, carrier: true });

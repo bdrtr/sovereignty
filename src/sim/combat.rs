@@ -509,7 +509,10 @@ pub(super) fn damage(world: &World, attack: &crate::data::Attack, by: &[String],
         // Siege against a building that stands up to it, or its owner has strengthened (the
         // castle's masonry).
         if !by.iter().any(|t| t == "siege") {
-            return amount;
+            // Anything else, by its owner's age (the match rules' razing).
+            let razing = world.get_resource::<GameData>().and_then(|d| d.rules.razing.clone());
+            let share = razing.filter(|r| !by.iter().any(|t| r.exempt.contains(t))).and_then(|r| r.by_age.get(&super::age::of(world, b.owner)).copied()).unwrap_or(1.0);
+            return (amount * share).max(1.0);
         }
         let def = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).cloned());
         // Its own (the star fort's earthworks), then its owner's.
@@ -820,9 +823,12 @@ pub(super) fn nearest_enemy_beyond(world: &World, owner: PlayerId, at: Vec3, lea
 }
 
 /// The nearest of another player's units between `least` and `radius` metres from `at` that
-/// `wanted` keeps, ties by id (the grid's key order: id first).
+/// `wanted` keeps, ties by id (the grid's key order: id first). One a forest hides from `owner`
+/// (`super::cover`) is not taken up.
 fn nearest_enemy_where(world: &World, owner: PlayerId, at: Vec3, least: f32, radius: f32, wanted: impl Fn(SimId) -> bool) -> Option<SimId> {
     let grid = &world.get_resource::<UnitGrid>()?.0;
+    let cover = world.get_resource::<super::cover::Cover>();
+    let wanted = |id: SimId| wanted(id) && !cover.as_ref().is_some_and(|c| c.hides(owner, id));
     if least > 0.0 {
         grid.within(at, radius)
             .into_iter()

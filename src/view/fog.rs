@@ -2,8 +2,9 @@
 //! ([`crate::sim::sight`]) drawn by the engine's fog — unexplored ground black, explored ground
 //! grey, what is in sight in daylight — and what it hides:
 //!
-//! - another player's units and arrows are drawn only where the viewer sees them; hidden
-//!   (`IsHidden`), they cannot be clicked, boxed, ringed or given a bar either.
+//! - another player's units and arrows are drawn only where the viewer sees them — a unit a
+//!   forest hides from the viewer not at all (`crate::sim::cover`); hidden (`IsHidden`), they
+//!   cannot be clicked, boxed, ringed or given a bar either.
 //! - another player's buildings are drawn once the viewer has seen them, and then go on being drawn
 //!   as last seen in explored ground — a **ghost**: frozen, not brought up to date (its
 //!   construction, its damage) until it is seen again, and in a cool pale cast, a memory rather
@@ -164,7 +165,7 @@ pub fn update(world: &mut World) {
         for (view, v) in world.query::<(Entity, &SimView)>().iter() {
             let flat = |t: &Transform| Vec2::new(t.position.x, t.position.z);
             let show = if let Some((u, t)) = units.get(v.sim) {
-                u.owner == me || known(world, flat(t), flat(t)) == SightState::Visible
+                u.owner == me || (known(world, flat(t), flat(t)) == SightState::Visible && !crate::sim::cover::hides(world, me, u.id))
             } else if let Some((p, t)) = arrows.get(v.sim) {
                 p.owner == me || known(world, flat(t), flat(t)) == SightState::Visible
             } else if let Some((b, t)) = buildings.get(v.sim) {

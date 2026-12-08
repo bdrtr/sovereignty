@@ -56,6 +56,23 @@
     // after playing (2026-12-09: "etraf çok karanlık, yakınımı daha fazla görmek isterim"); how
     // far a soldier takes up an enemy stays the table's.
     sight: (updates: 5, scale: 1.5),
+    // Hiding in the forests (sim::cover) — the owner's call after playing (2026-12-09: "ormanın
+    // içinde saklanan düşmanları göremem lazım; ormanların büyüklüğüne göre saklama kapasitesi
+    // olmalı"); section 9 had forests not hide anything. Chosen: trees 4 m apart one forest; a
+    // unit with three of them within 3 m inside it (a woodcutter at the edge is not); one unit of a
+    // side hidden for every three trees; seen from 5 m away, and while it strikes.
+    cover: Some((node: "tree", link: 4.0, inside: 3.0, around: 3, per_unit: 3, reveal: 5.0)),
+    // Razing by age — the owner's call after playing (2026-12-09: "askerler ilk iki çağda yapıları
+    // çok hızlı yıkabilmeli ama ondan sonraki her çağda yapıya verdikleri zarar ciddi biçimde
+    // azalmalı"): what any attacker but siege and ships does to a building, times its owner's
+    // age's share. Chosen: the wood ages twice and more, the stone ones a quarter and less.
+    // Every unit walks 30% faster than its data's speed — the owner's call after playing
+    // (2026-12-09: "köylüler, asker vs daha hızlı hareket etmeli").
+    speed_scale: 1.3,
+    razing: Some((
+        exempt: ["siege", "ship"],
+        by_age: {Tribal: 2.5, Kingdom: 2.0, Empire: 0.25, Sovereignty: 0.1, Industrial: 0.05},
+    )),
     // Section 8, "Kazanma koşulları": conquered with no town center, castle or soldier left; a
     // wonder standing five minutes wins.
     victory: (keeps: ["town_center", "castle"], not_soldiers: ["villager"], wonder_hold: 300),

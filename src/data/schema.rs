@@ -549,6 +549,16 @@ pub struct MatchRules {
     pub high_ground: HighGroundRules,
     /// Sight (section 9, "Görüş").
     pub sight: SightRules,
+    /// Hiding in the forests (`sim::cover`); none without.
+    #[serde(default)]
+    pub cover: Option<CoverRules>,
+    /// What every attacker but those with an `exempt` tag does to a building, by its owner's age;
+    /// none without (each its own damage).
+    #[serde(default)]
+    pub razing: Option<RazingRules>,
+    /// What every unit's walking speed is multiplied by; 1 without.
+    #[serde(default = "unscaled")]
+    pub speed_scale: f32,
     /// Winning and losing (section 8, "Kazanma koşulları").
     pub victory: VictoryRules,
     /// Drop-offs within this many metres of their owner's town center write to the main stock;
@@ -608,6 +618,35 @@ pub struct HighGroundRules {
     pub above: f32,
     pub attack: f32,
     pub sight: f32,
+}
+
+/// Razing by age (the owner's call, 2026-12-09): what soldiers do to buildings, times the share
+/// of the building's owner's age — the wood of the first ages comes down fast, the stone of the
+/// later hardly at all to anything but siege.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RazingRules {
+    /// Attackers with any of these tags do their own damage whatever the age (siege, ships).
+    pub exempt: Vec<String>,
+    /// The share in each age; an age not given, 1.
+    pub by_age: std::collections::BTreeMap<Age, f32>,
+}
+
+/// Hiding in the forests (`sim::cover`; the owner's call, 2026-12-09).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoverRules {
+    /// The node kind a forest is made of (an id in `resources.ron`).
+    pub node: String,
+    /// Trees within this of one another are one forest, metres.
+    pub link: f32,
+    /// A unit with at least `around` trees within `inside` metres is in their forest.
+    pub inside: f32,
+    pub around: u32,
+    /// A forest hides one unit of each side for every this many of its trees.
+    pub per_unit: u32,
+    /// A side with a unit within this of a hidden one sees it, metres.
+    pub reveal: f32,
 }
 
 /// Sight (section 9): worked out `updates` times a second.

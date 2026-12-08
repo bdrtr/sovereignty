@@ -278,7 +278,8 @@ building barely shows outside its walls; with a single grass the open ground rea
 
 **The fog of war** (`src/view/fog.rs`): ground never seen is dark (the colour × 0.12, the
 shape still there), ground seen before is grey (× 0.59), what is in sight is daylight (2026-12-09,
-the owner found it too dark: × 0.04 and × 0.41 before); the edge is
+the owner found it too dark: × 0.04 and × 0.41 before); a unit a forest hides (`sim::cover`) is not
+drawn for the other side even where its ground is in sight; the edge is
 blurred over a few metres. Another player's building remembered out of sight is a **ghost**: frozen
 as last seen, its colours multiplied by a cool pale cast (0.6, 0.68, 0.9) so it reads as a memory.
 Known fault: a multiply cannot take the colour out, so the cast is faint under the fog; a true

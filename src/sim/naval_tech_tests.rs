@@ -10,7 +10,7 @@ use crate::data::{Stat, TechDef};
 const ME: PlayerId = PlayerId(0);
 
 fn coast() -> World {
-    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     data.rules.waves.clear();
     let mut world = World::new();
     setup(&mut world, data, &Scenario::coast_duel()).expect("the coast duel sets up");

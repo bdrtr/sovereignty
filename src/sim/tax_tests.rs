@@ -11,7 +11,7 @@ const ME: PlayerId = PlayerId(0);
 const THEM: PlayerId = PlayerId(1);
 
 fn duel_of(nations: [&str; 2]) -> World {
-    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     data.rules.waves.clear();
     let mut world = World::new();
     setup(&mut world, data, &Scenario::test_duel().with_nations(&nations.map(String::from))).expect("the duel sets up");

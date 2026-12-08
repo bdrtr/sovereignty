@@ -226,7 +226,8 @@ fn paint(canvas: &mut MinimapCanvas, world: &World) {
     let reported = |at: Vec2| !wired.is_empty() && regions.as_ref().and_then(|r| r.at(at)).is_some_and(|id| wired.contains(&id));
     for (u, t) in world.query::<(&SimUnit, &Transform)>().iter() {
         let at = flat(t);
-        if Some(u.owner) == me || seen(at) == SightState::Visible || reported(at) {
+        let covered = me.is_some_and(|m| crate::sim::cover::hides(world, m, u.id));
+        if Some(u.owner) == me || (!covered && (seen(at) == SightState::Visible || reported(at))) {
             canvas.icon(at, UNIT, colour(u.owner));
         }
     }

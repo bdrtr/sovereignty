@@ -27,7 +27,7 @@ const MINUTES: u32 = 10;
 
 /// The test duel with no raids: nothing but the journey.
 fn world() -> World {
-    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     // No region tax: what these tests count in the stock is what was carried home.
     data.rules.regions.tax = 0.0;
     data.rules.waves.clear();

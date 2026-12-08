@@ -10,7 +10,7 @@ const THEM: PlayerId = PlayerId(1);
 
 /// The test duel, its raids off, on open ground in the middle of the map.
 fn duel() -> World {
-    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     data.rules.waves.clear();
     let mut world = World::new();
     setup(&mut world, data, &Scenario::test_duel()).expect("the test duel sets up");

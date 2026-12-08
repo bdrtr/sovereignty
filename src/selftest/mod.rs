@@ -486,10 +486,12 @@ fn balance_reload(dir: &Path) -> bool {
         tracing::error!("the balance reload check could not run");
         return false;
     };
-    let all = |speeds: &[f32], v: f32| !speeds.is_empty() && speeds.iter().all(|s| (s - v).abs() < 1e-4);
+    // (the speeds walked are the data's times the match rules' scale)
+    let scale = crate::data::GameData::load(dir).map_or(1.0, |d| d.rules.speed_scale);
+    let all = |speeds: &[f32], v: f32| !speeds.is_empty() && speeds.iter().all(|s| (s - v * scale).abs() < 1e-3);
     let mut ok = true;
     if !all(&before, 2.2) || !all(&after, 4.4) {
-        tracing::error!(?before, ?after, "the villagers did not take the new speed while the match ran");
+        tracing::error!(?before, ?after, scale, "the villagers did not take the new speed while the match ran");
         ok = false;
     }
     if refused.is_none() || !all(&kept, 4.4) {

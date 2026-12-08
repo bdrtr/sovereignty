@@ -105,7 +105,7 @@ fn march(world: &mut World, units: &[Entity], to: Vec2) {
                 let unit = sim.get(e)?;
                 let def = data.unit(&unit.kind)?;
                 widest = widest.max(def.radius);
-                Some((Member { key: unit.id, at: ts.get(e)?.position, rank: rank(def), speed: def.speed }, e))
+                Some((Member { key: unit.id, at: ts.get(e)?.position, rank: rank(def), speed: def.speed * data.rules.speed_scale }, e))
             })
             .collect();
         (members, widest)

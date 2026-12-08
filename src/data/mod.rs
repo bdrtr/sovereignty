@@ -147,6 +147,16 @@ impl GameData {
         Ok(data)
     }
 
+    /// The data with the owner's tunings of the match rules off — sight's and speed's scales,
+    /// razing by age: the design document's numbers alone, for the tests that check them.
+    #[cfg(test)]
+    pub fn as_documented(mut self) -> Self {
+        self.rules.sight.scale = 1.0;
+        self.rules.speed_scale = 1.0;
+        self.rules.razing = None;
+        self
+    }
+
     pub fn unit(&self, id: &str) -> Option<&UnitDef> {
         self.units.get(id)
     }
@@ -218,6 +228,20 @@ impl GameData {
     fn check_rules(&self, file: &Path) -> Result<(), DataError> {
         if self.rules.sight.scale.is_nan() || self.rules.sight.scale <= 0.0 {
             return Err(invalid(file, "sight's scale is above zero"));
+        }
+        if self.rules.speed_scale.is_nan() || self.rules.speed_scale <= 0.0 {
+            return Err(invalid(file, "speed_scale is above zero"));
+        }
+        if self.rules.razing.as_ref().is_some_and(|r| r.by_age.values().any(|s| s.is_nan() || *s < 0.0)) {
+            return Err(invalid(file, "razing's shares are not below zero"));
+        }
+        if let Some(c) = &self.rules.cover {
+            if !self.resources.contains_key(&c.node) {
+                return Err(invalid(file, format!("cover's forests are of \"{}\", which is not in resources.ron", c.node)));
+            }
+            if c.link <= 0.0 || c.inside <= 0.0 || c.reveal < 0.0 || c.per_unit == 0 {
+                return Err(invalid(file, "cover's distances are above zero and a forest hides one for some trees"));
+            }
         }
         let r = &self.rules;
         if let Some(b) = r.start_buildings.iter().find(|b| !self.buildings.contains_key(*b)) {

@@ -16,7 +16,7 @@ const PIECES: i32 = 10;
 
 /// The test duel, its raids off, the first player playing `nation` in `age` with plenty in stock.
 fn world(nation: &str, age: Age) -> World {
-    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     // No region tax: what these tests count in the stock is what was carried home.
     data.rules.regions.tax = 0.0;
     data.rules.waves.clear();

@@ -70,3 +70,29 @@ fn a_unit_trained_and_food_gathered_are_counted() {
     assert!(mine.gathered.food > 0, "food brought in: {:?}", mine.gathered);
     assert_eq!(record(&world, THEM).trained, 0);
 }
+
+/// Razing by age (the owner's call): a militiaman pulls a house down fast while its owner is in
+/// the first ages, hardly at all once they are in the stone ones; a ram as fast in every age.
+#[test]
+fn soldiers_raze_wood_fast_and_stone_hardly_siege_alike() {
+    let lost = |attacker: &str, age: crate::data::Age| {
+        let mut world = duel();
+        world.get_resource_mut::<Ages>().unwrap().0.insert(THEM, age);
+        let house = raise_for_test(&mut world, "house", THEM, Vec2::new(10.0, 10.0));
+        let unit = spawn_for_test(&mut world, attacker, ME, Vec2::new(10.0, 14.0));
+        order(&mut world, CommandKind::Attack { units: vec![unit], target: house });
+        let e = world.get_resource::<SimIndex>().unwrap().entity(house).unwrap();
+        let full = world.query::<&Health>().get(e).unwrap().hp;
+        for _ in 0..(20 * HZ) {
+            step(&mut world);
+        }
+        let left = world.get_resource::<SimIndex>().unwrap().entity(house).and_then(|e| world.query::<&Health>().get(e).map(|h| h.hp)).unwrap_or(0.0);
+        full - left
+    };
+    use crate::data::Age;
+    let (tribal, empire) = (lost("militia", Age::Tribal), lost("militia", Age::Empire));
+    assert!(tribal > 4.0 * empire, "the wood ages' house falls far faster: {tribal} against {empire}");
+    let (ram_tribal, ram_empire) = (lost("ram", Age::Tribal), lost("ram", Age::Empire));
+    assert!((ram_tribal - ram_empire).abs() < 1.0, "siege is not slowed: {ram_tribal} and {ram_empire}");
+}
+

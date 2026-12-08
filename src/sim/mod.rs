@@ -113,6 +113,7 @@ mod sea_haul_tests;
 mod fish_tests;
 pub mod production;
 pub mod reach;
+pub mod cover;
 pub mod tech;
 pub mod telegraph;
 #[cfg(test)]
@@ -392,6 +393,7 @@ pub fn step(world: &mut World) {
     rails::step(world);
     // Who sees what, where everything now stands.
     sight::step(world);
+    cover::step(world);
 
     if let Some(mut clock) = world.get_resource_mut::<SimClock>() {
         clock.step += 1;
@@ -570,7 +572,7 @@ mod tests {
 
     /// A started test duel from the repository's data.
     fn duel() -> World {
-        let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
         // No region tax: what these tests count in the stock is what was paid and carried home.
         data.rules.regions.tax = 0.0;
         let mut world = World::new();

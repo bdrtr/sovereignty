@@ -260,13 +260,14 @@ fn enrich_nodes(world: &mut World, kind: &str, amount: f32) {
     }
 }
 
-/// The walking speed of a `kind` unit of `player`'s: its data's, times its factor.
+/// The walking speed of a `kind` unit of `player`'s: its data's, times its factor, times the match
+/// rules' scale.
 pub(super) fn unit_speed(world: &World, player: PlayerId, kind: &str) -> Option<f32> {
     let data = world.get_resource::<GameData>()?;
     let def = data.unit(kind)?;
     let tags = unit_tags(def);
     let m = world.get_resource::<Modifiers>();
-    Some((def.speed + m.as_ref().map_or(0.0, |m| m.bonus(player, &tags, Stat::Speed))) * m.map_or(1.0, |m| m.factor(player, &tags, Stat::Speed)))
+    Some((def.speed + m.as_ref().map_or(0.0, |m| m.bonus(player, &tags, Stat::Speed))) * m.map_or(1.0, |m| m.factor(player, &tags, Stat::Speed)) * data.rules.speed_scale)
 }
 
 /// How far a unit or building of kind `kind` of `player`'s sees: its data's and what is added.

@@ -38,7 +38,7 @@ fn testland() -> NationDef {
 
 /// The test duel, the first player playing [`testland`]; no raids.
 fn world() -> World {
-    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     data.rules.waves.clear();
     data.nations.insert("testland".into(), testland());
     let mut scenario = Scenario::test_duel();
@@ -164,7 +164,7 @@ fn a_nations_own_building_is_its_alone_and_stands_in_for_the_one_it_replaces() {
 /// A nation's bonus is in the state hash: two matches differing only in it differ.
 #[test]
 fn a_nations_bonuses_are_part_of_the_state() {
-    let mut plain = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let mut plain = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     plain.rules.waves.clear();
     let mut w = World::new();
     setup(&mut w, plain, &Scenario::test_duel()).unwrap();
@@ -175,7 +175,7 @@ fn a_nations_bonuses_are_part_of_the_state() {
 /// minute, the same twice.
 #[test]
 fn every_nation_starts_and_plays_a_match() {
-    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     let nations: Vec<String> = data.nations.keys().cloned().collect();
     assert_eq!(nations.len(), 4, "the design document's four");
     for (i, nation) in nations.iter().enumerate() {
@@ -196,7 +196,7 @@ fn every_nation_starts_and_plays_a_match() {
 /// the janissary, a Mongol one the mangudai.
 #[test]
 fn a_castle_trains_its_nations_own_soldier_alone() {
-    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     let mut world = World::new();
     let nations = ["ottoman".to_string(), "mongol".to_string()];
     setup(&mut world, data.clone(), &Scenario::test_duel().with_nations(&nations)).unwrap();
@@ -221,7 +221,7 @@ fn a_castle_trains_its_nations_own_soldier_alone() {
 /// wait for the Sovereignty Age and build the temple.
 #[test]
 fn the_ottomans_build_the_foundry_early_and_the_kulliye_for_a_temple() {
-    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
     let mut world = World::new();
     let nations = ["ottoman".to_string(), "mongol".to_string()];
     setup(&mut world, data, &Scenario::test_duel().with_nations(&nations)).unwrap();

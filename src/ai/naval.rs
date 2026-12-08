@@ -10,7 +10,7 @@
 //!   reorder pace, to the nearest sea region not its own (a warship takes a sea region's flag by
 //!   standing at it).
 //!
-//! A landing (section 12: "Takımada'da çıkarma planlar") waits for a map that needs one.
+//! A landing (section 12: "Takımada'da çıkarma planlar") is [`super::landing`]'s.
 
 use gizmo::prelude::*;
 

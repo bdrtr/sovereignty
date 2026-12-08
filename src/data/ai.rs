@@ -208,7 +208,9 @@ pub struct ArmyMix {
 /// What a computer player does at sea (section 12, "Lojistik ve deniz"): with a shore within
 /// `shore_within` metres of its town center, a `harbour` and `boats` of the `boat` fishing; from
 /// the `dockyard`'s age, warships to hold the sea regions — up to `warships` while some are not
-/// its own, and as many as the rivals' it knows of.
+/// its own, and as many as the rivals' it knows of. Its army goes where it cannot walk aboard a
+/// `transport` (the harbour's), which sails once all are aboard or after `board_wait` seconds
+/// with some ("Takımada'da çıkarma planlar").
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NavalRules {
@@ -218,6 +220,8 @@ pub struct NavalRules {
     pub dockyard: String,
     pub warships: u32,
     pub shore_within: f32,
+    pub transport: String,
+    pub board_wait: f32,
 }
 
 /// A small party of riders sent at the rivals' logistics it knows of (section 12): up to `party`
@@ -400,7 +404,10 @@ impl PlanRules {
         if !shore_trains(&nv.harbour, &nv.boat) || !data.buildings.get(&nv.dockyard).is_some_and(|d| d.shore && !d.trains.is_empty()) {
             return Some(format!("naval: \"{}\" is no shore building training \"{}\", or \"{}\" none training warships", nv.harbour, nv.boat, nv.dockyard));
         }
-        if nv.boats == 0 || nv.shore_within <= 0.0 {
+        if !shore_trains(&nv.harbour, &nv.transport) || !data.unit(&nv.transport).is_some_and(|u| u.hold.is_some()) {
+            return Some(format!("naval: \"{}\" trains no \"{}\" with a hold", nv.harbour, nv.transport));
+        }
+        if nv.boats == 0 || nv.shore_within <= 0.0 || nv.board_wait <= 0.0 {
             return Some("naval: boats and shore_within above zero".into());
         }
         if self.raid.least == 0 || self.raid.party < self.raid.least || !data.units.values().any(|u| u.tags.contains(&self.raid.tag)) {

@@ -2,7 +2,8 @@
 //! deniz": "uzak madenlere Ambar ve Kâğnı hattı kurar"): once it may train carriers, a resource it
 //! wants with no free node within its reach gets an **outpost** — the rules' store (the granary)
 //! raised by the nearest node of it out to their `out_to`, on its side of the map (no rival
-//! building it knows of nearer the node than its town center) — and its villagers then work the
+//! building it knows of nearer the node than its town center) and on land its villagers walk to
+//! from its base (on an archipelago, its own island) — and its villagers then work the
 //! nodes about the store ([`super::site::node_for`]). Each finished outpost has the rules' number
 //! of carriers, trained at the store and given its route: the store to the nearest drop-off
 //! writing to the main stock. One outpost goes up at a time, up to the rules' `most`.
@@ -11,6 +12,7 @@ use std::collections::BTreeMap;
 
 use gizmo::prelude::*;
 
+use super::act::Ctx;
 use super::orders::Orders;
 use super::own::Own;
 use super::site;
@@ -44,7 +46,8 @@ fn carriers(world: &World, own: &Own, rules: &PlanRules) -> Vec<(SimId, Option<S
 
 /// Routes for its idle carriers, carriers trained for outposts short of them, and an outpost set up
 /// for a resource wanted that its base has no free node of.
-pub fn run(world: &World, data: &GameData, own: &Own, rules: &PlanRules, wanted: &[Resource], rivals: &[Vec2], orders: &mut Orders) {
+pub fn run(ctx: &Ctx, wanted: &[Resource], rivals: &[Vec2], orders: &mut Orders) {
+    let (world, data, own, rules) = (ctx.world, ctx.data, ctx.own, ctx.rules);
     let lg = &rules.logistics;
     if !nation::open_now(world, own.player, &lg.carrier) {
         return;
@@ -87,7 +90,7 @@ pub fn run(world: &World, data: &GameData, own: &Own, rules: &PlanRules, wanted:
         if site::node_for(world, own, rules, r, base, &around, &worked).is_some() {
             continue;
         }
-        let Some(node) = far_node(world, rules, r, base, rivals) else { continue };
+        let Some(node) = far_node(world, rules, r, base, rivals, &|at| !ctx.over_sea(at)) else { continue };
         let Some(def) = data.buildings.get(&lg.store) else { return };
         let Some(at) = site::spot_out(world, data, &lg.store, node, 2.0 * CELL_SIZE) else { continue };
         let builders: Vec<SimId> = orders.spare(own, at).iter().take(rules.builders as usize).map(|v| v.id).collect();
@@ -100,8 +103,8 @@ pub fn run(world: &World, data: &GameData, own: &Own, rules: &PlanRules, wanted:
 }
 
 /// The node of `resource` nearest `base` beyond the rules' reach and within their logistics'
-/// `out_to`, nearer `base` than any rival building in `rivals`.
-fn far_node(world: &World, rules: &PlanRules, resource: Resource, base: Vec2, rivals: &[Vec2]) -> Option<Vec2> {
+/// `out_to`, nearer `base` than any rival building in `rivals`, `walked` to from `base`.
+fn far_node(world: &World, rules: &PlanRules, resource: Resource, base: Vec2, rivals: &[Vec2], walked: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
     let index = world.get_resource::<SimIndex>()?;
     let nodes = world.query::<(&SimResource, &Transform)>();
     index
@@ -109,7 +112,7 @@ fn far_node(world: &World, rules: &PlanRules, resource: Resource, base: Vec2, ri
         .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.resource == resource && n.farm.is_none()).map(|(_, t)| (id, Vec2::new(t.position.x, t.position.z))))
         .filter(|(_, at)| {
             let d = at.distance(base);
-            d > rules.reach && d <= rules.logistics.out_to && rivals.iter().all(|r| r.distance(*at) > d)
+            d > rules.reach && d <= rules.logistics.out_to && rivals.iter().all(|r| r.distance(*at) > d) && walked(*at)
         })
         .min_by(|a, b| a.1.distance(base).total_cmp(&b.1.distance(base)).then(a.0.cmp(&b.0)))
         .map(|(_, at)| at)

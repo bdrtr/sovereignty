@@ -5,7 +5,8 @@
 //! ([`economy`]), villagers trained whatever is pursued, the army made of what answers the
 //! rivals' soldiers it has seen ([`army`]); what lies beyond its base is worked from outposts
 //! ([`logistics`]) joined home by rail in the third age ([`rails`]), and the rivals' carriers and
-//! lines are raided ([`raid`]); on a coast it fishes and holds the sea ([`naval`]); in the
+//! lines are raided ([`raid`]); on a coast it fishes and holds the sea ([`naval`]), and where its
+//! army cannot walk it goes by sea ([`landing`]); in the
 //! Industrial Age it raises factories and researches the age's technologies ([`industry`]); the
 //! unit layer drives each soldier every step ([`units`]). The
 //! first minutes follow the nation's opening in place of a plan ([`opening`]).
@@ -19,6 +20,7 @@ pub mod act;
 pub mod army;
 pub mod economy;
 pub mod industry;
+pub mod landing;
 pub mod logistics;
 pub mod naval;
 pub mod opening;
@@ -62,6 +64,8 @@ pub struct AiPlayer {
     pub trees: BTreeMap<crate::sim::SimId, gizmo::ai::BehaviorTree>,
     /// The rail line it lays to its outpost, once it has planned one.
     pub rails: Option<rails::Line>,
+    /// The land's pieces, worked out at its first weighing.
+    parts: Option<landing::Parts>,
     memory: Memory,
     pub campaign: Campaign,
     /// The step it weighs next.
@@ -119,6 +123,7 @@ pub fn start(world: &mut World, players: &[PlayerId], seed: u64) {
             opening,
             trees: BTreeMap::new(),
             rails: None,
+            parts: None,
             memory: Memory::from(step),
             campaign: Campaign::default(),
             next: step + u64::from(player.0),
@@ -237,15 +242,19 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     economy::houses(world, data, &own, p, &mut orders);
     let villager = data.units.values().find(|u| u.tags.contains(&rules.strategy.villager)).map_or("", |u| u.id.as_str());
     raid::run(data, &own, p, &ai.memory, ai.priority == Priority::Defence, &mut ai.campaign, &mut orders);
-    let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step };
+    let parts = ai.parts.get_or_insert_with(|| world.get_resource::<gizmo::ai::NavGrid>().map(|nav| landing::Parts::of(&nav)).unwrap_or_default());
+    let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step, parts };
+    landing::take_regions(&ctx, &mut ai.campaign, &mut orders);
     act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
+    landing::sail(&ctx, &mut ai.campaign, &mut orders);
+    landing::fight(&ctx, &mut ai.memory, &mut ai.campaign, &mut orders);
     economy::workers(world, data, &own, p, shares, &mut orders);
     industry::run(world, data, &own, p, shares, &mut orders);
     // What is wanted beyond the base, the larger share first.
     let mut wanted: Vec<(crate::data::Resource, f32)> = [(crate::data::Resource::Gold, shares.gold), (crate::data::Resource::Wood, shares.wood)].into_iter().filter(|(_, s)| *s > 0.0).collect();
     wanted.sort_by(|a, b| b.1.total_cmp(&a.1));
     let rivals: Vec<Vec2> = ai.memory.buildings.values().copied().collect();
-    logistics::run(world, data, &own, p, &wanted.into_iter().map(|(r, _)| r).collect::<Vec<_>>(), &rivals, &mut orders);
+    logistics::run(&ctx, &wanted.into_iter().map(|(r, _)| r).collect::<Vec<_>>(), &rivals, &mut orders);
     rails::run(world, data, &own, p, &mut ai.rails, &mut orders);
     naval::run(&ctx, &mut ai.campaign, &mut orders);
     orders.given

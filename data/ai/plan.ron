@@ -66,8 +66,9 @@
         rail_builders: 4,
     ),
     // Chosen 2026-12-06: five fishing boats with a shore within 50 m, four warships while a sea
-    // region is not its own.
-    naval: (harbour: "harbour", boat: "fishing_boat", boats: 5, dockyard: "dockyard", warships: 4, shore_within: 50.0),
+    // region is not its own. 2026-12-08: an army that cannot walk where it is going goes by
+    // transport, which sails 40 s after the first are told to board, whoever is aboard.
+    naval: (harbour: "harbour", boat: "fishing_boat", boats: 5, dockyard: "dockyard", warships: 4, shore_within: 50.0, transport: "transport", board_wait: 40.0),
     // Chosen 2026-12-08 (section 12 says nothing of the Industrial Age): three factories, as many
     // as a player may have, by its town center; the age's technologies in this order, what makes
     // more first. Firearm Reform is left out: it turns only lines raised to their fourth unit,

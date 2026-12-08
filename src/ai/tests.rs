@@ -730,3 +730,75 @@ fn a_computer_player_knows_the_rivals_its_telegraph_reports() {
     let known = perceive(&world, &own, &rules, &mut Memory::default()).unwrap();
     assert_eq!(known.enemy_units.get("militia"), Some(&1), "the one in its wired region, not the other: {wired} {elsewhere}");
 }
+
+/// On an archipelago (section 12: "Takımada'da çıkarma planlar") every neutral region is across the
+/// water: a computer player trains a transport, carries soldiers over and takes one.
+#[test]
+fn on_an_archipelago_a_computer_player_lands_its_soldiers_on_an_islet_and_takes_its_region() {
+    let data = data();
+    let scenario = sim::mapgen::generate(&data, "archipelago", "1v1", 1).unwrap();
+    let mut world = World::new();
+    sim::setup(&mut world, data.clone(), &scenario).unwrap();
+    let plenty = 5000 * sim::economy::MICRO;
+    world.get_resource_mut::<sim::Stocks>().unwrap().0.insert(COMPUTER, sim::Stock { food: plenty, wood: plenty, gold: plenty });
+    super::start(&mut world, &[COMPUTER], 5);
+    let naval = data.ai.as_ref().unwrap().plan.naval.clone();
+    let held = |w: &World| {
+        w.get_resource::<sim::region::Regions>().unwrap().list.iter().filter(|r| matches!(r.kind, sim::region::RegionKind::Normal | sim::region::RegionKind::Rich) && r.owner == Some(COMPUTER)).count()
+    };
+    let mut progress = String::new();
+    for minute in 1..=16 {
+        run(&mut world, 60);
+        let own = Own::of(&world, COMPUTER, "villager").unwrap();
+        let ai = &world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER];
+        progress += &format!(
+            "\n{minute} min: {:?}, {} soldiers, {} transports, harbour {}, voyage {:?}, regions {}",
+            ai.priority,
+            own.soldiers.len(),
+            own.units.get(&naval.transport).copied().unwrap_or(0),
+            own.has(&naval.harbour),
+            ai.campaign.voyage.as_ref().map(|v| (v.units.len(), v.sailed)),
+            held(&world)
+        );
+        if held(&world) > 0 {
+            return;
+        }
+    }
+    panic!("no region across the water taken: {progress}");
+}
+
+/// The land's pieces: one on a map of one landmass; on an archipelago one for each region's
+/// island, a point on the water near a shore read as that shore's.
+#[test]
+fn the_lands_pieces_are_one_on_the_plateau_and_an_island_for_each_land_region_on_an_archipelago() {
+    use super::landing::Parts;
+    use sim::region::{RegionKind, Regions};
+    let data = data();
+    let world = |template: &str| {
+        let mut world = World::new();
+        sim::setup(&mut world, data.clone(), &sim::mapgen::generate(&data, template, "1v1", 3).unwrap()).unwrap();
+        world
+    };
+    let plateau = world("plateau");
+    assert_eq!(Parts::of(&plateau.get_resource::<gizmo::ai::NavGrid>().unwrap()).count(), 1);
+
+    let archipelago = world("archipelago");
+    let nav = archipelago.get_resource::<gizmo::ai::NavGrid>().unwrap();
+    let parts = Parts::of(&nav);
+    let land: Vec<Vec2> = archipelago.get_resource::<Regions>().unwrap().list.iter().filter(|r| !matches!(r.kind, RegionKind::Sea)).map(|r| r.centre).collect();
+    let mut on: Vec<u16> = land.iter().map(|c| parts.at(&nav, *c)).collect();
+    assert!(on.iter().all(|p| *p != 0), "every land region's centre is on land: {on:?}");
+    on.sort_unstable();
+    on.dedup();
+    assert_eq!((on.len(), usize::from(parts.count())), (land.len(), land.len()), "an island for each land region");
+    // A step off a shore, on the water, is that shore's.
+    let shore = (0..nav.width)
+        .flat_map(|x| (0..nav.height).map(move |z| gizmo::ai::pathfinding::GridPos::new(x, 0, z)))
+        .find(|c| nav.surface_at(*c) == gizmo::ai::Surface::Shallow && nav.surface_at(gizmo::ai::pathfinding::GridPos::new(c.x - 1, 0, c.z)) == gizmo::ai::Surface::Land)
+        .expect("a shore with the water east of it");
+    let at = |c: gizmo::ai::pathfinding::GridPos| {
+        let p = nav.grid_to_world(c);
+        Vec2::new(p.x, p.z)
+    };
+    assert_eq!(parts.at(&nav, at(shore)), parts.at(&nav, at(gizmo::ai::pathfinding::GridPos::new(shore.x - 1, 0, shore.z))));
+}

@@ -11,11 +11,14 @@
 //! - Technologies and the next age at an idle building of theirs.
 //! - The army goes to war on the nearest rival building it knows of, or where a rival's base would
 //!   stand on a map mirrored about its centre, as a player would guess; takes the nearest neutral
-//!   region it does not hold; falls on the rival soldier in its base nearest its town center. An
-//!   order to the army is given again only after the rules' `reorder` seconds.
+//!   region it does not hold — one it can walk to first; falls on the rival soldier in its base
+//!   nearest its town center. An order to the army is given again only after the rules' `reorder`
+//!   seconds. Its soldiers on other land than where they are sent go by sea ([`super::landing`]);
+//!   it defends with those on its base's.
 
 use gizmo::prelude::*;
 
+use super::landing::{Parts, Voyage};
 use super::orders::Orders;
 use super::own::{worth, Own};
 use super::perception::{Memory, Perception};
@@ -40,6 +43,12 @@ pub struct Campaign {
     pub raiders: Vec<SimId>,
     /// The step its fleet was last given an order ([`super::naval`]).
     pub fleet_ordered_at: Option<u64>,
+    /// Where the army was sent across the water at the last weighing, and the voyage taking it
+    /// there ([`super::landing`]).
+    pub over_sea: Option<Vec2>,
+    pub voyage: Option<Voyage>,
+    /// The step its soldiers ashore away from its base were last given an order.
+    pub ashore_at: Option<u64>,
 }
 
 /// What the steps are carried out with.
@@ -53,11 +62,44 @@ pub struct Ctx<'a> {
     pub villagers: u32,
     pub villager: &'a str,
     pub step: u64,
+    /// The land's pieces a unit walks between.
+    pub parts: &'a Parts,
 }
 
-/// Its land soldiers, but those with orders of their own (raiders).
-fn army(ctx: &Ctx, orders: &Orders) -> Vec<SimId> {
-    ctx.own.soldiers.iter().filter(|s| ctx.data.unit(&s.kind).is_some_and(|d| d.water.is_none()) && !orders.is_busy(s.id)).map(|s| s.id).collect()
+impl Ctx<'_> {
+    /// Whether a unit walks from `from` to `to`: on a map of one piece of land always; else when
+    /// both are on the same piece, or either is not on land.
+    pub fn walks(&self, from: Vec2, to: Vec2) -> bool {
+        let Some(nav) = self.world.get_resource::<gizmo::ai::NavGrid>().filter(|_| self.parts.count() > 1) else { return true };
+        let (a, b) = (self.parts.at(&nav, from), self.parts.at(&nav, to));
+        a == 0 || b == 0 || a == b
+    }
+
+    /// Whether `to` lies across the water from its base.
+    pub fn over_sea(&self, to: Vec2) -> bool {
+        self.own.base().is_some_and(|base| !self.walks(base, to))
+    }
+}
+
+/// Its land soldiers, where they are, but those with orders of their own (raiders, those ashore
+/// with work there) and those boarding a transport.
+fn army(ctx: &Ctx, orders: &Orders, campaign: &Campaign) -> Vec<(SimId, Vec2)> {
+    let boarding = campaign.voyage.as_ref().filter(|v| !v.sailed).map_or(&[][..], |v| &v.units[..]);
+    ctx.own
+        .soldiers
+        .iter()
+        .filter(|s| ctx.data.unit(&s.kind).is_some_and(|d| d.water.is_none()) && !orders.is_busy(s.id) && !boarding.contains(&s.id))
+        .map(|s| (s.id, s.at))
+        .collect()
+}
+
+/// Of `units`, those that walk to `to`; if some do not, the army is wanted there across the water.
+fn walkers(ctx: &Ctx, units: &[(SimId, Vec2)], to: Vec2, campaign: &mut Campaign) -> Vec<SimId> {
+    let walk: Vec<SimId> = units.iter().filter(|(_, at)| ctx.walks(*at, to)).map(|(id, _)| *id).collect();
+    if walk.len() < units.len() {
+        campaign.over_sea = Some(to);
+    }
+    walk
 }
 
 /// Whether a unit of `kind` is trained as the army: a soldier, not tagged as kept out of it.
@@ -75,6 +117,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
     let own = ctx.own;
     let Some(base) = own.base() else { return };
     let room = || own.population.used < own.population.cap;
+    campaign.over_sea = None;
     for act in ready {
         match act {
             Act::TrainVillagers => {
@@ -142,47 +185,55 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
                 }
             }
             Act::Attack => {
-                let units = army(ctx, orders);
+                let units = army(ctx, orders, campaign);
                 if units.is_empty() {
                     continue;
                 }
                 let target = memory.buildings.iter().min_by(|a, b| a.1.distance(base).total_cmp(&b.1.distance(base)).then(a.0.cmp(b.0)));
+                // A map mirrored about its centre: the rival's base where its own is turned half
+                // round.
+                let at = target.map_or(-base, |(_, at)| *at);
+                let units = walkers(ctx, &units, at, campaign);
+                campaign.attacked_at = Some(ctx.step);
+                memory.last_war = ctx.step;
+                if units.is_empty() {
+                    continue;
+                }
                 let order = match target {
-                    Some((&id, _)) => CommandKind::Attack { units, target: id },
-                    // A map mirrored about its centre: the rival's base where its own is turned half
-                    // round.
-                    None => CommandKind::Move { units, to: -base },
+                    Some((&id, _)) => CommandKind::Attack { units: units.clone(), target: id },
+                    None => CommandKind::Move { units: units.clone(), to: -base },
                 };
                 tracing::debug!(step = ctx.step, player = own.player.0, ?order, "computer player goes to war");
-                orders.give(order, &[]);
-                campaign.attacked_at = Some(ctx.step);
+                orders.give(order, &units);
                 campaign.ordered_at = Some(ctx.step);
-                memory.last_war = ctx.step;
             }
             Act::TakeRegion => {
-                let units = army(ctx, orders);
+                let units = army(ctx, orders, campaign);
                 if units.is_empty() || !may_order(ctx, campaign) {
                     continue;
                 }
+                // The nearest it can walk to, else the nearest across the water.
                 let target = ctx.world.get_resource::<Regions>().and_then(|r| {
                     r.list
                         .iter()
                         .filter(|r| matches!(r.kind, RegionKind::Normal | RegionKind::Rich) && r.owner != Some(own.player))
-                        .min_by(|a, b| a.centre.distance(base).total_cmp(&b.centre.distance(base)).then(a.id.cmp(&b.id)))
+                        .min_by(|a, b| ctx.over_sea(a.centre).cmp(&ctx.over_sea(b.centre)).then(a.centre.distance(base).total_cmp(&b.centre.distance(base))).then(a.id.cmp(&b.id)))
                         .map(|r| r.centre)
                 });
-                if let Some(to) = target {
-                    orders.give(CommandKind::Move { units, to }, &[]);
+                let Some(to) = target else { continue };
+                let units = walkers(ctx, &units, to, campaign);
+                if !units.is_empty() {
+                    orders.give(CommandKind::Move { units: units.clone(), to }, &units);
                     campaign.ordered_at = Some(ctx.step);
                 }
             }
             Act::Defend => {
-                let units = army(ctx, orders);
+                let units: Vec<SimId> = army(ctx, orders, campaign).into_iter().filter(|(_, at)| ctx.walks(*at, base)).map(|(id, _)| id).collect();
                 if units.is_empty() || !may_order(ctx, campaign) {
                     continue;
                 }
                 if let Some(&(target, _)) = ctx.known.intruders.iter().min_by(|a, b| a.1.distance(base).total_cmp(&b.1.distance(base)).then(a.0.cmp(&b.0))) {
-                    orders.give(CommandKind::Attack { units, target }, &[]);
+                    orders.give(CommandKind::Attack { units: units.clone(), target }, &units);
                     campaign.ordered_at = Some(ctx.step);
                 }
             }

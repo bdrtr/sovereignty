@@ -36,6 +36,23 @@ use crate::sim::{Combat, SimBuilding, SimId, SimIndex, SimResource, Task, Worker
 
 /// The material a model leaves for its owner's colour (sov.PLAYER_MATERIAL in tools/blender).
 const PLAYER_MATERIAL: &str = "player_colour";
+/// What a unit's model is drawn at, of its size as made (1.3× real, `docs/art/style-guide.md`),
+/// against buildings at some 60% of real: people a little smaller than the buildings they stand
+/// by (the owner's wish, 2026-12-09: "insanlar binalardan biraz daha küçük olmalı"). Ships and
+/// rolling stock keep theirs: they fit the piers and the rails.
+pub const UNIT_SCALE: f32 = 0.8;
+/// The units drawn at their size as made.
+const FULL_SIZE: [&str; 2] = ["ship", "rolling_stock"];
+
+/// What `kind`'s model is drawn at ([`UNIT_SCALE`], or 1 for what keeps its size).
+pub fn unit_scale(data: &crate::data::GameData, kind: &str) -> f32 {
+    if data.unit(kind).is_some_and(|d| d.tags.iter().any(|t| FULL_SIZE.contains(&t.as_str()))) {
+        1.0
+    } else {
+        UNIT_SCALE
+    }
+}
+
 /// Faster than this, metres a second, a unit walks rather than stands.
 const WALKING: f32 = 0.3;
 /// How fast a model turns toward where it is going, radians a second.
@@ -257,7 +274,9 @@ pub(super) fn attach(world: &mut World, root: Entity, look: &Look, owner: Option
     }) else {
         return false;
     };
-    let body = world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), GltfModel::new(path)));
+    // A unit (the models that play) at its drawn size.
+    let scale = if moves == Moves::Plays { world.get_resource::<crate::data::GameData>().map_or(1.0, |d| unit_scale(&d, kind)) } else { 1.0 };
+    let body = world.spawn_bundle((Transform::new(Vec3::ZERO).with_scale(Vec3::splat(scale)), GlobalTransform::default(), GltfModel::new(path)));
     if moves == Moves::Plays {
         world.add_component(body, AnimationPlayer::default());
         // An army is hundreds of a few kinds of unit playing a few clips: each drawn from its

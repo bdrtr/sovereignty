@@ -15,7 +15,7 @@ The nations' architecture and the overall look are set by the [moodboards](moodb
 | Camera | perspective, 55° tilt, 35° vertical field of view, north up | `src/view/camera.rs` (Blender reads it) |
 | Height | 18–45 m; phones open at 26 m, PC at 30 m | `src/view/camera.rs` |
 | Grid | 2 m cells: placement, pathfinding and sight share it | `src/grid.rs` |
-| Units | 1.3× real scale; a villager is 2.3 m to the crown | `tools/blender/blockout.py` |
+| Units | made at 1.3× real scale (a villager 2.3 m to the crown), drawn at 0.8 of that (1.04×, 1.84 m) — the owner found people too big beside the buildings (2026-12-09); ships and rolling stock drawn as made, to fit piers and rails | `tools/blender/blockout.py`, `UNIT_SCALE` in `src/view/models.rs` |
 | Buildings | ~60% of real scale; footprints house 4×4, town center 10×10, castle 14×14 m | `tools/blender/sov.py` |
 
 ![Scale sheet](scale-sheet.png)

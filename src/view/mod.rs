@@ -325,7 +325,9 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
                 let half = data.unit(&unit.kind).map_or(placeholder::INFANTRY_HALF_EXTENTS, |def| placeholder::half_extents(&def.tags));
                 let kind = place(data.units.keys(), &unit.kind);
                 let radius = half.x.max(half.z) + 0.15;
-                let selectable = if viewer == Some(unit.owner) { Selectable::unit(kind, radius, half.y) } else { Selectable::click_only(kind, radius, half.y) };
+                // Its bar over the model as drawn; clicked over its full size.
+                let height = half.y * models::unit_scale(&data, &unit.kind);
+                let selectable = if viewer == Some(unit.owner) { Selectable::unit(kind, radius, height) } else { Selectable::click_only(kind, radius, height) };
                 (Some(selectable), Some(owner_colour(unit.owner)), placeholder::unit_body(half, owner_colour(unit.owner)))
             }
             // A road piece is drawn by `roads` as part of its network, and is not picked.

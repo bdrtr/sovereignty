@@ -84,7 +84,7 @@ Sahip oyunu oynayıp şunları istedi ("bunların hepsini not alıp düzelt"):
 - [ ] `[TASARIM]` Görünüm eski tarz temadan çıkıp buzlu cam, modern çizimler, estetik bir görünüme geçmeli
 - [ ] `[OYUN]` Bir teknoloji sayfası: kategori kategori yapılacak geliştirmeler bir ağaç şeklinde görünmeli
 - [ ] `[OYUN]` Balıklar oyunda yok, balıkçılık yapılamıyor — *2026-12-09:* balık Kıyı ve Takımada haritalarının denizinde vardı (Limanda Balıkçı Teknesi); varsayılan Anadolu Yaylası'nda su yok (belge: "alçak tepeler, dağınık ormanlar"). Nehir Boyu'nun nehrine de her üssün hizasında ikişer sığlık balığı kondu; nehir kıyısındaki limandan balık tutuluyor. Açık: Yayla'ya balıklı göl eklensin mi — sahibin kararı
-- [ ] `[TASARIM]` İnsanlar binalara göre biraz daha küçük olmalı (ya binalar büyüsün ya insanlar küçülsün)
+- [x] `[TASARIM]` İnsanlar binalara göre biraz daha küçük olmalı (ya binalar büyüsün ya insanlar küçülsün) — *2026-12-09:* birimler yapıldıkları boyun 0,8'iyle çiziliyor (köylü 2,3 m yerine 1,84 m; binalar olduğu gibi); gemiler ve raylı araçlar iskeleye ve raya oturdukları için değişmedi; can çubuğu da modelle aşağı indi
 - [x] `[OYUN]` Etraf çok karanlık, yakın çevre daha çok görülmeli — *2026-12-09:* görüş ×1,5, sis açıldı (yukarıda, hata ayıklama maddesinde)
 - [x] `[OYUN]` Ormanın içinde saklanan düşman görülmemeli; ormanın büyüklüğüne göre saklama kapasitesi olmalı — *2026-12-09:* `sim::cover` (yukarıda, hata ayıklama maddesinde)
 

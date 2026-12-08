@@ -367,6 +367,11 @@ pub(super) fn cargo(world: &mut World) {
     }
 }
 
+/// Which way the model on view `view` faces, radians about Y from +Z (`None` without a model).
+pub(super) fn heading_of(world: &World, view: Entity) -> Option<f32> {
+    world.query::<&ModelBody>().get(view).map(|m| m.heading)
+}
+
 /// Every model this frame: facing, colour, clip. `dt` in seconds. Corpses are the views without
 /// a simulation object (`sim` is `None`).
 pub(super) fn update(world: &mut World, dt: f32) {

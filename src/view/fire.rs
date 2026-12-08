@@ -103,12 +103,15 @@ fn flames() -> ParticleEmitter {
     e
 }
 
-/// Smoke: slow, long-lived, swelling as it rises and thinning out.
+/// Smoke: slow, long-lived, swelling as it rises and thinning out. It rises on its own (a negative
+/// share of the particles' gravity): thrown up at 2.2 m/s under the whole of it, as it was until
+/// 2026-12-08, it fell back into the building within a quarter of a second.
 fn smoke() -> ParticleEmitter {
     let mut e = ParticleEmitter::new();
     e.spawn_rate = 12.0;
     e.initial_velocity = Vec3::new(0.4, 2.2, 0.15);
     e.velocity_randomness = 0.5;
+    e.gravity_scale = -0.12;
     e.lifespan = 3.4;
     e.lifespan_randomness = 0.6;
     e.size_start = 1.0;

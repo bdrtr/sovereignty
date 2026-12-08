@@ -364,7 +364,19 @@ earthwork, a gun on each diamond bastion, a barracks and a powder house inside. 
   they left the roof a flat grey slab from above.
 - The locomotive's wheels turn once in two seconds whatever its speed, as every engine's.
 - The rifleman aims with the archer's draw, as the janissary does.
-- No smoke from the stack or the funnel yet, and no steam from the locomotive (the next item).
+
+Smoke and steam are the view's (`src/view/stacks.rs`), at the stack tops these models have: coal smoke
+from a finished factory's stack and from a foundry's two chimneys while it casts or researches, white
+steam from the locomotive's stack and smoke from the frigate's funnel while they move. The particles
+rise on their own (`ParticleEmitter::gravity_scale` below zero); a burning building's smoke does too
+now (it used to fall back into the roof).
+
+![A factory's smoke, the game camera close in](industrial-smoke.png)
+
+- Smoke rising in front of unexplored ground is drawn as dark as that ground: the fog of war is
+  read from what is behind it, not where it is.
+- The stack tops are written in the view by hand from `blockout.py`; a nation's own model with its
+  stack elsewhere needs its own entry.
 - Their damaged states are `damage.py`'s as every building's; the star fort's barely show (its
   walls are low and lose little).
 

@@ -29,6 +29,7 @@ pub mod ground;
 pub mod regions;
 mod ruin;
 mod scene;
+mod stacks;
 mod trails;
 mod water;
 
@@ -187,6 +188,7 @@ pub fn sync(world: &mut World, dt: f32) {
     }
     effects::update(world);
     fire::update(world);
+    stacks::update(world);
     trails::update(world);
     let buried: Vec<Entity> = world.query::<(Entity, &Corpse)>().iter().filter(|(_, c)| c.until <= now).map(|(e, _)| e).collect();
     for e in buried {

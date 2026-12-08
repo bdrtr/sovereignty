@@ -36,8 +36,9 @@
 //!     those nations and those rules.
 //!
 //! Then the coast and river maps, the rail line ([`coast`], [`river`], [`rails`]), a flag point
-//! taken and lost by orders ([`regions`]), and a computer opponent playing ten minutes through the
-//! game's frame ([`computer`]). Every other check plays against an opponent no one plays: they are
+//! taken and lost by orders ([`regions`]), a computer opponent playing ten minutes through the
+//! game's frame ([`computer`]), and a match against it kept as a replay and watched again at ×4
+//! (`replay`). Every other check plays against an opponent no one plays: they are
 //! of the simulation itself.
 
 mod autopilot;
@@ -45,6 +46,7 @@ mod coast;
 mod computer;
 mod rails;
 mod regions;
+mod replay;
 mod river;
 mod touch;
 mod economist;
@@ -89,9 +91,10 @@ pub fn run() -> bool {
     let rail = rails::rails(&dir);
     let regions = regions::regions(&dir);
     let opponent = computer::computer(&dir);
-    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent;
+    let replayed = replay::replay(&dir);
+    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent && replayed;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {}, replay {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -109,6 +112,7 @@ pub fn run() -> bool {
         verdict(rail),
         verdict(regions),
         verdict(opponent),
+        verdict(replayed),
         verdict(passed)
     );
     passed

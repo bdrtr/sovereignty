@@ -1,5 +1,6 @@
 //! The match's end, across the middle of the screen: "Victory" when the viewer is the last one
-//! standing, "Defeat" when their last town center has fallen — and how long the match lasted.
+//! standing, "Defeat" when their last town center has fallen — how long the match lasted, and
+//! where its replay was kept.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
@@ -11,12 +12,17 @@ use crate::view::Viewer;
 
 const WIDTH: f32 = 520.0;
 const HEIGHT: f32 = 150.0;
+/// What the panel grows by to say where the replay was kept: two lines.
+const KEPT_HEIGHT: f32 = 44.0;
 
 pub(super) struct Banner {
     panel: Entity,
     fittings: Fittings,
     title: Entity,
     line: Entity,
+    kept_line: Entity,
+    /// Where the match's replay was kept ([`super::show_replay_kept`]).
+    pub(super) kept: String,
     /// The step the end was first seen at.
     ended: Option<u64>,
 }
@@ -26,8 +32,9 @@ impl Banner {
         let panel = panel(world, 3.0);
         let title = label(world, fonts.heading, 44.0, TextAnchor::Center);
         let line = label(world, fonts.body, 18.0, TextAnchor::Center);
-        raise(world, &[panel, title, line], OVER);
-        Self { panel, fittings: Fittings::spawn(world, true), title, line, ended: None }
+        let kept_line = label(world, fonts.body, 15.0, TextAnchor::Center);
+        raise(world, &[panel, title, line, kept_line], OVER);
+        Self { panel, fittings: Fittings::spawn(world, true), title, line, kept_line, kept: String::new(), ended: None }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
@@ -39,13 +46,17 @@ impl Banner {
         });
         let at = Vec2::new((window.x - WIDTH) / 2.0, window.y * 0.28);
         let visible = shown.is_some();
-        place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), visible);
-        self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), visible);
+        let kept = !self.kept.is_empty();
+        let size = Vec2::new(WIDTH, HEIGHT + if kept { KEPT_HEIGHT } else { 0.0 });
+        place(world, self.panel, at, size, visible);
+        self.fittings.place(world, at, size, visible);
         place(world, self.title, at + Vec2::new(0.0, 18.0), Vec2::new(WIDTH, 64.0), visible);
         place(world, self.line, at + Vec2::new(0.0, 92.0), Vec2::new(WIDTH, 32.0), visible);
+        place(world, self.kept_line, at + Vec2::new(0.0, HEIGHT - 16.0), Vec2::new(WIDTH, KEPT_HEIGHT), visible && kept);
         let (title, line) = shown.unwrap_or_default();
         set_text(world, self.title, title);
         set_text(world, self.line, &line);
+        set_text(world, self.kept_line, &self.kept);
     }
 }
 

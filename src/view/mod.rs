@@ -67,6 +67,24 @@ pub struct Viewer {
     pub player: PlayerId,
 }
 
+/// How fast the match on the screen plays (a resource while a replay is watched): `speed` times
+/// the frame's time in steps — a replay's ×1, ×2, ×4 ([`PACES`]) — or none while `paused`. A
+/// presentation fact: a step is the same step at any pace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pace {
+    pub speed: u32,
+    pub paused: bool,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self { speed: 1, paused: false }
+    }
+}
+
+/// The speeds a replay is watched at.
+pub const PACES: [u32; 3] = [1, 2, 4];
+
 /// Which view draws which object (a resource).
 #[derive(Default)]
 pub struct ViewIndex {

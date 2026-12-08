@@ -3,10 +3,11 @@
 //! (or about `units`; with `--ships`, on the coast with two fleets of `n` ships in all fighting too)
 //! and reports the frame rate; `--headless` plays it without a window, the game's own work alone;
 //! `--sim` times the simulation's steps alone, nothing drawn.
-//! `sovereignty --night [matches] [--minutes m] [--out dir] [--threads n] [--difficulty id]` plays
-//! that many computer-against-computer matches headless (100, of up to 45 minutes, into
-//! `target/night`, at the default difficulty) and writes their records for the balance report; it
-//! fails on any error logged, as `--test` does.
+//! `sovereignty --night [matches] [--minutes m] [--out dir] [--threads n] [--difficulty id]
+//! [--replays]` plays that many computer-against-computer matches headless (100, of up to 45
+//! minutes, into `target/night`, at the default difficulty) and writes their records for the balance
+//! report — and with `--replays` each match's replay, to watch; it fails on any error logged, as
+//! `--test` does.
 //!
 //! The window opens on the match settings. `--map coast` picks the coast test map there first
 //! (`duel`, `river` the others); `--map plateau` (or `steppe`, or `coast` or `river` with `--size` or `--seed`) a map made
@@ -14,6 +15,10 @@
 //! default) and `--seed 42` for another of its maps. `sovereignty --nations mongol,england` skips
 //! the settings: the players play those nations in turn, on the test duel or on the `--map` given,
 //! with the rules' own settings.
+//!
+//! Every match played in the window is kept as a replay when it ends (`~/.local/share/sovereignty/
+//! replays/` on Linux; the match's end says where). `sovereignty --replay <file>` watches one again,
+//! at ×1, ×2 or ×4, paused with Space.
 //!
 //! Logging goes through the engine's console subscriber: `GIZMO_LOG` (or `RUST_LOG`) picks the
 //! level — `error`, `warn` (the default), `info`, `debug`, `trace`, `off`.
@@ -32,11 +37,14 @@ fn main() {
             out: value("--out").map_or_else(|| "target/night".into(), Into::into),
             threads: value("--threads").and_then(|n| n.parse().ok()).unwrap_or(threads),
             difficulty: value("--difficulty").cloned(),
+            replays: args.iter().any(|a| a == "--replays"),
         };
         gizmo::simple::run_self_test(|| sovereignty::night::run(&night));
     }
     gizmo::core::logger::install_console_subscriber();
+    let replay = args.iter().position(|a| a == "--replay").and_then(|i| args.get(i + 1));
     let run = match args.iter().position(|a| a == "--bench") {
+        _ if replay.is_some() => replay.map_or(Ok(()), |path| sovereignty::app::run_replay(std::path::Path::new(path))),
         // `--bench 600`: about that many units instead of 150.
         Some(i) => {
             let ships = args.iter().position(|a| a == "--ships").and_then(|i| args.get(i + 1)).and_then(|n| n.parse().ok()).unwrap_or(0);

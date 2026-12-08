@@ -22,7 +22,7 @@ use super::{gather, unit, PlayerId};
 use crate::data::{Age, GameData};
 
 /// Where a building's new units go.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Rally {
     /// A point on the ground, world `(x, z)`.
     Ground(Vec2),

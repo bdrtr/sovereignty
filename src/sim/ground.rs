@@ -25,7 +25,7 @@ pub const FALLOFF: f32 = 4.0;
 
 /// A round hill: its top at `at`, `(x, z)` metres, `height` metres high, reaching the plain
 /// `radius` metres out.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Hill {
     pub at: (f32, f32),
     pub radius: f32,

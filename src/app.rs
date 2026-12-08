@@ -1,5 +1,11 @@
 //! Glue between the engine's loop and the game's layers. The same [`frame`] runs in the window and
 //! in the headless test, so the test exercises what the player runs.
+//!
+//! Every match is recorded as its commands ([`sim::replay`]); a window on the desktop keeps the
+//! recording when the match ends ([`replays`]), and a kept replay is watched again ([`watch_replay`])
+//! at the pace the HUD sets ([`view::Pace`]).
+
+pub mod replays;
 
 use std::path::Path;
 
@@ -19,6 +25,7 @@ use crate::view::{self, camera::RtsCamera, Viewer};
 pub enum StartError {
     Data(DataError),
     Setup(SetupError),
+    Watch(sim::replay::WatchError),
 }
 
 impl std::fmt::Display for StartError {
@@ -26,6 +33,7 @@ impl std::fmt::Display for StartError {
         match self {
             StartError::Data(e) => write!(f, "game data: {e}"),
             StartError::Setup(e) => write!(f, "match setup: {e}"),
+            StartError::Watch(e) => e.fmt(f),
         }
     }
 }
@@ -119,8 +127,38 @@ pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scena
         let seed = sim::state_hash(world);
         crate::ai::start(world, &computers, seed);
     }
-    let camera = RtsCamera::new(first.map_or(Vec2::ZERO, |p| p.base), scenario.map.half_extent());
-    view::spawn_scene(world, &scenario.map, &palette, &camera);
+    sim::replay::record(world, scenario, viewer);
+    show(world, scenario, viewer, &palette);
+    tracing::info!(
+        players = scenario.players.len(),
+        units = world.get_resource::<sim::SimIndex>().map_or(0, |i| i.len()),
+        map_size = scenario.map.size,
+        "match started"
+    );
+    Ok(())
+}
+
+/// Sets up `replay`'s match in `world` to be watched, as its player saw it, and its scene. Needs no
+/// window or GPU.
+pub fn watch_replay(world: &mut World, files: DataFiles, replay: sim::replay::MatchReplay) -> Result<(), StartError> {
+    let data = files.get().clone();
+    let palette = data.palette.clone();
+    let scenario = replay.header.scenario.clone();
+    let viewer = replay.header.viewer;
+    sim::replay::watch(world, data, replay).map_err(StartError::Watch)?;
+    world.insert_resource(files);
+    world.insert_resource(Viewer { player: viewer });
+    world.insert_resource(view::Pace::default());
+    show(world, &scenario, viewer, &palette);
+    tracing::info!(players = scenario.players.len(), viewer = viewer.0, "replay started");
+    Ok(())
+}
+
+/// The match's scene, seen from `viewer`'s base: the views, the camera, the selection's overlays.
+fn show(world: &mut World, scenario: &Scenario, viewer: sim::PlayerId, palette: &crate::data::Palette) {
+    let base = scenario.players.iter().find(|p| p.player == viewer).map_or(Vec2::ZERO, |p| p.base);
+    let camera = RtsCamera::new(base, scenario.map.half_extent());
+    view::spawn_scene(world, &scenario.map, palette, &camera);
     world.insert_resource(camera);
     gizmo::rts::rts_setup(world);
     // Bars over the selection and over anything not at full health: a foundation going up, later a
@@ -129,13 +167,6 @@ pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scena
         style.bars = gizmo::rts::BarMode::SelectedAndDamaged;
     }
     view::sync(world, 0.0);
-    tracing::info!(
-        players = scenario.players.len(),
-        units = world.get_resource::<sim::SimIndex>().map_or(0, |i| i.len()),
-        map_size = scenario.map.size,
-        "match started"
-    );
-    Ok(())
 }
 
 /// The models there are for `data`'s nations: on disk, or in the mounted pack.
@@ -174,10 +205,18 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         camera.apply(world);
         world.insert_resource(camera);
     }
+    // How many steps a replay being watched has left; `None` in a match played.
+    let watching = sim::replay::steps_left(world);
     if poll_resource::<GameData>(world, dt) == Some(Reload::Reloaded) {
         let data = world.get_resource::<DataFiles>().map(|f| f.get().clone());
-        if let Some(data) = data {
-            sim::replace_data(world, data);
+        match data {
+            // A recorded match is its data's: the replay would play another match.
+            Some(_) if watching.is_some() => tracing::warn!("a data file changed while a replay is watched: the replay plays on the data it started with"),
+            Some(data) => {
+                sim::replace_data(world, data);
+                sim::replay::abandon(world, "a data file was reloaded mid-match");
+            }
+            None => {}
         }
     }
     let error = world.get_resource::<DataFiles>().and_then(|f| f.error().map(str::to_owned));
@@ -208,16 +247,31 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     }
     let queued = input.is_key_pressed(KeyCode::ShiftLeft as u32) || input.is_key_pressed(KeyCode::ShiftRight as u32);
     orders.orders.extend(hud::minimap::order(world, &minimap, queued));
-    control::apply(world, &orders);
+    // (a recorded match takes no orders: the selection is only to look)
+    if watching.is_none() {
+        control::apply(world, &orders);
+    }
     lap(&mut parts, 0);
-    // Each step, the computer players think first: their orders are due as a player's are.
-    let steps = world.get_resource_mut::<sim::SimClock>().map_or(0, |mut clock| clock.take_steps(dt));
+    // The match's time this frame: a replay's at its pace.
+    let pace = world.get_resource::<view::Pace>().map(|p| *p).unwrap_or_default();
+    let match_dt = match watching {
+        Some(_) if pace.paused => 0.0,
+        Some(_) => dt * pace.speed as f32,
+        None => dt,
+    };
+    let steps = world.get_resource_mut::<sim::SimClock>().map_or(0, |mut clock| clock.take_steps(match_dt));
+    let steps = watching.map_or(u64::from(steps), |left| u64::from(steps).min(left));
+    // Each step, the computer players think first: their orders are due as a player's are. A
+    // replay's orders are in it.
     for _ in 0..steps {
-        crate::ai::think(world);
+        if watching.is_none() {
+            crate::ai::think(world);
+        }
         sim::step(world);
     }
+    replays::keep(world);
     lap(&mut parts, 1);
-    view::sync(world, dt);
+    view::sync(world, match_dt);
     lap(&mut parts, 2);
     sync_transforms(world);
     lap(&mut parts, 3);
@@ -331,6 +385,8 @@ pub enum Start {
     Now(Box<Scenario>, Opponents),
     /// Once the match settings are chosen, the map first picked as this one.
     Settings(MapChoice),
+    /// A recorded match, watched again.
+    Replay(Box<sim::replay::MatchReplay>),
 }
 
 /// How many pixels a frame in the browser is drawn with, at most (the page stretches it over the
@@ -375,6 +431,14 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
             hud::spawn(scene.world, fonts, &scenario.map);
         }
         Start::Settings(map) => set_up_match(scene.world, files, fonts, map),
+        Start::Replay(replay) => {
+            let map = replay.header.scenario.map.clone();
+            match watch_replay(scene.world, files, (**replay).clone()) {
+                Ok(()) => hud::spawn(scene.world, fonts, &map),
+                // Checked before the window opened: never, but said if so.
+                Err(e) => tracing::error!(%e, "the replay could not start"),
+            }
+        }
     }
 }
 
@@ -436,6 +500,9 @@ pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, hos
         None => Start::Settings(map.unwrap_or_else(|| MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() })),
     };
     run_window_then(files, start, None, move |world| {
+        if let Some(folder) = replays::folder() {
+            world.insert_resource(replays::ReplayFolder(folder));
+        }
         if host.touch_screen {
             world.insert_resource(hud::TouchScreen);
         }
@@ -443,6 +510,15 @@ pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, hos
             world.insert_resource(coming);
         }
     })
+}
+
+/// Opens the window on the replay at `path`, watched until the window is closed. The replay's match
+/// is checked against the data before the window opens.
+pub fn run_replay(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let files = load_data()?;
+    let replay = replays::load(path)?;
+    replay.header.scenario.validate(files.get())?;
+    run_window(files, Start::Replay(Box::new(replay)), None)
 }
 
 /// A seed for the settings' first map: from the clock, so each launch offers another map (the

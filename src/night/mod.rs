@@ -6,8 +6,9 @@
 //! from the templates in turn (`data/maps.ron`), each its own seed, until a player wins or the time
 //! runs out. Each match's record ([`MatchRecord`]: who played what, who won and how, when, and the
 //! minute each player reached each age) is written to `matches.ron` in the output folder, and the
-//! report on them ([`report`]) to `report.md` beside it. The matches run on several threads; each
-//! is the same whenever it is played.
+//! report on them ([`report`]) to `report.md` beside it — and with `--replays`, each match's replay
+//! (`sim::replay`) to `replays/` there, to be watched with `sovereignty --replay`. The matches run on
+//! several threads; each is the same whenever it is played.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -37,6 +38,8 @@ pub struct Night {
     pub threads: usize,
     /// The computer players' difficulty, by id; the data's default if none.
     pub difficulty: Option<String>,
+    /// Whether each match's replay is written beside the records.
+    pub replays: bool,
 }
 
 /// One match as it went (a line of the report's sources).
@@ -80,18 +83,20 @@ pub fn pairing(data: &GameData, index: u32) -> Option<(String, [String; 2])> {
 }
 
 /// Plays the `index`th match to its end or `minutes`, its computer players at `difficulty` (the
-/// default if none), and records it.
-pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>) -> Result<MatchRecord, String> {
+/// default if none), and records it: what happened, and its replay (watched from the first seat).
+pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>) -> Result<(MatchRecord, sim::replay::MatchReplay), String> {
     let (template, nations) = pairing(data, index).ok_or("the data has fewer than two nations or no map template")?;
     let seed = u64::from(index) + 1;
     let map = MapChoice::Made { template: template.clone(), size: SIZE.into(), seed };
     let scenario = map.scenario(data).map_err(|e| e.to_string())?.with_nations(&nations);
     let seats: Vec<PlayerId> = scenario.players.iter().map(|p| p.player).collect();
     let settings = MatchSettings { raids: false, computers: seats.clone(), difficulty: difficulty.map(str::to_string), ..MatchSettings::of(data) };
+    let scenario = scenario.with_settings(settings);
     let mut world = World::new();
-    sim::setup(&mut world, data.clone(), &scenario.with_settings(settings)).map_err(|e| e.to_string())?;
+    sim::setup(&mut world, data.clone(), &scenario).map_err(|e| e.to_string())?;
     let hash = sim::state_hash(&world);
     crate::ai::start(&mut world, &seats, hash);
+    sim::replay::record(&mut world, &scenario, seats[0]);
 
     let mut ages: Vec<Vec<(Age, f32)>> = vec![Vec::new(); seats.len()];
     let last = u64::from(minutes) * 60 * u64::from(HZ);
@@ -124,7 +129,7 @@ pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>)
             points: points.as_ref().map_or(0.0, |s| s.of(p)),
         })
         .collect();
-    Ok(MatchRecord {
+    let record = MatchRecord {
         index,
         template,
         seed,
@@ -132,7 +137,10 @@ pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>)
         winner: outcome.winner.map(|w| w.0),
         how: outcome.how.map(|h| format!("{h:?}")),
         minutes: step as f32 / (60 * HZ) as f32,
-    })
+    };
+    drop((points, personalities));
+    let replay = sim::replay::finish(&mut world).ok_or("the match was not recorded")?;
+    Ok((record, replay))
 }
 
 /// Plays the night's matches over its threads, writes their records, and says whether every match
@@ -161,7 +169,10 @@ pub fn run(night: &Night) -> bool {
                     break;
                 }
                 match play(&data, index, night.minutes, night.difficulty.as_deref()) {
-                    Ok(r) => {
+                    Ok((r, replay)) => {
+                        if night.replays {
+                            keep(&night.out, &r, &replay, &failed);
+                        }
                         tracing::info!(index, template = %r.template, winner = ?r.winner, how = ?r.how, minutes = r.minutes, "night match played");
                         println!("{}", line(&r));
                         records.lock().expect("a match thread panicked").push(r);
@@ -193,6 +204,17 @@ pub fn run(night: &Night) -> bool {
         }
     }
     !failed.into_inner()
+}
+
+/// Writes `replay`, match `r`'s, to `replays/` in `out`; a replay that cannot be written fails the run.
+fn keep(out: &Path, r: &MatchRecord, replay: &sim::replay::MatchReplay, failed: &std::sync::atomic::AtomicBool) {
+    let dir = out.join("replays");
+    let path = dir.join(format!("{:03}-{}.ron", r.index, r.template));
+    let written = sim::replay::to_text(replay).map_err(|e| e.to_string()).and_then(|text| std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, text)).map_err(|e| e.to_string()));
+    if let Err(error) = written {
+        tracing::error!(path = %path.display(), %error, "the night match's replay could not be written");
+        failed.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// One match, as a line on the console.

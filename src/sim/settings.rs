@@ -14,7 +14,7 @@ use super::PlayerId;
 use crate::data::{Age, Difficulty, GameData};
 
 /// One match's settings (a resource).
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct MatchSettings {
     /// The sovereignty points that win; `None`: reaching none wins (and no one is warned near it).
     pub target: Option<u32>,

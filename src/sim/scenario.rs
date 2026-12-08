@@ -13,7 +13,7 @@ use super::PlayerId;
 use crate::data::{GameData, StartNodes};
 
 /// One player's start.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlayerStart {
     pub player: PlayerId,
     /// Where the base's centre stands, world `(x, z)`.
@@ -51,7 +51,7 @@ impl std::error::Error for SetupError {}
 pub type MakeScenario = fn() -> Scenario;
 
 /// Everything needed to begin a match.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Scenario {
     pub map: MapSpec,
     pub players: Vec<PlayerStart>,
@@ -64,7 +64,7 @@ pub struct Scenario {
 
 /// Which map a match is played on: a test map by its name ([`Scenario::MAPS`]), or one made from
 /// a template of `data/maps.ron` at a size, from a seed (`sim::mapgen`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MapChoice {
     Test(String),
     Made { template: String, size: String, seed: u64 },
@@ -81,7 +81,7 @@ impl MapChoice {
 }
 
 /// A resource node a map lays.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MapNode {
     /// Id in `data/resources.ron`.
     pub kind: String,

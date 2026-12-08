@@ -52,7 +52,7 @@ pub enum RegionKind {
 
 /// A neutral region of a map: where its centre (and flag point) is, world `(x, z)`, whether it is
 /// rich, and whether it is a sea region (its flag point a buoy tower on the water).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NeutralRegion {
     pub at: (f32, f32),
     pub rich: bool,

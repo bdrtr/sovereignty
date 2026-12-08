@@ -27,7 +27,7 @@ use crate::data::Resource;
 use super::PlayerId;
 
 /// What a command does.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum CommandKind {
     /// Walk the units to a point on the ground, world `(x, z)`.
     Move { units: Vec<SimId>, to: Vec2 },
@@ -97,7 +97,7 @@ pub enum CommandKind {
 }
 
 /// Who, at which step, what.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Command {
     pub player: PlayerId,
     /// The step it is applied at.
@@ -114,8 +114,10 @@ pub struct Command {
 pub struct CommandQueue {
     pending: Vec<Pending>,
     arrivals: u64,
-    /// Every command applied, with the step it was applied at: a replay is this list.
+    /// Every command applied, with the step it was applied at.
     pub log: Vec<Command>,
+    /// A replay is being watched: only its commands are taken ([`super::replay`]).
+    pub(super) replaying: bool,
 }
 
 struct Pending {
@@ -124,7 +126,17 @@ struct Pending {
 }
 
 impl CommandQueue {
+    /// Queues `command` for its step — not while a replay is watched: the match is the recording's.
     pub fn push(&mut self, command: Command) {
+        if self.replaying {
+            tracing::debug!(step = command.step, player = command.player.0, ?command.kind, "an order while a replay plays is not taken");
+            return;
+        }
+        self.push_replayed(command);
+    }
+
+    /// Queues `command`, a replay's or not.
+    pub(super) fn push_replayed(&mut self, command: Command) {
         self.pending.push(Pending { arrival: self.arrivals, command });
         self.arrivals += 1;
     }

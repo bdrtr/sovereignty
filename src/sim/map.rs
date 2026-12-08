@@ -25,7 +25,7 @@ use super::region::NeutralRegion;
 use crate::grid::CELL_SIZE;
 
 /// The ground a match is played on.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MapSpec {
     /// Edge length, metres; a multiple of the grid cell.
     pub size: f32,
@@ -47,7 +47,7 @@ pub struct MapSpec {
 
 /// A sea over the whole map but for its islands (section 9, "Takımada: her oyuncu kendi adasında
 /// başlar"): each a disc whose shore wanders in and out, shallows round it, deep water beyond.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Islands {
     pub list: Cow<'static, [Island]>,
     /// How wide the shallows are round each, metres.
@@ -65,7 +65,7 @@ pub struct Islands {
 /// turned about the map's centre with its copy — a quarter turn is `(x, z) → (−z, x)`, exact — is
 /// the same island to the last bit. An island that is its own copy (at the centre) is `middle`:
 /// its shore wanders alike along both axes either way, the same turned or not.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Island {
     pub at: (f32, f32),
     pub radius: f32,
@@ -118,7 +118,7 @@ impl Islands {
 }
 
 /// Which way a river runs across a map.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Runs {
     /// From the west edge to the east (along x): its middle a z.
     WestEast,
@@ -131,7 +131,7 @@ pub enum Runs {
 ///
 /// Measured along its run (`along`: x for a river running west to east, z for one running north to
 /// south) and across it (`across`: the other).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct River {
     /// Which way it runs.
     pub runs: Runs,
@@ -240,7 +240,7 @@ fn wave(at: f32, period: f32) -> f32 {
 ///
 /// Its shore wanders the same north and south of the middle (`|z|`), so a map mirrored north to
 /// south has the same coast on both sides.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Sea {
     /// Where the shore runs on average, world x, metres.
     pub shore: f32,

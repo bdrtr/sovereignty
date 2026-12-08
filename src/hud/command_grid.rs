@@ -131,15 +131,23 @@ impl Panel {
 }
 
 /// Whether the grid is folded away: on a touch screen, while it has nothing in it
-/// (`docs/art/ui.md`: the phone's bottom panels take too much of its height to stand empty).
+/// (`docs/art/ui.md`: the phone's bottom panels take too much of its height to stand empty); and
+/// while a replay is watched, nothing to order in it ([`super::replay`] stands there).
 fn folded(world: &World, g: &Grid) -> bool {
-    super::touch_first(world) && g.iter().flatten().all(Option::is_none)
+    world.get_resource::<crate::sim::replay::Watching>().is_some() || (super::touch_first(world) && g.iter().flatten().all(Option::is_none))
 }
 
-/// The top of what stands at the bottom right: the grid's, or with the grid folded away the
-/// window's bottom less the margin — for what stands over it (the quick buttons).
+/// The top of what stands at the bottom right: the grid's, a replay's panel in its place, or with
+/// the grid folded away the window's bottom less the margin — for what stands over it (the quick
+/// buttons).
 pub(super) fn top(world: &World, window: Vec2) -> f32 {
-    if folded(world, &grid::grid(world)) { window.y - MARGIN } else { window.y - HEIGHT - MARGIN }
+    if world.get_resource::<crate::sim::replay::Watching>().is_some() {
+        window.y - super::replay::HEIGHT - MARGIN
+    } else if folded(world, &grid::grid(world)) {
+        window.y - MARGIN
+    } else {
+        window.y - HEIGHT - MARGIN
+    }
 }
 
 /// What a slot is: a building or a unit described from the data, anything else by its name.

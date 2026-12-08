@@ -51,6 +51,9 @@ pub mod modifiers;
 pub mod nation;
 pub mod packing;
 pub mod rails;
+pub mod replay;
+#[cfg(test)]
+mod replay_tests;
 pub mod settings;
 #[cfg(test)]
 mod settings_tests;
@@ -180,7 +183,7 @@ pub use unit::{PrevPosition, SimUnit};
 use crate::data::{GameData, ResourceDef};
 
 /// A player, numbered from 0.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct PlayerId(pub u8);
 
 /// The nation each player plays (a resource, set at setup).
@@ -344,6 +347,7 @@ pub fn step(world: &mut World) {
         prev.0 = t.position;
     }
     let now = world.get_resource::<SimClock>().map_or(0, |clock| clock.step);
+    replay::before_step(world, now);
     let due = world.get_resource_mut::<CommandQueue>().map(|mut queue| queue.take_due(now)).unwrap_or_default();
     for command in &due {
         command::apply(world, command);
@@ -381,6 +385,7 @@ pub fn step(world: &mut World) {
     if let Some(mut clock) = world.get_resource_mut::<SimClock>() {
         clock.step += 1;
     }
+    replay::after_step(world, &due);
 }
 
 /// Pathfinding steers (writes `Velocity`); the step integrates. No physics body is involved: units

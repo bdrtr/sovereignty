@@ -59,7 +59,7 @@ const ARROW_LANDS: f32 = 0.3;
 const RETARGET: f32 = 0.5;
 
 /// How a unit fights on its own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Stance {
     /// Attacks whatever it sees, even on the move, and chases it.
     Aggressive,

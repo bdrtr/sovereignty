@@ -1,7 +1,8 @@
 //! HUD v0 (design document, section 10; the layout in `docs/art/ui.md`): the resource strip along
 //! the top, the sovereignty bar under it ([`sovereignty_bar`]), the selection panel at the bottom centre, the command grid at the bottom right; the
 //! match's end across the middle ([`banner`]), the controls on F1 ([`help`]), surrendering on F10
-//! ([`surrender`]), why an order did
+//! ([`surrender`]), a replay's speed and pause in the command grid's place while one is watched
+//! (`replay`), why an order did
 //! not happen ([`notice`]), and what a right click would do, beside the pointer ([`cursor`]).
 //! Before a match, its settings are chosen ([`match_setup`]).
 //!
@@ -37,6 +38,7 @@ mod surrender;
 mod notice;
 mod placing;
 mod quick;
+mod replay;
 mod selection;
 mod stores;
 mod strip;
@@ -171,6 +173,7 @@ pub struct Hud {
     confirm: placing::Confirm,
     haul_line: haul_line::HaulLine,
     quick: quick::QuickButtons,
+    replay: replay::ReplayPanel,
     data_error: Entity,
 }
 
@@ -191,9 +194,10 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let confirm = placing::Confirm::spawn(world, fonts);
     let haul_line = haul_line::HaulLine::spawn(world, fonts);
     let quick = quick::QuickButtons::spawn(world, fonts);
+    let replay = replay::ReplayPanel::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, data_error });
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -215,8 +219,17 @@ pub fn update(world: &mut World) {
     hud.confirm.update(world, window);
     hud.haul_line.update(world, window);
     hud.quick.update(world, window);
+    hud.replay.update(world, window);
     world.insert_resource(hud);
     minimap::update(world);
+}
+
+/// Says, under the match's end, where its replay was kept (or that it could not be).
+pub fn show_replay_kept(world: &mut World, text: &str) {
+    if let Some(mut hud) = world.remove_resource::<Hud>() {
+        hud.banner.kept = text.to_string();
+        world.insert_resource(hud);
+    }
 }
 
 /// Shows why a changed data file was refused, or nothing.

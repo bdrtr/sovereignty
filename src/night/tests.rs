@@ -62,7 +62,7 @@ fn record(index: u32, template: &str, nations: [&str; 2], winner: Option<u8>, mi
         template: template.into(),
         seed: u64::from(index) + 1,
         players: (0..2)
-            .map(|i| PlayerRecord { seat: i as u8, nation: nations[i].into(), personality: "raider".into(), ages: kingdom[i].map(|m| vec![(Age::Kingdom, m)]).unwrap_or_default(), points: 0.0 })
+            .map(|i| PlayerRecord { seat: i as u8, nation: nations[i].into(), personality: "raider".into(), ages: kingdom[i].map(|m| vec![(Age::Kingdom, m)]).unwrap_or_default(), points: 0.0, held: Vec::new(), points_at: Vec::new() })
             .collect(),
         winner,
         how: winner.map(|_| "Sovereignty".into()),

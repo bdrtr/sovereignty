@@ -153,3 +153,32 @@ about 20 minutes against the document's good player's 9–10, the Industrial at 
 21–22). The first two are the owner's numbers; the third is the computer opponent's work of weeks
 5–7 (difficulty levels, personalities) and the balance pass of weeks 8–10.
 
+## Match length: the scout and the next age beside the priority (phase 7, 2026-12-08)
+
+The owner's call: bring the length down through the computer players, not the design document's
+numbers. The night report now notes each player's regions and points every five minutes, and that
+table showed where the time went: the computer players held nothing but their start region for the
+first ten minutes, and never more than three and a half regions after.
+
+| run (100 matches each) | mean length | undecided | Empire | regions at 5 / 10 / 20 min | nations |
+|---|---:|---:|---:|---|---|
+| as it was | 38.1 min | 4 | 28–30 min | 1.0 / 1.0 / 3.1 | 47–55% |
+| the next age beside the priority, at 80% of the villagers | 37.5 min | 3 | 26–27 min | 1.0 / 1.0 / 3.1 | 44–54% |
+| the scout claiming the open regions | 31.1 min | 3 | 26–28 min | 2.6 / 2.6 / 3.3 | 41–69% |
+| **both, the next age at 60%** | **30.7 min** | **3** | **23–25 min** | **2.6 / 2.6 / 3.2** | **36–72%** |
+
+Kept, the last row (`data/ai/plan.ron`, `age_up` and `claim`):
+
+- **The scout claims** (`ai::claim`): from the start, each of a computer player's scouts rides to
+  the nearest neutral region no one holds that it can walk to, stands on the flag until it is its
+  owner's, and goes on to the next. A region a rival holds is left to the army.
+- **The next age beside the priority** (`ai::age_up`): once its villagers are 60% of the age's
+  target, the buildings the next age asks for are raised and the advance is made as soon as it is
+  paid, ahead of every other step — so the stock is kept for it.
+
+Neither changes a number of the design document. What they unbalance: the Mongols start with two
+scouts (the document's "2 izci") and their riders are 15% faster, so they claim the most regions
+early: 72% in the kept run, the Ottomans 36%. That is the balance round's (the owner's call: Claude
+tunes the nations' bonuses after the computer opponent's work, noting every departure from the
+document).
+

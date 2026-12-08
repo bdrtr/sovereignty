@@ -66,7 +66,13 @@ pub struct PlayerRecord {
     pub ages: Vec<(Age, f32)>,
     /// Its sovereignty points at the end.
     pub points: f64,
+    /// At the end of every [`SAMPLE_MINUTES`] minutes: the regions it held, and its points.
+    pub held: Vec<u8>,
+    pub points_at: Vec<u32>,
 }
+
+/// How often a player's regions and points are noted, minutes.
+pub const SAMPLE_MINUTES: u64 = 5;
 
 /// The `index`th match of a run: its nations (an ordered pair of different nations, in turn) and
 /// its map (a template in turn, the index its seed).
@@ -99,6 +105,8 @@ pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>)
     sim::replay::record(&mut world, &scenario, seats[0]);
 
     let mut ages: Vec<Vec<(Age, f32)>> = vec![Vec::new(); seats.len()];
+    let mut held: Vec<Vec<u8>> = vec![Vec::new(); seats.len()];
+    let mut points_at: Vec<Vec<u32>> = vec![Vec::new(); seats.len()];
     let last = u64::from(minutes) * 60 * u64::from(HZ);
     let mut step = 0;
     while step < last && world.get_resource::<Outcome>().is_none_or(|o| o.winner.is_none()) {
@@ -111,6 +119,14 @@ pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>)
                 let now = sim::age::of(&world, p);
                 if ages[i].last().map_or(Age::Tribal, |a| a.0) < now {
                     ages[i].push((now, minute));
+                }
+            }
+            if step.is_multiple_of(SAMPLE_MINUTES * 60 * u64::from(HZ)) {
+                let regions = world.get_resource::<sim::region::Regions>();
+                let sovereignty = world.get_resource::<sim::sovereignty::Sovereignty>();
+                for (i, &p) in seats.iter().enumerate() {
+                    held[i].push(regions.as_ref().map_or(0, |r| r.list.iter().filter(|g| g.owner == Some(p)).count() as u8));
+                    points_at[i].push(sovereignty.as_ref().map_or(0, |s| s.of(p).max(0.0) as u32));
                 }
             }
         }
@@ -127,6 +143,8 @@ pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>)
             personality: personalities.as_ref().and_then(|a| a.0.get(&p)).map_or_else(String::new, |a| a.personality.clone()),
             ages: ages[i].clone(),
             points: points.as_ref().map_or(0.0, |s| s.of(p)),
+            held: held[i].clone(),
+            points_at: points_at[i].clone(),
         })
         .collect();
     let record = MatchRecord {

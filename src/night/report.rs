@@ -57,6 +57,9 @@ pub struct Summary {
     pub templates: BTreeMap<String, BTreeMap<String, Tally>>,
     /// By nation and age: how many of its players reached it, and their mean minute.
     pub ages: BTreeMap<String, BTreeMap<Age, (u32, f32)>>,
+    /// At each sample (every `SAMPLE_MINUTES`), of the players still playing: how many, the mean
+    /// regions they held and the mean points they had.
+    pub samples: Vec<(u32, f32, f32)>,
 }
 
 impl Summary {
@@ -86,6 +89,14 @@ impl Summary {
                 }
             }
         }
+        let longest = records.iter().flat_map(|r| r.players.iter().map(|p| p.held.len())).max().unwrap_or(0);
+        s.samples = (0..longest)
+            .map(|k| {
+                let at: Vec<(u8, u32)> = records.iter().flat_map(|r| r.players.iter()).filter_map(|p| Some((*p.held.get(k)?, *p.points_at.get(k)?))).collect();
+                let n = at.len().max(1) as f32;
+                (at.len() as u32, at.iter().map(|(h, _)| f32::from(*h)).sum::<f32>() / n, at.iter().map(|(_, q)| *q as f32).sum::<f32>() / n)
+            })
+            .collect();
         let mean = |v: &[f32]| if v.is_empty() { 0.0 } else { v.iter().sum::<f32>() / v.len() as f32 };
         s.mean_minutes = mean(&minutes);
         s.mean_decided = mean(&decided);
@@ -142,6 +153,12 @@ impl Summary {
             let _ = writeln!(out, "| {n} | {} |", cells.join(" | "));
         }
 
+        let _ = writeln!(out, "\n## Regions held and points, by the minute\n");
+        let _ = writeln!(out, "Of the players whose match was still on: the mean regions held (their start region among them) and the mean sovereignty points.\n");
+        let _ = writeln!(out, "| minute | players | regions | points |\n|---:|---:|---:|---:|");
+        for (k, (n, regions, points)) in self.samples.iter().enumerate() {
+            let _ = writeln!(out, "| {} | {n} | {regions:.1} | {points:.0} |", (k as u64 + 1) * super::SAMPLE_MINUTES);
+        }
         let _ = writeln!(out, "\n## Win rate by seat and by personality\n");
         let _ = writeln!(out, "| seat | played | win rate |\n|---|---:|---:|");
         for (seat, t) in &self.seats {

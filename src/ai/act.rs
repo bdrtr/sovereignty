@@ -55,6 +55,8 @@ pub struct Campaign {
     /// ([`super::guard`]).
     pub guards: super::guard::Guards,
     pub guarded_at: Option<u64>,
+    /// The step its claimers were last sent on ([`super::claim`]).
+    pub claimed_at: Option<u64>,
 }
 
 /// What the steps are carried out with.

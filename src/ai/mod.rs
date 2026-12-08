@@ -21,6 +21,7 @@
 
 pub mod act;
 pub mod army;
+pub mod claim;
 pub mod economy;
 pub mod guard;
 pub mod industry;
@@ -178,6 +179,37 @@ pub fn think(world: &mut World) {
     world.insert_resource(ais);
 }
 
+/// The steps to the next age taken beside whatever is pursued (the plan rules' `age_up`): with
+/// the villagers at its share of the age's `target`, the buildings the next age asks for that are
+/// neither standing nor going up — of an age's kinds, the plan's preferred ones first — and, with
+/// them all standing, the advance. None while advancing, in the last age, or short of villagers.
+fn age_up(world: &World, data: &GameData, p: &crate::data::PlanRules, own: &own::Own, target: u32) -> Vec<plan::Act> {
+    let Some(up) = p.age_up else { return Vec::new() };
+    let Some(next) = crate::sim::age::next(data, own.age) else { return Vec::new() };
+    if own.advancing() || (own.villagers.len() as f32) < target as f32 * up.villagers {
+        return Vec::new();
+    }
+    let raised = |kind: &str| own.has(kind) || own.going_up(kind);
+    let mut steps = Vec::new();
+    for need in &next.requires {
+        match need {
+            crate::data::AgeRequirement::KindsOf { age, count } => {
+                let kinds: std::collections::BTreeSet<&str> =
+                    own.buildings.iter().filter(|b| b.kind != crate::sim::TOWN_CENTER && data.buildings.get(&b.kind).is_some_and(|d| d.age == *age)).map(|b| b.kind.as_str()).collect();
+                let short = (*count as usize).saturating_sub(kinds.len());
+                let preferred = p.age_kinds.get(age).map(Vec::as_slice).unwrap_or_default();
+                steps.extend(preferred.iter().filter(|k| !raised(k)).take(short).map(|k| plan::Act::Build(k.clone())));
+            }
+            crate::data::AgeRequirement::Buildings(kinds) => steps.extend(kinds.iter().filter(|k| !raised(k)).map(|k| plan::Act::Build(k.clone()))),
+            crate::data::AgeRequirement::Tech(_) => {}
+        }
+    }
+    if crate::sim::age::unmet(world, own.player, next).is_none() {
+        steps.push(plan::Act::Advance);
+    }
+    steps
+}
+
 /// One computer player's weighing, plan and orders.
 fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, level: &crate::data::Difficulty, player: PlayerId, ai: &mut AiPlayer, step: u64) -> Vec<crate::sim::CommandKind> {
     let Some(own) = own::Own::of(world, player, &rules.strategy.villager) else { return Vec::new() };
@@ -237,6 +269,13 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, level: &crate::
         let at = i.min(ready.len());
         ready.splice(at..at, all);
     }
+    // The next age, whatever is pursued, once the villagers are there (the plan rules' `age_up`):
+    // first of all, so the stock is kept for it.
+    if opening.is_none() {
+        let first = age_up(world, data, p, &own, measures.villagers);
+        ready.retain(|a| !first.contains(a));
+        ready.splice(0..0, first);
+    }
     // Villagers are trained whatever is pursued, up to the age's target, with what the steps leave.
     if !ready.contains(&plan::Act::TrainVillagers) {
         ready.push(plan::Act::TrainVillagers);
@@ -251,6 +290,7 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, level: &crate::
     let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step, parts, level, personality };
     raid::run(&ctx, &ai.memory, ai.priority == Priority::Defence, &mut ai.campaign, &mut orders);
     guard::run(&ctx, &mut ai.campaign, &mut orders);
+    claim::run(&ctx, &mut ai.campaign, &mut orders);
     landing::take_regions(&ctx, &mut ai.campaign, &mut orders);
     act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
     landing::sail(&ctx, &mut ai.campaign, &mut orders);

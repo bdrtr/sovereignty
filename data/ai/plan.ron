@@ -88,4 +88,12 @@
     attack_hold: 60.0,
     defended_below: 0.15,
     reorder: 10.0,
+    // Chosen 2026-12-08, for the match's length (roadmap, phase 7: 28–32 minutes with the
+    // Industrial Age on; it ran 38). The next age pursued beside whatever the strategy pursues once
+    // the villagers are 60% of the age's target — its buildings raised, the advance made as soon as
+    // it is paid; and the scout riding round the open regions from the start. Over 100 night
+    // matches each (docs/measurements.md): as it was, 38.1 min and the Empire at 28–30; the advance
+    // alone (at 80%), 37.5; the scout alone, 31.1; both (at 60%), 30.7 and the Empire at 23–25.
+    age_up: Some((villagers: 0.6)),
+    claim: Some((tag: "scout")),
 )

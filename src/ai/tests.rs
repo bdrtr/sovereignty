@@ -1045,3 +1045,46 @@ fn a_guardian_keeps_its_soldiers_on_each_region_it_holds_and_lets_them_go_when_i
     run(&mut world, 2);
     assert!(world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].campaign.guards.is_empty(), "lost: they go back to the army");
 }
+
+/// Beside whatever it pursues, a computer player with its villagers at the plan rules' share
+/// raises the next age's buildings, the preferred ones first, and with them standing advances;
+/// short of villagers it does neither; without `age_up` never.
+#[test]
+fn with_its_villagers_there_the_next_age_is_pursued_beside_any_priority() {
+    use super::plan::Act::*;
+    let mut world = start();
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let mut rules = data.ai.clone().unwrap().plan;
+    let own = |w: &World| Own::of(w, COMPUTER, "villager").unwrap();
+    rules.age_up = Some(crate::data::ai::AgeUp { villagers: 0.8 });
+    let target = 20;
+    assert_eq!(super::age_up(&world, &data, &rules, &own(&world), target), [], "four villagers of twenty: not yet");
+    // Sixteen villagers: the two kinds the Kingdom age asks for, the plan's first two.
+    for i in 0..12 {
+        sim::spawn_for_test(&mut world, "villager", COMPUTER, Vec2::new(30.0 + i as f32, -30.0));
+    }
+    assert_eq!(super::age_up(&world, &data, &rules, &own(&world), target), [Build("lumber_camp".into()), Build("mill".into())]);
+    // Both standing: the advance.
+    for (kind, at) in [("lumber_camp", Vec2::new(20.0, -10.0)), ("mill", Vec2::new(10.0, -20.0))] {
+        sim::raise_for_test(&mut world, kind, COMPUTER, at);
+    }
+    assert_eq!(super::age_up(&world, &data, &rules, &own(&world), target), [Advance]);
+    rules.age_up = None;
+    assert_eq!(super::age_up(&world, &data, &rules, &own(&world), target), [], "only with the rules' share");
+}
+
+/// From the start, a computer player's scout rides to the nearest open region and takes it, then
+/// goes on to the next; a region the rival holds is left to the army.
+#[test]
+fn the_scout_claims_the_open_regions_from_the_start() {
+    let mut world = World::new();
+    sim::setup(&mut world, data(), &Scenario::test_duel()).unwrap();
+    super::start(&mut world, &[COMPUTER], 7);
+    let held = |w: &World| w.get_resource::<crate::sim::region::Regions>().unwrap().list.iter().filter(|r| r.owner == Some(COMPUTER) && matches!(r.kind, crate::sim::region::RegionKind::Normal | crate::sim::region::RegionKind::Rich)).count();
+    assert_eq!(held(&world), 0);
+    run(&mut world, 150);
+    let first = held(&world);
+    assert!(first >= 1, "in two and a half minutes its scout took a region");
+    run(&mut world, 150);
+    assert!(held(&world) > first, "and went on to another");
+}

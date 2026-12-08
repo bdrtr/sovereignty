@@ -372,6 +372,30 @@ pub struct PlanRules {
     pub defended_below: f32,
     /// How often an order to the army is given again while it stands, seconds.
     pub reorder: f32,
+    /// Advancing whatever is pursued (`None`: only when the age is the priority pursued).
+    #[serde(default)]
+    pub age_up: Option<AgeUp>,
+    /// Claiming the open regions whatever is pursued (`None`: only as the Regions priority does).
+    #[serde(default)]
+    pub claim: Option<Claim>,
+}
+
+/// The map's open regions claimed beside whatever the strategy pursues, by its units of this tag
+/// (its scout): each rides to the nearest neutral region no one holds and stands on its flag until
+/// it is its owner's.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Claim {
+    pub tag: String,
+}
+
+/// The next age pursued beside whatever the strategy pursues: once its villagers are this share
+/// of the age's target, it raises the buildings the next age asks for and advances as soon as it
+/// can pay — ahead of every other step, so the stock is saved for it.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgeUp {
+    pub villagers: f32,
 }
 
 impl PlanRules {

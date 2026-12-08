@@ -42,11 +42,12 @@ Layers, each depending only on those above it (also in `src/lib.rs`):
 |---|---|---|
 | `grid` | the 2 m cell shared by placement, pathfinding and sight | — |
 | `data` | balance values from `data/*.ron`, parsed and cross-checked | `grid` |
+| `lang` | the player's language: the interface's words (`assets/locale/*.json`), the names of things | `data` |
 | `sim` | fixed 20 Hz step, command queue, units, map, scenario | `grid`, `data` |
 | `view` | what is drawn: unit views, camera, scene | the above, `sim` read-only |
 | `ai` | the computer opponents: what they know (their own sight), what they pursue, their orders as commands | `grid`, `data`, `sim` read-only |
-| `control` | the player's orders (`gizmo::rts`, the command grid) → simulation commands | `sim`, `view` |
-| `hud` | what the player reads and clicks: strip, selection panel, command grid | `sim` read-only, `view`, `control` |
+| `control` | the player's orders (`gizmo::rts`, the command grid) → simulation commands | `sim`, `view`, `lang` |
+| `hud` | what the player reads and clicks: strip, selection panel, command grid | `sim` read-only, `view`, `control`, `lang` |
 | `app` | engine loop, starting a match | everything |
 
 Rules that keep it that way:
@@ -57,6 +58,10 @@ Rules that keep it that way:
   `Command`s; nothing else writes simulation state. Same commands → same `sim::state_hash`.
 - **Simulation identity is `UnitId`, never `Entity`.** Commands, replays and the network refer to
   `UnitId`; entities are local to one process.
+- **No player-facing words in code.** What the player reads is a key in `assets/locale/en.json` and
+  `tr.json` (`lang::text`), every key in both; the names and one-line descriptions of things are
+  the data's, with their Turkish in `tr.json` (`lang::name`, `lang::described`). Words are written
+  every frame, so a change of language shows at once. `--test` fails on a key no table has.
 - **No balance number in code.** It goes in `data/` with its schema in `src/data/schema.rs`
   (`deny_unknown_fields`, so a typo is an error). A value the design document does not give yet is
   left out (`Option`) and noted, not invented.

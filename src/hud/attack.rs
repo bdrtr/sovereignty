@@ -98,7 +98,8 @@ impl AttackWarning {
         place(world, self.panel, at, size, said.is_some());
         self.fittings.place(world, at, size, said.is_some());
         place(world, self.text, at, size, said.is_some());
-        set_text(world, self.text, if said.is_some_and(|(_, base)| base) { "Your base is under attack!" } else { "You are under attack!" });
+        let words = crate::lang::text(world, if said.is_some_and(|(_, base)| base) { "attack.base" } else { "attack.elsewhere" });
+        set_text(world, self.text, &words);
 
         // The arrow.
         let side = if super::touch_first(world) { TOUCH_ARROW } else { ARROW };

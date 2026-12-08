@@ -59,7 +59,7 @@ fn line_cost(world: &World) -> Option<String> {
     let one = crate::sim::modifiers::exact_price(world, viewer, kind);
     let whole = |micro: u64| ((micro * u64::from(pieces)) as f64 / crate::sim::economy::MICRO as f64).round() as u32;
     let all = Cost { food: whole(one.food), wood: whole(one.wood), gold: whole(one.gold) };
-    Some(format!("{pieces} {}: {}", if pieces == 1 { "piece" } else { "pieces" }, describe::price(all)))
+    Some(crate::lang::count(world, "placing.pieces", i64::from(pieces), &[("cost", &describe::price(world, all))]))
 }
 
 /// A button's size and the gap between the two, and above the command grid.
@@ -78,7 +78,6 @@ impl Confirm {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
         let yes = button(world, fonts.heading, 20.0);
         let no = button(world, fonts.heading, 20.0);
-        set_text(world, no.1, "Cancel");
         Self { yes, no }
     }
 
@@ -90,7 +89,10 @@ impl Confirm {
         let right = window.x - super::command_grid::MARGIN;
         let y = super::command_grid::top(world, window) - super::quick::row(world) - BUTTON.y - GAP;
         let (no_at, yes_at) = (Vec2::new(right - BUTTON.x, y), Vec2::new(right - 2.0 * BUTTON.x - GAP, y));
-        set_text(world, self.yes.1, if shown.is_some_and(|p| p.line) { "Lay it" } else { "Build here" });
+        let yes = crate::lang::text(world, if shown.is_some_and(|p| p.line) { "placing.lay" } else { "placing.build" });
+        set_text(world, self.yes.1, &yes);
+        let cancel = crate::lang::text(world, "button.cancel");
+        set_text(world, self.no.1, &cancel);
         for ((b, text), at, on) in [(self.yes, yes_at, ready), (self.no, no_at, shown.is_some())] {
             place(world, b, at, BUTTON, on);
             place(world, text, at, BUTTON, on);

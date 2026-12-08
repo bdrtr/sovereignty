@@ -24,7 +24,6 @@ impl Surrender {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
         let panel = panel(world, 2.0);
         let text = label(world, fonts.body, 18.0, TextAnchor::Center);
-        set_text(world, text, "Surrender the match?\n\nEnter — surrender      F10 — go on playing");
         raise(world, &[panel, text], OVER);
         Self { panel, fittings: Fittings::spawn(world, true), text, asking: false }
     }
@@ -46,5 +45,9 @@ impl Surrender {
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), self.asking);
         self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), self.asking);
         place(world, self.text, at, Vec2::new(WIDTH, HEIGHT), self.asking);
+        if self.asking {
+            let words = crate::lang::text(world, "surrender.ask");
+            set_text(world, self.text, &words);
+        }
     }
 }

@@ -9,6 +9,7 @@ use gizmo::renderer::components::TextAnchor;
 
 use super::command_grid::{MARGIN, WIDTH};
 use super::{button, clicked, label, panel, place, pointed_at, set_fill, set_text, Button, Fittings, INK};
+use crate::lang;
 use crate::sim::replay::Watching;
 use crate::sim::{SimClock, HZ};
 use crate::view::{Pace, PACES};
@@ -75,18 +76,19 @@ impl ReplayPanel {
         }
 
         let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-        set_text(world, self.title, &format!("Replay  {} / {}", clock(step), clock(last)));
+        let title = lang::text_with(world, "replay.title", &[("time", &clock(step)), ("last", &clock(last))]);
+        set_text(world, self.title, &title);
         let state = match diverged {
-            Some(wrong) => format!("It plays differently from the recording\nfrom {} on: stopped there.", clock(wrong.step)),
-            None if step >= last => "The end of the recording.".to_string(),
-            None if pace.paused => "Paused — Space plays on.".to_string(),
-            None => format!("Playing at ×{} — Space pauses.", pace.speed),
+            Some(wrong) => lang::text_with(world, "replay.diverged", &[("time", &clock(wrong.step))]),
+            None if step >= last => lang::text(world, "replay.end"),
+            None if pace.paused => lang::text(world, "replay.paused"),
+            None => lang::text_with(world, "replay.playing", &[("speed", &pace.speed.to_string())]),
         };
         set_text(world, self.state, &state);
         for (i, (b, l)) in self.buttons.iter().enumerate() {
             let (text, on) = match PACES.get(i) {
                 Some(&speed) => (format!("×{speed}"), !pace.paused && pace.speed == speed),
-                None => ((if pace.paused { "Play" } else { "Pause" }).to_string(), pace.paused),
+                None => (lang::text(world, if pace.paused { "replay.play" } else { "replay.pause" }), pace.paused),
             };
             set_text(world, *l, &text);
             let fill = if on {

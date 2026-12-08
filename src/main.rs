@@ -20,6 +20,9 @@
 //! replays/` on Linux; the match's end says where). `sovereignty --replay <file>` watches one again,
 //! at ×1, ×2 or ×4, paused with Space.
 //!
+//! The game speaks the system's language if it speaks it (English or Turkish), else English;
+//! `--lang tr` or `--lang en` picks one.
+//!
 //! Logging goes through the engine's console subscriber: `GIZMO_LOG` (or `RUST_LOG`) picks the
 //! level — `error`, `warn` (the default), `info`, `debug`, `trace`, `off`.
 
@@ -57,7 +60,9 @@ fn main() {
         }
         None => {
             let nations = args.iter().position(|a| a == "--nations").and_then(|i| args.get(i + 1)).map(|n| n.split(',').map(str::to_string).collect());
-            map_choice(&args).and_then(|map| sovereignty::app::run_windowed(map, nations))
+            let language = args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)).cloned();
+            let host = sovereignty::app::Host { language, ..Default::default() };
+            map_choice(&args).and_then(|map| sovereignty::app::run_windowed_on(map, nations, host))
         }
     };
     if let Err(e) = run {

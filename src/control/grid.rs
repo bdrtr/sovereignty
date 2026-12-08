@@ -21,6 +21,7 @@ use gizmo::rts::{Placing, Selection};
 
 use crate::data::{BuildMenu, Cost, GameData, MenuPlace};
 use crate::grid::CELL_SIZE;
+use crate::lang::{self, Kind};
 use crate::sim::{Combat, Command, CommandKind, CommandQueue, Construction, ProductionQueue, Reseeds, SimBuilding, SimClock, SimId, SimUnit, Stance, Stock, Stocks, Worker};
 use crate::view::{SimView, Viewer};
 
@@ -178,6 +179,8 @@ fn priced(row: usize, col: usize, action: Action, icon: &str, label: String, cos
 
 /// The grid for what the viewer has selected (villagers first, then soldiers, then buildings).
 pub fn grid(world: &World) -> Grid {
+    let t = |key: &str| lang::text(world, key);
+    let t_with = |key: &str, args: &[(&str, &str)]| lang::text_with(world, key, args);
     let mut g: Grid = Default::default();
     let sel = selected(world);
     let Some(data) = world.get_resource::<GameData>() else { return g };
@@ -193,15 +196,15 @@ pub fn grid(world: &World) -> Grid {
     if !sel.workers.is_empty() {
         match world.get_resource::<BuildPage>().and_then(|p| p.0) {
             None => {
-                g[0][0] = slot(0, 0, Action::Page(Some(BuildMenu::Economy)), "build", "Economic buildings".into(), false);
-                g[0][1] = slot(0, 1, Action::Page(Some(BuildMenu::Military)), "barracks", "Military buildings".into(), false);
+                g[0][0] = slot(0, 0, Action::Page(Some(BuildMenu::Economy)), "build", t("grid.economic"), false);
+                g[0][1] = slot(0, 1, Action::Page(Some(BuildMenu::Military)), "barracks", t("grid.military"), false);
                 // The empire age's buildings once the viewer may have one of them.
                 let imperial = data.buildings.iter().any(|(id, b)| b.menu.is_some_and(|m| m.page == BuildMenu::Imperial) && offered(id));
                 if imperial {
-                    g[0][2] = slot(0, 2, Action::Page(Some(BuildMenu::Imperial)), "castle", "Imperial buildings".into(), false);
+                    g[0][2] = slot(0, 2, Action::Page(Some(BuildMenu::Imperial)), "castle", t("grid.imperial"), false);
                 }
-                g[0][3] = slot(0, 3, Action::Page(Some(BuildMenu::Logistics)), "stone_road", "Roads and rails".into(), false);
-                g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
+                g[0][3] = slot(0, 3, Action::Page(Some(BuildMenu::Logistics)), "stone_road", t("grid.logistics"), false);
+                g[1][0] = slot(1, 0, Action::Stop, "stop", t("grid.stop"), false);
             }
             Some(page) => {
                 for (id, def) in &data.buildings {
@@ -212,30 +215,31 @@ pub fn grid(world: &World) -> Grid {
                         continue;
                     }
                     let (row, col) = (at as usize / 4, at as usize % 4);
-                    g[row][col] = priced(row, col, Action::Place(id.clone()), id, def.name.clone(), price(id), &stock);
+                    let name = lang::name(world, Kind::Building, id, &def.name);
+                    g[row][col] = priced(row, col, Action::Place(id.clone()), id, name.clone(), price(id), &stock);
                     // One the viewer has as many of as they may: shown, dimmed, its limit said.
                     if let (Some(slot), Some(limit)) = (g[row][col].as_mut(), world.get_resource::<Viewer>().and_then(|v| crate::sim::construction::at_limit(world, v.player, id))) {
                         slot.available = false;
-                        slot.label = format!("{} (at most {limit})", def.name);
+                        slot.label = t_with("grid.at_most", &[("name", &name), ("limit", &limit.to_string())]);
                     }
                 }
-                g[2][3] = slot(2, 3, Action::Page(None), "cancel", "Back".into(), false);
+                g[2][3] = slot(2, 3, Action::Page(None), "cancel", t("grid.back"), false);
             }
         }
     } else if !sel.soldiers.is_empty() {
-        g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
+        g[1][0] = slot(1, 0, Action::Stop, "stop", t("grid.stop"), false);
         for (col, stance) in STANCES.iter().enumerate() {
             let on = sel.soldiers.iter().all(|(_, s)| s == stance);
             let (icon, label) = stance_icon(*stance);
-            g[2][col] = slot(2, col, Action::Stance(*stance), icon, label.into(), on);
+            g[2][col] = slot(2, col, Action::Stance(*stance), icon, t(label), on);
         }
     } else if !sel.carriers.is_empty() {
-        g[0][0] = slot(0, 0, Action::Line, "haul", "Haul line".into(), super::line::stage(world).is_some());
-        g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
+        g[0][0] = slot(0, 0, Action::Line, "haul", t("grid.haul_line"), super::line::stage(world).is_some());
+        g[1][0] = slot(1, 0, Action::Stop, "stop", t("grid.stop"), false);
     } else if let Some((_, kind)) = sel.packed.first() {
-        let name = data.buildings.get(kind).map_or(kind.as_str(), |b| b.name.as_str());
-        g[0][0] = slot(0, 0, Action::SetUp(kind.clone()), "build", format!("Set up the {name}"), false);
-        g[1][0] = slot(1, 0, Action::Stop, "stop", "Stop".into(), false);
+        let name = data.buildings.get(kind).map_or(kind.clone(), |b| lang::name(world, Kind::Building, kind, &b.name));
+        g[0][0] = slot(0, 0, Action::SetUp(kind.clone()), "build", t_with("grid.set_up", &[("name", &name)]), false);
+        g[1][0] = slot(1, 0, Action::Stop, "stop", t("grid.stop"), false);
     } else if let Some((_, kind, _)) = sel.trainers.first() {
         let trains = data.buildings.get(kind).is_some_and(|b| !b.trains.is_empty());
         // Packing up, it trains nothing.
@@ -260,16 +264,17 @@ pub fn grid(world: &World) -> Grid {
         // middle row round its repeat slot (F, H), then along the bottom (V, B).
         const TRAIN_SLOTS: [(usize, usize); 8] = [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 2), (2, 0), (2, 1)];
         for ((unit, def), (row, col)) in trainable.zip(TRAIN_SLOTS) {
-            g[row][col] = priced(row, col, Action::Train(unit.clone()), unit, def.name.clone(), price(unit), &stock);
+            let name = lang::name(world, Kind::Unit, unit, &def.name);
+            g[row][col] = priced(row, col, Action::Train(unit.clone()), unit, name.clone(), price(unit), &stock);
             // A super unit the viewer has as many of as they may: shown, dimmed, its limit said.
             if let (Some(slot), Some(limit)) = (g[row][col].as_mut(), crate::sim::production::at_limit(world, me, unit)) {
                 slot.available = false;
-                slot.label = format!("{} (at most {limit})", def.name);
+                slot.label = t_with("grid.at_most", &[("name", &name), ("limit", &limit.to_string())]);
             }
         }
         if trains {
             let on = sel.trainers.iter().all(|(_, _, r)| *r);
-            g[1][1] = slot(1, 1, Action::Repeat, "repeat", "Repeat".into(), on);
+            g[1][1] = slot(1, 1, Action::Repeat, "repeat", t("grid.repeat"), on);
         }
         // Its technologies the viewer may research now, in the bottom row, then the free slots of
         // the middle one (F H J).
@@ -281,7 +286,7 @@ pub fn grid(world: &World) -> Grid {
             .collect();
         // Advancing, at the town center: top right (U), while there is an age to go to.
         if let Some(def) = viewer.filter(|p| crate::sim::age::may_advance_here(world, *p, kind)).and_then(|p| crate::sim::age::next(&data, crate::sim::age::of(world, p))) {
-            g[0][3] = priced(0, 3, Action::Advance, &age_icon(def.age), format!("Advance to the {}", def.name), def.cost, &stock);
+            g[0][3] = priced(0, 3, Action::Advance, &age_icon(def.age), t_with("grid.advance", &[("age", &lang::age(world, def.age))]), def.cost, &stock);
         }
         // A market's barter, along the bottom row: buy food, buy wood, sell food, sell wood, at
         // the viewer's prices now.
@@ -294,8 +299,8 @@ pub fn grid(world: &World) -> Grid {
                     (Some(p), Some(v)) => p.gold(rules, v, resource),
                     _ => u64::from(rules.price),
                 };
-                let what = if resource == Food { "food" } else { "wood" };
-                let label = if buy { format!("Buy {} {what} for {gold} gold", rules.lot) } else { format!("Sell {} {what} for {gold} gold", rules.lot) };
+                let what = t(if resource == Food { "stock.food" } else { "stock.wood" });
+                let label = t_with(if buy { "grid.buy" } else { "grid.sell" }, &[("lot", &rules.lot.to_string()), ("what", &what), ("gold", &gold.to_string())]);
                 g[2][col] = slot(2, col, Action::Barter(resource, buy), icon, label, false);
             }
         }
@@ -307,7 +312,7 @@ pub fn grid(world: &World) -> Grid {
         });
         if let Some(to) = data.buildings.get(kind).and_then(|b| b.upgrades_to.as_ref()).and_then(|t| data.buildings.get(t)) {
             if offered(&to.id) && upgrading == Some(false) {
-                g[0][3] = priced(0, 3, Action::Upgrade, UPGRADE_ICON, format!("Upgrade to {}", to.name), price(&to.id), &stock);
+                g[0][3] = priced(0, 3, Action::Upgrade, UPGRADE_ICON, t_with("grid.upgrade", &[("name", &lang::name(world, Kind::Building, &to.id, &to.name))]), price(&to.id), &stock);
             }
         }
         // A shelter's way out, in the middle row's last slot (L), while anyone is inside.
@@ -319,56 +324,58 @@ pub fn grid(world: &World) -> Grid {
             .map(|(n, _)| n)
             .sum();
         if inside > 0 {
-            g[1][3] = slot(1, 3, Action::Ungarrison, "ungarrison", format!("Let out {inside}"), false);
+            g[1][3] = slot(1, 3, Action::Ungarrison, "ungarrison", t_with("grid.let_out", &[("n", &inside.to_string())]), false);
         } else {
-            g[1][3] = pack_slot(&sel);
+            g[1][3] = pack_slot(world, &sel);
         }
         if !trains {
-            output_row(&mut g, &sel);
+            output_row(world, &mut g, &sel);
         }
         let free = [(2, 0), (2, 1), (2, 2), (2, 3), (1, 0), (1, 2), (1, 3)];
         let free: Vec<(usize, usize)> = free.into_iter().filter(|&(r, c)| g[r][c].is_none()).collect();
         for ((id, def), (row, col)) in open.into_iter().zip(free) {
-            g[row][col] = priced(row, col, Action::Research(id.clone()), id, def.name.clone(), price(id), &stock);
+            g[row][col] = priced(row, col, Action::Research(id.clone()), id, lang::name(world, Kind::Tech, id, &def.name), price(id), &stock);
         }
     } else if !sel.packable.is_empty() {
-        g[1][3] = pack_slot(&sel);
+        g[1][3] = pack_slot(world, &sel);
     } else if !sel.factories.is_empty() {
-        output_row(&mut g, &sel);
+        output_row(world, &mut g, &sel);
     } else if !sel.mills.is_empty() {
         if let Some(id) = data.buildings.iter().find(|(_, d)| d.field.is_some()).map(|(id, _)| id) {
             let queued = world.get_resource::<Viewer>().and_then(|v| world.get_resource::<Reseeds>().map(|r| r.of(v.player))).unwrap_or(0);
-            g[0][0] = priced(0, 0, Action::Reseed, id, format!("Reseed a farm ({queued} queued)"), price(id), &stock);
+            g[0][0] = priced(0, 0, Action::Reseed, id, t_with("grid.reseed", &[("queued", &queued.to_string())]), price(id), &stock);
         }
     }
     g
 }
 
 /// A factory's pick along the top row: food, wood, gold, lit for what every selected one makes.
-fn output_row(g: &mut Grid, sel: &Selected) {
+fn output_row(world: &World, g: &mut Grid, sel: &Selected) {
     use crate::data::Resource::{Food, Gold, Wood};
     if sel.factories.is_empty() {
         return;
     }
-    for (col, (resource, name)) in [(Food, "food"), (Wood, "wood"), (Gold, "gold")].into_iter().enumerate() {
+    for (col, (resource, icon)) in [(Food, "food"), (Wood, "wood"), (Gold, "gold")].into_iter().enumerate() {
         let on = sel.factories.iter().all(|(_, r)| *r == resource);
-        g[0][col] = slot(0, col, Action::Output(resource), name, format!("Make {name}"), on);
+        let what = lang::text(world, &format!("stock.{icon}"));
+        g[0][col] = slot(0, col, Action::Output(resource), icon, lang::text_with(world, "grid.make", &[("what", &what)]), on);
     }
 }
 
 /// Packing the selected buildings up (J), lit while they are at it.
-fn pack_slot(sel: &Selected) -> Option<Slot> {
+fn pack_slot(world: &World, sel: &Selected) -> Option<Slot> {
     let (_, packing) = sel.packable.first()?;
-    let label = if *packing { "Packing up" } else { "Pack up" };
-    slot(1, 3, Action::Pack, "carry", label.into(), *packing)
+    let label = lang::text(world, if *packing { "grid.packing" } else { "grid.pack" });
+    slot(1, 3, Action::Pack, "carry", label, *packing)
 }
 
+/// A stance's icon and the key of its name.
 fn stance_icon(stance: Stance) -> (&'static str, &'static str) {
     match stance {
-        Stance::Aggressive => ("stance_aggressive", "Aggressive"),
-        Stance::Defensive => ("stance_defensive", "Defensive"),
-        Stance::StandGround => ("stance_ground", "Stand ground"),
-        Stance::Passive => ("stance_passive", "Passive"),
+        Stance::Aggressive => ("stance_aggressive", "grid.stance.aggressive"),
+        Stance::Defensive => ("stance_defensive", "grid.stance.defensive"),
+        Stance::StandGround => ("stance_ground", "grid.stance.stand_ground"),
+        Stance::Passive => ("stance_passive", "grid.stance.passive"),
     }
 }
 

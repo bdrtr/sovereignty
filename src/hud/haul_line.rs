@@ -28,20 +28,21 @@ impl HaulLine {
         let panel = parchment(world);
         let text = ink_label(world, fonts.body, 17.0, TextAnchor::Center);
         let cancel = button(world, fonts.heading, 18.0);
-        set_text(world, cancel.1, "Cancel");
         super::raise(world, &[panel, text], OVER);
         Self { panel, text, cancel }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
         let stage = line::stage(world);
-        let verb = if touch_first(world) { "Tap" } else { "Click" };
+        let touch = if touch_first(world) { "tap" } else { "click" };
         let shown = stage.is_some();
         let words = match stage {
-            Some(line::LOAD) => format!("Haul line: {verb} the store they load at"),
-            Some(_) => format!("Haul line: {verb} the store they unload at"),
+            Some(line::LOAD) => crate::lang::text(world, &format!("haul.load.{touch}")),
+            Some(_) => crate::lang::text(world, &format!("haul.unload.{touch}")),
             None => String::new(),
         };
+        let cancel = crate::lang::text(world, "button.cancel");
+        set_text(world, self.cancel.1, &cancel);
         let left = (window.x - WIDTH - GAP - CANCEL.x) / 2.0;
         let at = Vec2::new(left, TOP);
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown);

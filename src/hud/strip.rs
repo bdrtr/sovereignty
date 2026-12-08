@@ -91,7 +91,8 @@ impl Strip {
         place(world, self.age, age_at + Vec2::new(0.0, 0.0), age_size - Vec2::new(if layout.age_under { 12.0 } else { 0.0 }, 0.0), true);
         place(world, self.age_plaque, age_at, age_size, layout.age_under);
         let age = world.get_resource::<crate::view::Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
-        set_text(world, self.age, &super::notice::age_name(age));
+        let name = crate::lang::age(world, age);
+        set_text(world, self.age, &name);
     }
 }
 
@@ -134,7 +135,7 @@ fn next_raid(world: &World) -> Option<String> {
     let data = world.get_resource::<GameData>()?;
     let at = data.rules.waves.iter().map(|w| w.at).filter(|&at| at > now).min_by(f32::total_cmp)?;
     let left = (at - now).ceil() as u32;
-    Some(format!("Raid in {}:{:02}", left / 60, left % 60))
+    Some(crate::lang::text_with(world, "strip.raid", &[("time", &format!("{}:{:02}", left / 60, left % 60))]))
 }
 
 #[cfg(test)]

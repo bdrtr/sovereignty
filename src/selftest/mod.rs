@@ -38,8 +38,9 @@
 //! Then the coast and river maps, the rail line ([`coast`], [`river`], [`rails`]), a flag point
 //! taken and lost by orders ([`regions`]), a computer opponent playing ten minutes through the
 //! game's frame ([`computer`]), a match against it kept as a replay and watched again at ×4
-//! (`replay`), and an attack off the screen told and pointed to by the HUD (`attack`). Every
-//! other check plays against an opponent no one plays: they are of the simulation itself.
+//! (`replay`), and an attack off the screen told and pointed to by the HUD, in Turkish (`attack`).
+//! Every other check plays against an opponent no one plays: they are of the simulation itself.
+//! Last, every word asked for on the way must have been in the tables.
 
 mod attack;
 mod autopilot;
@@ -94,9 +95,10 @@ pub fn run() -> bool {
     let opponent = computer::computer(&dir);
     let replayed = replay::replay(&dir);
     let alerted = attack::attack(&dir);
-    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent && replayed && alerted;
+    let worded = words();
+    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent && replayed && alerted && worded;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {}, replay {}, attack alert {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {}, replay {}, attack alert {}, words {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -116,9 +118,19 @@ pub fn run() -> bool {
         verdict(opponent),
         verdict(replayed),
         verdict(alerted),
+        verdict(worded),
         verdict(passed)
     );
     passed
+}
+
+/// Every word the checks above asked for, in English, is in the tables.
+fn words() -> bool {
+    let missing = crate::lang::missing(&World::new());
+    if !missing.is_empty() {
+        tracing::error!(?missing, "words no table has were asked for");
+    }
+    missing.is_empty()
 }
 
 fn verdict(ok: bool) -> &'static str {

@@ -425,6 +425,9 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     if let Some(stats) = stats {
         scene.world.insert_resource(stats);
     }
+    let language = crate::lang::system();
+    tracing::info!(language, "the game speaks the system's language");
+    scene.world.insert_resource(crate::lang::locale(language));
     match start {
         Start::Now(scenario, opponents) => {
             start_match_against(scene.world, files, scenario, *opponents).expect("the scenario was validated against this data");
@@ -484,6 +487,8 @@ pub struct Host {
     pub touch_screen: bool,
     /// Asset packs still on their way, the host counting them in ([`view::PacksComing`]).
     pub packs_coming: Option<view::PacksComing>,
+    /// The language asked for (`--lang`, a browser page's); the system's without.
+    pub language: Option<String>,
 }
 
 /// [`run_windowed`], in the host `host` describes.
@@ -508,6 +513,12 @@ pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, hos
         }
         if let Some(coming) = host.packs_coming {
             world.insert_resource(coming);
+        }
+        if let Some(language) = &host.language {
+            if !crate::lang::LANGUAGES.contains(&language.as_str()) {
+                tracing::warn!(%language, "the game does not speak this language: English instead");
+            }
+            world.insert_resource(crate::lang::locale(language));
         }
     })
 }

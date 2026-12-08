@@ -33,6 +33,10 @@ ron = "0.12"
 # The engine's console subscriber prints these; `GIZMO_LOG` sets the level (see src/main.rs).
 tracing = "0.1"
 
+[dev-dependencies]
+# Reading the language tables in their tests (the engine already depends on it).
+serde_json = "1.0"
+
 # The same RAM guard as the engine's (a 13 GB machine, see Gizmo's CLAUDE.md). It touches only debug
 # info and codegen parallelism, not run-time speed.
 [profile.dev]

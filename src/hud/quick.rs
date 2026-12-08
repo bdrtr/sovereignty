@@ -28,12 +28,13 @@ pub(super) fn row(world: &World) -> f32 {
 const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 const DIM: Vec4 = Vec4::new(0.3, 0.3, 0.3, 0.6);
 
+/// Each button: what it does, its icon and its tip's key.
 const BUTTONS: [(Quick, &str, &str); 5] = [
-    (Quick::Army, "swordsman", "Select the whole army"),
-    (Quick::Idle, "idle_villager", "Next idle villager (.)"),
-    (Quick::Home, "town_center", "Home base"),
-    (Quick::Alert, "attack", "Last alert"),
-    (Quick::Logistics, "logistics", "Logistics view (L)"),
+    (Quick::Army, "swordsman", "quick.army"),
+    (Quick::Idle, "idle_villager", "quick.idle"),
+    (Quick::Home, "town_center", "quick.home"),
+    (Quick::Alert, "attack", "quick.alert"),
+    (Quick::Logistics, "logistics", "quick.logistics"),
 ];
 
 pub(super) struct QuickButtons {
@@ -95,7 +96,8 @@ impl QuickButtons {
         let at = tip.map_or(Vec2::ZERO, |(_, centre)| Vec2::new((centre - size.x / 2.0).min(right - size.x), y - size.y - 6.0));
         place(world, self.tip_panel, at, size, tip.is_some());
         place(world, self.tip, at, size, tip.is_some());
-        set_text(world, self.tip, tip.map_or("", |(t, _)| t));
+        let words = tip.map_or(String::new(), |(key, _)| crate::lang::text(world, key));
+        set_text(world, self.tip, &words);
         if let Some(what) = pressed {
             quick::perform(world, what);
         }

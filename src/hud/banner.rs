@@ -7,6 +7,7 @@ use gizmo::renderer::components::TextAnchor;
 
 use super::{label, panel, place, raise, set_text, Fittings, OVER};
 use crate::data::GameData;
+use crate::lang;
 use crate::sim::{Outcome, PlayerId, SimClock, Victory, HZ};
 use crate::view::Viewer;
 
@@ -42,7 +43,8 @@ impl Banner {
             let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
             let at = *self.ended.get_or_insert(step);
             let seconds = at / u64::from(HZ);
-            (if won { "Victory" } else { "Defeat" }, format!("{why} after {}:{:02}.", seconds / 60, seconds % 60))
+            let time = format!("{}:{:02}", seconds / 60, seconds % 60);
+            (lang::text(world, if won { "banner.victory" } else { "banner.defeat" }), lang::text_with(world, "banner.after", &[("why", &why), ("time", &time)]))
         });
         let at = Vec2::new((window.x - WIDTH) / 2.0, window.y * 0.28);
         let visible = shown.is_some();
@@ -54,7 +56,7 @@ impl Banner {
         place(world, self.line, at + Vec2::new(0.0, 92.0), Vec2::new(WIDTH, 32.0), visible);
         place(world, self.kept_line, at + Vec2::new(0.0, HEIGHT - 16.0), Vec2::new(WIDTH, KEPT_HEIGHT), visible && kept);
         let (title, line) = shown.unwrap_or_default();
-        set_text(world, self.title, title);
+        set_text(world, self.title, &title);
         set_text(world, self.line, &line);
         set_text(world, self.kept_line, &self.kept);
     }
@@ -64,19 +66,17 @@ impl Banner {
 fn end_for(world: &World) -> Option<(bool, String)> {
     let viewer = world.get_resource::<Viewer>()?.player;
     let outcome = world.get_resource::<Outcome>()?;
-    let data = world.get_resource::<GameData>();
-    let target = data.as_ref().map_or(0, |d| d.rules.sovereignty.target);
-    let name = |p: PlayerId| super::notice::player_name(p, None, data.as_deref());
+    let target = world.get_resource::<GameData>().map_or(0, |d| d.rules.sovereignty.target).to_string();
     let won = outcome.winner == Some(viewer);
+    let t = |key: &str| lang::text(world, key);
+    let by = |key: &str, who: PlayerId| super::notice::about(world, key, who, Some(viewer), &[("target", &target)]);
     let why = match (outcome.winner, outcome.how) {
-        _ if outcome.surrendered.contains(&viewer) => "You surrendered".to_string(),
-        (Some(_), Some(Victory::Surrender)) => "The enemy surrendered".to_string(),
-        (Some(_), Some(Victory::Conquest)) | (None, _) if outcome.defeated.contains(&viewer) => "Your town centers, castles and soldiers are gone".to_string(),
-        (Some(_), Some(Victory::Conquest)) => "Every enemy town center, castle and soldier is gone".to_string(),
-        (Some(w), Some(Victory::Sovereignty)) if w == viewer => format!("You reached {target} sovereignty"),
-        (Some(w), Some(Victory::Sovereignty)) => format!("{} reached {target} sovereignty", name(w)),
-        (Some(w), Some(Victory::Wonder)) if w == viewer => "Your wonder stood".to_string(),
-        (Some(w), Some(Victory::Wonder)) => format!("{}'s wonder stood", name(w)),
+        _ if outcome.surrendered.contains(&viewer) => t("banner.you_surrendered"),
+        (Some(_), Some(Victory::Surrender)) => t("banner.enemy_surrendered"),
+        (Some(_), Some(Victory::Conquest)) | (None, _) if outcome.defeated.contains(&viewer) => t("banner.conquered"),
+        (Some(_), Some(Victory::Conquest)) => t("banner.conquest"),
+        (Some(w), Some(Victory::Sovereignty)) => by("banner.sovereignty", w),
+        (Some(w), Some(Victory::Wonder)) => by("banner.wonder", w),
         _ => return None,
     };
     Some((won, why))

@@ -10,6 +10,7 @@ use gizmo::renderer::components::TextAnchor;
 
 use super::{label, node, panel, place, set_fill, set_text, Fittings, PARCHMENT};
 use crate::data::GameData;
+use crate::lang;
 use crate::sim::sovereignty::{rate, Sovereignty};
 use crate::sim::{Outcome, PlayerId, SimClock, Stocks, HZ};
 use crate::view::Viewer;
@@ -89,15 +90,16 @@ impl SovereigntyBar {
         place(world, self.text, Vec2::new(at.x, at.y + bars - 2.0), Vec2::new(WIDTH, CAPTION), shown);
         let Some(viewer) = viewer else { return };
         let mine = world.get_resource::<Sovereignty>().map_or(0.0, |s| s.of(viewer));
+        let (points, rate) = (lang::thousands(world, mine.floor() as u64), lang::number(world, format!("{:.1}", rate(world, viewer))));
         let mut line = if aimed {
-            format!("Sovereignty {} / {target}  ·  +{:.1} a second", mine.floor() as u64, rate(world, viewer))
+            lang::text_with(world, "sovereignty.aimed", &[("points", &points), ("target", &lang::thousands(world, target.into())), ("rate", &rate)])
         } else {
-            format!("Sovereignty {}  ·  +{:.1} a second  ·  no one wins on points", mine.floor() as u64, rate(world, viewer))
+            lang::text_with(world, "sovereignty.unaimed", &[("points", &points), ("rate", &rate)])
         };
         if let Some((who, left)) = wonder_left(world) {
             let seconds = left / u64::from(HZ);
-            let whose = if who == viewer { "your".to_string() } else { format!("{}'s", super::notice::player_name(who, None, world.get_resource::<GameData>().as_deref())) };
-            line.push_str(&format!("  ·  {whose} wonder wins in {}:{:02}", seconds / 60, seconds % 60));
+            let time = format!("{}:{:02}", seconds / 60, seconds % 60);
+            line.push_str(&super::notice::about(world, "sovereignty.wonder", who, Some(viewer), &[("time", &time)]));
         }
         set_text(world, self.text, &line);
     }

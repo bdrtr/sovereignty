@@ -7,6 +7,7 @@ use gizmo::renderer::components::TextAnchor;
 
 use super::{ink_label, parchment, place, raise, set_text, OVER};
 use crate::data::{Age, GameData};
+use crate::lang;
 use crate::sim::economy::Shortfall;
 use crate::sim::{NoticeKind, Notices, PlayerId, SimClock, HZ};
 use crate::view::Viewer;
@@ -37,7 +38,7 @@ impl NoticeLine {
         let shown = viewer
             .and_then(|v| world.get_resource::<Notices>()?.latest(v))
             .filter(|n| now < n.step + SHOWN_S * u64::from(HZ))
-            .map(|n| words(n.kind, viewer, world.get_resource::<GameData>().as_deref()));
+            .map(|n| words(world, n.kind, viewer));
         // Over the selection panel, placed by the same rule: centred, but never over the grid.
         let x = ((window.x - WIDTH) / 2.0).min(window.x - super::command_grid::WIDTH - WIDTH - 12.0).max(0.0);
         let at = Vec2::new(x, window.y - ABOVE - HEIGHT);
@@ -49,82 +50,101 @@ impl NoticeLine {
 
 /// A notice in plain words, for `viewer` (a player is "You" to themselves, their colour's name to
 /// the others).
-fn words(kind: NoticeKind, viewer: Option<PlayerId>, data: Option<&GameData>) -> String {
+fn words(world: &World, kind: NoticeKind, viewer: Option<PlayerId>) -> String {
+    let data = world.get_resource::<GameData>();
+    let data = data.as_deref();
+    let t = |key: &str| lang::text(world, key);
+    let by = |key: &str, who: PlayerId, args: &[(&str, &str)]| about(world, key, who, viewer, args);
     match kind {
-        NoticeKind::CannotAfford(short) => format!("Not enough {}", lacking(short)),
-        NoticeKind::QueueFull => "The queue is full".into(),
-        NoticeKind::AtLimit { limit } => format!("You may have no more than {} of these", number(limit)),
-        NoticeKind::NotBuilt => "Not built yet".into(),
-        NoticeKind::PlaceTaken => "Something is in the way".into(),
-        NoticeKind::NeedsHouse => "Population limit reached: build a house".into(),
-        NoticeKind::NeedsRail => "Lay rails up to the station: the wagon waits for them".into(),
-        NoticeKind::NeedsKindsOf { age, count } => format!("Advancing needs {} different kinds of {} buildings", number(count), age_name(age)),
-        NoticeKind::NeedsNamed { age } => format!("The {} needs {}", age_name(age), data.map_or_else(|| "more first".into(), |d| named(d, age))),
-        NoticeKind::Advanced { who, age } => format!("{} advanced to the {}", player_name(who, viewer, data), age_name(age)),
-        NoticeKind::RegionTaken { who } => format!("{} took a region", player_name(who, viewer, data)),
-        NoticeKind::RegionLost => "A region of yours was neutralised".into(),
+        NoticeKind::CannotAfford(short) => lacking(world, short),
+        NoticeKind::QueueFull => t("notice.queue_full"),
+        NoticeKind::AtLimit { limit } => lang::text_with(world, "notice.at_limit", &[("n", &number(world, limit))]),
+        NoticeKind::NotBuilt => t("notice.not_built"),
+        NoticeKind::PlaceTaken => t("notice.place_taken"),
+        NoticeKind::NeedsHouse => t("notice.needs_house"),
+        NoticeKind::NeedsRail => t("notice.needs_rail"),
+        NoticeKind::NeedsKindsOf { age, count } => lang::text_with(world, "notice.needs_kinds", &[("n", &number(world, count)), ("age", &lang::age(world, age))]),
+        NoticeKind::NeedsNamed { age } => {
+            let what = data.map_or_else(|| t("notice.more_first"), |d| named(world, d, age));
+            lang::text_with(world, "notice.needs_named", &[("age", &lang::age(world, age)), ("what", &what)])
+        }
+        NoticeKind::Advanced { who, age } => by("notice.advanced", who, &[("age", &lang::age(world, age))]),
+        NoticeKind::RegionTaken { who } => by("notice.region_taken", who, &[]),
+        NoticeKind::RegionLost => t("notice.region_lost"),
         NoticeKind::NearSovereignty { who } => {
             let share = data.map_or(75.0, |d| d.rules.sovereignty.warn_at * 100.0);
-            let has = if Some(who) == viewer { "have" } else { "has" };
-            format!("{} {has} {share}% of the sovereignty to win", player_name(who, viewer, data))
+            by("notice.near_sovereignty", who, &[("share", &share.to_string())])
         }
-        NoticeKind::Surrendered { who } => format!("{} surrendered", player_name(who, viewer, data)),
+        NoticeKind::Surrendered { who } => by("notice.surrendered", who, &[]),
         NoticeKind::WonderStanding { who } => {
             let minutes = data.map_or(5.0, |d| d.rules.victory.wonder_hold / 60.0);
-            format!("{} finished a wonder: standing {minutes} minutes, it wins", player_name(who, viewer, data))
+            by("notice.wonder_standing", who, &[("minutes", &minutes.to_string())])
         }
+    }
+}
+
+/// The string `key.you` when `who` is the viewer, else `key.other` with `{who}` their name: the two
+/// differ by more than the name in Turkish (the verb takes the person).
+pub(super) fn about(world: &World, key: &str, who: PlayerId, viewer: Option<PlayerId>, args: &[(&str, &str)]) -> String {
+    if Some(who) == viewer {
+        lang::text_with(world, &format!("{key}.you"), args)
+    } else {
+        let name = player_name(world, who, viewer);
+        let args: Vec<(&str, &str)> = args.iter().copied().chain([("who", name.as_str())]).collect();
+        lang::text_with(world, &format!("{key}.other"), &args)
     }
 }
 
 /// "You" to themselves, their colour's name to the others.
-pub(super) fn player_name(who: PlayerId, viewer: Option<PlayerId>, data: Option<&GameData>) -> String {
+pub(super) fn player_name(world: &World, who: PlayerId, viewer: Option<PlayerId>) -> String {
     if Some(who) == viewer {
-        "You".to_string()
-    } else {
-        data.and_then(|d| d.palette.players.get(usize::from(who.0))).map_or(format!("Player {}", who.0 + 1), |p| p.name.clone())
+        return lang::text(world, "player.you");
+    }
+    let data = world.get_resource::<GameData>();
+    match data.as_deref().and_then(|d| d.palette.players.get(usize::from(who.0))) {
+        Some(p) => lang::name(world, lang::Kind::Colour, &p.name.to_lowercase(), &p.name),
+        None => lang::text_with(world, "player.numbered", &[("n", &(who.0 + 1).to_string())]),
     }
 }
 
 /// What advancing into `age` names, in words: "a Castle and a University".
-fn named(data: &GameData, age: Age) -> String {
-    let Some(def) = data.ages.values().find(|a| a.age == age) else { return "more first".into() };
+fn named(world: &World, data: &GameData, age: Age) -> String {
+    let Some(def) = data.ages.values().find(|a| a.age == age) else { return lang::text(world, "notice.more_first") };
     let names: Vec<String> = def
         .requires
         .iter()
         .flat_map(|r| match r {
-            crate::data::AgeRequirement::Buildings(ids) => ids.iter().map(|id| data.buildings.get(id).map_or(id.clone(), |b| format!("a {}", b.name))).collect(),
-            crate::data::AgeRequirement::Tech(id) => vec![data.techs.get(id).map_or(id.clone(), |t| t.name.clone())],
+            crate::data::AgeRequirement::Buildings(ids) => ids
+                .iter()
+                .map(|id| {
+                    let name = data.buildings.get(id).map_or(id.clone(), |b| lang::name(world, lang::Kind::Building, id, &b.name));
+                    lang::text_with(world, "notice.a_building", &[("name", &name)])
+                })
+                .collect(),
+            crate::data::AgeRequirement::Tech(id) => vec![data.techs.get(id).map_or(id.clone(), |t| lang::name(world, lang::Kind::Tech, id, &t.name))],
             crate::data::AgeRequirement::KindsOf { .. } => Vec::new(),
         })
         .collect();
-    match names.as_slice() {
-        [] => "more first".into(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    if names.is_empty() {
+        return lang::text(world, "notice.more_first");
     }
-}
-
-/// "Kingdom Age".
-pub(super) fn age_name(age: Age) -> String {
-    format!("{age:?} Age")
+    lang::list(world, &names)
 }
 
 /// Small counts in words.
-fn number(n: u32) -> String {
+fn number(world: &World, n: u32) -> String {
     match n {
-        1 => "one".into(),
-        2 => "two".into(),
-        3 => "three".into(),
+        1..=3 => lang::text(world, &format!("number.{n}")),
         n => n.to_string(),
     }
 }
 
-/// "food: 25 more", "food and gold: 25 and 10 more".
-fn lacking(short: Shortfall) -> String {
+/// "Not enough food: 25 more", "Not enough food and gold: 25 and 10 more".
+fn lacking(world: &World, short: Shortfall) -> String {
     let parts: Vec<(&str, u64)> = [("food", short.food), ("wood", short.wood), ("gold", short.gold)].into_iter().filter(|(_, n)| *n > 0).collect();
-    let names: Vec<&str> = parts.iter().map(|(name, _)| *name).collect();
+    let names: Vec<String> = parts.iter().map(|(name, _)| lang::text(world, &format!("stock.{name}"))).collect();
     let amounts: Vec<String> = parts.iter().map(|(_, n)| n.to_string()).collect();
-    format!("{}: {} more", names.join(" and "), amounts.join(" and "))
+    lang::text_with(world, "notice.cannot_afford", &[("what", &lang::list(world, &names)), ("amounts", &lang::list(world, &amounts))])
 }
 
 #[cfg(test)]
@@ -133,13 +153,28 @@ mod tests {
 
     #[test]
     fn a_shortfall_reads_as_what_and_how_much() {
-        assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 0 }), None, None), "Not enough food: 25 more");
-        assert_eq!(words(NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 10 }), None, None), "Not enough food and gold: 25 and 10 more");
+        let world = World::new();
+        assert_eq!(words(&world, NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 0 }), None), "Not enough food: 25 more");
+        assert_eq!(words(&world, NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 10 }), None), "Not enough food and gold: 25 and 10 more");
+        let mut world = World::new();
+        world.insert_resource(lang::locale("tr"));
+        assert_eq!(words(&world, NoticeKind::CannotAfford(Shortfall { food: 25, wood: 0, gold: 10 }), None), "Yeterli yiyecek ve altın yok: 25 ve 10 daha gerek");
     }
 
     #[test]
     fn an_age_says_what_it_needs_by_name() {
-        let data = GameData::load(&crate::data::default_dir()).unwrap();
-        assert_eq!(words(NoticeKind::NeedsNamed { age: Age::Sovereignty }, None, Some(&data)), "The Sovereignty Age needs a Castle and a University");
+        let mut world = World::new();
+        world.insert_resource(GameData::load(&crate::data::default_dir()).unwrap());
+        assert_eq!(words(&world, NoticeKind::NeedsNamed { age: Age::Sovereignty }, None), "The Sovereignty Age needs a Castle and a University");
+    }
+
+    #[test]
+    fn a_player_is_you_to_themselves_and_the_verb_follows_in_turkish() {
+        let mut world = World::new();
+        world.insert_resource(GameData::load(&crate::data::default_dir()).unwrap());
+        world.insert_resource(lang::locale("tr"));
+        let me = Some(PlayerId(0));
+        assert_eq!(words(&world, NoticeKind::Surrendered { who: PlayerId(0) }, me), "Teslim oldun");
+        assert_eq!(words(&world, NoticeKind::Surrendered { who: PlayerId(1) }, me), "Kırmızı teslim oldu");
     }
 }

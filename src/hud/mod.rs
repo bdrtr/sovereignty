@@ -248,7 +248,7 @@ pub fn show_replay_kept(world: &mut World, text: &str) {
 /// Shows why a changed data file was refused, or nothing.
 pub fn show_data_error(world: &mut World, error: Option<&str>) {
     let Some(entity) = world.get_resource::<Hud>().map(|h| h.data_error) else { return };
-    let text = error.map_or_else(String::new, |e| format!("Data file refused, the last good values stay:\n{e}"));
+    let text = error.map_or_else(String::new, |e| crate::lang::text_with(world, "data.refused", &[("why", e)]));
     set_text(world, entity, &text);
 }
 

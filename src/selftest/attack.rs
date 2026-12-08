@@ -1,8 +1,9 @@
-//! An attack the player does not see, told: the test duel with its HUD, the camera over the
-//! rival's half of the map, the player's town center losing health as if struck. The HUD must say
-//! "Your base is under attack!" under the sovereignty bar and show the edge arrow; a click on the
-//! arrow takes the camera to the fight, and with the fight on the screen the arrow goes. (What
-//! strikes does not matter to the HUD: the alerts read health lost.)
+//! An attack the player does not see, told: the test duel with its HUD, in Turkish, the camera over
+//! the rival's half of the map, the player's town center losing health as if struck. The HUD must
+//! say "Üssün saldırı altında!" ("Your base is under attack!") under the sovereignty bar and show
+//! the edge arrow; a click on the arrow takes the camera to the fight, and with the fight on the
+//! screen the arrow goes. (What strikes does not matter to the HUD: the alerts read health lost.)
+//! Every word the HUD asked for on the way must be in the tables.
 
 use std::path::Path;
 
@@ -12,13 +13,14 @@ use super::{click_node, headless_match, FRAME_DT};
 use crate::sim::{self, Health, PlayerId, SimBuilding, TOWN_CENTER};
 use crate::view::alerts::Alerts;
 use crate::view::camera::RtsCamera;
-use crate::{app, hud};
+use crate::{app, hud, lang};
 
 /// How long the HUD may take to say so, seconds.
 const WITHIN_S: f32 = 2.0;
 
 pub(super) fn attack(dir: &Path) -> bool {
     let Some(mut run) = headless_match(dir) else { return false };
+    run.world.insert_resource(lang::locale("tr"));
     let map = sim::Scenario::test_duel().map;
     hud::spawn(&mut run.world, hud::Fonts::NONE, &map);
     let centre = run
@@ -54,7 +56,8 @@ pub(super) fn attack(dir: &Path) -> bool {
         tracing::error!("attack alert: {what}");
         ok = false;
     };
-    if said.as_deref() != Some("Your base is under attack!") || alert.is_none_or(|a| !a.base) {
+    let base = lang::text(&run.world, "attack.base");
+    if said.as_deref() != Some(base.as_str()) || base == lang::text(&World::new(), "attack.base") || alert.is_none_or(|a| !a.base) {
         fail(format!("an attack at the base off the screen was said as {said:?} (the alert {alert:?})"));
     }
     let Some(arrow) = arrow else {
@@ -76,6 +79,10 @@ pub(super) fn attack(dir: &Path) -> bool {
     }
     if hud::attack_warning(&run.world).1.is_some() {
         fail("the arrow still shows with the fight on the screen".into());
+    }
+    let missing = lang::missing(&run.world);
+    if !missing.is_empty() {
+        fail(format!("the HUD asked for words no table has: {missing:?}"));
     }
     println!("attack alert: said \"{}\" {frames} frames after the first blow, the arrow took the camera to the fight", said.unwrap_or_default());
     ok

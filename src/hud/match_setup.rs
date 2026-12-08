@@ -16,6 +16,7 @@ use gizmo::renderer::components::TextAnchor;
 
 use super::{button, clicked, describe, ink_label, label, panel, parchment, place, pointed_at, set_fill, set_text, Button, Fittings, INK};
 use crate::data::{Age, GameData};
+use crate::lang::{self, Kind};
 use crate::sim::settings::MatchSettings;
 use crate::sim::{MapChoice, Scenario};
 
@@ -43,8 +44,9 @@ const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 const FIXED: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.25);
 /// How wide a letter of the 16 px face is, about: how many fit across the parchment.
 const LETTER: f32 = 6.6;
-/// The test maps offered, by their names in `Scenario::MAPS`, and what the player reads.
-const TEST_MAPS: [(&str, &str); 3] = [("duel", "Duel (test map)"), ("coast", "Coast (test map)"), ("river", "River (test map)")];
+/// The test maps offered, by their names in `Scenario::MAPS`; the player reads each as
+/// `setup.test_map.<name>`.
+const TEST_MAPS: [&str; 3] = ["duel", "coast", "river"];
 
 /// The settings, in the order they are shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,16 +62,17 @@ pub enum Setting {
     Difficulty,
 }
 
+/// Each setting with the key of its name.
 const SETTINGS: [(Setting, &str); 9] = [
-    (Setting::Map, "Map"),
-    (Setting::Size, "Size"),
-    (Setting::Seed, "Seed"),
-    (Setting::Industrial, "Industrial Age"),
-    (Setting::Target, "Sovereignty target"),
-    (Setting::Wonder, "Wonder victory"),
-    (Setting::Age, "Starting age"),
-    (Setting::PopCap, "Population cap"),
-    (Setting::Difficulty, "Difficulty"),
+    (Setting::Map, "setup.map"),
+    (Setting::Size, "setup.size"),
+    (Setting::Seed, "setup.seed"),
+    (Setting::Industrial, "setup.industrial"),
+    (Setting::Target, "setup.target"),
+    (Setting::Wonder, "setup.wonder"),
+    (Setting::Age, "setup.age"),
+    (Setting::PopCap, "setup.pop_cap"),
+    (Setting::Difficulty, "setup.difficulty"),
 ];
 
 /// Whether this is a phone or a browser: the population cap is then at most the data's
@@ -103,7 +106,7 @@ struct Picked {
 
 /// What each setting offers, read from the data.
 struct Options {
-    /// A template's id and name, or a test map's.
+    /// A template's id and English name, or a test map's (no name: its words are the table's).
     maps: Vec<(MapKind, String)>,
     /// A size's id and how many play it.
     sizes: Vec<(String, usize)>,
@@ -115,9 +118,10 @@ struct Options {
     defaults: [u32; 2],
     ages: Vec<Age>,
     pop_caps: Vec<u32>,
-    /// A nation's id, name, and what it does, a line to a thing.
-    nations: Vec<(String, String, Vec<String>)>,
-    /// A difficulty level's id, name and gathering factor, easiest first; and the default's place.
+    /// A nation's id and English name.
+    nations: Vec<(String, String)>,
+    /// A difficulty level's id, English name and gathering factor, easiest first; and the
+    /// default's place.
     difficulties: Vec<(String, String, f32)>,
     default_difficulty: usize,
 }
@@ -163,8 +167,8 @@ impl MatchSetup {
     }
 
     /// `setting`'s value as its button shows it.
-    pub fn shown(&self, setting: Setting) -> String {
-        self.picked.shown(setting, &self.options)
+    pub fn shown(&self, world: &World, setting: Setting) -> String {
+        self.picked.shown(world, setting, &self.options)
     }
 
     /// The Start button.
@@ -182,7 +186,7 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
     let default_cap = if MOBILE { defaults.pop_cap.min(data.rules.settings.mobile_pop_cap) } else { defaults.pop_cap };
     let index = |kind: &MapKind| options.maps.iter().position(|(k, _)| k == kind).unwrap_or(0);
     let (map_at, size_at, seed) = match map {
-        MapChoice::Test(name) => (index(&MapKind::Test(TEST_MAPS.iter().find(|t| t.0 == name).map_or("duel", |t| t.0))), 0, 1),
+        MapChoice::Test(name) => (index(&MapKind::Test(TEST_MAPS.iter().find(|t| *t == name).map_or(TEST_MAPS[0], |t| t))), 0, 1),
         MapChoice::Made { template, size, seed } => (index(&MapKind::Template(template.clone())), options.sizes.iter().position(|s| &s.0 == size).unwrap_or(0), *seed),
     };
     // The player on the nation every test plays, the others on the ones after it.
@@ -202,23 +206,13 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
     };
     let panel = panel(world, 3.0);
     let title = label(world, fonts.heading, 32.0, TextAnchor::Center);
-    set_text(world, title, "Match settings");
-    let rows = SETTINGS
-        .iter()
-        .map(|&(setting, name)| {
-            let l = label(world, fonts.body, 17.0, TextAnchor::CenterLeft);
-            set_text(world, l, name);
-            (setting, l, button(world, fonts.body, 17.0))
-        })
-        .collect();
+    let rows = SETTINGS.iter().map(|&(setting, _)| (setting, label(world, fonts.body, 17.0, TextAnchor::CenterLeft), button(world, fonts.body, 17.0))).collect();
     let players_title = label(world, fonts.heading, 21.0, TextAnchor::CenterLeft);
-    set_text(world, players_title, "Players");
     let players = (0..MOST_PLAYERS).map(|_| (label(world, fonts.body, 17.0, TextAnchor::CenterLeft), button(world, fonts.body, 17.0))).collect();
     let sheet = parchment(world);
     let about = ink_label(world, fonts.body, 16.0, TextAnchor::TopLeft);
     let error = label(world, fonts.body, 16.0, TextAnchor::Center);
     let start = button(world, fonts.heading, 22.0);
-    set_text(world, start.1, "Start");
     let fittings = Fittings::spawn(world, false);
     tracing::info!(maps = options.maps.len(), nations = options.nations.len(), "match settings shown");
     world.insert_resource(MatchSetup { panel, fittings, title, rows, players_title, players, sheet, about, error, start, options, picked });
@@ -233,7 +227,7 @@ impl Options {
             .templates
             .iter()
             .map(|(id, t)| (MapKind::Template(id.clone()), t.name.clone()))
-            .chain(TEST_MAPS.iter().map(|(id, name)| (MapKind::Test(id), (*name).to_string())))
+            .chain(TEST_MAPS.iter().map(|id| (MapKind::Test(id), String::new())))
             .collect();
         let sizes: Vec<(String, usize)> = data.maps.sizes.iter().map(|(id, s)| (id.clone(), s.players as usize)).collect();
         let fits = maps
@@ -252,11 +246,7 @@ impl Options {
         let targets = settings.targets.clone();
         let defaults = [MatchSettings::default_target(data, false), MatchSettings::default_target(data, true)];
         let pop_caps = settings.pop_caps.iter().copied().filter(|&c| !mobile || c <= settings.mobile_pop_cap).collect();
-        let nations = data
-            .nations
-            .values()
-            .map(|n| (n.id.clone(), n.name.clone(), describe::nation(data, &n.id)))
-            .collect();
+        let nations = data.nations.values().map(|n| (n.id.clone(), n.name.clone())).collect();
         let difficulties: Vec<(String, String, f32)> = data.difficulty.in_order().into_iter().map(|(id, l)| (id.clone(), l.name.clone(), l.gather)).collect();
         let default_difficulty = difficulties.iter().position(|d| d.0 == data.difficulty.default).unwrap_or(0);
         Self { maps, sizes, fits, targets, industrial_target: settings.industrial.target, defaults, ages: MatchSettings::ages(data), pop_caps, nations, difficulties, default_difficulty }
@@ -311,26 +301,33 @@ impl Picked {
         }
     }
 
-    /// `setting`'s value as the button shows it.
-    fn shown(&self, setting: Setting, options: &Options) -> String {
+    /// `setting`'s value as the button shows it, in `world`'s language.
+    fn shown(&self, world: &World, setting: Setting, options: &Options) -> String {
         let test = matches!(options.maps[self.map].0, MapKind::Test(_));
+        let on_off = |on: bool| lang::text(world, if on { "setup.on" } else { "setup.off" });
         match setting {
-            Setting::Map => options.maps[self.map].1.clone(),
+            Setting::Map => match &options.maps[self.map] {
+                (MapKind::Template(id), name) => lang::name(world, Kind::Map, id, name),
+                (MapKind::Test(id), _) => lang::text(world, &format!("setup.test_map.{id}")),
+            },
             Setting::Size if test => "1 v 1".to_string(),
-            Setting::Size => match options.sizes[self.size].0.as_str() {
-                "4" => "4 players".to_string(),
-                id => id.replace('v', " v "),
+            Setting::Size => match options.sizes[self.size] {
+                // Each for themselves: so many players.
+                (ref id, players) if !id.contains('v') => lang::count(world, "setup.free_for_all", players as i64, &[]),
+                (ref id, _) => id.replace('v', " v "),
             },
             Setting::Seed if test => "—".to_string(),
             Setting::Seed => self.seed.to_string(),
-            Setting::Industrial => if self.industrial { "On" } else { "Off" }.to_string(),
-            Setting::Target => self.target.map_or("Off".to_string(), thousands),
-            Setting::Wonder => if self.wonder { "On" } else { "Off" }.to_string(),
-            Setting::Age => super::notice::age_name(self.age),
+            Setting::Industrial => on_off(self.industrial),
+            Setting::Target => self.target.map_or_else(|| on_off(false), |t| lang::thousands(world, t.into())),
+            Setting::Wonder => on_off(self.wonder),
+            Setting::Age => crate::lang::age(world, self.age),
             Setting::PopCap => options.pop_caps[self.pop_cap].to_string(),
             Setting::Difficulty => match options.difficulties.get(self.difficulty) {
-                Some((_, name, gather)) if *gather != 1.0 => format!("{name} (gathers ×{gather})"),
-                Some((_, name, _)) => name.clone(),
+                Some((id, name, gather)) if *gather != 1.0 => {
+                    lang::text_with(world, "setup.gathers", &[("level", &lang::name(world, Kind::Level, id, name)), ("factor", &lang::number(world, gather))])
+                }
+                Some((id, name, _)) => lang::name(world, Kind::Level, id, name),
                 None => "—".to_string(),
             },
         }
@@ -381,19 +378,6 @@ fn after<T: Copy + PartialEq>(list: &[T], now: T) -> T {
     list.iter().position(|v| *v == now).map_or(list[0], |i| list[(i + 1) % list.len()])
 }
 
-/// `6000` as `6,000`.
-fn thousands(n: u32) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
 /// Another seed from `seed` (SplitMix64's step), kept to five digits for reading out.
 fn reroll(seed: u64) -> u64 {
     let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -413,6 +397,8 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
     place(world, setup.panel, at, size, true);
     setup.fittings.place(world, at, size, true);
     place(world, setup.title, at + Vec2::new(0.0, 14.0), Vec2::new(size.x, 44.0), true);
+    let words = lang::text(world, "setup.title");
+    set_text(world, setup.title, &words);
     let hovered = pointed_at;
     // Each button saying its value, and in the compact layout its name too.
     let say = |name: &str, value: &str| if layout.compact { format!("{name}: {value}") } else { value.to_string() };
@@ -426,19 +412,22 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
         set_fill(world, b, if !changes { FIXED } else if hovered(world, b) { HOVER } else { INK });
         if changes && clicked(world, b) {
             setup.picked.next(setting, &setup.options);
-            tracing::debug!(?setting, value = setup.picked.shown(setting, &setup.options), "match setting changed");
+            tracing::debug!(?setting, value = setup.picked.shown(world, setting, &setup.options), "match setting changed");
         }
-        let named = SETTINGS.iter().find(|s| s.0 == setting).map_or("", |s| s.1);
-        set_text(world, text, &say(named, &setup.picked.shown(setting, &setup.options)));
+        let named = lang::text(world, SETTINGS.iter().find(|s| s.0 == setting).map_or("", |s| s.1));
+        set_text(world, name, &named);
+        set_text(world, text, &say(&named, &setup.picked.shown(world, setting, &setup.options)));
     }
     // The players after them, as many as the map has.
     let players_title = layout.players_title();
     place(world, setup.players_title, players_title.unwrap_or(Vec2::ZERO), Vec2::new(NAME, ROW), players_title.is_some());
+    let words = lang::text(world, "setup.players");
+    set_text(world, setup.players_title, &words);
     let mut shown_nation = setup.picked.nations[0];
     for (i, (name, (b, text))) in setup.players.clone().into_iter().enumerate() {
         let here = i < playing;
         let (name_at, (b_at, b_size)) = layout.cell(SETTINGS.len() + i);
-        let who = if i == 0 { "You".to_string() } else { format!("Player {}", i + 1) };
+        let who = if i == 0 { lang::text(world, "player.you") } else { lang::text_with(world, "player.numbered", &[("n", &(i + 1).to_string())]) };
         place(world, name, name_at.unwrap_or(Vec2::ZERO), Vec2::new(NAME, ROW), here && name_at.is_some());
         set_text(world, name, &who);
         place(world, b, b_at, b_size, here);
@@ -451,15 +440,17 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
         if over {
             shown_nation = setup.picked.nations[i];
         }
-        set_text(world, text, &say(&who, setup.options.nations.get(setup.picked.nations[i]).map_or("", |n| n.1.as_str())));
+        let nation = setup.options.nations.get(setup.picked.nations[i]).map_or(String::new(), |(id, name)| lang::name(world, Kind::Nation, id, name));
+        set_text(world, text, &say(&who, &nation));
     }
     // What the nation does: all of it, or in the compact layout as many lines as fit.
     let (sheet_at, sheet_size) = layout.sheet();
     place(world, setup.sheet, sheet_at, sheet_size, sheet_size.y > 2.0 * LINE);
     place(world, setup.about, sheet_at + Vec2::new(12.0, 10.0), (sheet_size - Vec2::new(24.0, 20.0)).max(Vec2::ZERO), sheet_size.y > 2.0 * LINE);
-    let about = setup.options.nations.get(shown_nation).map_or(String::new(), |(_, name, things)| {
+    let about = setup.options.nations.get(shown_nation).map_or(String::new(), |(id, name)| {
         let lines = layout.compact.then(|| ((sheet_size.y - 20.0) / LINE).max(0.0) as usize);
-        sheet_text(name, things, ((sheet_size.x - 24.0) / LETTER) as usize, lines)
+        let things = describe::nation(world, data, id);
+        sheet_text(&lang::name(world, Kind::Nation, id, name), &things, ((sheet_size.x - 24.0) / LETTER) as usize, lines)
     });
     set_text(world, setup.about, &about);
     // Start, and why it did not — or, while the models are still downloading, how far they are.
@@ -469,7 +460,8 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
     place(world, text, s_at, s_size, true);
     place(world, setup.error, layout.error(), Vec2::new(size.x, 24.0), true);
     let coming = world.get_resource::<crate::view::PacksComing>().filter(|c| c.waiting()).map(|c| c.fraction());
-    set_text(world, text, &coming.map_or_else(|| "Start".to_string(), |f| format!("Loading… {:.0}%", f * 100.0)));
+    let words = coming.map_or_else(|| lang::text(world, "setup.start"), |f| lang::text_with(world, "setup.loading", &[("percent", &format!("{:.0}", f * 100.0))]));
+    set_text(world, text, &words);
     set_fill(world, b, if coming.is_none() && hovered(world, b) { HOVER } else { INK });
     if coming.is_some() || !clicked(world, b) || setup.options.nations.is_empty() {
         world.insert_resource(setup);
@@ -482,7 +474,8 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Scenar
         Ok(s) => s.with_nations(&nations).with_settings(settings),
         Err(e) => {
             tracing::warn!(?map, "the map could not be made: {e}");
-            set_text(world, setup.error, &format!("This map could not be made: {e}. Try another seed."));
+            let words = lang::text_with(world, "setup.no_map", &[("why", &e.to_string())]);
+            set_text(world, setup.error, &words);
             world.insert_resource(setup);
             return None;
         }
@@ -643,7 +636,7 @@ mod tests {
         }
         assert_eq!(picked.target, Some(6000), "round again");
         picked.target = None;
-        assert_eq!(picked.shown(Setting::Target, &options), "Off");
+        assert_eq!(picked.shown(&World::new(), Setting::Target, &options), "Off");
         assert_eq!(picked.settings(&options).target, None);
         picked.next(Setting::Seed, &options);
         assert_ne!(picked.seed, 7);
@@ -674,7 +667,7 @@ mod tests {
         let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: false, target: None, wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS], difficulty: options.default_difficulty };
         let mut seen = Vec::new();
         for _ in 0..options.difficulties.len() {
-            seen.push((picked.shown(Setting::Difficulty, &options), picked.settings(&options).difficulty));
+            seen.push((picked.shown(&World::new(), Setting::Difficulty, &options), picked.settings(&options).difficulty));
             picked.next(Setting::Difficulty, &options);
         }
         let some = |s: &str| Some(s.to_string());
@@ -696,14 +689,17 @@ mod tests {
         let defaults = MatchSettings::of(&data);
         let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: defaults.industrial, target: defaults.target, wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS], difficulty: options.default_difficulty };
         assert!(picked.industrial, "on unless turned off (section 3)");
-        assert_eq!(picked.shown(Setting::Target, &options), "8,000", "its default target (section 8)");
+        assert_eq!(picked.shown(&World::new(), Setting::Target, &options), "8,000", "its default target (section 8)");
+        let mut turkish = World::new();
+        turkish.insert_resource(lang::locale("tr"));
+        assert_eq!(picked.shown(&turkish, Setting::Target, &options), "8.000");
         // Starting in it, then turning it off: the start goes back an age, the target to 6,000.
         while picked.age != Age::Industrial {
             picked.next(Setting::Age, &options);
         }
         picked.next(Setting::Industrial, &options);
         assert_eq!((picked.industrial, picked.age, picked.target), (false, Age::Sovereignty, Some(data.rules.sovereignty.target)));
-        assert_eq!(picked.shown(Setting::Industrial, &options), "Off");
+        assert_eq!(picked.shown(&World::new(), Setting::Industrial, &options), "Off");
         let settings = picked.settings(&options);
         assert_eq!(settings.check(&data), Ok(()));
         // Off, no start age reaches it and no target is 8,000.
@@ -717,10 +713,4 @@ mod tests {
         assert_eq!(picked.target, Some(8000));
     }
 
-    #[test]
-    fn numbers_read_with_thousands_marked() {
-        assert_eq!(thousands(6000), "6,000");
-        assert_eq!(thousands(150), "150");
-        assert_eq!(thousands(12_000), "12,000");
-    }
 }

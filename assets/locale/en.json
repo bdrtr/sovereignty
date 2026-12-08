@@ -1,0 +1,329 @@
+{
+  "attack": {
+    "base": "Your base is under attack!",
+    "elsewhere": "You are under attack!"
+  },
+  "banner": {
+    "after": "{why} after {time}.",
+    "conquered": "Your town centers, castles and soldiers are gone",
+    "conquest": "Every enemy town center, castle and soldier is gone",
+    "defeat": "Defeat",
+    "enemy_surrendered": "The enemy surrendered",
+    "sovereignty": {
+      "other": "{who} reached {target} sovereignty",
+      "you": "You reached {target} sovereignty"
+    },
+    "victory": "Victory",
+    "wonder": {
+      "other": "{who}'s wonder stood",
+      "you": "Your wonder stood"
+    },
+    "you_surrendered": "You surrendered"
+  },
+  "button": {
+    "cancel": "Cancel"
+  },
+  "data": {
+    "refused": "Data file refused, the last good values stay:\n{why}"
+  },
+  "describe": {
+    "amount": "{n} {what}",
+    "armour": "armour {melee}/{pierce}",
+    "building": {
+      "builds": "builds in {time} s",
+      "crosses": "crosses up to {span} m of water",
+      "hp_piece": "{hp} HP a piece",
+      "mends": "mends each {whom} {rate} HP a second within {range} m",
+      "own_soldier": "your nation's own soldier",
+      "pop": "+{n} population",
+      "shelters": "shelters {n}",
+      "shoots": {
+        "one": "shoots arrows of {damage} at {range} m",
+        "other": "shoots {n} arrows of {damage} at {range} m"
+      },
+      "takes": "takes {what}",
+      "trains": "trains {units}",
+      "unit": "unit",
+      "wagon_runs": "a horse wagon runs on it"
+    },
+    "effect": {
+      "add": "{what}: {stat} {change}",
+      "convert": "{from} become {to}",
+      "percent": "{what}: {stat} {sign}{percent}%",
+      "unlock": "{what} from the {age}"
+    },
+    "free": "free",
+    "from_age": "From the {age}: {effect}",
+    "hp": "{hp} HP",
+    "nation": {
+      "extra": "Extra at the start: {cost}",
+      "one_more": "Starts with one more {unit}",
+      "own_building": "Own building: {building}, from the {age}",
+      "own_building_instead": "Own building: {building} instead of the {instead}, from the {age}",
+      "own_soldier": "Own soldier: {unit}",
+      "own_soldier_from": "Own soldier: {unit}, from the {at}",
+      "own_tech": "Own technology: {tech}, in the {age}",
+      "super_unit": "Super unit: {unit}, in the {age}",
+      "super_unit_from": "Super unit: {unit}, from the {at}, in the {age}"
+    },
+    "researched": "researched at the {at} in {time} s",
+    "title": "{name} — {cost}",
+    "unit": {
+      "area": "strikes {radius} m round",
+      "arrows": "arrows",
+      "attack": "attack {damage} ({kind})",
+      "attack_ranged": "attack {damage} ({kind}, range {range} m)",
+      "bonus": "+{amount} against {against}",
+      "hauls": "hauls {n}",
+      "heals": "heals {rate} HP a second within {range} m",
+      "melee": "melee",
+      "min_range": "nothing nearer than {range} m",
+      "on_buildings": "{damage} on buildings",
+      "setup": "sets up and packs in {time} s",
+      "shot": "shot",
+      "speed": "speed {speed}",
+      "speed_rails": "speed {speed} on rails, nowhere else",
+      "trains": "trains in {time} s"
+    }
+  },
+  "grid": {
+    "advance": "Advance to the {age}",
+    "at_most": "{name} (at most {limit})",
+    "back": "Back",
+    "buy": "Buy {lot} {what} for {gold} gold",
+    "economic": "Economic buildings",
+    "haul_line": "Haul line",
+    "imperial": "Imperial buildings",
+    "let_out": "Let out {n}",
+    "logistics": "Roads and rails",
+    "make": "Make {what}",
+    "military": "Military buildings",
+    "pack": "Pack up",
+    "packing": "Packing up",
+    "repeat": "Repeat",
+    "reseed": "Reseed a farm ({queued} queued)",
+    "sell": "Sell {lot} {what} for {gold} gold",
+    "set_up": "Set up the {name}",
+    "stance": {
+      "aggressive": "Aggressive",
+      "defensive": "Defensive",
+      "passive": "Passive",
+      "stand_ground": "Stand ground"
+    },
+    "stop": "Stop",
+    "upgrade": "Upgrade to {name}"
+  },
+  "haul": {
+    "load": {
+      "click": "Haul line: click the store they load at",
+      "tap": "Haul line: tap the store they load at"
+    },
+    "unload": {
+      "click": "Haul line: click the store they unload at",
+      "tap": "Haul line: tap the store they unload at"
+    }
+  },
+  "help": {
+    "controls": "Camera: W A S D or the arrow keys, the screen's edge, middle-button drag; wheel to zoom\n\nSelect: click, or drag a box; double-click selects that kind on screen; Shift adds\nOrder: right-click the ground to move, a tree or bush to gather, a foundation to build,\n           an enemy to attack; Shift queues the order\n           (the icon beside the pointer says what a right click there will do)\nGroups: Ctrl + 1–9 stores the selection, 1–9 brings it back\nIdle villager: . (full stop) selects the next one\nLogistics: L shows ox cart routes, which depots feed the main stock, and how full stores are\nOx carts, transports, wagons: right-click one of your stores to haul from it, Shift +\n           right-click the one to unload at; drag a road or rails from end to end, a bridge\n           from bank to bank; a wagon loads at a station with rails beside it\n\nCommand grid (bottom right), by its keys:\n   R T Y U    build: house, barracks, lumber camp, town center\n                     train (a building: Shift trains five)\n   F G H J    stop; G repeats training\n   V B N M    stance: aggressive, defensive, stand ground, passive\n\nThe raids come at the times along the top. Lose every town center, castle and\nsoldier and you lose; F10 surrenders.\n\nF1 closes this.",
+    "hint": "F1  Controls"
+  },
+  "list": {
+    "and": "{rest} and {last}"
+  },
+  "notice": {
+    "a_building": "a {name}",
+    "advanced": {
+      "other": "{who} advanced to the {age}",
+      "you": "You advanced to the {age}"
+    },
+    "at_limit": "You may have no more than {n} of these",
+    "cannot_afford": "Not enough {what}: {amounts} more",
+    "more_first": "more first",
+    "near_sovereignty": {
+      "other": "{who} has {share}% of the sovereignty to win",
+      "you": "You have {share}% of the sovereignty to win"
+    },
+    "needs_house": "Population limit reached: build a house",
+    "needs_kinds": "Advancing needs {n} different kinds of {age} buildings",
+    "needs_named": "The {age} needs {what}",
+    "needs_rail": "Lay rails up to the station: the wagon waits for them",
+    "not_built": "Not built yet",
+    "place_taken": "Something is in the way",
+    "queue_full": "The queue is full",
+    "region_lost": "A region of yours was neutralised",
+    "region_taken": {
+      "other": "{who} took a region",
+      "you": "You took a region"
+    },
+    "surrendered": {
+      "other": "{who} surrendered",
+      "you": "You surrendered"
+    },
+    "wonder_standing": {
+      "other": "{who} finished a wonder: standing {minutes} minutes, it wins",
+      "you": "You finished a wonder: standing {minutes} minutes, it wins"
+    }
+  },
+  "number": {
+    "1": "one",
+    "2": "two",
+    "3": "three",
+    "decimal": ".",
+    "thousands": ","
+  },
+  "placing": {
+    "build": "Build here",
+    "lay": "Lay it",
+    "pieces": {
+      "one": "{n} piece: {cost}",
+      "other": "{n} pieces: {cost}"
+    }
+  },
+  "player": {
+    "numbered": "Player {n}",
+    "you": "You"
+  },
+  "queue": {
+    "advancing": "Advancing to the {name} {percent}%",
+    "housed": "Training {name} — needs a house",
+    "idle": "Idle",
+    "repeat": " · repeat on",
+    "researching": "Researching {name} {percent}%",
+    "training": "Training {name} {percent}%",
+    "upgrading": "Upgrading into {name} {percent}%"
+  },
+  "quick": {
+    "alert": "Last alert",
+    "army": "Select the whole army",
+    "home": "Home base",
+    "idle": "Next idle villager (.)",
+    "logistics": "Logistics view (L)"
+  },
+  "replay": {
+    "diverged": "It plays differently from the recording\nfrom {time} on: stopped there.",
+    "end": "The end of the recording.",
+    "kept": "Replay kept: {name}\nin {folder}",
+    "not_kept": "The replay could not be kept.",
+    "pause": "Pause",
+    "paused": "Paused — Space plays on.",
+    "play": "Play",
+    "playing": "Playing at ×{speed} — Space pauses.",
+    "title": "Replay  {time} / {last}"
+  },
+  "selection": {
+    "aboard": "Carrying {n} of {room}",
+    "attack": "Attack {damage} · armour {melee}/{pierce}",
+    "attack_ranged": "Attack {damage} · range {range} · armour {melee}/{pierce}",
+    "building": "Building {percent}%",
+    "holds": "Holds {n}",
+    "holds_of": "Holds {n} of {of}",
+    "left": "{n} left",
+    "making": "making {what}",
+    "many": {
+      "one": "{n} selected",
+      "other": "{n} selected"
+    },
+    "sheltering": "sheltering {n} of {room}"
+  },
+  "setup": {
+    "age": "Starting age",
+    "difficulty": "Difficulty",
+    "free_for_all": {
+      "one": "{n} player",
+      "other": "{n} players"
+    },
+    "gathers": "{level} (gathers ×{factor})",
+    "industrial": "Industrial Age",
+    "loading": "Loading… {percent}%",
+    "map": "Map",
+    "no_map": "This map could not be made: {why}. Try another seed.",
+    "off": "Off",
+    "on": "On",
+    "players": "Players",
+    "pop_cap": "Population cap",
+    "seed": "Seed",
+    "size": "Size",
+    "start": "Start",
+    "target": "Sovereignty target",
+    "test_map": {
+      "coast": "Coast (test map)",
+      "duel": "Duel (test map)",
+      "river": "River (test map)"
+    },
+    "title": "Match settings",
+    "wonder": "Wonder victory"
+  },
+  "sovereignty": {
+    "aimed": "Sovereignty {points} / {target}  ·  +{rate} a second",
+    "unaimed": "Sovereignty {points}  ·  +{rate} a second  ·  no one wins on points",
+    "wonder": {
+      "other": "  ·  {who}'s wonder wins in {time}",
+      "you": "  ·  your wonder wins in {time}"
+    }
+  },
+  "stance": {
+    "aggressive": "aggressive",
+    "defensive": "defensive",
+    "passive": "passive",
+    "standing_ground": "standing ground"
+  },
+  "stat": {
+    "amount": "holds",
+    "attack": "attack",
+    "attack_speed": "attack speed",
+    "build_speed": "building speed",
+    "building_attack": "damage to buildings",
+    "capacity": "capacity",
+    "capture_speed": "taking flag points",
+    "carry": "carries",
+    "cost": "cost",
+    "farm_gather_rate": "farming",
+    "gather_rate": "gathering",
+    "gold_gather_rate": "gold mining",
+    "haul": "hauls",
+    "heal_rate": "healing",
+    "homing": "arrows that never miss",
+    "hp": "hit points",
+    "hunt_gather_rate": "hunting",
+    "leads": "shots aimed ahead",
+    "linked_speed": "speed in linked regions",
+    "melee_armor": "melee armour",
+    "melee_recoil": "melee attackers hurt",
+    "passes": "passing on a single line",
+    "pierce_armor": "pierce armour",
+    "pierce_attack": "pierce attack",
+    "population": "population taken",
+    "production": "production",
+    "range": "range",
+    "region_points": "sovereignty",
+    "road_speed": "speed on roads",
+    "shots": "arrows",
+    "siege_damage_taken": "damage taken from siege",
+    "sight": "sight",
+    "slip": "price slip",
+    "speed": "speed",
+    "tax": "tax",
+    "trade_gold": "trade gold",
+    "train_speed": "training speed",
+    "wired": "regions wired",
+    "wood_gather_rate": "woodcutting"
+  },
+  "stock": {
+    "food": "food",
+    "gold": "gold",
+    "wood": "wood"
+  },
+  "strip": {
+    "raid": "Raid in {time}"
+  },
+  "surrender": {
+    "ask": "Surrender the match?\n\nEnter — surrender      F10 — go on playing"
+  },
+  "worker": {
+    "building": "Building",
+    "carrying": "carrying {n} {what}",
+    "gathering": "Gathering",
+    "idle": "Idle",
+    "to_drop": "Carrying to a drop-off"
+  }
+}

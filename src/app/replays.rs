@@ -46,11 +46,13 @@ pub fn keep(world: &mut World) {
         Ok(()) => {
             tracing::info!(path = %path.display(), steps = replay.last_step, commands = replay.commands.len(), "the match's replay was kept");
             let name = path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
-            hud::show_replay_kept(world, &format!("Replay kept: {name}\nin {}", homely(&dir)));
+            let words = crate::lang::text_with(world, "replay.kept", &[("name", &name), ("folder", &homely(&dir))]);
+            hud::show_replay_kept(world, &words);
         }
         Err(error) => {
             tracing::warn!(path = %path.display(), %error, "the match's replay could not be written");
-            hud::show_replay_kept(world, "The replay could not be kept.");
+            let words = crate::lang::text(world, "replay.not_kept");
+            hud::show_replay_kept(world, &words);
         }
     }
 }

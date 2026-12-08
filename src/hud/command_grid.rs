@@ -150,18 +150,22 @@ pub(super) fn top(world: &World, window: Vec2) -> f32 {
     }
 }
 
-/// What a slot is: a building or a unit described from the data, anything else by its name.
+/// What a slot is: a building or a unit described from the data, anything else by its name. The
+/// first line is the slot's own — its name with what limits it, at the viewer's price.
 fn tooltip(world: &World, slot: &Slot) -> String {
+    let title = slot.cost.map_or(slot.label.clone(), |c| crate::lang::text_with(world, "describe.title", &[("name", &slot.label), ("cost", &describe::price(world, c))]));
     let lines = world.get_resource::<GameData>().map(|data| match &slot.action {
-        Action::Place(building) => describe::building(&data, building),
-        Action::Train(unit) => describe::unit(&data, unit),
-        Action::Research(tech) => describe::tech(&data, tech),
+        Action::Place(building) => describe::building(world, &data, building),
+        Action::Train(unit) => describe::unit(world, &data, unit),
+        Action::Research(tech) => describe::tech(world, &data, tech),
         _ => Vec::new(),
     });
-    match lines.filter(|l| !l.is_empty()) {
-        Some(lines) => lines.iter().flat_map(|l| wrap(l, TIP_CHARS)).collect::<Vec<_>>().join("\n"),
-        None => slot.cost.map_or(slot.label.clone(), |c| format!("{} — {}", slot.label, describe::price(c))),
+    let mut lines = lines.unwrap_or_default();
+    match lines.first_mut() {
+        Some(first) => *first = title,
+        None => lines.push(title),
     }
+    lines.iter().flat_map(|l| wrap(l, TIP_CHARS)).collect::<Vec<_>>().join("\n")
 }
 
 /// `text` cut into lines of at most `width` characters, between words (a longer word stands alone).

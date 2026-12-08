@@ -14,6 +14,7 @@ use gizmo::rts::Selection;
 
 use super::{badge, label, node, panel, place, place_badge, set_fill, set_icon, set_text, Fittings, INK};
 use crate::data::{GameData, Resource};
+use crate::lang::{self, Kind};
 use crate::sim::production::job_steps;
 use crate::sim::{Combat, Construction, Health, Job, PlayerId, ProductionQueue, SimBuilding, SimResource, SimUnit, Stance, Task, Worker};
 use crate::view::SimView;
@@ -57,6 +58,8 @@ struct Shown {
     status: String,
     /// Icons in the slots, each with a number (a count, or nothing).
     slots: Vec<(String, String)>,
+    /// A queue at work: its five slots show, the empty ones too.
+    queued: bool,
 }
 
 impl Panel {
@@ -105,7 +108,7 @@ impl Panel {
             let slot_at = at + Vec2::new(first + i as f32 * (SLOT + 6.0), row);
             let fits = slot_at.x + SLOT <= at.x + width - 10.0;
             let filled = filled.filter(|_| fits);
-            place(world, *slot, slot_at, Vec2::splat(SLOT), fits && visible && (filled.is_some() || i < 5 && s.status.starts_with("Training")));
+            place(world, *slot, slot_at, Vec2::splat(SLOT), fits && visible && (filled.is_some() || i < 5 && s.queued));
             set_icon(world, *slot, filled.map(|(icon, _)| icon.as_str()));
             place_badge(world, *count, slot_at, Vec2::splat(SLOT), filled.map_or("", |(_, n)| n.as_str()), visible && filled.is_some());
         }
@@ -144,64 +147,65 @@ fn shown(world: &World) -> Option<Shown> {
             groups.sort();
             Some(Shown {
                 portrait: None,
-                name: format!("{} selected", many.len()),
+                name: lang::count(world, "selection.many", many.len() as i64, &[]),
                 health: None,
                 status: String::new(),
                 slots: groups.into_iter().map(|(_, k, n)| (k, n.to_string())).collect(),
+                queued: false,
             })
         }
     }
 }
 
 fn one_thing(world: &World, data: &GameData, e: Entity) -> Shown {
+    let t = |key: &str, args: &[(&str, &str)]| lang::text_with(world, key, args);
     let health = world.query::<&Health>().get(e).map(|h| (h.hp, h.max));
     if let Some(u) = world.query::<&SimUnit>().get(e) {
         let def = data.unit(&u.kind);
         let mut status = def
             .and_then(|d| d.attack.as_ref().map(|a| (d, a)))
             .map(|(d, a)| {
-                let range = if a.range > 0.0 { format!(" · range {}", a.range) } else { String::new() };
-                format!("Attack {}{range} · armour {}/{}", a.damage, d.armor.melee, d.armor.pierce)
+                let (damage, melee, pierce) = (lang::number(world, a.damage), lang::number(world, d.armor.melee), lang::number(world, d.armor.pierce));
+                if a.range > 0.0 {
+                    t("selection.attack_ranged", &[("damage", &damage), ("range", &lang::number(world, a.range)), ("melee", &melee), ("pierce", &pierce)])
+                } else {
+                    t("selection.attack", &[("damage", &damage), ("melee", &melee), ("pierce", &pierce)])
+                }
             })
             .unwrap_or_default();
         if let Some(w) = world.query::<&Worker>().get(e) {
-            status = worker_status(w);
+            status = worker_status(world, w);
         } else if let Some(c) = world.query::<&Combat>().get(e) {
-            status.push_str(&format!(" · {}", stance_name(c.stance)));
+            status.push_str(&format!(" · {}", stance_name(world, c.stance)));
         }
         // A transport: how many are aboard, of how many.
         if let Some((aboard, room)) = crate::sim::garrison::filled(world, e) {
-            let carrying = format!("Carrying {aboard} of {room}");
+            let carrying = t("selection.aboard", &[("n", &aboard.to_string()), ("room", &room.to_string())]);
             status = if status.is_empty() { carrying } else { format!("{status} · {carrying}") };
         }
-        return Shown { portrait: Some(u.kind.clone()), name: def.map_or(u.kind.clone(), |d| d.name.clone()), health, status, slots: Vec::new() };
+        let name = def.map_or(u.kind.clone(), |d| lang::name(world, Kind::Unit, &u.kind, &d.name));
+        return Shown { portrait: Some(u.kind.clone()), name, health, status, slots: Vec::new(), queued: false };
     }
     if let Some(b) = world.query::<&SimBuilding>().get(e) {
-        let name = data.buildings.get(&b.kind).map_or(b.kind.clone(), |d| d.name.clone());
+        let name = data.buildings.get(&b.kind).map_or(b.kind.clone(), |d| lang::name(world, Kind::Building, &b.kind, &d.name));
         if let Some(c) = world.query::<&Construction>().get(e) {
-            let status = format!("Building {:.0}%", c.progress() * 100.0);
-            return Shown { portrait: Some(b.kind.clone()), name, health, status, slots: Vec::new() };
+            let status = t("selection.building", &[("percent", &format!("{:.0}", c.progress() * 100.0))]);
+            return Shown { portrait: Some(b.kind.clone()), name, health, status, slots: Vec::new(), queued: false };
         }
-        let (status, slots) = world.query::<&ProductionQueue>().get(e).map_or((String::new(), Vec::new()), |q| queue_status(world, b.owner, data, q));
-        // A factory: what it makes.
-        let status = match crate::sim::factory::output(world, e) {
-            Some(r) if status.is_empty() => format!("Making {}", format!("{r:?}").to_lowercase()),
-            Some(r) => format!("{status} · making {}", format!("{r:?}").to_lowercase()),
-            None => status,
-        };
-        // A local store: what it holds, of how much.
-        let status = match store_status(world, e, data, &b.kind) {
-            Some(held) if status.is_empty() => held,
-            Some(held) => format!("{status} · {held}"),
-            None => status,
-        };
-        // A shelter: how many are inside, of how many.
-        let status = match crate::sim::garrison::filled(world, e) {
-            Some((inside, room)) if status.is_empty() => format!("Sheltering {inside} of {room}"),
-            Some((inside, room)) => format!("{status} · sheltering {inside} of {room}"),
-            None => status,
-        };
-        return Shown { portrait: Some(b.kind.clone()), name, health, status, slots };
+        let (status, slots, queued) = world.query::<&ProductionQueue>().get(e).map_or((String::new(), Vec::new(), false), |q| queue_status(world, b.owner, data, q));
+        // Each of what it does besides, after the first: a factory's making, a store's holding, a
+        // shelter's sheltering.
+        let mut parts: Vec<String> = Some(status).filter(|s| !s.is_empty()).into_iter().collect();
+        if let Some(r) = crate::sim::factory::output(world, e) {
+            parts.push(t("selection.making", &[("what", &resource(world, r))]));
+        }
+        if let Some(held) = store_status(world, e, data, &b.kind) {
+            parts.push(held);
+        }
+        if let Some((inside, room)) = crate::sim::garrison::filled(world, e) {
+            parts.push(t("selection.sheltering", &[("n", &inside.to_string()), ("room", &room.to_string())]));
+        }
+        return Shown { portrait: Some(b.kind.clone()), name, health, status: lang::capital(&parts.join(" · ")), slots, queued };
     }
     if let Some(n) = world.query::<&SimResource>().get(e) {
         let icon = match n.resource {
@@ -209,25 +213,46 @@ fn one_thing(world: &World, data: &GameData, e: Entity) -> Shown {
             Resource::Wood => "wood",
             Resource::Gold => "gold",
         };
-        let name = data.resources.get(&n.kind).map_or(n.kind.clone(), |d| d.name.clone());
-        let left = n.remaining / crate::sim::economy::MICRO;
-        return Shown { portrait: Some(icon.into()), name, health: None, status: format!("{left} left"), slots: Vec::new() };
+        let name = data.resources.get(&n.kind).map_or(n.kind.clone(), |d| lang::name(world, Kind::Node, &n.kind, &d.name));
+        let left = (n.remaining / crate::sim::economy::MICRO).to_string();
+        return Shown { portrait: Some(icon.into()), name, health: None, status: t("selection.left", &[("n", &left)]), slots: Vec::new(), queued: false };
     }
     Shown::default()
 }
 
-fn worker_status(w: &Worker) -> String {
-    let carrying = w.carrying.map(|(r, m)| format!(" · carrying {} {:?}", m / crate::sim::economy::MICRO, r).to_lowercase()).unwrap_or_default();
-    let doing = match &w.task {
-        Task::Idle => "Idle".to_string(),
-        Task::ToNode(_) | Task::Gathering(_) => "Gathering".to_string(),
-        Task::ToDrop { .. } => "Carrying to a drop-off".to_string(),
-        Task::Build(_) => "Building".to_string(),
-    };
-    format!("{doing}{carrying}")
+/// "food", in the player's language.
+fn resource(world: &World, r: Resource) -> String {
+    lang::text(
+        world,
+        match r {
+            Resource::Food => "stock.food",
+            Resource::Wood => "stock.wood",
+            Resource::Gold => "stock.gold",
+        },
+    )
 }
 
-fn queue_status(world: &World, owner: PlayerId, data: &GameData, q: &ProductionQueue) -> (String, Vec<(String, String)>) {
+fn worker_status(world: &World, w: &Worker) -> String {
+    let doing = lang::text(
+        world,
+        match &w.task {
+            Task::Idle => "worker.idle",
+            Task::ToNode(_) | Task::Gathering(_) => "worker.gathering",
+            Task::ToDrop { .. } => "worker.to_drop",
+            Task::Build(_) => "worker.building",
+        },
+    );
+    match w.carrying {
+        Some((r, m)) => {
+            let carrying = lang::text_with(world, "worker.carrying", &[("n", &(m / crate::sim::economy::MICRO).to_string()), ("what", &resource(world, r))]);
+            format!("{doing} · {carrying}")
+        }
+        None => doing,
+    }
+}
+
+/// What the queue is at, its slots' icons, and whether it is at work.
+fn queue_status(world: &World, owner: PlayerId, data: &GameData, q: &ProductionQueue) -> (String, Vec<(String, String)>, bool) {
     // A slot shows what is made: the unit, the technology, the age, the upgrade.
     let slots: Vec<(String, String)> = q
         .items
@@ -239,28 +264,30 @@ fn queue_status(world: &World, owner: PlayerId, data: &GameData, q: &ProductionQ
             Job::Upgrade(_) => (crate::control::grid::UPGRADE_ICON.to_string(), String::new()),
         })
         .collect();
-    let repeat = if q.repeat { " · repeat on" } else { "" };
     let name = |j: &Job| match j {
-        Job::Unit(u) => data.unit(u).map_or(u.clone(), |d| d.name.clone()),
-        Job::Tech(t) => data.techs.get(t).map_or(t.clone(), |d| d.name.clone()),
-        Job::Advance(a) => data.ages.get(a).map_or(format!("{a:?}"), |d| format!("the {}", d.name)),
-        Job::Upgrade(b) => data.buildings.get(b).map_or(b.clone(), |d| d.name.clone()),
+        Job::Unit(u) => data.unit(u).map_or(u.clone(), |d| lang::name(world, Kind::Unit, u, &d.name)),
+        Job::Tech(t) => data.techs.get(t).map_or(t.clone(), |d| lang::name(world, Kind::Tech, t, &d.name)),
+        Job::Advance(a) => crate::lang::age(world, *a),
+        Job::Upgrade(b) => data.buildings.get(b).map_or(b.clone(), |d| lang::name(world, Kind::Building, b, &d.name)),
     };
-    let status = match q.items.front() {
-        Some(first) if q.housed => format!("Training {} — needs a house{repeat}", name(first)),
+    let mut status = match q.items.front() {
+        Some(first) if q.housed => lang::text_with(world, "queue.housed", &[("name", &name(first))]),
         Some(first) => {
             let share = q.fraction(job_steps(world, owner, first));
-            let doing = match first {
-                Job::Unit(_) => "Training",
-                Job::Tech(_) => "Researching",
-                Job::Advance(_) => "Advancing to",
-                Job::Upgrade(_) => "Upgrading into",
+            let key = match first {
+                Job::Unit(_) => "queue.training",
+                Job::Tech(_) => "queue.researching",
+                Job::Advance(_) => "queue.advancing",
+                Job::Upgrade(_) => "queue.upgrading",
             };
-            format!("{doing} {} {:.0}%{repeat}", name(first), share * 100.0)
+            lang::text_with(world, key, &[("name", &name(first)), ("percent", &format!("{:.0}", share * 100.0))])
         }
-        None => format!("Idle{repeat}"),
+        None => lang::text(world, "queue.idle"),
     };
-    (status, slots)
+    if q.repeat {
+        status.push_str(&lang::text(world, "queue.repeat"));
+    }
+    (status, slots, !q.items.is_empty())
 }
 
 /// "Holds 120 of 600: 80 food, 40 wood" for a drop-off away from the town center; `None` for one
@@ -270,23 +297,32 @@ fn store_status(world: &World, building: gizmo::prelude::Entity, data: &GameData
         return None;
     }
     let held = world.query::<&crate::sim::Store>().get(building).copied().unwrap_or_default();
-    let of = data.buildings.get(kind).and_then(|b| b.capacity).map(|c| format!(" of {c}")).unwrap_or_default();
-    let parts: Vec<String> = [("food", held.held.food), ("wood", held.held.wood), ("gold", held.held.gold)]
+    let total = held.total().to_string();
+    let mut words = match data.buildings.get(kind).and_then(|b| b.capacity) {
+        Some(c) => lang::text_with(world, "selection.holds_of", &[("n", &total), ("of", &c.to_string())]),
+        None => lang::text_with(world, "selection.holds", &[("n", &total)]),
+    };
+    let parts: Vec<String> = [(Resource::Food, held.held.food), (Resource::Wood, held.held.wood), (Resource::Gold, held.held.gold)]
         .into_iter()
         .filter(|(_, n)| *n >= crate::sim::economy::MICRO)
-        .map(|(name, n)| format!("{} {name}", n / crate::sim::economy::MICRO))
+        .map(|(r, n)| lang::text_with(world, "describe.amount", &[("n", &(n / crate::sim::economy::MICRO).to_string()), ("what", &resource(world, r))]))
         .collect();
-    let list = if parts.is_empty() { String::new() } else { format!(": {}", parts.join(", ")) };
-    Some(format!("Holds {}{of}{list}", held.total()))
+    if !parts.is_empty() {
+        words.push_str(&format!(": {}", parts.join(", ")));
+    }
+    Some(words)
 }
 
-fn stance_name(stance: Stance) -> &'static str {
-    match stance {
-        Stance::Aggressive => "aggressive",
-        Stance::Defensive => "defensive",
-        Stance::StandGround => "standing ground",
-        Stance::Passive => "passive",
-    }
+fn stance_name(world: &World, stance: Stance) -> String {
+    lang::text(
+        world,
+        match stance {
+            Stance::Aggressive => "stance.aggressive",
+            Stance::Defensive => "stance.defensive",
+            Stance::StandGround => "stance.standing_ground",
+            Stance::Passive => "stance.passive",
+        },
+    )
 }
 
 #[cfg(test)]

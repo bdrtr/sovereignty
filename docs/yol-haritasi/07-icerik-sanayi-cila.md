@@ -56,7 +56,7 @@
 ### Tasarım (paralel)
 - [ ] `[TASARIM]` Müzik: her ulus için başlangıç, savaş, zafer, yenilgi temaları (+ Sanayi orkestral hali)
 - [ ] `[TASARIM]` Birlik sesleri: ulus dilinde, birlik başına 3–4 cümle
-- [ ] `[TASARIM]` Arayüz sesleri
+- [x] `[TASARIM]` Arayüz sesleri — *2026-12-08:* tıklama ve savaş borusunun yanına dört ses, `tools/audio/sfx.py` ile sentezlendi (kayıt değil): **refuse** (emir yerine getirilmedi — para yetmiyor, yer dolu, ev yok, çağın binaları eksik: iki boğuk tahta vuruşu, Mi4 sonra Si3; dizüstü hoparlörde duyulsun diye bu perdede), **chime** (oyuncu için iyi haber — bölge alındı, eğitim adımı geçti: beşli aralıkla yükselen iki küçük çan, Do6–Sol6), **fanfare** (yeni çağ, eğitimin sonu: borunun pirinci kısa bir çağrıda, Sol3 Do4 Mi4), **warn** (kötü haber — bölge kaybedildi, rakibin harikası ayakta ya da puanla kazanmaya yakın: alçak çan iki kez, La4–Fa♯4). Bildirim satırı her yeni bildirimi bir kez duyuruyor (`src/hud/notice.rs`); başkasının çağ atlaması ya da aldığı bölge yalnız okunuyor. Ses düzeyleri dalga biçimlerinin ölçülen RMS'sine göre seçildi; dalga ve spektrogram sayfasına bakıldı (`docs/art/sfx-sheet.png`, `docs/art/sound.md`). Kusurlar: hiçbiri kulakla dinlenmedi; çan ile uyarı çanı aynı kısmi seslerden, düşük seste karışabilir; reddetme sesi kulaklıkta biraz ince. Katalog sesleri (Artlist) gelirse yerlerini alır — indirme lisans sayıldığı için sahibin onayına bağlı.
 - [ ] `[TASARIM]` Son simge seti
 
 ---

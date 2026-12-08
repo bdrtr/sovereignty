@@ -9,8 +9,10 @@
 //!   the fog hides. The ears hang over the point the camera looks at, set apart as far as a third
 //!   of its height, so a fight on the left of the screen is heard on the left; the higher the
 //!   camera, the further they are from the ground.
-//! - **The interface** (`ui`): a click on the HUD, and the war horn when the HUD says an attack is
-//!   under way off the screen ([`cue`]).
+//! - **The interface** (`ui`): a click on the HUD; the war horn when the HUD says an attack is
+//!   under way off the screen; and with what the HUD says of the match — a dull "no" with an order
+//!   refused, a chime with good news (a region taken, a tutorial step done), a brass call with a
+//!   new age, a low bell with bad news (a region lost, a rival near winning) ([`cue`]).
 //! - **The music** (`music`): the viewer's nation's theme ([`music`]).
 //! - `voice` is the units' (each nation's language): none yet.
 //!
@@ -62,6 +64,14 @@ pub enum Cue {
     Horn,
     /// A button of the HUD pressed.
     Click,
+    /// An order the game will not carry out: not enough to pay, no room, no house.
+    Refuse,
+    /// Good news for the player: a region taken, a step of the tutorial done.
+    Chime,
+    /// A new age reached, the tutorial finished.
+    Fanfare,
+    /// Bad news for the player: a region lost, a rival near winning.
+    Warn,
 }
 
 /// How a cue is played.
@@ -96,12 +106,32 @@ fn kind(cue: Cue) -> Kind {
         Cue::Built => sfx("built", 1, 0.5, 70.0, 0.3, 2),
         Cue::Horn => Kind { name: "horn", takes: 1, bus: Mixer::UI, volume: 0.6, reach: None, gap: 2.0, most: 1 },
         Cue::Click => Kind { name: "click", takes: 1, bus: Mixer::UI, volume: 0.5, reach: None, gap: 0.03, most: 2 },
+        Cue::Refuse => Kind { name: "refuse", takes: 1, bus: Mixer::UI, volume: 0.5, reach: None, gap: 0.3, most: 1 },
+        Cue::Chime => Kind { name: "chime", takes: 1, bus: Mixer::UI, volume: 0.55, reach: None, gap: 0.5, most: 1 },
+        Cue::Fanfare => Kind { name: "fanfare", takes: 1, bus: Mixer::UI, volume: 0.45, reach: None, gap: 2.0, most: 1 },
+        Cue::Warn => Kind { name: "warn", takes: 1, bus: Mixer::UI, volume: 0.55, reach: None, gap: 1.0, most: 1 },
     }
 }
 
 /// Every cue, for loading.
-const CUES: [Cue; 12] =
-    [Cue::Clash, Cue::Thunk, Cue::Arrow, Cue::Musket, Cue::Cannon, Cue::Catapult, Cue::Fall, Cue::Collapse, Cue::Splash, Cue::Built, Cue::Horn, Cue::Click];
+const CUES: [Cue; 16] = [
+    Cue::Clash,
+    Cue::Thunk,
+    Cue::Arrow,
+    Cue::Musket,
+    Cue::Cannon,
+    Cue::Catapult,
+    Cue::Fall,
+    Cue::Collapse,
+    Cue::Splash,
+    Cue::Built,
+    Cue::Horn,
+    Cue::Click,
+    Cue::Refuse,
+    Cue::Chime,
+    Cue::Fanfare,
+    Cue::Warn,
+];
 
 
 /// The most battle sounds at once, all cues together.

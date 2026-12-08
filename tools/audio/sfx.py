@@ -230,6 +230,61 @@ def click(rng):
     return hiss(rng, 0.06, 2000, 5000) * decay(t, 0.008) + np.sin(2 * np.pi * 1200 * t) * decay(t, 0.015) * 0.6
 
 
+def bell(t, hz, seconds):
+    """A small bell struck: its inharmonic partials (1, 2.76, 5.40, 8.93 times the note), the high
+    ones dying first."""
+    partials = [(1.0, 1.0, 1.0), (2.76, 0.45, 0.55), (5.40, 0.22, 0.3), (8.93, 0.1, 0.18)]
+    return sum(np.sin(2 * np.pi * hz * k * t) * a * decay(t, seconds * d) for k, a, d in partials)
+
+
+def refuse(rng):
+    """An order the game will not carry out (not enough to pay, no room, no house): two dull knocks
+    on wood, E4 then B3 — high enough for a laptop's speakers — the second lower: a "no" that does
+    not scold."""
+    out = np.zeros(int(0.26 * RATE))
+    for at, hz in [(0.0, 330.0), (0.11, 247.0)]:
+        t = time(0.14)
+        body = np.sin(2 * np.pi * hz * t) * decay(t, 0.09) + 0.35 * np.sin(2 * np.pi * hz * 2.1 * t) * decay(t, 0.04)
+        tap = hiss(rng, 0.14, 600, 2500) * decay(t, 0.006) * 0.25
+        out = place(out, body + tap, at)
+    return band(out, 80, 4000)
+
+
+def chime(rng):
+    """Good news for the player — a region taken, a step of the tutorial done: two small bells
+    rising a fifth, C6 then G6."""
+    out = np.zeros(int(0.95 * RATE))
+    for at, hz, loud in [(0.0, 1046.5, 0.8), (0.12, 1568.0, 1.0)]:
+        t = time(0.8)
+        out = place(out, bell(t, hz, 0.7) * loud, at)
+    return out + hiss(rng, len(out) / RATE, 4000, 9000) * decay(time(len(out) / RATE), 0.01) * 0.05
+
+
+def fanfare(rng):
+    """A new age reached, or the tutorial finished: the horn's brass in a short rising call, G3 C4
+    E4, the last held."""
+    out = np.zeros(int(1.5 * RATE))
+    for at, seconds, hz in [(0.0, 0.18, 196.0), (0.2, 0.18, 261.6), (0.4, 0.95, 329.6)]:
+        t = time(seconds)
+        f = hz * (1 + 0.004 * np.sin(2 * np.pi * 5.5 * t)) * (1 - 0.03 * decay(t, 0.06))
+        phase = 2 * np.pi * np.cumsum(f) / RATE
+        tone = sum(np.sin(n * phase) / n**1.05 for n in range(1, 15))
+        envelope = attack(t, 0.03) * np.clip((seconds - t) / 0.12, 0.0, 1.0)
+        breath = hiss(rng, seconds, 400, 4000) * 0.03
+        out = place(out, band(tone * envelope, 0, 4200) + breath * envelope, at)
+    return out
+
+
+def warn(rng):
+    """Bad news for the player — a region lost, a rival near winning: a low bell, twice, falling
+    a minor third, A4 then F#4."""
+    out = np.zeros(int(1.2 * RATE))
+    for at, hz in [(0.0, 440.0), (0.3, 370.0)]:
+        t = time(0.9)
+        out = place(out, band(bell(t, hz, 0.8), 0, 3000), at)
+    return out + hiss(rng, len(out) / RATE, 200, 800) * decay(time(len(out) / RATE), 0.05) * 0.03
+
+
 # Each cue, how many takes of it, and the maker.
 CUES = [
     ("clash", 4, clash),
@@ -244,6 +299,10 @@ CUES = [
     ("built", 1, built),
     ("horn", 1, horn),
     ("click", 1, click),
+    ("refuse", 1, refuse),
+    ("chime", 1, chime),
+    ("fanfare", 1, fanfare),
+    ("warn", 1, warn),
 ]
 
 

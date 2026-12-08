@@ -8,7 +8,9 @@ plays them (`src/sound/`, 2026-12-08):
   heard as what loosed it — a bow, a gun, a cannon, a siege engine's arm. Only where the viewer
   sees: a sound never tells what the fog hides. The ears hang over the point the camera looks
   at, a third of its height apart, so the left of the screen is heard on the left.
-- **ui**: a click on the HUD; the war horn when an attack off the screen is said.
+- **ui**: a click on the HUD; the war horn when an attack off the screen is said; and the match's
+  news as the HUD says it (2026-12-08): a dull "no" with an order refused, a chime with good news,
+  a brass call with a new age, a low bell with bad news.
 - **music**: the viewer's nation's start theme ([music.md](music.md)).
 - **voice**: none yet (each nation's units in its own language: owner's call on generating them).
 
@@ -19,7 +21,7 @@ Each channel's level, and all of them together, is the player's: the settings me
 
 Synthesised, not recorded: `python3 tools/audio/sfx.py` builds every cue from partials, filtered
 noise and a plucked string (numpy), from a fixed seed, and writes `assets/audio/sfx/<cue>_<n>.ogg`
-(mono, 44.1 kHz, Vorbis q4, 272 KB for the 24 files) and `sfx-sheet.png`: each take's waveform
+(mono, 44.1 kHz, Vorbis q4, 264 KB for the 28 files) and `sfx-sheet.png`: each take's waveform
 over its spectrogram (0–8 kHz, 60 dB). They are packed in `assets.pak` for the browser and the
 phone; the music is not packed yet.
 
@@ -41,6 +43,15 @@ replace them; each download is a licence, so that waits for the owner's word.
 | built | 1 | a building is finished | three hammer knocks |
 | horn | 1 | an attack off the screen | two blasts at 196 Hz (G3), twelve harmonics, breath |
 | click | 1 | a HUD button pressed | a 60 ms wooden tick |
+| refuse | 1 | an order refused: not enough to pay, no room, no house, an age's buildings missing | two dull wooden knocks, E4 then B3 |
+| chime | 1 | good news for the viewer: a region taken; a step of the tutorial done | two small bells a fifth apart, C6 then G6 (partials ×1, 2.76, 5.40, 8.93) |
+| fanfare | 1 | the viewer reaches a new age; the tutorial is finished | the horn's brass in a short call, G3 C4 E4, the last held |
+| warn | 1 | bad news for the viewer: a region lost, a rival's wonder standing or near winning on points | a low bell twice, A4 then F♯4 |
+
+The interface's news follows the notice line (`src/hud/notice.rs`): each new notice for the
+viewer is heard once, as the table says; news of the others (another's new age, a region someone
+else took) only read. A step of the tutorial passed by Next is not chimed: its button's click
+says it.
 
 Each play takes one of the cue's takes at a pitch within ±6 %. A cue does not start again within
 its gap (70 ms for a clash, 0.5 s for a collapse), nor past its count playing at once, and no more
@@ -61,3 +72,6 @@ and not a buzz. A volley of twenty arrows is one twang.
 - **The collapse's knocks are the building-hit's thunk** reused; it may be heard as many blows
   rather than one fall.
 - **Volleys are thin**: twenty arrows loosed on one step are one sound (the gap), not a flight.
+- **The interface's news is bells and a horn from the same partials**: the chime and the warning
+  bell differ in pitch and direction more than in colour, and may blur together at a low volume.
+  The refusal is pitched for small speakers, so on headphones it is a little thin.

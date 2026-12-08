@@ -10,6 +10,7 @@ use crate::data::{Age, GameData};
 use crate::lang;
 use crate::sim::economy::Shortfall;
 use crate::sim::{NoticeKind, Notices, PlayerId, SimClock, HZ};
+use crate::sound::Cue;
 use crate::view::Viewer;
 
 /// How long a notice stays, seconds.
@@ -22,6 +23,8 @@ const ABOVE: f32 = 190.0;
 pub(super) struct NoticeLine {
     panel: Entity,
     text: Entity,
+    /// The latest notice heard, so each is heard once.
+    heard: Option<(u64, NoticeKind)>,
 }
 
 impl NoticeLine {
@@ -29,12 +32,19 @@ impl NoticeLine {
         // On parchment: it explains something.
         let (panel, text) = (parchment(world), ink_label(world, fonts.body, 17.0, TextAnchor::Center));
         raise(world, &[panel, text], OVER);
-        Self { panel, text }
+        Self { panel, text, heard: None }
     }
 
-    pub(super) fn update(&self, world: &mut World, window: Vec2) {
+    pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
         let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
         let viewer = world.get_resource::<Viewer>().map(|v| v.player);
+        let latest = viewer.and_then(|v| world.get_resource::<Notices>()?.latest(v)).map(|n| (n.step, n.kind));
+        if latest.is_some() && latest != self.heard {
+            self.heard = latest;
+            if let Some(cue) = latest.and_then(|(_, kind)| heard_as(kind, viewer)) {
+                crate::sound::cue(world, cue);
+            }
+        }
         let shown = viewer
             .and_then(|v| world.get_resource::<Notices>()?.latest(v))
             .filter(|n| now < n.step + SHOWN_S * u64::from(HZ))
@@ -45,6 +55,28 @@ impl NoticeLine {
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown.is_some());
         place(world, self.text, at, Vec2::new(WIDTH, HEIGHT), shown.is_some());
         set_text(world, self.text, &shown.unwrap_or_default());
+    }
+}
+
+/// How a notice for `viewer` sounds: a refusal as one, news for them as good or bad; news of
+/// others (another's new age, a region someone else took) not at all.
+fn heard_as(kind: NoticeKind, viewer: Option<PlayerId>) -> Option<Cue> {
+    let mine = |who: PlayerId| Some(who) == viewer;
+    match kind {
+        NoticeKind::CannotAfford(_)
+        | NoticeKind::QueueFull
+        | NoticeKind::NotBuilt
+        | NoticeKind::PlaceTaken
+        | NoticeKind::AtLimit { .. }
+        | NoticeKind::NeedsHouse
+        | NoticeKind::NeedsRail
+        | NoticeKind::NeedsKindsOf { .. }
+        | NoticeKind::NeedsNamed { .. } => Some(Cue::Refuse),
+        NoticeKind::Advanced { who, .. } => mine(who).then_some(Cue::Fanfare),
+        NoticeKind::RegionTaken { who } => mine(who).then_some(Cue::Chime),
+        NoticeKind::RegionLost => Some(Cue::Warn),
+        NoticeKind::WonderStanding { who } | NoticeKind::NearSovereignty { who } => (!mine(who)).then_some(Cue::Warn),
+        NoticeKind::Surrendered { .. } => None,
     }
 }
 
@@ -150,6 +182,19 @@ fn lacking(world: &World, short: Shortfall) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refusal_is_heard_as_one_and_news_as_good_or_bad_for_the_viewer_alone() {
+        let (me, them) = (Some(PlayerId(0)), PlayerId(1));
+        assert_eq!(heard_as(NoticeKind::NeedsHouse, me), Some(Cue::Refuse));
+        assert_eq!(heard_as(NoticeKind::Advanced { who: PlayerId(0), age: Age::Kingdom }, me), Some(Cue::Fanfare));
+        assert_eq!(heard_as(NoticeKind::Advanced { who: them, age: Age::Kingdom }, me), None, "another's new age is only read");
+        assert_eq!(heard_as(NoticeKind::RegionTaken { who: PlayerId(0) }, me), Some(Cue::Chime));
+        assert_eq!(heard_as(NoticeKind::RegionTaken { who: them }, me), None);
+        assert_eq!(heard_as(NoticeKind::RegionLost, me), Some(Cue::Warn));
+        assert_eq!(heard_as(NoticeKind::NearSovereignty { who: them }, me), Some(Cue::Warn));
+        assert_eq!(heard_as(NoticeKind::NearSovereignty { who: PlayerId(0) }, me), None, "one's own lead is no bad news");
+    }
 
     #[test]
     fn a_shortfall_reads_as_what_and_how_much() {

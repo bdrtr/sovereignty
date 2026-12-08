@@ -11,7 +11,8 @@
 //!   points the screen has: the button it is about, and failing that (nothing selected that has
 //!   it) what to select.
 //!
-//! At the end the parchment says so and offers the main menu, or staying to play on.
+//! A step done is heard as a chime, the last as the brass call of a new age (`crate::sound`). At
+//! the end the parchment says so and offers the main menu, or staying to play on.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, Text, TextAnchor};
@@ -85,6 +86,9 @@ pub(super) struct Tips {
     ring: Entity,
     /// The learner stayed after the end: nothing more is shown.
     stayed: bool,
+    /// The steps passed when last shown, and whether that step was only read: a step done is
+    /// heard (not one read and gone on from, which its button's click says).
+    passed: Option<(usize, bool)>,
 }
 
 impl Tips {
@@ -114,7 +118,7 @@ impl Tips {
         world.add_component(ring, BorderColor(GOLD));
         world.add_component(ring, gizmo::ui::BorderRadius::all(5.0));
         raise(world, &[arrow, edge, ring], OVER);
-        Self { panel, fittings: Fittings::spawn(world, false), chapter, title, words, progress, next, stay, arrow, edge, ring, stayed: false }
+        Self { panel, fittings: Fittings::spawn(world, false), chapter, title, words, progress, next, stay, arrow, edge, ring, stayed: false, passed: None }
     }
 
     /// Shows the step in a `room` whose top `top` pixels the strip holds: the parchment at the
@@ -122,6 +126,16 @@ impl Tips {
     /// under what stands in the middle (`under`: the bar and the attack's words). What its buttons
     /// asked.
     pub(super) fn update(&mut self, world: &mut World, room: Room, top: f32, beside: f32, under: f32) -> Option<Asked> {
+        // A step done: a chime; the last: the brass call.
+        let passed = tutorial::passed(world).map(|(n, _)| n);
+        let waits = tutorial::shown(world).is_some_and(|s| s.waits);
+        if let (Some(now), Some((before, read))) = (passed, self.passed) {
+            if now > before && !read {
+                let done = tutorial::shown(world).is_some_and(|s| s.done);
+                crate::sound::cue(world, if done { crate::sound::Cue::Fanfare } else { crate::sound::Cue::Chime });
+            }
+        }
+        self.passed = passed.map(|n| (n, waits));
         let shown = tutorial::shown(world).filter(|s| !(s.done && self.stayed));
         let visible = shown.is_some();
         let s = shown.clone();

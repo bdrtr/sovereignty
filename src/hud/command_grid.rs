@@ -9,7 +9,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 use gizmo::ui::{BackgroundColor, BorderColor, BorderRadius, ButtonBundle, PositionType, Style, UiRect, Val};
 
-use super::{badge, ink_label, panel, parchment, place, place_badge, raise, set_button_fill, set_icon, set_text, Fittings, BRASS, INK, OVER};
+use super::{badge, ink_label, panel, parchment, place, place_badge, raise, set_button_fill, set_icon, set_text, Fittings, BRASS, HOVER, INK, OVER};
 use super::describe;
 use crate::control::grid::{self, Action, Grid, Slot};
 use crate::data::GameData;
@@ -22,7 +22,6 @@ pub(super) const WIDTH: f32 = 4.0 * BUTTON + 3.0 * GAP + 2.0 * PAD;
 /// Its gap from the window's right and bottom edges, so its fittings show whole.
 pub(super) const MARGIN: f32 = 8.0;
 pub(super) const HEIGHT: f32 = 3.0 * BUTTON + 2.0 * GAP + 2.0 * PAD;
-const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 /// The fill of a slot whose setting is on (repeat mode, the stance in force).
 const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 /// An icon the stock cannot pay for is drawn at this brightness.

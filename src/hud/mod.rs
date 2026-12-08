@@ -43,6 +43,7 @@ mod placing;
 mod quick;
 mod replay;
 mod selection;
+pub mod settings;
 mod stores;
 mod strip;
 
@@ -71,6 +72,8 @@ const INK: Vec4 = Vec4::new(0.0242, 0.0152, 0.0091, 1.0);
 /// A panel's wood at its top `#4a3524` and its bottom `#2a1d12`: lit from above.
 const WOOD_TOP: Vec4 = Vec4::new(0.0685, 0.0356, 0.0185, 0.95);
 const WOOD_BOTTOM: Vec4 = Vec4::new(0.0232, 0.0123, 0.0060, 0.95);
+/// A button's ink under the pointer.
+const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 /// The dark line just inside a panel's brass.
 const INLAY: Vec4 = Vec4::new(0.0090, 0.0050, 0.0025, 0.85);
 /// Under a panel.
@@ -203,6 +206,8 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let window = room(world).size;
     minimap::spawn(world, window, map);
     world.insert_resource(Hud { strip, selection, grid, banner, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, data_error });
+    // (over the HUD, so spawned after it; kept from the match settings screen if it was there)
+    settings::spawn(world, fonts);
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
@@ -440,6 +445,11 @@ const CORNER: &str = "corner";
 type Button = (Entity, Entity);
 
 fn button(world: &mut World, font: FontId, size: f32) -> Button {
+    (bare_button(world), label(world, font, size, TextAnchor::Center))
+}
+
+/// A button with nothing on it, brass-edged ink: for an icon.
+fn bare_button(world: &mut World) -> Entity {
     let b = world.spawn_bundle(gizmo::ui::ButtonBundle {
         style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(1.5)), ..Default::default() },
         background_color: BackgroundColor(INK),
@@ -448,7 +458,7 @@ fn button(world: &mut World, font: FontId, size: f32) -> Button {
     world.add_component(b, BorderColor(BRASS));
     world.add_component(b, BorderRadius::all(3.0));
     world.add_component(b, gizmo::ui::SafeAreaRoot);
-    (b, label(world, font, size, TextAnchor::Center))
+    b
 }
 
 /// Whether the player is on the touch screen: the last pointer was a finger. Nothing hovers

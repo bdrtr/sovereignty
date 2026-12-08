@@ -8,7 +8,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
 use super::command_grid::{MARGIN, WIDTH};
-use super::{button, clicked, label, panel, place, pointed_at, set_fill, set_text, Button, Fittings, INK};
+use super::{button, clicked, label, panel, place, pointed_at, set_fill, set_text, Button, Fittings, HOVER, INK};
 use crate::lang;
 use crate::sim::replay::Watching;
 use crate::sim::{SimClock, HZ};
@@ -20,7 +20,6 @@ pub(super) const HEIGHT: f32 = 140.0;
 const PAD: f32 = 12.0;
 const BUTTON_HEIGHT: f32 = 44.0;
 const GAP: f32 = 6.0;
-const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 /// The speed it plays at, or the pause while paused.
 const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 

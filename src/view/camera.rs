@@ -60,8 +60,9 @@ impl RtsCamera {
     }
 
     /// One frame of input. `window` is the window's size in pixels; `edges`, whether the pointer at
-    /// the screen's edge pans (not under a finger).
-    pub fn update(&mut self, input: &Input, window: Vec2, dt: f32, edges: bool) {
+    /// the screen's edge pans (not under a finger, and not if the player has turned it off);
+    /// `speed`, how fast the keys and the edge pan, × the usual (the player's setting).
+    pub fn update(&mut self, input: &Input, window: Vec2, dt: f32, edges: bool, speed: f32) {
         let (ax, ay) = input.move_axis();
         let mut pan = Vec2::new(ax, -ay);
         let (mx, my) = input.mouse_position();
@@ -69,7 +70,7 @@ impl RtsCamera {
         if edges && self.drag_from.is_none() && input.cursor_inside() && input.is_focused() {
             pan += edge_pan(pointer, window);
         }
-        self.focus += pan.clamp_length_max(1.0) * self.height * PAN_PER_HEIGHT * dt;
+        self.focus += pan.clamp_length_max(1.0) * self.height * PAN_PER_HEIGHT * speed * dt;
 
         // Middle-button drag: the ground under the pointer moves with it.
         if input.is_mouse_button_pressed(mouse::MIDDLE) {

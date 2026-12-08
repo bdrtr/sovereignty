@@ -1,5 +1,6 @@
 //! The resource strip along the top: food, wood, gold, population (used / cap), idle villagers;
-//! when the next raid comes; at the right the age, in the heading face, and the controls' hint.
+//! when the next raid comes; at the right the age, in the heading face, and the controls' hint;
+//! at the far right, room for the settings' button ([`menu_box`], `super::settings`'s).
 //! Wood with a brass line along its foot. In a window too narrow for all of it the items close up,
 //! then the raid's time and the age go under the strip, each on a small plaque.
 
@@ -25,6 +26,13 @@ const AGE: f32 = 180.0;
 const HINT: f32 = 120.0;
 const RAID: f32 = 150.0;
 const EDGE: f32 = 16.0;
+/// The room the settings' button takes at the strip's right end, before the edge.
+const MENU_ROOM: f32 = 52.0;
+/// The settings' button: across, with a mouse and with a finger (48 dp at the touch screen's
+/// least scale, hanging below the strip); and its gap from the window's edge.
+const MENU: f32 = 40.0;
+const MENU_TOUCH: f32 = 56.0;
+const MENU_EDGE: f32 = 6.0;
 /// A plaque under the strip: its height, and the gap above it.
 const PLAQUE: f32 = 28.0;
 const BELOW: f32 = 6.0;
@@ -100,7 +108,7 @@ impl Strip {
 /// has gone under it.
 pub(super) fn hint_box(window: Vec2) -> (Vec2, Vec2) {
     let layout = Layout::of(window);
-    let right = if layout.age_under { window.x - EDGE } else { layout.age.0.x - 12.0 };
+    let right = if layout.age_under { window.x - MENU_ROOM - EDGE } else { layout.age.0.x - 12.0 };
     (Vec2::new(right - HINT, 0.0), Vec2::new(HINT, HEIGHT))
 }
 
@@ -114,8 +122,18 @@ struct Layout {
     age_under: bool,
 }
 
+/// Where the settings' button goes: at the window's top right, the strip's or not; larger for a
+/// finger.
+pub(super) fn menu_box(window: Vec2, touch: bool) -> (Vec2, Vec2) {
+    let side = if touch { MENU_TOUCH } else { MENU };
+    let top = if touch { MENU_EDGE } else { (HEIGHT - MENU) / 2.0 };
+    (Vec2::new(window.x - MENU_EDGE - side, top), Vec2::splat(side))
+}
+
 impl Layout {
     fn of(window: Vec2) -> Self {
+        // (the settings' button's room taken off the right)
+        let window = Vec2::new(window.x - MENU_ROOM, window.y);
         let n = ITEMS.len() as f32;
         let right = AGE + 12.0 + HINT + EDGE;
         let item = ((window.x - EDGE - right - RAID) / n).clamp(ITEM_LEAST, ITEM);
@@ -148,10 +166,23 @@ mod tests {
         assert_eq!(wide.item, ITEM);
         assert!(!wide.raid_under && !wide.age_under);
         assert!(wide.raid.0.x + RAID <= hint_box(Vec2::new(1920.0, 1080.0)).0.x, "the raid clear of the hint");
-        let middling = Layout::of(Vec2::new(948.0, 1028.0));
-        assert!(middling.raid_under && !middling.age_under, "the age still fits at 948 px");
-        assert!(EDGE + 5.0 * middling.item <= hint_box(Vec2::new(948.0, 1028.0)).0.x, "the items clear of the hint");
+        // (948 px before the settings' button took its room)
+        let middling = Layout::of(Vec2::new(1000.0, 1028.0));
+        assert!(middling.raid_under && !middling.age_under, "the age still fits at 1000 px");
+        assert!(EDGE + 5.0 * middling.item <= hint_box(Vec2::new(1000.0, 1028.0)).0.x, "the items clear of the hint");
         let narrow = Layout::of(Vec2::new(800.0, 600.0));
         assert!(narrow.age_under && narrow.item == ITEM_LEAST);
+    }
+
+    #[test]
+    fn the_settings_button_stands_right_of_everything_in_the_strip() {
+        for (window, touch) in [(Vec2::new(1920.0, 1080.0), false), (Vec2::new(948.0, 1028.0), false), (Vec2::new(1164.0, 524.0), true)] {
+            let layout = Layout::of(window);
+            let (at, size) = menu_box(window, touch);
+            assert!(at.x + size.x <= window.x && at.y >= 0.0);
+            assert!(layout.age.0.x + layout.age.1.x <= at.x, "the age clear of it at {window}");
+            assert!(hint_box(window).0.x + hint_box(window).1.x <= at.x, "the hint clear of it at {window}");
+        }
+        assert!(menu_box(Vec2::new(1164.0, 524.0), true).1.x >= 56.0, "a finger's 48 dp");
     }
 }

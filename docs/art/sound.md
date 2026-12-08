@@ -12,8 +12,8 @@ plays them (`src/sound/`, 2026-12-08):
 - **music**: the viewer's nation's start theme ([music.md](music.md)).
 - **voice**: none yet (each nation's units in its own language: owner's call on generating them).
 
-Levels until the settings menu has sliders: music 0.45, sfx 0.9, ui 0.7, voice 1.0
-(`src/sound/mod.rs`, `LEVELS`).
+Each channel's level, and all of them together, is the player's: the settings menu's sliders
+(`src/prefs.rs`). By default the music is at 0.45, sfx 0.9, ui 0.7, voice 1.0, all of it 1.0.
 
 ## How they are made
 

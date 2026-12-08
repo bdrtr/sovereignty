@@ -31,6 +31,7 @@ use gizmo::audio::{AudioManager, Mixer, PlayOptions};
 use gizmo::prelude::*;
 
 use crate::data::GameData;
+use crate::prefs::{Prefs, Volume};
 use crate::sim::SimIndex;
 use crate::view::{Burst, Bursts};
 
@@ -102,8 +103,6 @@ fn kind(cue: Cue) -> Kind {
 const CUES: [Cue; 12] =
     [Cue::Clash, Cue::Thunk, Cue::Arrow, Cue::Musket, Cue::Cannon, Cue::Catapult, Cue::Fall, Cue::Collapse, Cue::Splash, Cue::Built, Cue::Horn, Cue::Click];
 
-/// Each channel's level until the settings say otherwise: the music under the battle.
-const LEVELS: [(&str, f32); 4] = [(Mixer::MUSIC, 0.45), (Mixer::SFX, 0.9), (Mixer::UI, 0.7), (Mixer::VOICE, 1.0)];
 
 /// The most battle sounds at once, all cues together.
 const MOST_PLACED: usize = 24;
@@ -135,6 +134,8 @@ struct Hearing {
     flat: Vec<(u64, Cue)>,
     /// A xorshift state, for takes and pitches (the sound's own, never the simulation's).
     dice: u32,
+    /// The channels' levels as last set from the player's settings.
+    levels: Option<Volume>,
     music: music::Music,
 }
 
@@ -183,9 +184,6 @@ fn open(world: &mut World) {
     let root = crate::data::root().join("assets/audio/sfx");
     let mut loaded = 0;
     if let Some(mut audio) = world.get_resource_mut::<AudioManager>() {
-        for (bus, level) in LEVELS {
-            audio.mixer_mut().set_bus_gain(bus, level);
-        }
         for cue in CUES {
             let k = kind(cue);
             for n in 1..=u32::from(k.takes) {
@@ -220,8 +218,13 @@ pub fn update(world: &mut World, dt: f32) {
     let ears = ears(world);
     let placed: Vec<(Cue, Vec3)> = bursts.iter().filter_map(|&(at, what)| heard(world, what).map(|cue| (cue, at))).collect();
     music::update(world, &mut hearing.music);
+    let volume = world.get_resource::<Prefs>().map_or_else(Volume::default, |p| p.volume);
     if let Some(mut audio) = world.get_resource_mut::<AudioManager>() {
         let audio = &mut *audio;
+        if hearing.levels != Some(volume) {
+            set_levels(audio, volume);
+            hearing.levels = Some(volume);
+        }
         hearing.placed.retain(|(id, _, _)| audio.is_playing(*id));
         hearing.flat.retain(|(id, _)| audio.is_playing(*id));
         // Long sounds (a cannon's roll, a collapse) follow the camera as it moves.
@@ -241,6 +244,16 @@ pub fn update(world: &mut World, dt: f32) {
         }
     }
     world.insert_resource(hearing);
+}
+
+/// Each channel at the player's level, and all of them at the master's.
+fn set_levels(audio: &mut AudioManager, v: Volume) {
+    let mixer = audio.mixer_mut();
+    mixer.set_master_gain(v.master);
+    for (bus, level) in [(Mixer::MUSIC, v.music), (Mixer::SFX, v.effects), (Mixer::UI, v.interface), (Mixer::VOICE, v.voices)] {
+        mixer.set_bus_gain(bus, level);
+    }
+    tracing::debug!(?v, "the sound's levels are set");
 }
 
 /// Starts `cue`, placed at `at` heard by `ears` or not placed, unless it started too lately or

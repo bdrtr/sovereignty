@@ -14,7 +14,7 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{button, clicked, describe, ink_label, label, panel, parchment, place, pointed_at, set_fill, set_text, Button, Fittings, INK};
+use super::{button, clicked, describe, ink_label, label, panel, parchment, place, pointed_at, set_fill, set_text, Button, Fittings, HOVER, INK};
 use crate::data::{Age, GameData};
 use crate::lang::{self, Kind};
 use crate::sim::settings::MatchSettings;
@@ -39,7 +39,6 @@ const CELL_GAP: f32 = 8.0;
 const CELLS_TOP: f32 = 64.0;
 /// The ink's line on the parchment, about: how many of the nation's lines the compact sheet holds.
 const LINE: f32 = 19.0;
-const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
 /// A button that cannot change (a test map's size and seed).
 const FIXED: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.25);
 /// How wide a letter of the 16 px face is, about: how many fit across the parchment.

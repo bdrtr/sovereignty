@@ -38,7 +38,8 @@
 //! Then the coast and river maps, the rail line ([`coast`], [`river`], [`rails`]), a flag point
 //! taken and lost by orders ([`regions`]), a computer opponent playing ten minutes through the
 //! game's frame ([`computer`]), a match against it kept as a replay and watched again at ×4
-//! (`replay`), and an attack off the screen told and pointed to by the HUD, in Turkish (`attack`).
+//! (`replay`), an attack off the screen told and pointed to by the HUD, in Turkish (`attack`), and
+//! the settings menu used: the language, a volume, the graphics, the camera (`settings`).
 //! Every other check plays against an opponent no one plays: they are of the simulation itself.
 //! Last, every word asked for on the way must have been in the tables.
 
@@ -48,6 +49,7 @@ mod coast;
 mod computer;
 mod rails;
 mod regions;
+mod settings;
 mod replay;
 mod river;
 mod touch;
@@ -95,10 +97,11 @@ pub fn run() -> bool {
     let opponent = computer::computer(&dir);
     let replayed = replay::replay(&dir);
     let alerted = attack::attack(&dir);
+    let menu = settings::settings(&dir);
     let worded = words();
-    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent && replayed && alerted && worded;
+    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent && replayed && alerted && menu && worded;
     println!(
-        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {}, replay {}, attack alert {}, words {} → {}",
+        "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {}, replay {}, attack alert {}, settings menu {}, words {} → {}",
         verdict(empty),
         verdict(deterministic),
         verdict(hand),
@@ -118,6 +121,7 @@ pub fn run() -> bool {
         verdict(opponent),
         verdict(replayed),
         verdict(alerted),
+        verdict(menu),
         verdict(worded),
         verdict(passed)
     );

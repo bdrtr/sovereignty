@@ -194,14 +194,17 @@ fn packs_arrived(world: &mut World) {
 /// simulation's steps; the views; the overlays.
 pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Input) {
     packs_arrived(world);
+    crate::lang::follow(world);
     if world.get_resource::<Setting>().is_some() {
         set_up(world);
+        hud::settings::update(world);
         return;
     }
     let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     let touching = world.get_resource::<gizmo::rts::RtsTouch>().is_some_and(|t| t.active());
+    let prefs = crate::prefs::get(world);
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
-        camera.update(input, window, dt, !touching);
+        camera.update(input, window, dt, !touching && prefs.edge_pan, prefs.camera_speed);
         camera.apply(world);
         world.insert_resource(camera);
     }
@@ -278,6 +281,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     gizmo::rts::rts_overlays(world);
     lap(&mut parts, 4);
     hud::update(world);
+    hud::settings::update(world);
     crate::sound::update(world, dt);
     lap(&mut parts, 5);
     measure(world, dt, parts);
@@ -423,12 +427,17 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     if cfg!(target_arch = "wasm32") {
         scene.renderer.set_render_budget(Some(WEB_RENDER_PIXELS));
     }
+    let measured = stats.is_some();
     if let Some(stats) = stats {
         scene.world.insert_resource(stats);
     }
-    let language = crate::lang::system();
-    tracing::info!(language, "the game speaks the system's language");
-    scene.world.insert_resource(crate::lang::locale(language));
+    // The player's settings, but for a bench, which measures the game as it ships.
+    if !measured {
+        scene.world.insert_resource(crate::prefs::Prefs::load());
+        scene.world.insert_resource(crate::prefs::Kept);
+    }
+    scene.world.insert_resource(crate::lang::locale(crate::lang::system()));
+    crate::lang::follow(scene.world);
     crate::sound::want(scene.world);
     match start {
         Start::Now(scenario, opponents) => {
@@ -451,6 +460,7 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
 /// `files` once they are chosen ([`frame`]), its HUD in `fonts`.
 pub fn set_up_match(world: &mut World, files: DataFiles, fonts: hud::Fonts, map: &MapChoice) {
     hud::match_setup::spawn(world, fonts, files.get(), map);
+    hud::settings::spawn(world, fonts);
     world.insert_resource(Setting { files, fonts });
 }
 
@@ -516,11 +526,16 @@ pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, hos
         if let Some(coming) = host.packs_coming {
             world.insert_resource(coming);
         }
-        if let Some(language) = &host.language {
-            if !crate::lang::LANGUAGES.contains(&language.as_str()) {
-                tracing::warn!(%language, "the game does not speak this language: English instead");
-            }
-            world.insert_resource(crate::lang::locale(language));
+        // For this run: kept only if the player then changes a setting.
+        if let Some(asked) = &host.language {
+            let language = if crate::lang::LANGUAGES.contains(&asked.as_str()) {
+                asked.clone()
+            } else {
+                tracing::warn!(language = %asked, "the game does not speak this language: English instead");
+                crate::lang::LANGUAGES[0].to_string()
+            };
+            crate::prefs::change(world, |p| p.language = Some(language));
+            crate::lang::follow(world);
         }
     })
 }
@@ -566,6 +581,8 @@ pub fn run_window_then(files: DataFiles, start: Start, stats: Option<FrameStats>
             }
         })
         .replace_update(frame)
+        // (the simple scene's own stage, with the player's graphics quality set on the renderer)
+        .set_render_stage(gizmo::systems::render::RenderWorld::new().with_settings(view::graphics::follow()))
         .run()?;
     Ok(())
 }

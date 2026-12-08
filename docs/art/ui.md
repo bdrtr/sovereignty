@@ -165,3 +165,23 @@ Faults: a click only moves forward (a long list, the maps, goes round to come ba
 a number to click through, not to type; 2 v 2 is played every one for themselves until teams come
 (phase 8); with two players the panel is half empty under them, and the parchment
 runs well past its text.
+
+## The settings menu (phase 7, 2026-12-08)
+
+The player's own settings (`src/hud/settings.rs`, kept by `src/prefs.rs`): a brass cog at the
+window's top right — the strip's right end in a match, alone on the match settings screen; 40 px,
+56 on a touch screen, hanging below the strip — or F9 opens a panel over everything, the screen
+behind it dimmed. Two columns: the sound's five sliders (all sound, music, effects, interface,
+voices), and the graphics quality (Low, Medium, High), the language (the system's, English,
+Türkçe), the camera's speed (a slider, ×0.5 to ×2) and edge panning (on, off); then "Controls
+(F1)", which opens the controls panel (in a match, with a keyboard), and Close. A slider is the
+grid's ink filled with darkened brass to its value, its value written over it; every other value
+is a button that a click moves on. Its panel is the HUD's wood made opaque, as what is behind it
+read through. The cog is drawn by `tools/ui/gear.py` (`assets/ui/frame/settings.svg`):
+
+![The cog at the strip's 40 px, a phone's 56 px, and large](settings-button.png)
+
+![The menu over the match settings, in Turkish](settings-menu.png)
+
+Faults: a slider has no handle, only its fill; the menu does not pause the match; a phone's notch
+strip is left out of the veil.

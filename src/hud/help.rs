@@ -30,6 +30,11 @@ impl Help {
         Self { hint, panel, fittings: Fittings::spawn(world, true), text, open: false }
     }
 
+    /// Opens the panel, as F1 would: the settings menu's "Controls".
+    pub(super) fn show(&mut self) {
+        self.open = true;
+    }
+
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
         let pressed = world.get_resource::<Input>().is_some_and(|i| code_from_name(KEY).is_some_and(|k| i.is_key_just_pressed(k)));
         if pressed {

@@ -9,7 +9,8 @@
 //!   has them in its table under `name.<kind>.<id>` ([`name`]).
 //!
 //! The language in use is the world's [`Locale`] resource, English falling back for a string the
-//! other does not have. A world without one (a test, a headless run) speaks English. A string no
+//! other does not have; the player's settings say which ([`follow`]: theirs, or the system's). A
+//! world without one (a test, a headless run) speaks English. A string no
 //! table has shows its key, where it is noticed, and is remembered: `--test` fails on one
 //! ([`missing`]).
 
@@ -39,6 +40,29 @@ pub fn locale(language: &str) -> Locale {
     let language = if LANGUAGES.contains(&language) { language } else { TABLES[0].0 };
     locale.set_language(language);
     locale
+}
+
+/// Speaks the language the player's settings ask for (`crate::prefs`), the system's if they ask
+/// for none — from this frame, every word on screen being written each frame. A world without the
+/// player's settings (a test, the bench) keeps the language it has.
+pub fn follow(world: &mut World) {
+    let Some(asked) = world.get_resource::<crate::prefs::Prefs>().map(|p| p.language.clone()) else { return };
+    let wanted: &str = match asked.as_deref() {
+        Some(l) if LANGUAGES.contains(&l) => l,
+        _ => system(),
+    };
+    let speaking = world.get_resource::<Locale>().map(|l| l.language().to_string());
+    if speaking.as_deref() == Some(wanted) {
+        return;
+    }
+    tracing::info!(language = wanted, "the game speaks another language");
+    if speaking.is_some() {
+        if let Some(mut locale) = world.get_resource_mut::<Locale>() {
+            locale.set_language(wanted);
+        }
+    } else {
+        world.insert_resource(locale(wanted));
+    }
 }
 
 /// The system's language, if the game speaks it; else English.

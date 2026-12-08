@@ -15,6 +15,7 @@
 
 pub mod alerts;
 pub mod camera;
+pub mod graphics;
 mod decor;
 mod effects;
 mod fire;

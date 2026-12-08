@@ -706,6 +706,8 @@ fn a_computer_player_knows_the_rivals_its_telegraph_reports() {
     let data = world.get_resource::<GameData>().unwrap().clone();
     let rules = data.ai.as_ref().unwrap().strategy.clone();
     let base = Scenario::test_duel().players[1].base;
+    // (sight as the document's table gives it, so its home region has ground out of sight)
+    world.get_resource_mut::<GameData>().unwrap().rules.sight.scale = 1.0;
     sim::spawn_building_for_tests(&mut world, &data.buildings["telegraph_tower"], COMPUTER, base + Vec2::new(8.0, 8.0)).expect("open ground for a tower");
     sim::step(&mut world);
     let regions = world.get_resource::<sim::region::Regions>().unwrap().clone();

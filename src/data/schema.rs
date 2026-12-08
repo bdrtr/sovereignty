@@ -615,6 +615,14 @@ pub struct HighGroundRules {
 #[serde(deny_unknown_fields)]
 pub struct SightRules {
     pub updates: u32,
+    /// What every unit's and building's sight is multiplied by on the map (the fog and what is
+    /// found), not in a fight: how far a soldier takes up an enemy stays its own sight. 1 without.
+    #[serde(default = "unscaled")]
+    pub scale: f32,
+}
+
+fn unscaled() -> f32 {
+    1.0
 }
 
 /// Supply (section 2, "İkmal", to be tested): an army longer than `after` seconds where no supply

@@ -25,9 +25,10 @@ use crate::sim::sight::Sight;
 use crate::sim::{PlayerId, SimBuilding, SimId, SimProjectile, SimUnit};
 
 /// The fog's three shades, as the texels hold them: unexplored, explored, in sight.
-const SHADES: [u8; 3] = [0, 105, 255];
-/// What unexplored ground's colour is multiplied by: near black, the ground's shape still there.
-const FLOOR: f32 = 0.04;
+const SHADES: [u8; 3] = [0, 150, 255];
+/// What unexplored ground's colour is multiplied by: dark, the ground's shape still there.
+/// (2026-12-09, the owner: "etraf çok karanlık" — 105 and 0.04 before.)
+const FLOOR: f32 = 0.12;
 
 /// Another player's buildings the viewer has seen (a resource).
 #[derive(Default)]

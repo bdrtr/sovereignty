@@ -48,13 +48,13 @@ impl Sight {
     }
 }
 
-/// How far `owner`'s `kind` standing at `at` sees: its sight, its owner's bonuses, more on high
-/// ground; `None` for what does not see.
+/// How far `owner`'s `kind` standing at `at` sees: its sight, its owner's bonuses, times the
+/// rules' scale, more on high ground; `None` for what does not see.
 pub fn radius(world: &World, owner: PlayerId, kind: &str, at: Vec2) -> Option<f32> {
     let sight = super::modifiers::sight(world, owner, kind)?;
-    let rules = world.get_resource::<GameData>().map(|d| d.rules.high_ground)?;
+    let (rules, scale) = world.get_resource::<GameData>().map(|d| (d.rules.high_ground, d.rules.sight.scale))?;
     let high = super::ground::height(world, at) >= rules.above;
-    Some(if high { sight + rules.sight } else { sight })
+    Some(sight * scale + if high { rules.sight } else { 0.0 })
 }
 
 pub(super) fn step(world: &mut World) {
@@ -128,9 +128,20 @@ mod tests {
     #[test]
     fn on_the_hill_a_unit_sees_two_metres_further() {
         let world = duel();
-        let sight = world.get_resource::<GameData>().unwrap().units["scout"].sight;
+        let data = world.get_resource::<GameData>().unwrap();
+        let sight = data.units["scout"].sight * data.rules.sight.scale;
+        drop(data);
         assert_eq!(radius(&world, ME, "scout", Vec2::new(20.0, 24.0)), Some(sight + 2.0));
         assert_eq!(radius(&world, ME, "scout", Vec2::new(-40.0, 0.0)), Some(sight));
+    }
+
+    #[test]
+    fn the_rules_scale_every_sight_on_the_map() {
+        let world = duel();
+        let table = world.get_resource::<GameData>().unwrap().units["scout"].sight;
+        world.get_resource_mut::<GameData>().unwrap().rules.sight.scale = 2.0;
+        assert_eq!(radius(&world, ME, "scout", Vec2::new(-40.0, 0.0)), Some(table * 2.0));
+        assert_eq!(super::super::modifiers::sight(&world, ME, "scout"), Some(table), "how far it takes up an enemy stays the table's");
     }
 
     #[test]

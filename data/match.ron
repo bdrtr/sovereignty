@@ -52,7 +52,10 @@
     // On a hill a unit also sees 2 m further.
     high_ground: (above: 2.0, attack: 1.25, sight: 2.0),
     // Section 9: what each player sees is worked out five times a second.
-    sight: (updates: 5),
+    // `scale`: every sight on the map half as far again as section 9's table — the owner's call
+    // after playing (2026-12-09: "etraf çok karanlık, yakınımı daha fazla görmek isterim"); how
+    // far a soldier takes up an enemy stays the table's.
+    sight: (updates: 5, scale: 1.5),
     // Section 8, "Kazanma koşulları": conquered with no town center, castle or soldier left; a
     // wonder standing five minutes wins.
     victory: (keeps: ["town_center", "castle"], not_soldiers: ["villager"], wonder_hold: 300),

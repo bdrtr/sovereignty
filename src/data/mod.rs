@@ -216,6 +216,9 @@ impl GameData {
     }
 
     fn check_rules(&self, file: &Path) -> Result<(), DataError> {
+        if self.rules.sight.scale.is_nan() || self.rules.sight.scale <= 0.0 {
+            return Err(invalid(file, "sight's scale is above zero"));
+        }
         let r = &self.rules;
         if let Some(b) = r.start_buildings.iter().find(|b| !self.buildings.contains_key(*b)) {
             return Err(invalid(file, format!("starts with building \"{b}\", which is not in buildings.ron")));

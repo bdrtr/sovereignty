@@ -1690,6 +1690,50 @@ mod tests {
         assert!(d < 2.3, "picking {d} m from the bush's centre");
     }
 
+    /// A villager whose bush runs out, with no other in its owner's regions, stands idle rather
+    /// than walk to the bushes in the rival's base (the owner's call, 2026-12-08); a bush in a
+    /// region its owner has taken is gone to.
+    #[test]
+    fn a_villager_out_of_bushes_keeps_to_its_owners_regions() {
+        let mut world = duel();
+        let (id, entity) = unit_of(&world, PlayerId(0), "villager");
+        let from = world.query::<&Transform>().get(entity).unwrap().position;
+        let mut own: Vec<(SimId, Entity, f32)> = {
+            let index = world.get_resource::<SimIndex>().unwrap();
+            let nodes = world.query::<(&SimResource, &Transform)>();
+            index.iter().filter_map(|(n, e)| nodes.get(e).filter(|(r, t)| r.kind == "berry_bush" && t.position.distance(from) < 40.0).map(|(_, t)| (n, e, t.position.distance(from)))).collect()
+        };
+        own.sort_by(|a, b| a.2.total_cmp(&b.2));
+        let (bush, bush_entity, _) = own[0];
+        // The base's other bushes gone; the one it works nearly bare.
+        for &(_, e, _) in &own[1..] {
+            resource::remove(&mut world, e);
+        }
+        world.query_mut::<&mut SimResource>().get_mut(bush_entity).unwrap().remaining = 2 * economy::MICRO;
+        let rivals = world.query::<&SimResource>().iter().filter(|r| r.kind == "berry_bush").count();
+        assert!(rivals > 1, "the rival's base keeps its bushes");
+        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Gather { units: vec![id], node: bush } });
+        let task = |w: &World| w.query::<&Worker>().get(entity).unwrap().task.clone();
+        for _ in 0..(40 * HZ) {
+            step(&mut world);
+        }
+        assert_eq!(task(&world), Task::Idle, "no bush in its regions: it stands idle, not off to the rival's");
+
+        // A bush in a neutral region: gone to once its owner holds the region.
+        let (region, centre) = { let r = world.get_resource::<region::Regions>().unwrap(); r.list.iter().find(|g| g.owner.is_none()).map(|g| (g.id, g.centre)).unwrap() };
+        let data = world.get_resource::<GameData>().unwrap().clone();
+        let far = Vec3::new(centre.x + 10.0, 0.0, centre.y);
+        resource::spawn(&mut world, &data.resources["berry_bush"], far);
+        if let Some(mut w) = world.query_mut::<&mut Worker>().get_mut(entity) {
+            w.last_node = Some(("berry_bush".into(), from));
+        }
+        gather::next_node_for_test(&mut world, entity);
+        assert_eq!(task(&world), Task::Idle, "not while no one holds it");
+        world.get_resource_mut::<region::Regions>().unwrap().list.iter_mut().find(|g| g.id == region).unwrap().owner = Some(PlayerId(0));
+        gather::next_node_for_test(&mut world, entity);
+        assert!(matches!(task(&world), Task::ToNode(_)), "its own region's bush: {:?}", task(&world));
+    }
+
     /// Regression (2026-11-30, playtest: "they go too far into each other"): a rider struck from a
     /// metre off its target's centre, its horse through the villager. Melee reach counts both
     /// bodies: it strikes from beside it — and still kills it.

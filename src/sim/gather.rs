@@ -7,8 +7,9 @@
 //! takes the load.
 //!
 //! When a node runs out the worker finds the next one itself: the nearest of the same kind within
-//! [`NEXT_NODE_RADIUS`] of the old one, else the one of that kind nearest its drop-off — on foot,
-//! only one it can walk to ([`super::reach`]): not across the sea or a river with no way over.
+//! [`NEXT_NODE_RADIUS`] of the old one, else the one of that kind nearest its drop-off in a region
+//! its owner holds — on foot, only one it can walk to ([`super::reach`]): not across the sea or a
+//! river with no way over. With none, it stands idle, and is counted so.
 //! Every "nearest" breaks ties by id, so the choice is the same on every machine.
 
 use gizmo::prelude::*;
@@ -134,8 +135,8 @@ fn resume(world: &mut World, unit: Entity, node: Option<SimId>) {
 }
 
 /// The node ran out (or vanished): the nearest of the same kind within [`NEXT_NODE_RADIUS`] of it,
-/// else the one of that kind nearest the worker's drop-off — of those it can get to; else nothing
-/// to do.
+/// else the one of that kind nearest the worker's drop-off in a region its owner holds — of those
+/// it can get to; else nothing to do.
 fn next_node(world: &mut World, unit: Entity) {
     let Some((kind, was)) = world.query::<&Worker>().get(unit).and_then(|w| w.last_node.clone()) else {
         return set_task(world, unit, Task::Idle);
@@ -157,13 +158,23 @@ fn next_node(world: &mut World, unit: Entity) {
     let near = nearest_to(was).filter(|(_, at)| at.distance(was) <= NEXT_NODE_RADIUS);
     let next = near.or_else(|| {
         let resource = world.query::<&Worker>().get(unit)?.carrying.map(|(r, _)| r);
-        let home = resource.and_then(|r| nearest_drop_off(world, owner, r, was, super::combat::afloat(world, unit))).map(|(_, c, _)| c).unwrap_or(was);
-        nearest_to(home)
+        let home = resource.and_then(|r| nearest_drop_off(world, owner, r, was, afloat)).map(|(_, c, _)| c).unwrap_or(was);
+        // Farther out, on foot, only in its owner's own regions: not into a rival's base, where it
+        // would be cut down (the owner's limit on the design document's rule, 2026-12-08).
+        let regions = world.get_resource::<super::region::Regions>();
+        let held = |at: Vec3| afloat || regions.as_ref().is_none_or(|r| r.at(Vec2::new(at.x, at.z)).is_some_and(|id| r.get(id).owner == Some(owner)));
+        candidates.iter().copied().filter(|(_, at)| held(*at)).min_by(|a, b| a.1.distance(home).total_cmp(&b.1.distance(home)).then(a.0.cmp(&b.0)))
     });
     match next {
         Some((id, _)) => go_to_node(world, unit, id),
         None => set_task(world, unit, Task::Idle),
     }
+}
+
+/// [`next_node`], for the tests.
+#[cfg(test)]
+pub(super) fn next_node_for_test(world: &mut World, unit: Entity) {
+    next_node(world, unit);
 }
 
 fn head_for_drop_off(world: &mut World, unit: Entity) {

@@ -12,7 +12,8 @@
 //!    match runs: the units take it without a restart; a broken file is refused and the speed stays.
 //! 5. **Economy.** In a copy of `data/` where a berry bush holds 8 food, two villagers gather
 //!    berries and two wood: both stocks grow, emptied bushes vanish, and the berry gatherers move
-//!    on to the next bush by themselves instead of going idle.
+//!    on to the next bush by themselves instead of going idle — until none is left in their
+//!    owner's regions: then they stand idle, and do not walk to the rival's.
 //! 6. **Construction.** The mouse selects the company, R starts a house and a click puts it down on
 //!    open ground: its wood is paid, the foundation stands at the match rules' share of its hit
 //!    points, the four villagers walk over and raise it, and once it stands it gives its room and
@@ -551,11 +552,22 @@ fn economy(dir: &Path) -> bool {
         let stock = run.world.get_resource::<sim::Stocks>()?.0.get(&PlayerId(0)).copied()?;
         let bushes_after = count_nodes(&run.world, "berry_bush");
         let idle = sim::worker::idle_count(&run.world, PlayerId(0));
-        Some((start_stock, stock, bushes_before, bushes_after, idle))
+        // The bushes left in the player's own regions: once there are none, the berry gatherers
+        // stand idle rather than walk to the rival's (the owner's call, 2026-12-08).
+        let own_bushes = {
+            let regions = run.world.get_resource::<sim::region::Regions>()?;
+            let nodes = run.world.query::<(&sim::SimResource, &Transform)>();
+            let held = nodes
+                .iter()
+                .filter(|(n, t)| n.kind == "berry_bush" && regions.at(Vec2::new(t.position.x, t.position.z)).is_some_and(|r| regions.get(r).owner == Some(PlayerId(0))))
+                .count();
+            held
+        };
+        Some((start_stock, stock, bushes_before, bushes_after, idle, own_bushes))
     })();
     let _ = std::fs::remove_dir_all(&copy);
 
-    let Some((before, after, bushes_before, bushes_after, idle)) = result else {
+    let Some((before, after, bushes_before, bushes_after, idle, own_bushes)) = result else {
         tracing::error!("the economy check could not run");
         return false;
     };
@@ -573,11 +585,15 @@ fn economy(dir: &Path) -> bool {
         tracing::error!(bushes_before, bushes_after, "the berry gatherers did not empty bushes and move on");
         ok = false;
     }
-    if idle != 0 {
-        tracing::error!(idle, "gatherers went idle with nodes of their kind still standing");
+    if own_bushes > 0 && idle != 0 {
+        tracing::error!(idle, own_bushes, "gatherers went idle with nodes of their kind still standing in their regions");
         ok = false;
     }
-    tracing::info!(food, wood, bushes_emptied = bushes_before - bushes_after, idle, "economy");
+    if own_bushes == 0 && idle > 2 {
+        tracing::error!(idle, "more stood idle than the two whose bushes ran out: the woodcutters too");
+        ok = false;
+    }
+    tracing::info!(food, wood, bushes_emptied = bushes_before - bushes_after, idle, own_bushes, "economy");
     ok
 }
 

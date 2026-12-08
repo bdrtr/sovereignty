@@ -24,8 +24,8 @@
         // reach (30 m), so a camp by it keeps what it is brought.
         (kind: "gold_mine", at: (-12.0, 62.0)),
         // Six more berry bushes beside the base's own six, so a learner taking their time does not
-        // pick them bare before the farm is taught: a villager whose bush is gone walks to the
-        // nearest other one, which would be the other side's.
+        // pick them bare before the farm is taught: a villager whose bush is gone, with none left in
+        // its owner's regions, stands idle.
         (kind: "berry_bush", at: (-35.0, 45.0)),
         (kind: "berry_bush", at: (-35.0, 47.0)),
         (kind: "berry_bush", at: (-35.0, 49.0)),

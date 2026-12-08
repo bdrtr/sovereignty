@@ -109,3 +109,40 @@ fn a_villager_sent_to_fish_stops_at_the_shore_and_takes_no_work() {
     assert_eq!(world.query::<&Worker>().get(e).unwrap().task, Task::Idle, "no fishing from the shore");
     assert!(world.query::<&NavAgent>().get(e).unwrap().target.is_none(), "and stands there");
 }
+
+/// A river's fish (the owner's wish, 2026-12-09): a harbour on its bank and a fishing boat land
+/// them as on a coast.
+#[test]
+fn a_fishing_boat_fishes_a_river_from_a_harbour_on_its_bank() {
+    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+    let scenario = super::mapgen::generate(&data, "river", "1v1", 1).expect("a river map");
+    let river = scenario.map.river.clone().unwrap();
+    let mut world = duel(&scenario);
+    let base = scenario.players[0].base;
+    let (fish_at, _, fish) = nodes(&world, "fish_shallows").into_iter().min_by(|a, b| a.0.distance(Vec3::new(base.x, 0.0, base.y)).total_cmp(&b.0.distance(Vec3::new(base.x, 0.0, base.y)))).unwrap();
+    let def = world.get_resource::<GameData>().unwrap().buildings["harbour"].clone();
+    // On the bank on the base's side, half its ground in the river, along it from the fish (a
+    // ford's rich region beside it has its mines and flag on the banks).
+    let (near, _) = river.local(fish_at.x, fish_at.z);
+    let side = (river.local(base.x, base.y).1 - river.middle_at(near)).signum();
+    let harbour = (0..16)
+        .flat_map(|a| [a as f32 * 2.0, -(a as f32) * 2.0])
+        .flat_map(|a| (-4..8).map(move |k| (near + a, k as f32 * 0.5)))
+        .find_map(|(along, out)| {
+            let bank = river.middle_at(along) + side * river.width_at(along) * 0.5;
+            let (x, z) = river.world(along, bank + side * out);
+            building::spawn(&mut world, &def, ME, Vec3::new(x, 0.0, z)).ok()
+        })
+        .expect("a harbour stands on the bank")
+        .1;
+    let (boat, _) = put(&mut world, "fishing_boat", fish_at.x, fish_at.z + 3.0);
+    let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&ME].food + w.query::<&Store>().get(harbour).map_or(0, |s| s.held.food);
+    let before = food(&world);
+    order(&mut world, CommandKind::Gather { units: vec![boat], node: fish });
+    for _ in 0..70 * HZ {
+        step(&mut world);
+    }
+    let caught = (food(&world) - before) / economy::MICRO;
+    assert!(caught >= 20, "at least two loads landed at the harbour: {caught}");
+}
+

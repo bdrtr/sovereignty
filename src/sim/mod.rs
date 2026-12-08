@@ -297,10 +297,11 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
             unit::spawn(world, def, start.player, at);
         }
     }
-    // The sea's nodes (fish), on a map that has one.
+    // The water's nodes (fish): in the sea, on a map that has one, and in a river.
     for nodes in &rules.sea_nodes {
         let def = data.resources.get(&nodes.kind).expect("checked by GameData::load");
-        for at in scenario.sea_positions(nodes, def.water.expect("checked by GameData::load")) {
+        let draught = def.water.expect("checked by GameData::load");
+        for at in scenario.sea_positions(nodes, draught).into_iter().chain(scenario.river_positions(nodes, draught)) {
             resource::spawn(world, def, at);
         }
     }

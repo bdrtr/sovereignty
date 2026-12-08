@@ -19,7 +19,9 @@
     ],
     // Section 9: "Kıyı haritalarında her oyuncunun Liman yerinin yakınında 2 balık sığlığı (her
     // biri 800 Y) ve açık denizde 4 büyük balık sürüsü (her biri 1.200 Y)": two shallows before each
-    // base, four shoals along the whole coast.
+    // base, four shoals along the whole coast. A river has the shallows too, two level with each
+    // base (the owner's wish, 2026-12-09, "balıklar oyunda hiç yok"; section 9 gives a river none):
+    // its water is shallow throughout, so no shoal.
     sea_nodes: [
         (kind: "fish_shallows", per_player: 2),
         (kind: "fish_shoal", across: 4),

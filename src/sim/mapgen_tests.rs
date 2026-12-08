@@ -156,6 +156,32 @@ fn a_coast_for_four_has_the_sea_on_both_sides_and_every_player_as_near_it() {
     }
 }
 
+/// The river's fish (the owner's wish, 2026-12-09): two shallows level with each base, on the
+/// river's shallow water and in no ford, the two sides' alike under the map's half turn; no
+/// shoal, which wants deep water.
+#[test]
+fn a_river_has_two_fish_shallows_for_each_base_and_no_shoal() {
+    use crate::data::Draught;
+    let data = data();
+    for (s, seed) in [("1v1", 1), ("1v1", 2), ("2v2", 3)] {
+        let map = generate(&data, "river", s, seed).unwrap();
+        let shallows = data.rules.sea_nodes.iter().find(|n| data.resources[&n.kind].water == Some(Draught::Shallow)).expect("match.ron lays shallows");
+        let shoal = data.rules.sea_nodes.iter().find(|n| data.resources[&n.kind].water == Some(Draught::Deep)).expect("and shoals");
+        let fish = map.river_positions(shallows, Draught::Shallow);
+        let river = map.map.river.clone().unwrap();
+        for p in &map.players {
+            let (base, _) = river.local(p.base.x, p.base.y);
+            let level = fish.iter().filter(|f| (river.local(f.x, f.z).0 - base).abs() <= 2.0 * crate::sim::scenario::SEA_NODE_SPACING).count();
+            assert!(level >= 2, "{s} {seed}: {level} fish level with the base at {}", p.base);
+        }
+        for at in &fish {
+            assert_eq!(map.map.surface_at(at.x, at.z), gizmo::ai::Surface::Shallow, "{s} {seed}: fish at {at} on the river, not a ford");
+            assert!(fish.iter().any(|o| (*o + *at).length() < 1e-3), "{s} {seed}: fish at {at} has its turn");
+        }
+        assert!(map.river_positions(shoal, Draught::Deep).is_empty());
+    }
+}
+
 /// The river (section 9, "Nehir Boyu"): it parts the map, the two sides' bases either side of it;
 /// walked across at its three fords alone, each a rich region with a gold mine on either bank;
 /// sailed from end to end by a boat; bridged only at its narrows; the same on both sides to the

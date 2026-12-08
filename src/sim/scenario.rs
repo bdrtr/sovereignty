@@ -262,6 +262,43 @@ impl Scenario {
         zs.into_iter().map(|(z, side)| Vec3::new(sea.middle_of(draught, z, half) * side, 0.0, z)).collect()
     }
 
+    /// Where a river's nodes of one kind go, in its middle — those of the shallows alone: a river
+    /// has no deep water. `per_player` level with each base along the river, [`SEA_NODE_SPACING`]
+    /// apart and centred on the base's line; `across` spread evenly along it. One that would lie in
+    /// a ford, which is waded, moves on out of it, away from the map's centre — as far as its turn
+    /// would have to on the other half, so a turned map's two sides keep theirs alike. None on a
+    /// map without a river (the owner's wish, 2026-12-09: "balıklar oyunda hiç yok"). Bases level
+    /// with each other across it share theirs.
+    pub fn river_positions(&self, nodes: &crate::data::SeaNodes, draught: crate::data::Draught) -> Vec<Vec3> {
+        let Some(river) = self.map.river.as_ref().filter(|_| draught == crate::data::Draught::Shallow) else { return Vec::new() };
+        let half = self.map.half_extent();
+        let mut alongs: Vec<f32> = Vec::new();
+        for start in &self.players {
+            let (base, _) = river.local(start.base.x, start.base.y);
+            let n = nodes.per_player as f32;
+            alongs.extend((0..nodes.per_player).map(|i| base + (i as f32 - (n - 1.0) * 0.5) * SEA_NODE_SPACING));
+        }
+        let n = nodes.across as f32;
+        alongs.extend((0..nodes.across).map(|i| -half + self.map.size * (i as f32 + 0.5) / n));
+        alongs
+            .into_iter()
+            .map(|along| {
+                let out = if along < 0.0 { -1.0 } else { 1.0 };
+                let mut at = along;
+                while river.forded_at(at) || (river.turned && river.forded_at(-at)) {
+                    at += out * crate::grid::CELL_SIZE;
+                }
+                let (x, z) = river.world(at, river.middle_at(at));
+                Vec3::new(x, 0.0, z)
+            })
+            .fold(Vec::new(), |mut kept: Vec<Vec3>, at| {
+                if !kept.iter().any(|k| k.distance(at) < 1.0) {
+                    kept.push(at);
+                }
+                kept
+            })
+    }
+
     /// Where a starting fleet lies before `base`, a ship for each of `draughts` and in its order:
     /// a grid over the water from the shore out to the map's edge, columns along the coast
     /// [`FLEET_SPACING`] apart and centred on the base's line, as many rows out to sea as fit. The

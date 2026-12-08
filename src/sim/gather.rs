@@ -6,11 +6,18 @@
 //! the shore (a harbour); a villager works the land's nodes and drops off at any building that
 //! takes the load.
 //!
-//! When a node runs out the worker finds the next one itself: the nearest of the same kind within
-//! [`NEXT_NODE_RADIUS`] of the old one, else the one of that kind nearest its drop-off in a region
+//! Workers sent to a node together spread over the clump around it ([`spread`]): one to a node
+//! while there are free ones, the least worked first (the owner's wish, 2026-12-09: "tek ağaca
+//! odaklanmamalı, o öbekteki tüm ağaçlara yayılmalı; birbirine takılıp durmamalı"). At a node, a
+//! worker does not take the spot another already works from.
+//!
+//! When a node runs out the worker finds the next one itself: the least worked, then the nearest,
+//! of the same kind within [`NEXT_NODE_RADIUS`] of the old one, else the one of that kind nearest its drop-off in a region
 //! its owner holds — on foot, only one it can walk to ([`super::reach`]): not across the sea or a
 //! river with no way over. With none, it stands idle, and is counted so.
 //! Every "nearest" breaks ties by id, so the choice is the same on every machine.
+
+use std::collections::BTreeMap;
 
 use gizmo::prelude::*;
 
@@ -26,6 +33,74 @@ use crate::data::Resource;
 /// Where a worker looks for the next node of the same kind when one runs out, metres
 /// (design document, section 2: "8 m içindeki aynı tür kaynağa geçer").
 pub const NEXT_NODE_RADIUS: f32 = 8.0;
+
+/// How far around the node they were sent to workers sent together spread, metres: as far as a
+/// worker looks for the next node (the clump's).
+pub const SPREAD_RADIUS: f32 = NEXT_NODE_RADIUS;
+
+/// Where each of `workers`, sent by `owner` to `node` together, goes: the nodes of its kind within
+/// [`SPREAD_RADIUS`] of it that `owner` may work, each in turn — the one with the fewest workers
+/// (those already there, and those sent now), the one clicked first among equals, then the nearest
+/// it — taken by the nearest worker not yet sent that can walk to it. So a few workers take a
+/// node each, and a crowd larger than the clump doubles up evenly. Ties by id.
+pub(super) fn spread(world: &World, owner: PlayerId, node: SimId, workers: &[Entity]) -> Vec<(Entity, SimId)> {
+    let Some((kind, at)) = node_kind_at(world, node) else { return workers.iter().map(|&e| (e, node)).collect() };
+    let busy = worked(world, workers);
+    let mut nodes: Vec<(SimId, Vec3, u32)> = {
+        let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+        let all = world.query::<(&SimResource, &Transform)>();
+        index
+            .iter()
+            .filter_map(|(id, e)| all.get(e).filter(|(n, t)| n.kind == kind && n.open_to(owner) && t.position.distance(at) <= SPREAD_RADIUS).map(|(_, t)| (id, t.position, busy.get(&id).copied().unwrap_or(0))))
+            .collect()
+    };
+    nodes.sort_by(|a, b| (a.0 != node).cmp(&(b.0 != node)).then(a.1.distance(at).total_cmp(&b.1.distance(at))).then(a.0.cmp(&b.0)));
+    let ids = world.query::<&SimUnit>();
+    let mut left: Vec<(Entity, SimId, Vec3, bool)> = workers.iter().filter_map(|&e| Some((e, ids.get(e)?.id, position(world, e), super::combat::afloat(world, e)))).collect();
+    left.sort_by_key(|w| w.1);
+    let mut sent = Vec::with_capacity(left.len());
+    while !left.is_empty() {
+        // The least worked node (in the order above), and the nearest worker that gets there.
+        let Some(i) = (0..nodes.len()).min_by_key(|&i| (nodes[i].2, i)) else { break };
+        let to = nodes[i].1;
+        let nearest = left.iter().enumerate().filter(|(_, w)| w.3 || super::reach::walkable(world, w.2, to)).min_by(|a, b| a.1 .2.distance(to).total_cmp(&b.1 .2.distance(to)).then(a.1 .1.cmp(&b.1 .1))).map(|(j, _)| j);
+        match nearest {
+            Some(j) => {
+                sent.push((left.remove(j).0, nodes[i].0));
+                nodes[i].2 += 1;
+            }
+            None => {
+                nodes.remove(i);
+            }
+        }
+    }
+    // Any no node around could take: to the one clicked, as one alone would go.
+    sent.extend(left.into_iter().map(|w| (w.0, node)));
+    sent
+}
+
+/// A node's kind and where it stands.
+fn node_kind_at(world: &World, node: SimId) -> Option<(String, Vec3)> {
+    let entity = world.get_resource::<SimIndex>()?.entity(node)?;
+    world.query::<(&SimResource, &Transform)>().get(entity).map(|(n, t)| (n.kind.clone(), t.position))
+}
+
+/// How many workers, `but` these, each node has: walking to it, working it, or carrying from it.
+fn worked(world: &World, but: &[Entity]) -> BTreeMap<SimId, u32> {
+    let mut count = BTreeMap::new();
+    for (e, w) in world.query::<(Entity, &Worker)>().iter() {
+        if let (Task::ToNode(n) | Task::Gathering(n) | Task::ToDrop { node: Some(n) }, false) = (&w.task, but.contains(&e)) {
+            *count.entry(*n).or_insert(0) += 1;
+        }
+    }
+    count
+}
+
+/// Where the other workers working `node` stand.
+fn held_spots(world: &World, node: SimId, unit: Entity) -> Vec<Vec3> {
+    let places = world.query::<&Transform>();
+    world.query::<(Entity, &Worker)>().iter().filter(|(e, w)| *e != unit && w.task == Task::Gathering(node)).filter_map(|(e, _)| places.get(e).map(|t| t.position)).collect()
+}
 
 /// Whether `unit`, a worker, can work `node`: a boat the water's, anyone else the land's.
 pub(super) fn can_work(world: &World, unit: Entity, node: SimId) -> bool {
@@ -154,8 +229,14 @@ fn next_node(world: &mut World, unit: Entity) {
             .filter(|(_, at)| afloat || super::reach::walkable(world, here, *at))
             .collect()
     };
-    let nearest_to = |p: Vec3| candidates.iter().copied().min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p)).then(a.0.cmp(&b.0)));
-    let near = nearest_to(was).filter(|(_, at)| at.distance(was) <= NEXT_NODE_RADIUS);
+    // Around the old one, the least worked first: workers who emptied a clump's nodes together do
+    // not all go for the same next one.
+    let busy = worked(world, &[unit]);
+    let near = candidates
+        .iter()
+        .copied()
+        .filter(|(_, at)| at.distance(was) <= NEXT_NODE_RADIUS)
+        .min_by(|a, b| busy.get(&a.0).cmp(&busy.get(&b.0)).then(a.1.distance(was).total_cmp(&b.1.distance(was))).then(a.0.cmp(&b.0)));
     let next = near.or_else(|| {
         let resource = world.query::<&Worker>().get(unit)?.carrying.map(|(r, _)| r);
         let home = resource.and_then(|r| nearest_drop_off(world, owner, r, was, afloat)).map(|(_, c, _)| c).unwrap_or(was);
@@ -227,26 +308,46 @@ fn node_approach(world: &World, unit: Entity, node: SimId) -> Option<Vec3> {
         let dir = Vec3::new(from.x - at.x, 0.0, from.z - at.z).normalize_or(Vec3::Z);
         return Some(Vec3::new(at.x, 0.0, at.z) + dir * (radius * 0.25));
     }
+    // Not a spot another worker already works the node from, while there is a free one.
+    let held = held_spots(world, node, unit);
+    let free = |spot: &Vec3| !held.iter().any(|h| Vec2::new(h.x - spot.x, h.z - spot.z).length() < SPOT_TAKEN);
+    let nearest = |spots: Vec<Vec3>| {
+        let pick = |s: &[Vec3]| s.iter().copied().min_by(|a, b| a.distance(from).total_cmp(&b.distance(from)).then(a.x.total_cmp(&b.x)).then(a.z.total_cmp(&b.z)));
+        let open: Vec<Vec3> = spots.iter().copied().filter(free).collect();
+        pick(&open).or_else(|| pick(&spots))
+    };
+    let around = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
     if !blocks {
+        // On the worker's side, or around it from there.
         let dir = Vec3::new(from.x - at.x, 0.0, from.z - at.z).normalize_or(Vec3::Z);
-        return Some(at + dir * (radius + 0.4));
+        let ahead = at + dir * (radius + 0.4);
+        if free(&ahead) {
+            return Some(ahead);
+        }
+        return nearest(around.iter().map(|&(dx, dz)| at + Vec3::new(dx as f32, 0.0, dz as f32).normalize() * (radius + 0.4)).collect());
     }
     let grid = world.get_resource::<gizmo::ai::NavGrid>()?;
     let cell = grid.world_to_grid(at);
-    let (offset, open) = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
+    // From the node's centre toward each open cell: just past the node's edge, but inside the
+    // cell — its near edge is half a cell off for a side cell, its corner √2 times that for a
+    // corner one. The nearest the worker; ties broken by position, the same everywhere.
+    let spots = around
         .iter()
         .map(|&(dx, dz)| ((dx, dz), gizmo::ai::pathfinding::GridPos::new(cell.x + dx, cell.y, cell.z + dz)))
         .filter(|(_, c)| grid.is_walkable(*c))
-        .map(|(d, c)| (d, grid.grid_to_world(c)))
-        // Nearest the worker; ties broken by position, which is the same everywhere.
-        .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)).then(a.1.x.total_cmp(&b.1.x)).then(a.1.z.total_cmp(&b.1.z)))?;
-    // From the node's centre toward the open cell: just past the node's edge, but inside the cell —
-    // its near edge is half a cell off for a side cell, its corner √2 times that for a corner one.
-    let away = Vec3::new(open.x - at.x, 0.0, open.z - at.z).normalize_or_zero();
-    let near_side = crate::grid::CELL_SIZE * 0.5 * if offset.0 != 0 && offset.1 != 0 { std::f32::consts::SQRT_2 } else { 1.0 };
-    let reach = (radius + WORK_GAP).max(near_side + INSIDE);
-    Some(Vec3::new(at.x, 0.0, at.z) + away * reach)
+        .map(|(offset, c)| {
+            let open = grid.grid_to_world(c);
+            let away = Vec3::new(open.x - at.x, 0.0, open.z - at.z).normalize_or_zero();
+            let near_side = crate::grid::CELL_SIZE * 0.5 * if offset.0 != 0 && offset.1 != 0 { std::f32::consts::SQRT_2 } else { 1.0 };
+            let reach = (radius + WORK_GAP).max(near_side + INSIDE);
+            Vec3::new(at.x, 0.0, at.z) + away * reach
+        })
+        .collect();
+    nearest(spots)
 }
+
+/// How near another worker's place a work spot is taken, metres.
+const SPOT_TAKEN: f32 = 0.6;
 
 /// The tags of `unit`'s kind, from its data.
 fn unit_tags(world: &World, unit: Entity) -> Option<Vec<String>> {

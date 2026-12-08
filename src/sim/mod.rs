@@ -84,6 +84,8 @@ mod aim_tests;
 #[cfg(test)]
 mod stats_tests;
 #[cfg(test)]
+mod spread_tests;
+#[cfg(test)]
 mod nation_tech_tests;
 #[cfg(test)]
 mod coast_tests;

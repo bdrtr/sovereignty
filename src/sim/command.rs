@@ -421,11 +421,16 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 tracing::warn!(step = command.step, player = command.player.0, node = node.0, "gather order for another player's farm; skipped");
                 return;
             }
-            for e in own {
+            // The workers spread over the clump (`gather::spread`); the rest walk to it.
+            let workers: Vec<Entity> = own.iter().copied().filter(|&e| world.query::<&Worker>().get(e).is_some() && gather::can_work(world, e, *node)).collect();
+            for &e in &own {
                 combat::disengage(world, e);
-                if world.query::<&Worker>().get(e).is_some() && gather::can_work(world, e, *node) {
-                    gather::assign(world, e, *node);
-                } else if let Some(who) = world.query::<&NavAgent>().get(e).map(|a| a.mover()) {
+            }
+            for (e, to) in gather::spread(world, command.player, *node, &workers) {
+                gather::assign(world, e, to);
+            }
+            for e in own.into_iter().filter(|e| !workers.contains(e)) {
+                if let Some(who) = world.query::<&NavAgent>().get(e).map(|a| a.mover()) {
                     // The rest go to it, as far as their own ground goes (villagers to the shore
                     // before fish).
                     let to = super::march::own_ground(world, who, node_at);

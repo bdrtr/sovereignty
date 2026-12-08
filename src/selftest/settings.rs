@@ -2,8 +2,8 @@
 //! (kept nowhere: a test has no window). F9 opens the menu; two clicks on the language take it from
 //! the system's to English, then to Turkish, and the menu says "Ayarlar" from that frame; a click
 //! a fifth of the way along the music's slider sets the music to a fifth; the graphics go round to
-//! Low and the edge's panning off; Escape shuts the menu, and the cog opens it again. Every word it
-//! showed is in the tables.
+//! Low and the edge's panning off; Escape shuts the menu, and the cog opens it again. Then the
+//! technology page: F2 opens it, Escape shuts it. Every word they showed is in the tables.
 
 use std::path::Path;
 
@@ -83,6 +83,15 @@ pub(super) fn settings(dir: &Path) -> bool {
     click_node(&mut run, cog);
     if !shut || !hud::settings::is_open(&run.world) {
         fail(format!("Escape shut it: {shut}; the cog opened it again: {}", hud::settings::is_open(&run.world)));
+    }
+    // The technology page, the menu shut first.
+    press(&mut run, "escape", false);
+    press(&mut run, "f2", false);
+    run.frame(FRAME_DT, app::frame);
+    let opened = hud::techs_open(&run.world);
+    press(&mut run, "escape", false);
+    if !opened || hud::techs_open(&run.world) {
+        fail(format!("F2 opened the technology page: {opened}; Escape shut it: {}", !hud::techs_open(&run.world)));
     }
     let missing = lang::missing(&run.world);
     if !missing.is_empty() {

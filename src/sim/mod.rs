@@ -86,6 +86,8 @@ mod stats_tests;
 #[cfg(test)]
 mod spread_tests;
 #[cfg(test)]
+mod standing_tests;
+#[cfg(test)]
 mod nation_tech_tests;
 #[cfg(test)]
 mod coast_tests;
@@ -174,7 +176,7 @@ pub use notice::{Notice, NoticeKind, Notices};
 pub use health::Health;
 pub use production::{Job, ProductionQueue, Rally};
 pub use modifiers::Modifiers;
-pub use tech::Researched;
+pub use tech::{Researched, Standing};
 pub use age::Ages;
 pub use market::Prices;
 pub use rails::Rails;

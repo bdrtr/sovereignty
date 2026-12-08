@@ -306,7 +306,7 @@
     }
   },
   "help": {
-    "controls": "Kamera: W A S D ya da ok tuşları, ekranın kenarı, orta tuşla sürükleme; tekerlekle yakınlaş\n\nSeç: tıkla ya da kutu çiz; çift tıklama ekrandaki o türü seçer; Shift ekler\nEmir: yürümek için yere, toplamak için ağaca ya da çalıya, kurmak için temele,\n           saldırmak için düşmana sağ tıkla; Shift emri sıraya koyar\n           (imlecin yanındaki simge oraya sağ tıklamanın ne yapacağını söyler)\nGruplar: Ctrl + 1–9 seçimi saklar, 1–9 geri getirir\nBoştaki köylü: . (nokta) sıradakini seçer\nLojistik: L kâğnı hatlarını, hangi deponun ana stoğu beslediğini ve depoların doluluğunu gösterir\nKâğnılar, nakliye gemileri, vagonlar: taşıyacakları depona sağ tıkla, boşaltacakları\n           depoya Shift + sağ tıkla; yolu ya da rayı uçtan uca, köprüyü kıyıdan\n           kıyıya sürükle; vagon, yanında ray olan bir istasyonda yüklenir\n\nKomut ızgarası (sağ altta), tuşlarıyla:\n   R T Y U    kur: ev, kışla, kereste kampı, merkez\n                     eğit (bir binada: Shift beş tane eğitir)\n   F G H J    dur; G eğitimi tekrarlar\n   V B N M    duruş: saldırgan, savunmacı, yerinde dur, pasif\n\nBaskınlar üstteki zamanlarda gelir. Bütün merkezlerini, kalelerini ve\naskerlerini kaybedersen kaybedersin; F10 teslim olur.\nAyarlar (ses, grafik, dil, kamera): F9 ya da sağ üstteki çark.\n\nF1 bunu kapatır.",
+    "controls": "Kamera: W A S D ya da ok tuşları, ekranın kenarı, orta tuşla sürükleme; tekerlekle yakınlaş\n\nSeç: tıkla ya da kutu çiz; çift tıklama ekrandaki o türü seçer; Shift ekler\nEmir: yürümek için yere, toplamak için ağaca ya da çalıya, kurmak için temele,\n           saldırmak için düşmana sağ tıkla; Shift emri sıraya koyar\n           (imlecin yanındaki simge oraya sağ tıklamanın ne yapacağını söyler)\nGruplar: Ctrl + 1–9 seçimi saklar, 1–9 geri getirir\nBoştaki köylü: . (nokta) sıradakini seçer\nLojistik: L kâğnı hatlarını, hangi deponun ana stoğu beslediğini ve depoların doluluğunu gösterir\nKâğnılar, nakliye gemileri, vagonlar: taşıyacakları depona sağ tıkla, boşaltacakları\n           depoya Shift + sağ tıkla; yolu ya da rayı uçtan uca, köprüyü kıyıdan\n           kıyıya sürükle; vagon, yanında ray olan bir istasyonda yüklenir\n\nKomut ızgarası (sağ altta), tuşlarıyla:\n   R T Y U    kur: ev, kışla, kereste kampı, merkez\n                     eğit (bir binada: Shift beş tane eğitir)\n   F G H J    dur; G eğitimi tekrarlar\n   V B N M    duruş: saldırgan, savunmacı, yerinde dur, pasif\n\nBaskınlar üstteki zamanlarda gelir. Bütün merkezlerini, kalelerini ve\naskerlerini kaybedersen kaybedersin; F10 teslim olur.\nTeknolojiler, bina ve çağa göre: F2 ya da çarkın yanındaki düğme.\nAyarlar (ses, grafik, dil, kamera): F9 ya da sağ üstteki çark.\n\nF1 bunu kapatır.",
     "hint": "F1  Kontroller"
   },
   "list": {
@@ -819,6 +819,19 @@
   },
   "surrender": {
     "ask": "Teslim olacak mısın?\n\nEnter — teslim ol      F10 — oynamaya devam"
+  },
+  "techs": {
+    "economy": "Ekonomi",
+    "imperial": "İmparatorluk",
+    "later": "Açıldığı çağ: {age}",
+    "logistics": "Lojistik",
+    "military": "Askerî",
+    "open": "Şimdi araştırılabilir",
+    "queued": "Sırada bekliyor",
+    "researched": "Araştırıldı",
+    "researching": "Araştırılıyor: %{percent}",
+    "title": "Teknolojiler",
+    "waits": "Önce: {first}"
   },
   "tutorial": {
     "chapter": "Bölüm {n} / {of}",

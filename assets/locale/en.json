@@ -125,7 +125,7 @@
     }
   },
   "help": {
-    "controls": "Camera: W A S D or the arrow keys, the screen's edge, middle-button drag; wheel to zoom\n\nSelect: click, or drag a box; double-click selects that kind on screen; Shift adds\nOrder: right-click the ground to move, a tree or bush to gather, a foundation to build,\n           an enemy to attack; Shift queues the order\n           (the icon beside the pointer says what a right click there will do)\nGroups: Ctrl + 1–9 stores the selection, 1–9 brings it back\nIdle villager: . (full stop) selects the next one\nLogistics: L shows ox cart routes, which depots feed the main stock, and how full stores are\nOx carts, transports, wagons: right-click one of your stores to haul from it, Shift +\n           right-click the one to unload at; drag a road or rails from end to end, a bridge\n           from bank to bank; a wagon loads at a station with rails beside it\n\nCommand grid (bottom right), by its keys:\n   R T Y U    build: house, barracks, lumber camp, town center\n                     train (a building: Shift trains five)\n   F G H J    stop; G repeats training\n   V B N M    stance: aggressive, defensive, stand ground, passive\n\nThe raids come at the times along the top. Lose every town center, castle and\nsoldier and you lose; F10 surrenders.\nSettings — sound, graphics, language, camera: F9, or the cog at the top right.\n\nF1 closes this.",
+    "controls": "Camera: W A S D or the arrow keys, the screen's edge, middle-button drag; wheel to zoom\n\nSelect: click, or drag a box; double-click selects that kind on screen; Shift adds\nOrder: right-click the ground to move, a tree or bush to gather, a foundation to build,\n           an enemy to attack; Shift queues the order\n           (the icon beside the pointer says what a right click there will do)\nGroups: Ctrl + 1–9 stores the selection, 1–9 brings it back\nIdle villager: . (full stop) selects the next one\nLogistics: L shows ox cart routes, which depots feed the main stock, and how full stores are\nOx carts, transports, wagons: right-click one of your stores to haul from it, Shift +\n           right-click the one to unload at; drag a road or rails from end to end, a bridge\n           from bank to bank; a wagon loads at a station with rails beside it\n\nCommand grid (bottom right), by its keys:\n   R T Y U    build: house, barracks, lumber camp, town center\n                     train (a building: Shift trains five)\n   F G H J    stop; G repeats training\n   V B N M    stance: aggressive, defensive, stand ground, passive\n\nThe raids come at the times along the top. Lose every town center, castle and\nsoldier and you lose; F10 surrenders.\nTechnologies, by building and age: F2, or the button beside the cog.\nSettings — sound, graphics, language, camera: F9, or the cog at the top right.\n\nF1 closes this.",
     "hint": "F1  Controls"
   },
   "list": {
@@ -391,6 +391,19 @@
   },
   "surrender": {
     "ask": "Surrender the match?\n\nEnter — surrender      F10 — go on playing"
+  },
+  "techs": {
+    "economy": "Economy",
+    "imperial": "Imperial",
+    "later": "Opens in the {age}",
+    "logistics": "Logistics",
+    "military": "Military",
+    "open": "Can be researched now",
+    "queued": "Waiting in a queue",
+    "researched": "Researched",
+    "researching": "Being researched: {percent}%",
+    "title": "Technologies",
+    "waits": "First: {first}"
   },
   "tutorial": {
     "chapter": "Chapter {n} of {of}",

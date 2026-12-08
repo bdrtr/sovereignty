@@ -26,8 +26,9 @@ const AGE: f32 = 180.0;
 const HINT: f32 = 120.0;
 const RAID: f32 = 150.0;
 const EDGE: f32 = 16.0;
-/// The room the settings' button takes at the strip's right end, before the edge.
-const MENU_ROOM: f32 = 52.0;
+/// The room the settings' button and the technology page's take at the strip's right end, before
+/// the edge: as large as a finger's.
+const MENU_ROOM: f32 = 2.0 * MENU_TOUCH + 3.0 * MENU_EDGE;
 /// The settings' button: across, with a mouse and with a finger (48 dp at the touch screen's
 /// least scale, hanging below the strip); and its gap from the window's edge.
 const MENU: f32 = 40.0;
@@ -130,6 +131,12 @@ pub(super) fn menu_box(window: Vec2, touch: bool) -> (Vec2, Vec2) {
     (Vec2::new(window.x - MENU_EDGE - side, top), Vec2::splat(side))
 }
 
+/// Where the technology page's button goes: left of the settings' cog, its size.
+pub(super) fn techs_box(window: Vec2, touch: bool) -> (Vec2, Vec2) {
+    let (at, size) = menu_box(window, touch);
+    (at - Vec2::new(size.x + MENU_EDGE, 0.0), size)
+}
+
 impl Layout {
     fn of(window: Vec2) -> Self {
         // (the settings' button's room taken off the right)
@@ -166,22 +173,24 @@ mod tests {
         assert_eq!(wide.item, ITEM);
         assert!(!wide.raid_under && !wide.age_under);
         assert!(wide.raid.0.x + RAID <= hint_box(Vec2::new(1920.0, 1080.0)).0.x, "the raid clear of the hint");
-        // (948 px before the settings' button took its room)
-        let middling = Layout::of(Vec2::new(1000.0, 1028.0));
-        assert!(middling.raid_under && !middling.age_under, "the age still fits at 1000 px");
-        assert!(EDGE + 5.0 * middling.item <= hint_box(Vec2::new(1000.0, 1028.0)).0.x, "the items clear of the hint");
+        // (948 px before the settings' and the technology page's buttons took their room)
+        let middling = Layout::of(Vec2::new(948.0 + MENU_ROOM, 1028.0));
+        assert!(middling.raid_under && !middling.age_under, "the age still fits");
+        assert!(EDGE + 5.0 * middling.item <= hint_box(Vec2::new(948.0 + MENU_ROOM, 1028.0)).0.x, "the items clear of the hint");
         let narrow = Layout::of(Vec2::new(800.0, 600.0));
         assert!(narrow.age_under && narrow.item == ITEM_LEAST);
     }
 
     #[test]
-    fn the_settings_button_stands_right_of_everything_in_the_strip() {
+    fn the_settings_and_technology_buttons_stand_right_of_everything_in_the_strip() {
         for (window, touch) in [(Vec2::new(1920.0, 1080.0), false), (Vec2::new(948.0, 1028.0), false), (Vec2::new(1164.0, 524.0), true)] {
             let layout = Layout::of(window);
             let (at, size) = menu_box(window, touch);
+            let (techs, techs_size) = techs_box(window, touch);
             assert!(at.x + size.x <= window.x && at.y >= 0.0);
-            assert!(layout.age.0.x + layout.age.1.x <= at.x, "the age clear of it at {window}");
-            assert!(hint_box(window).0.x + hint_box(window).1.x <= at.x, "the hint clear of it at {window}");
+            assert!(techs.x + techs_size.x < at.x && techs.y == at.y, "the technology page's button left of the cog at {window}");
+            assert!(layout.age.0.x + layout.age.1.x <= techs.x, "the age clear of them at {window}");
+            assert!(hint_box(window).0.x + hint_box(window).1.x <= techs.x, "the hint clear of them at {window}");
         }
         assert!(menu_box(Vec2::new(1164.0, 524.0), true).1.x >= 56.0, "a finger's 48 dp");
     }

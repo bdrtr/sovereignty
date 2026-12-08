@@ -186,6 +186,28 @@ read through. The cog is drawn by `tools/ui/gear.py` (`assets/ui/frame/settings.
 Faults: a slider has no handle, only its fill; the menu does not pause the match; a phone's notch
 strip is left out of the veil.
 
+In a match, beside Close, the way out (the owner's wish, 2026-12-09): "Leave the match" (asks
+again, then surrenders and goes to the main menu), or "Main menu" where nothing is at stake; and
+on the desktop "Quit", asking again while a match is played.
+
+## The technology page (phase 7, 2026-12-09)
+
+The owner asked for the improvements by category, as a tree (`src/hud/techs.rs`): F2, or the
+research button left of the cog, opens a page over the match below the strip, the HUD's wood made
+opaque (the minimap, on its own layer, put away meanwhile). Tabs for the villagers' four build
+menus; on each, a row per building that researches something the viewer's nation may have, a
+column per age, each technology's icon in its building's row and its age's column, the cheaper
+first, a brass line along the row joining them. Researched: a dark green fill, its edge lit;
+being researched: lit, a bar of how far along its foot; open now: as the command grid's; waiting
+for one it requires: half dimmed; for a later age: dimmed, its edge faint. The pointer on one
+shows the command grid's tooltip and a line on where it stands. The buttons shrink to fit the
+rows in the window's height.
+
+![The page's economy tab at the start of a match, in Turkish](technology-page.png)
+
+Faults: a technology cannot be queued from the page (only looked at); the line along a row is
+straight through the ages and does not draw what a technology requires (the tooltip says it).
+
 ## The main menu and the match's end (phase 7, 2026-12-08)
 
 The window opens on the main menu (`src/hud/main_menu.rs`): the design document's title,

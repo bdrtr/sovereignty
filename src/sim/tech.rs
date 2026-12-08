@@ -66,6 +66,52 @@ pub fn available(world: &World, player: PlayerId, building: &str, tech: &TechDef
     may_research(world, player, building, tech).is_ok()
 }
 
+/// Where a technology stands for a player (the technology page).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Standing {
+    Researched,
+    /// First in one of the player's queues, this far done (0 to 1).
+    Researching(f32),
+    /// In a queue behind something else.
+    Queued,
+    /// It may be queued now, at its building.
+    Open,
+    /// Its age is here, but a technology it requires is not researched yet.
+    Waits,
+    /// It opens in this age, which the player has not reached.
+    Later(crate::data::Age),
+}
+
+/// Where `tech` stands for `player`, and the age it opens in for them; `None` if it is not theirs
+/// (another nation's own).
+pub fn standing(world: &World, player: PlayerId, tech: &TechDef) -> Option<(Standing, crate::data::Age)> {
+    let opens = super::nation::opens(world, player, &tech.id)?;
+    let researched = world.get_resource::<Researched>();
+    if researched.as_ref().is_some_and(|r| r.has(player, &tech.id)) {
+        return Some((Standing::Researched, opens));
+    }
+    let index = world.get_resource::<SimIndex>()?;
+    let buildings = world.query::<(&SimBuilding, &ProductionQueue)>();
+    for (b, q) in index.iter().filter_map(|(_, e)| buildings.get(e)).filter(|(b, _)| b.owner == player) {
+        match q.items.iter().position(|j| matches!(j, Job::Tech(t) if *t == tech.id)) {
+            Some(0) => {
+                let steps = super::production::job_steps(world, b.owner, &Job::Tech(tech.id.clone()));
+                return Some((Standing::Researching(q.fraction(steps)), opens));
+            }
+            Some(_) => return Some((Standing::Queued, opens)),
+            None => {}
+        }
+    }
+    let standing = if super::age::of(world, player) < opens {
+        Standing::Later(opens)
+    } else if !tech.requires.iter().all(|r| researched.as_ref().is_some_and(|d| d.has(player, r))) {
+        Standing::Waits
+    } else {
+        Standing::Open
+    };
+    Some((standing, opens))
+}
+
 /// Whether `tech` waits or is being researched in one of `player`'s queues.
 fn queued(world: &World, player: PlayerId, tech: &str) -> bool {
     let Some(index) = world.get_resource::<SimIndex>() else { return false };

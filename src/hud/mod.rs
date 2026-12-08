@@ -50,6 +50,7 @@ pub mod settings;
 mod statistics;
 mod stores;
 mod strip;
+mod techs;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -187,6 +188,7 @@ pub struct Hud {
     replay: replay::ReplayPanel,
     attack: attack::AttackWarning,
     tips: tutorial::Tips,
+    techs: techs::TechPage,
     data_error: Entity,
 }
 
@@ -211,9 +213,10 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let replay = replay::ReplayPanel::spawn(world, fonts);
     let attack = attack::AttackWarning::spawn(world, fonts);
     let tips = tutorial::Tips::spawn(world, fonts);
+    let techs = techs::TechPage::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, stats, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, tips, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, stats, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, tips, techs, data_error });
     // (over the HUD, so spawned after it; kept from the match settings screen if it was there)
     settings::spawn(world, fonts);
 }
@@ -247,6 +250,7 @@ pub fn update(world: &mut World) {
     hud.haul_line.update(world, window);
     hud.quick.update(world, window);
     hud.replay.update(world, window);
+    hud.techs.update(world, window);
     let top = hud.sovereignty.bottom;
     hud.attack.update(world, room, top);
     let beside = (window.x - sovereignty_bar::WIDTH) / 2.0;
@@ -265,6 +269,11 @@ pub fn update(world: &mut World) {
 /// shows (for `--test`).
 pub fn attack_warning(world: &World) -> (Option<String>, Option<Entity>) {
     world.get_resource::<Hud>().map_or((None, None), |hud| (hud.attack.saying(world), hud.attack.arrow(world)))
+}
+
+/// Whether the technology page is open (for `--test`).
+pub fn techs_open(world: &World) -> bool {
+    world.get_resource::<Hud>().is_some_and(|h| h.techs.is_open())
 }
 
 /// The player asked to leave the match for the main menu (a resource, until the app does).

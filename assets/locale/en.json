@@ -133,10 +133,13 @@
   },
   "menu": {
     "back": "Back",
+    "leave_match": "Leave the match",
+    "leave_sure": "Surrender and leave?",
     "main_menu": "Main menu",
     "no_replays": "No replays kept yet: every match you finish is kept here.",
     "play": "Play",
     "quit": "Quit",
+    "quit_sure": "Quit the game?",
     "replay_refused": "That replay cannot be watched: {why}",
     "replays": "Replays",
     "settings": "Settings",

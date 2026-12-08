@@ -9,8 +9,11 @@
 //! click moves on; then "Controls", which opens the F1 panel (in a match, with a keyboard). A
 //! change is heard, seen and read at once; it is kept when a slider is let go or a button clicked.
 //! The match goes on under it, dimmed behind a veil that also keeps the pointer off what is under
-//! it. While a replay is watched, or once the player's match is over, "Main menu" beside Close
-//! leaves it (`super::may_leave`); a match still played is left by surrendering (F10).
+//! it. Beside Close, in a match, the way out (the owner's wish, 2026-12-09: "oyunu terk et, ana
+//! menüye git"): "Main menu" while a replay is watched, in the tutorial or once the player's match
+//! is over (`super::may_leave`); while it is still played, "Leave the match", which asks again
+//! and then gives it up and goes to the main menu once the surrender is in (so the replay is kept
+//! with it). On the desktop, in a match, "Quit" closes the game — asking again while it is played.
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
@@ -43,7 +46,7 @@ const PAD: f32 = 18.0;
 /// screen's least scale).
 const ROW: (f32, f32) = (40.0, 8.0);
 const ROW_TOUCH: (f32, f32) = (64.0, 6.0);
-/// Close's width.
+/// The width of Close and the buttons beside it.
 const CLOSE: f32 = 180.0;
 /// The veil over the screen behind the open menu.
 const VEIL: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.55);
@@ -168,10 +171,18 @@ pub struct SettingsMenu {
     title: Entity,
     rows: Vec<(Setting, Entity, Button)>,
     close: Button,
-    /// To the main menu, when the match may be left.
+    /// Out of the match to the main menu; out of the game.
     leave: Button,
+    quit: Button,
+    /// The button that asks again before it does what it says, clicked once.
+    armed: Option<Entity>,
+    /// The player gave the match up to leave it: to the main menu once it is over for them.
+    leaving: bool,
     open: bool,
 }
+
+/// Whether the desktop's Quit is offered: a page or a phone's app is not quit from inside it.
+const QUITS: bool = !cfg!(any(target_arch = "wasm32", target_os = "android"));
 
 /// Puts the menu's cog on screen, once: on the match settings screen, and in a match.
 pub fn spawn(world: &mut World, fonts: Fonts) {
@@ -206,10 +217,11 @@ pub fn spawn(world: &mut World, fonts: Fonts) {
         .collect();
     let close = button(world, fonts.body, 18.0);
     let leave = button(world, fonts.body, 18.0);
-    nodes.extend([close.0, close.1, leave.0, leave.1]);
+    let quit = button(world, fonts.body, 18.0);
+    nodes.extend([close.0, close.1, leave.0, leave.1, quit.0, quit.1]);
     raise(world, &nodes, MENU);
     raise(world, &fittings.0, MENU_FITTINGS);
-    world.insert_resource(SettingsMenu { cog, veil, panel, fittings, title, rows, close, leave, open: false });
+    world.insert_resource(SettingsMenu { cog, veil, panel, fittings, title, rows, close, leave, quit, armed: None, leaving: false, open: false });
 }
 
 /// Opens the menu: the main menu's Settings.
@@ -222,6 +234,11 @@ pub fn open(world: &mut World) {
 /// Whether the menu is open (for `--test`).
 pub fn is_open(world: &World) -> bool {
     world.get_resource::<SettingsMenu>().is_some_and(|m| m.open)
+}
+
+/// The match's way out, Leave the match or Main menu, for `--test` to click.
+pub fn leave_button(world: &World) -> Option<Entity> {
+    world.get_resource::<SettingsMenu>().map(|m| m.leave.0)
 }
 
 /// The cog, and each setting's control by its name's key, for `--test` to click.
@@ -243,7 +260,13 @@ pub fn update(world: &mut World) {
     set_fill(world, menu.cog, if menu.open || pointed_at(world, menu.cog) { HOVER } else { INK });
     if key || clicked(world, menu.cog) || (menu.open && (shut || clicked(world, menu.close.0))) {
         menu.open = !menu.open;
+        menu.armed = None;
         tracing::debug!(open = menu.open, "settings menu");
+    }
+    // Given up to leave: to the main menu once the surrender is in.
+    if menu.leaving && super::may_leave(world) {
+        menu.leaving = false;
+        world.insert_resource(super::LeaveAsked);
     }
 
     let (at, size, (row, row_gap)) = panel_box(window, touch);
@@ -305,23 +328,51 @@ pub fn update(world: &mut World) {
         let words = setting.shown(world, &prefs);
         set_text(world, text, &words);
     }
-    // Close, and Main menu beside it when the match may be left.
-    let leaves = super::may_leave(world);
-    let across = if leaves { 2.0 * CLOSE + GAP } else { CLOSE };
-    let close_at = at + Vec2::new((size.x - across) / 2.0, TITLE + 5.0 * (row + row_gap));
-    let leave_at = close_at + Vec2::new(CLOSE + GAP, 0.0);
-    let mut leave = false;
-    for ((b, text), b_at, shown, key) in [(menu.close, close_at, open, "settings.close"), (menu.leave, leave_at, open && leaves, "menu.main_menu")] {
+    // Close, and beside it the ways out: of the match (in one) and of the game (on the desktop).
+    let in_match = world.get_resource::<super::Hud>().is_some();
+    let free = super::may_leave(world);
+    let at_stake = in_match && !free && !menu.leaving;
+    let buttons = [
+        (menu.close, true, "settings.close", "settings.close"),
+        (menu.leave, in_match && !menu.leaving, if free { "menu.main_menu" } else { "menu.leave_match" }, "menu.leave_sure"),
+        // (the main menu has its own)
+        (menu.quit, QUITS && in_match, "menu.quit", "menu.quit_sure"),
+    ];
+    let count = buttons.iter().filter(|(_, there, ..)| *there).count() as f32;
+    let mut b_at = at + Vec2::new((size.x - count * CLOSE - (count - 1.0) * GAP) / 2.0, TITLE + 5.0 * (row + row_gap));
+    let mut chosen = None;
+    for ((b, text), there, key, sure) in buttons {
+        let shown = open && there;
         place(world, b, b_at, Vec2::new(CLOSE, row), shown);
         place(world, text, b_at, Vec2::new(CLOSE, row), shown);
-        set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
-        let words = lang::text(world, key);
+        if there {
+            b_at.x += CLOSE + GAP;
+        }
+        set_fill(world, b, if pointed_at(world, b) || menu.armed == Some(b) { HOVER } else { INK });
+        let words = lang::text(world, if menu.armed == Some(b) { sure } else { key });
         set_text(world, text, &words);
-        leave |= shown && b == menu.leave.0 && clicked(world, b);
+        if shown && b != menu.close.0 && clicked(world, b) {
+            // What gives a match up asks again first.
+            if at_stake && menu.armed != Some(b) {
+                menu.armed = Some(b);
+            } else {
+                chosen = Some(b);
+            }
+        }
     }
-    if leave {
+    if chosen == Some(menu.leave.0) {
         menu.open = false;
-        world.insert_resource(super::LeaveAsked);
+        menu.armed = None;
+        if free {
+            world.insert_resource(super::LeaveAsked);
+        } else {
+            tracing::info!("the player leaves the match: they give it up first");
+            crate::control::surrender(world);
+            menu.leaving = true;
+        }
+    } else if chosen == Some(menu.quit.0) {
+        tracing::info!(in_match, "the player quits the game");
+        world.insert_resource(gizmo::core::window::AppExit);
     }
 
     if prefs != prefs::get(world) {

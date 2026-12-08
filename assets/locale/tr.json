@@ -314,10 +314,13 @@
   },
   "menu": {
     "back": "Geri",
+    "leave_match": "Maçı bırak",
+    "leave_sure": "Teslim olup çık?",
     "main_menu": "Ana menü",
     "no_replays": "Henüz saklanan tekrar yok: bitirdiğin her maç burada saklanır.",
     "play": "Oyna",
     "quit": "Çık",
+    "quit_sure": "Oyun kapansın mı?",
     "replay_refused": "Bu tekrar izlenemiyor: {why}",
     "replays": "Tekrarlar",
     "settings": "Ayarlar",

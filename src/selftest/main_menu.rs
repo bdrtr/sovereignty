@@ -6,7 +6,8 @@
 //! each player — the player surrendered, the computer won and trained villagers and gathered food;
 //! Escape closes them. Main menu takes the match off the world — no simulation, no HUD, the
 //! world's entities as many as the menu had — and a second match started from it runs from its
-//! first step, nobody's surrender carried over.
+//! first step, nobody's surrender carried over. That one is left from the settings menu (F9):
+//! Leave the match asks again, and the second click gives it up and goes to the main menu.
 
 use std::path::Path;
 
@@ -139,6 +140,25 @@ pub(super) fn main_menu(dir: &Path) -> bool {
     }
     if !lang::missing(&run.world).is_empty() {
         fail(format!("words missing from the tables: {:?}", lang::missing(&run.world)));
+    }
+
+    // Left from the settings menu: asked again, then given up and gone.
+    press(&mut run, "f9", false);
+    shown(&mut run);
+    let Some(leave) = hud::settings::leave_button(&run.world) else {
+        fail("the settings menu has no way out of the match".into());
+        return ok;
+    };
+    let once = click_node(&mut run, leave);
+    shown(&mut run);
+    let still = run.world.get_resource::<sim::Outcome>().is_some_and(|o| o.surrendered.is_empty()) && hud::settings::is_open(&run.world);
+    let twice = click_node(&mut run, leave);
+    for _ in 0..(1.0 / FRAME_DT) as u32 {
+        run.frame(FRAME_DT, app::frame);
+    }
+    let gone = run.world.get_resource::<sim::SimClock>().is_none() && run.world.get_resource::<MainMenu>().is_some();
+    if !once || !still || !twice || !gone {
+        fail(format!("Leave the match: the first click asked again {once} {still}, the second gave it up and went to the main menu {twice} {gone}"));
     }
     ok
 }

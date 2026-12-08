@@ -78,7 +78,7 @@
 Sahip oyunu oynayıp şunları istedi ("bunların hepsini not alıp düzelt"):
 
 - [x] `[OYUN]` Askerler ilk iki çağda yapıları çok hızlı yıkabilmeli; sonraki her çağda yapıya verdikleri zarar ciddi biçimde azalmalı (taş binalar çağında askerle bina yıkılamamalı; kuşatma gerekir) — *2026-12-09:* `data/match.ron`'da `razing`: kuşatma ve gemiler dışındaki her saldıranın binaya verdiği zarar, binanın sahibinin çağına göre çarpılıyor (Kabile ×2,5, Krallık ×2, İmparatorluk ×0,25, Egemenlik ×0,1, Sanayi ×0,05)
-- [ ] `[OYUN]` Oyun menüsünde "oyunu terk et", "ana menüye git" gibi seçenekler eksik
+- [x] `[OYUN]` Oyun menüsünde "oyunu terk et", "ana menüye git" gibi seçenekler eksik — *2026-12-09:* maç içinde ayarlar menüsünde (F9 / çark) Kapat'ın yanında "Maçı bırak" (ikinci tıkta teslim olup ana menüye döner; tekrar kaydı teslimle saklanır), maç bitmişse, öğreticide ya da tekrar izlerken "Ana menü", masaüstünde "Çık" (maç sürerken bir kez daha sorar)
 - [x] `[OYUN]` Köylüler, askerler vb. daha hızlı hareket etmeli — *2026-12-09:* `data/match.ron`'da `speed_scale: 1.3`, her birim verisindekinden %30 hızlı (teknolojiler üstüne)
 - [ ] `[OYUN]` Bir kaynak öbeğine (ör. bir ağaca) tıklanınca hepsi tek ağaca odaklanmamalı: öbekteki ağaçlara yayılmalı; birbirine takılıp durmaları kesinlikle olmamalı
 - [ ] `[TASARIM]` Görünüm eski tarz temadan çıkıp buzlu cam, modern çizimler, estetik bir görünüme geçmeli

@@ -65,12 +65,41 @@
         ],
     },
     // Section 12, "Kişilikler": the conqueror (Fatih) leans to the army and attack, the architect
-    // (Mimar) to the economy and the wonder, the raider (Akıncı) to early raids, the guardian
-    // (Muhafız) to defence and holding regions.
+    // (Mimar) to the economy and the wonder, the raider (Akıncı) to early raids and hunting
+    // villagers, the guardian (Muhafız) to defence and holding regions.
+    //
+    // Beyond the leans (chosen 2026-12-08, to be tuned by the night report): `rest`, the share of
+    // `attack_rest` after which it goes to war again — the conqueror sooner, the architect later;
+    // `hunts`, its raiders after villagers at any difficulty that raids; `riders`, the riders it
+    // trains first where they are trained, enough for a raid (the raid's `least`); `guards`, the
+    // soldiers it keeps on each neutral region's flag point it holds. Tuned over four nights
+    // (2026-12-08), aiming at each personality within the gate's 40–60%:
+    // 1. 100 matches, the raider training four riders first, the guardian keeping two guards a
+    //    region and resting 1.25: the raider won 73%, the guardian 24%.
+    // 2. 100 matches, two riders, one guard; raider Army 1.0 rest 1.0, guardian Army 0.8 rest 1.0:
+    //    raider 68%, conqueror 55%, architect 41%, guardian 30%; seat 1 60%.
+    // 3. 100 matches, raider Army 0.9 rest 1.15, guardian Army 0.95 rest 0.85: raider 63%,
+    //    conqueror 52%, guardian 45%, architect 39%; seat 1 55%.
+    // 4. 150 matches, as below (raider Economy 0.8, architect Army 0.88): conqueror 58%, raider
+    //    55%, guardian 46%, architect 40%; seat 1 53%. Kept.
+    // The nations swing from night to night far more than the personalities (the Ottomans 46%,
+    // 41%, 32%): that is the balance round's, not this.
     personalities: {
-        "conqueror": {Economy: 0.85, Army: 1.0, Regions: 0.9, Defence: 0.9, Age: 0.85, Wonder: 0.7},
-        "architect": {Economy: 1.0, Army: 0.8, Regions: 0.85, Defence: 0.9, Age: 0.95, Wonder: 1.0},
-        "raider": {Economy: 0.85, Army: 1.0, Regions: 0.95, Defence: 0.85, Age: 0.8, Wonder: 0.7},
-        "guardian": {Economy: 0.9, Army: 0.8, Regions: 1.0, Defence: 1.0, Age: 0.9, Wonder: 0.85},
+        "conqueror": (
+            lean: {Economy: 0.85, Army: 1.0, Regions: 0.9, Defence: 0.9, Age: 0.85, Wonder: 0.7},
+            rest: 0.6, hunts: false, riders: 0, guards: 0,
+        ),
+        "architect": (
+            lean: {Economy: 1.0, Army: 0.88, Regions: 0.85, Defence: 0.9, Age: 0.95, Wonder: 1.0},
+            rest: 1.25, hunts: false, riders: 0, guards: 0,
+        ),
+        "raider": (
+            lean: {Economy: 0.8, Army: 0.9, Regions: 0.95, Defence: 0.85, Age: 0.8, Wonder: 0.7},
+            rest: 1.15, hunts: true, riders: 2, guards: 0,
+        ),
+        "guardian": (
+            lean: {Economy: 0.9, Army: 0.95, Regions: 1.0, Defence: 1.0, Age: 0.9, Wonder: 0.85},
+            rest: 0.85, hunts: false, riders: 0, guards: 1,
+        ),
     },
 )

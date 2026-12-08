@@ -3,9 +3,10 @@
 //! that knows of a rival's carrier or logistics building ([`Memory::haulage`]) sends a small party
 //! of its riders at the one nearest them — a carrier before a building, as one hauling now costs
 //! the rival most — and keeps those riders out of its army's orders until the target is gone or
-//! forgotten, or the riders are. At a difficulty that hunts ("köylü avlama"), a rival's villager
-//! seen away from their town centers ([`Memory::prey`]) is a target too, after a carrier and before
-//! a building; at one that makes no raids, or while it holds off, none go.
+//! forgotten, or the riders are. At a difficulty that hunts ("köylü avlama"), or for a personality
+//! that does (the raider), a rival's villager seen away from their town centers ([`Memory::prey`])
+//! is a target too, after a carrier and before a building; at a difficulty that makes no raids, or
+//! while it holds off, none go.
 
 use gizmo::prelude::*;
 
@@ -18,7 +19,7 @@ use crate::sim::{CommandKind, SimId};
 pub fn run(ctx: &Ctx, memory: &Memory, defending: bool, campaign: &mut Campaign, orders: &mut Orders) {
     let (data, own, rules) = (ctx.data, ctx.own, ctx.rules);
     let r = &rules.raid;
-    let hunts = ctx.level.hunts;
+    let hunts = ctx.level.hunts || ctx.personality.hunts;
     campaign.raiders.retain(|id| own.soldiers.iter().any(|s| s.id == *id));
     let known = |t: &SimId| memory.haulage.contains_key(t) || (hunts && memory.prey.contains_key(t));
     let under_way = campaign.raid_target.is_some_and(|t| known(&t)) && !campaign.raiders.is_empty();

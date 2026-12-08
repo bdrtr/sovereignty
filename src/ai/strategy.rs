@@ -34,7 +34,7 @@ fn curve(c: Curve) -> Box<dyn UtilityCurve> {
 
 /// `priority` as a utility action under `personality`'s lean, from the rules.
 fn action(rules: &StrategyRules, personality: &str, priority: Priority) -> UtilityAction<Perception> {
-    let lean = rules.personalities.get(personality).and_then(|l| l.get(&priority)).copied().unwrap_or(1.0);
+    let lean = rules.personalities.get(personality).and_then(|p| p.lean.get(&priority)).copied().unwrap_or(1.0);
     rules.priorities.get(&priority).into_iter().flatten().fold(UtilityAction::new(&format!("{priority:?}"), lean), |action, c| {
         let input = c.input;
         action.add_consideration(UtilityConsideration::new(Arc::new(move |p: &Perception| p.get(input)), curve(c.curve), c.weight))

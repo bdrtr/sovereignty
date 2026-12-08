@@ -181,7 +181,7 @@ fn a_computer_player_knows_only_what_it_sees_and_turns_to_defence_when_rivals_wa
     let rules = rules();
     let mut memory = Memory::default();
     let own = |w: &World| Own::of(w, COMPUTER, &rules.villager).unwrap();
-    let before = perceive(&world, &own(&world), &rules, &mut memory).unwrap();
+    let before = perceive(&world, &own(&world), &rules, 1.0, &mut memory).unwrap();
     assert_eq!(before.get(Input::Threat), 0.0);
     assert_eq!(before.enemy_army, 0.0, "the human's militia 60 m off are out of its sight: it knows of none");
     let theirs = Scenario::test_duel().players[1].base;
@@ -197,7 +197,7 @@ fn a_computer_player_knows_only_what_it_sees_and_turns_to_defence_when_rivals_wa
         }
     }
     assert!(defended, "{:?}", world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].scores);
-    let now = perceive(&world, &own(&world), &rules, &mut memory).unwrap();
+    let now = perceive(&world, &own(&world), &rules, 1.0, &mut memory).unwrap();
     assert!(now.get(Input::Threat) >= 0.4 && !now.intruders.is_empty(), "{now:?}");
     assert!(now.enemy_army >= 4.0 * 60.0, "it knows of the militia it sees: {}", now.enemy_army);
 }
@@ -727,7 +727,7 @@ fn a_computer_player_knows_the_rivals_its_telegraph_reports() {
         sim::spawn_unit_for_tests(&mut world, &militia, HUMAN, at);
     }
     let own = Own::of(&world, COMPUTER, &rules.villager).unwrap();
-    let known = perceive(&world, &own, &rules, &mut Memory::default()).unwrap();
+    let known = perceive(&world, &own, &rules, 1.0, &mut Memory::default()).unwrap();
     assert_eq!(known.enemy_units.get("militia"), Some(&1), "the one in its wired region, not the other: {wired} {elsewhere}");
 }
 
@@ -825,9 +825,15 @@ fn the_difficulty_levels_are_the_documents_four_easiest_first_each_with_its_beha
 
 /// A computer player at `level` in a skirmish of `units`.
 fn skirmish_at(level: &str, units: &[(&str, PlayerId, Vec2)]) -> (World, Vec<sim::SimId>) {
+    skirmish_as(level, "conqueror", units)
+}
+
+/// [`skirmish_at`], the computer player of `personality`.
+fn skirmish_as(level: &str, personality: &str, units: &[(&str, PlayerId, Vec2)]) -> (World, Vec<sim::SimId>) {
     let mut world = start();
     world.get_resource_mut::<sim::settings::MatchSettings>().unwrap().difficulty = Some(level.into());
     super::start(&mut world, &[COMPUTER], 3);
+    world.get_resource_mut::<AiPlayers>().unwrap().0.get_mut(&COMPUTER).unwrap().personality = personality.into();
     let ids = units.iter().map(|(kind, owner, at)| sim::spawn_for_test(&mut world, kind, *owner, *at)).collect();
     (world, ids)
 }
@@ -902,7 +908,8 @@ fn hard_goes_to_war_on_two_fronts_far_enough_apart_with_soldiers_enough_for_each
     let known = opening();
     let hard = data.difficulty.level(Some("hard")).unwrap().clone();
     let medium = data.difficulty.level(Some("medium")).unwrap().clone();
-    let ctx = |level| super::act::Ctx { world: &world, data: &data, own: &own, known: &known, rules: &plan, villagers: 20, villager: "villager", step: 0, parts: &parts, level };
+    let personality = data.ai.as_ref().unwrap().strategy.personalities["conqueror"].clone();
+    let ctx = |level| super::act::Ctx { world: &world, data: &data, own: &own, known: &known, rules: &plan, villagers: 20, villager: "villager", step: 0, parts: &parts, level, personality: &personality };
     let base = Vec2::new(48.0, -48.0);
     // The nearest rival building and the next, 11 m from it; a third 58 m from the first.
     let mut memory = Memory::from(0);
@@ -921,4 +928,120 @@ fn hard_goes_to_war_on_two_fronts_far_enough_apart_with_soldiers_enough_for_each
     assert_eq!((blind.len(), blind[0].0, blind[0].1), (1, None, -base), "nothing known: where a rival's base would stand");
     let easy = data.difficulty.level(Some("easy")).unwrap().clone();
     assert!(ctx(&easy).holding_off() && !ctx(&medium).holding_off(), "easy holds off at the start");
+}
+
+#[test]
+fn the_personalities_are_the_documents_four_each_with_its_behaviour() {
+    // Section 12, "Kişilikler", whatever the night report tunes the numbers to: the conqueror leans
+    // to the army and goes to war soonest, the architect to the economy and the wonder and goes
+    // latest, the raider alone trains riders first and hunts villagers, the guardian leans to
+    // regions and defence and alone keeps guards on them.
+    let data = data();
+    let ai = data.ai.expect("data/ai/");
+    let p = &ai.strategy.personalities;
+    let ids: Vec<&str> = p.keys().map(String::as_str).collect();
+    assert_eq!(ids, ["architect", "conqueror", "guardian", "raider"]);
+    let leans_most = |id: &str, to: &[Priority]| {
+        let lean = &p[id].lean;
+        let top = lean.values().copied().fold(0.0, f32::max);
+        to.iter().all(|k| lean.get(k) == Some(&top))
+    };
+    assert!(leans_most("conqueror", &[Priority::Army]), "{:?}", p["conqueror"].lean);
+    assert!(leans_most("architect", &[Priority::Economy, Priority::Wonder]), "{:?}", p["architect"].lean);
+    assert!(leans_most("guardian", &[Priority::Regions, Priority::Defence]), "{:?}", p["guardian"].lean);
+    let rests: Vec<(f32, &str)> = p.iter().map(|(id, q)| (q.rest, id.as_str())).collect();
+    let soonest = rests.iter().copied().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    let latest = rests.iter().copied().max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    assert_eq!((soonest.1, latest.1), ("conqueror", "architect"), "{rests:?}");
+    let alone = |what: &dyn Fn(&crate::data::ai::Personality) -> bool| p.iter().filter(|(_, q)| what(q)).map(|(id, _)| id.as_str()).collect::<Vec<_>>();
+    assert_eq!(alone(&|q| q.hunts), ["raider"]);
+    assert_eq!(alone(&|q| q.riders > 0), ["raider"]);
+    assert!(p["raider"].riders >= ai.plan.raid.least, "enough riders for a raid");
+    assert_eq!(alone(&|q| q.guards > 0), ["guardian"]);
+}
+
+#[test]
+fn a_conqueror_is_rested_for_war_sooner_than_an_architect() {
+    let mut world = duel();
+    run(&mut world, 1);
+    let rules = rules();
+    let own = Own::of(&world, COMPUTER, &rules.villager).unwrap();
+    // Its last war a minute ago.
+    let step = world.get_resource::<SimClock>().unwrap().step;
+    let rested = |rest: f32| {
+        let mut memory = Memory::from(0);
+        memory.last_war = step.saturating_sub(60 * u64::from(HZ));
+        perceive(&world, &own, &rules, rest, &mut memory).unwrap().get(Input::SinceAttack)
+    };
+    let (conqueror, architect) = (rested(rules.personalities["conqueror"].rest), rested(rules.personalities["architect"].rest));
+    assert!(conqueror > architect, "{conqueror} against {architect}");
+}
+
+#[test]
+fn a_raider_hunts_a_villager_at_medium_where_a_conqueror_does_not() {
+    let units = [
+        ("villager", HUMAN, Vec2::new(4.0, -6.0)),
+        ("scout", COMPUTER, Vec2::new(5.0, 0.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-34.0, 10.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-35.0, 12.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-36.0, 14.0)),
+    ];
+    let (mut raider, ids) = skirmish_as("medium", "raider", &units);
+    run(&mut raider, 3);
+    assert_eq!(raided(&raider, &ids[..1]), Some(ids[0]), "the raider hunts villagers");
+    let (mut easy, ids) = skirmish_as("easy", "raider", &units);
+    run(&mut easy, 3);
+    assert_eq!(raided(&easy, &ids[..1]), None, "but not at a difficulty that makes no raids");
+}
+
+#[test]
+fn a_raider_trains_its_raiding_party_first_at_its_stable() {
+    let mut world = start();
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let ai = data.ai.as_ref().unwrap();
+    let base = Scenario::test_duel().players[1].base;
+    let inward = (-base).normalize();
+    sim::raise_for_test(&mut world, "stable", COMPUTER, base + inward * 30.0);
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Kingdom);
+    let parts = super::landing::Parts::default();
+    let known = having_seen(&[("militia", 6)]);
+    let medium = data.difficulty.level(Some("medium")).unwrap().clone();
+    let first = |world: &World, personality: &str| {
+        let own = Own::of(world, COMPUTER, "villager").unwrap();
+        let personality = &ai.strategy.personalities[personality];
+        let ctx = super::act::Ctx { world, data: &data, own: &own, known: &known, rules: &ai.plan, villagers: 20, villager: "villager", step: 0, parts: &parts, level: &medium, personality };
+        super::army::riders_first(&ctx, "stable")
+    };
+    assert_eq!(first(&world, "raider").as_deref(), Some("light_cavalry"), "a raider's first soldiers are its party's riders");
+    assert_eq!(first(&world, "conqueror"), None, "another trains as its army wants");
+    for i in 0..ai.strategy.personalities["raider"].riders {
+        sim::spawn_for_test(&mut world, "light_cavalry", COMPUTER, base + inward * 20.0 + Vec2::new(i as f32, 0.0));
+    }
+    assert_eq!(first(&world, "raider"), None, "with its party, as its army wants");
+}
+
+#[test]
+fn a_guardian_keeps_its_soldiers_on_each_region_it_holds_and_lets_them_go_when_it_is_lost() {
+    let (mut world, soldiers) = skirmish_as("medium", "guardian", &[]);
+    let base = Scenario::test_duel().players[1].base;
+    let soldiers: Vec<sim::SimId> = soldiers.into_iter().chain((0..5).map(|i| sim::spawn_for_test(&mut world, "militia", COMPUTER, base * 0.7 + Vec2::new(i as f32 * 1.5, 0.0)))).collect();
+    // A neutral region it holds.
+    let (region, centre) = {
+        let mut regions = world.get_resource_mut::<sim::region::Regions>().unwrap();
+        let r = regions.list.iter_mut().find(|r| r.kind == sim::region::RegionKind::Normal).expect("a neutral region on the duel");
+        r.owner = Some(COMPUTER);
+        (r.id, r.centre)
+    };
+    run(&mut world, 2);
+    let wanted = rules().personalities["guardian"].guards as usize;
+    let guards = world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].campaign.guards.get(&region).cloned().unwrap_or_default();
+    assert_eq!(guards.len(), wanted, "its guards");
+    assert!(guards.iter().all(|g| soldiers.contains(g)));
+    let sent = world.get_resource::<CommandQueue>().unwrap().log.iter().any(|c| matches!(&c.kind, CommandKind::Move { units, to } if c.player == COMPUTER && *units == guards && *to == centre));
+    assert!(sent, "sent to its flag point");
+    run(&mut world, 5);
+    assert_eq!(world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].campaign.guards.get(&region), Some(&guards), "the same, kept");
+    world.get_resource_mut::<sim::region::Regions>().unwrap().list.iter_mut().find(|r| r.id == region).unwrap().owner = None;
+    run(&mut world, 2);
+    assert!(world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].campaign.guards.is_empty(), "lost: they go back to the army");
 }

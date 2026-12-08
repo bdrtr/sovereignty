@@ -6,10 +6,13 @@
 //! rivals' soldiers it has seen ([`army`]); what lies beyond its base is worked from outposts
 //! ([`logistics`]) joined home by rail in the third age ([`rails`]), and the rivals' carriers and
 //! lines are raided ([`raid`]); on a coast it fishes and holds the sea ([`naval`]), and where its
-//! army cannot walk it goes by sea ([`landing`]); in the
+//! army cannot walk it goes by sea ([`landing`]); a guardian keeps soldiers on the regions it holds
+//! ([`guard`]); in the
 //! Industrial Age it raises factories and researches the age's technologies ([`industry`]); the
 //! unit layer drives each soldier every step ([`units`]). The
-//! first minutes follow the nation's opening in place of a plan ([`opening`]).
+//! first minutes follow the nation's opening in place of a plan ([`opening`]). Each plays one of
+//! the rules' personalities (section 12, "Kişilikler"): how it leans among the priorities, how soon
+//! it goes back to war, whether it hunts villagers, raids early or guards its regions.
 //!
 //! It plays as a player does: it reads the simulation, through its own sight ([`perception`]),
 //! and changes it only through the command queue. [`think`] runs before every simulation step;
@@ -19,6 +22,7 @@
 pub mod act;
 pub mod army;
 pub mod economy;
+pub mod guard;
 pub mod industry;
 pub mod landing;
 pub mod logistics;
@@ -176,7 +180,8 @@ pub fn think(world: &mut World) {
 /// One computer player's weighing, plan and orders.
 fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, level: &crate::data::Difficulty, player: PlayerId, ai: &mut AiPlayer, step: u64) -> Vec<crate::sim::CommandKind> {
     let Some(own) = own::Own::of(world, player, &rules.strategy.villager) else { return Vec::new() };
-    let Some(known) = perception::perceive(world, &own, &rules.strategy, &mut ai.memory) else { return Vec::new() };
+    let Some(personality) = rules.strategy.personalities.get(&ai.personality) else { return Vec::new() };
+    let Some(known) = perception::perceive(world, &own, &rules.strategy, personality.rest, &mut ai.memory) else { return Vec::new() };
     let weighing = strategy::weigh(&known, &rules.strategy, &ai.personality, Some(ai.priority));
     tracing::trace!(step, player = player.0, scores = ?weighing.scores, inputs = ?known.inputs, "computer player weighs its priorities");
     if weighing.chosen != ai.priority {
@@ -242,8 +247,9 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, level: &crate::
     economy::houses(world, data, &own, p, &mut orders);
     let villager = data.units.values().find(|u| u.tags.contains(&rules.strategy.villager)).map_or("", |u| u.id.as_str());
     let parts = ai.parts.get_or_insert_with(|| world.get_resource::<gizmo::ai::NavGrid>().map(|nav| landing::Parts::of(&nav)).unwrap_or_default());
-    let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step, parts, level };
+    let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step, parts, level, personality };
     raid::run(&ctx, &ai.memory, ai.priority == Priority::Defence, &mut ai.campaign, &mut orders);
+    guard::run(&ctx, &mut ai.campaign, &mut orders);
     landing::take_regions(&ctx, &mut ai.campaign, &mut orders);
     act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
     landing::sail(&ctx, &mut ai.campaign, &mut orders);

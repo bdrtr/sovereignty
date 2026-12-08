@@ -51,6 +51,10 @@ pub struct Campaign {
     pub voyage: Option<Voyage>,
     /// The step its soldiers ashore away from its base were last given an order.
     pub ashore_at: Option<u64>,
+    /// The soldiers it keeps on the regions it holds, and when they were last sent
+    /// ([`super::guard`]).
+    pub guards: super::guard::Guards,
+    pub guarded_at: Option<u64>,
 }
 
 /// What the steps are carried out with.
@@ -68,6 +72,8 @@ pub struct Ctx<'a> {
     pub parts: &'a Parts,
     /// The match's difficulty.
     pub level: &'a crate::data::Difficulty,
+    /// Its personality.
+    pub personality: &'a crate::data::ai::Personality,
 }
 
 impl Ctx<'_> {
@@ -92,7 +98,7 @@ impl Ctx<'_> {
 
 /// Its land soldiers, where they are, but those with orders of their own (raiders, those ashore
 /// with work there) and those boarding a transport.
-fn army(ctx: &Ctx, orders: &Orders, campaign: &Campaign) -> Vec<(SimId, Vec2)> {
+pub(super) fn army(ctx: &Ctx, orders: &Orders, campaign: &Campaign) -> Vec<(SimId, Vec2)> {
     let boarding = campaign.voyage.as_ref().filter(|v| !v.sailed).map_or(&[][..], |v| &v.units[..]);
     ctx.own
         .soldiers
@@ -177,7 +183,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
             }
             Act::TrainArmy(kind) => {
                 for b in own.buildings.iter().filter(|b| &b.kind == kind && b.finished && b.jobs.is_empty()) {
-                    let Some(unit) = super::army::pick(ctx.world, ctx.data, ctx.rules, own, ctx.known, kind, ctx.level.counters) else { continue };
+                    let Some(unit) = super::army::riders_first(ctx, kind).or_else(|| super::army::pick(ctx.world, ctx.data, ctx.rules, own, ctx.known, kind, ctx.level.counters)) else { continue };
                     let Some(price) = ctx.data.unit(&unit).map(|d| d.cost) else { continue };
                     if room() && orders.pay(price) {
                         orders.give(CommandKind::Train { building: b.id, unit }, &[]);

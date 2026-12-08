@@ -8,7 +8,8 @@
 //! what is in training, among those the building may train; when the counter wanted most is
 //! trained by no building it has, the cheapest building that trains it is raised. At a difficulty
 //! that does not answer ("karma ordu, karşılık seçmez"), a building trains the soldier of those it
-//! may train that the army has fewest of, and none is raised for a counter.
+//! may train that the army has fewest of, and none is raised for a counter. A personality that
+//! raids early trains its raiding party's riders first where they are trained ([`riders_first`]).
 
 use std::collections::BTreeMap;
 
@@ -109,6 +110,23 @@ pub fn pick(world: &World, data: &GameData, rules: &PlanRules, own: &Own, known:
         }
     }
     best(data, units.iter())
+}
+
+/// For a personality that raids early (its `riders`): a rider at a building of `kind` that trains
+/// one, while it has fewer than that many riders, those in training counted. The latest rider,
+/// the cheapest.
+pub fn riders_first(ctx: &super::act::Ctx, kind: &str) -> Option<String> {
+    let wanted = ctx.personality.riders;
+    let tag = &ctx.rules.raid.tag;
+    if wanted == 0 {
+        return None;
+    }
+    let riders: u32 = army_now(ctx.data, ctx.rules, ctx.own).iter().filter(|(k, _)| tagged(ctx.data, k, tag)).map(|(_, n)| n).sum();
+    if riders >= wanted {
+        return None;
+    }
+    let units = trainable(ctx.world, ctx.data, ctx.rules, ctx.own.player, kind);
+    best(ctx.data, units.iter().filter(|u| tagged(ctx.data, u, tag)))
 }
 
 /// The buildings it trains its army at: every kind of its finished buildings that trains a

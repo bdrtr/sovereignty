@@ -145,7 +145,7 @@ fn share(a: f32, b: f32) -> f32 {
 }
 
 /// What the player `own` describes knows now, and its memory brought up to date.
-pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Memory) -> Option<Perception> {
+pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, rest: f32, memory: &mut Memory) -> Option<Perception> {
     let player = own.player;
     let data = world.get_resource::<GameData>()?;
     let index = world.get_resource::<SimIndex>()?;
@@ -281,7 +281,7 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
         (Input::Depleted, low as f32 / 3.0),
         (Input::EnemyArmy, share(assumed, army)),
         (Input::OwnArmy, 1.0 - share(assumed, army)),
-        (Input::SinceAttack, (step.saturating_sub(memory.last_war) as f32 / (rules.attack_rest * HZ as f32)).min(1.0)),
+        (Input::SinceAttack, (step.saturating_sub(memory.last_war) as f32 / (rules.attack_rest * rest * HZ as f32)).min(1.0)),
         (Input::OpenRegions, if neutral == 0 { 0.0 } else { open as f32 / neutral as f32 }),
         (Input::PointsBehind, 0.5 + 0.5 * behind),
         (Input::Threat, threat),

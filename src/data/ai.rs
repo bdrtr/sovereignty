@@ -118,9 +118,29 @@ pub struct StrategyRules {
     pub sticky: f32,
     /// How each priority is scored: its considerations' scores multiplied (one at 0 rules it out).
     pub priorities: BTreeMap<Priority, Vec<Consideration>>,
-    /// How each personality leans (section 12, "Kişilikler"), by id: what each priority's score is
-    /// multiplied by, 0 to 1; one picked a match.
-    pub personalities: BTreeMap<String, BTreeMap<Priority, f32>>,
+    /// The personalities (section 12, "Kişilikler"), by id; one picked a match.
+    pub personalities: BTreeMap<String, Personality>,
+}
+
+/// A computer player's personality (section 12, "Kişilikler": the conqueror leans to the army and
+/// attack, the architect to the economy and the wonder, the raider to early raids and hunting
+/// villagers, the guardian to defence and holding regions).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Personality {
+    /// What each priority's score is multiplied by, 0 to 1.
+    pub lean: BTreeMap<Priority, f32>,
+    /// How soon after going to war it is rested enough to go again, a share of the rules'
+    /// `attack_rest`.
+    pub rest: f32,
+    /// Its raiders hunt the rivals' villagers seen away from their town centers, at any difficulty
+    /// that raids (not only at one that hunts).
+    pub hunts: bool,
+    /// Riders (the raid's tag) it trains before any other soldier where a building trains them,
+    /// counting those in training: a raiding party early.
+    pub riders: u32,
+    /// Soldiers it keeps at the flag point of each neutral region it holds (`ai::guard`).
+    pub guards: u32,
 }
 
 impl StrategyRules {
@@ -146,9 +166,12 @@ impl StrategyRules {
         if self.personalities.is_empty() {
             return Some("personalities: at least one".into());
         }
-        for (id, lean) in &self.personalities {
-            if Priority::ALL.iter().any(|p| !lean.get(p).is_some_and(|w| *w > 0.0 && *w <= 1.0)) {
+        for (id, personality) in &self.personalities {
+            if Priority::ALL.iter().any(|p| !personality.lean.get(p).is_some_and(|w| *w > 0.0 && *w <= 1.0)) {
                 return Some(format!("personality \"{id}\": every priority leans above 0 and at most 1"));
+            }
+            if personality.rest.is_nan() || personality.rest <= 0.0 {
+                return Some(format!("personality \"{id}\": rest is a share above 0"));
             }
         }
         None

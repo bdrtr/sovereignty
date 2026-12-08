@@ -8,7 +8,7 @@
 //! and writes their records for the balance report; it fails on any error logged, as `--test` does.
 //!
 //! The window opens on the match settings. `--map coast` picks the coast test map there first
-//! (`duel`, `river` the others); `--map plateau` (or `steppe`, or `coast` with `--size`) a map made
+//! (`duel`, `river` the others); `--map plateau` (or `steppe`, or `coast` or `river` with `--size` or `--seed`) a map made
 //! from that template (`data/maps.ron`), `--size 2v2` or `--size 4` for more players (`1v1` the
 //! default) and `--seed 42` for another of its maps. `sovereignty --nations mongol,england` skips
 //! the settings: the players play those nations in turn, on the test duel or on the `--map` given,

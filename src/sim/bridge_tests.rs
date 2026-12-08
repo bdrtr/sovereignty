@@ -26,7 +26,7 @@ fn river() -> World {
 }
 
 fn middle(x: f32) -> f32 {
-    map::MapSpec::RIVER.river.unwrap().middle_at(x)
+    map::MapSpec::RIVER.river.as_ref().unwrap().middle_at(x)
 }
 
 /// The bridge a drag across the river at `x` lays: where it stands and its size, metres.

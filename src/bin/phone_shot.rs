@@ -50,7 +50,7 @@ fn main() {
     let start = if settings {
         app::Start::Settings(MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: 1 })
     } else {
-        app::Start::Now(Scenario::test_duel(), app::Opponents::Nobody)
+        app::Start::Now(Box::new(Scenario::test_duel()), app::Opponents::Nobody)
     };
     let mut files = Some(files);
     let built = gizmo::simple::GpuFrames::new(frame[0] as u32, frame[1] as u32, |scene, _| {

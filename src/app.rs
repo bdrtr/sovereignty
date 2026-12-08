@@ -328,7 +328,7 @@ struct Setting {
 /// How a window's match begins.
 pub enum Start {
     /// At once, on this scenario, against these opponents.
-    Now(Scenario, Opponents),
+    Now(Box<Scenario>, Opponents),
     /// Once the match settings are chosen, the map first picked as this one.
     Settings(MapChoice),
 }
@@ -431,7 +431,7 @@ pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, hos
                 Some(map) => map.scenario(files.get()).map_err(|e| e.to_string())?,
                 None => Scenario::test_duel(),
             };
-            Start::Now(scenario.with_nations(&n), Opponents::Computers)
+            Start::Now(Box::new(scenario.with_nations(&n)), Opponents::Computers)
         }
         None => Start::Settings(map.unwrap_or_else(|| MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() })),
     };

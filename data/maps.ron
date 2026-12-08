@@ -62,5 +62,32 @@
             // Wind-cut grass, rocks, a fallen wall.
             decor: Some((models: ["bush_3", "bush_3", "rocks_1", "rocks_2", "bush_1", "ruin_2"], every: 10.0, share: 0.45)),
         ),
+        // "Nehir Boyu: haritayı ikiye bölen nehir, 3 sığ geçit ve köprü yerleri. Nehirde Kadırga ve
+        // Nakliye gidebilir; geçit bölgeleri zengin bölge sayılır." A map turned once only: for
+        // four for themselves a river parting the map in two has no two sides (chosen, 2026-12-08).
+        // The river runs north to south through the centre. The measures are chosen (2026-12-08):
+        // 16 m wide, more than the bridge's 12 m span, narrowing to 8 m at four bridge places, so a
+        // bridge goes only there; fords 10 m long at the centre and at 0.6 of the half extent north
+        // and south (beside the bases, each side as near one), the narrows between them and near
+        // the edges.
+        "river": (
+            name: "Riverside",
+            river: Some((
+                width: 16.0,
+                narrow: 8.0,
+                taper: 6.0,
+                wander: (4.0, 8.0),
+                bend: (70.0, 110.0),
+                fords: [0.0, 0.6],
+                ford: 10.0,
+                narrows: [0.3, 0.85],
+                narrow_length: 8.0,
+            )),
+            hills: (count: 4, radius: (10.0, 14.0), height: (2.0, 4.0)),
+            forests: (count: 10, trees: (6, 10), radius: (5.0, 8.0)),
+            game: 4,
+            // Green banks: scrub, boulders, an old wall.
+            decor: Some((models: ["bush_1", "bush_1", "bush_1", "bush_3", "rocks_1", "rocks_2", "ruin_1"], every: 9.0, share: 0.4)),
+        ),
     },
 )

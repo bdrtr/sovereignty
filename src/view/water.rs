@@ -21,7 +21,7 @@ use gizmo::renderer::custom_material::SurfaceId;
 use gizmo::renderer::gpu_types::Vertex;
 
 use crate::data::Palette;
-use crate::sim::map::MapSpec;
+use crate::sim::map::{MapSpec, Runs};
 
 /// The water's surface, WGSL for `Renderer::add_surface_material`.
 pub const WATER_WGSL: &str = include_str!("water.wgsl");
@@ -75,29 +75,38 @@ pub fn spawn(world: &mut World, map: &MapSpec, palette: &Palette) {
             water(world, Waters::Sea, deep, &out, &|_, d| colours.deep(d - sea.shallows));
         }
     }
-    if let Some(river) = map.river {
-        // A sheet from `a` to `b` metres off the river's middle, laid along x: its z made x, its x
-        // made z, and each triangle turned back up.
-        let band = |along: (f32, f32), lift: f32, a: f32, b: f32| across(sheet(along, lift, |x| river.middle_at(x) + a, |x| river.middle_at(x) + b));
-        let (wide, reach) = (river.width * 0.5, river.width * 0.5 + BANK);
-        let from_middle = |p: Vec3| (p.z - river.middle_at(p.x)).abs();
+    if let Some(river) = &map.river {
+        // A sheet along the river between two lines off its middle, each `k` of its half width
+        // (−1, 0 or 1) and `m` metres on: laid along z, and for a river running west to east its x
+        // and z swapped (each triangle turned back up).
+        let lay = |v: Vec<Vertex>| if river.runs == Runs::WestEast { across(v) } else { v };
+        let line = |t: f32, (k, m): (f32, f32)| river.middle_at(t) + k * river.width_at(t) * 0.5 + m;
+        let band = |along: (f32, f32), lift: f32, a: (f32, f32), b: (f32, f32)| lay(sheet(along, lift, |t| line(t, a), |t| line(t, b)));
+        let local = |p: Vec3| river.local(p.x, p.z);
+        let wide = |p: Vec3| river.width_at(local(p).0) * 0.5;
+        let from_middle = |p: Vec3| {
+            let (along, across) = local(p);
+            (across - river.middle_at(along)).abs()
+        };
         for side in [-1.0f32, 1.0] {
             // Each bank's sand, wet toward the water; then the water from that bank to the middle,
             // so its distance from the shore rises to the middle and falls again.
-            let (sand_a, sand_b) = (side * wide, side * reach);
-            sand(world, &colours, band((-half, half), LIFT[0], sand_a.min(sand_b), sand_a.max(sand_b)), &|p| from_middle(p) - wide, BANK);
-            let edge = side * wide;
-            water(world, Waters::River, band((-half, half), LIFT[1], edge.min(0.0), edge.max(0.0)), &|p| wide - from_middle(p), &|_, d| colours.shallows(d / wide));
+            let (bank, dry) = ((side, 0.0), (side, side * BANK));
+            let (a, b) = if side < 0.0 { (dry, bank) } else { (bank, dry) };
+            sand(world, &colours, band((-half, half), LIFT[0], a, b), &|p| from_middle(p) - wide(p), BANK);
+            let (a, b) = if side < 0.0 { (bank, (0.0, 0.0)) } else { ((0.0, 0.0), bank) };
+            water(world, Waters::River, band((-half, half), LIFT[1], a, b), &|p| wide(p) - from_middle(p), &|p, d| colours.shallows(d / wide(p)));
         }
-        for &(from, to) in river.fords {
+        for &(from, to) in river.fords.iter() {
             // Over the river's own water, a little longer than the ford so that it fades in.
             let shallow = |p: Vec3, d: f32| {
-                let into = ((p.x - from + FORD_FADE).min(to + FORD_FADE - p.x) / FORD_FADE).clamp(0.0, 1.0);
-                colours.shallows(d / wide).lerp(colours.sand, FORD_SAND * into).with_w(1.0)
+                let along = local(p).0;
+                let into = ((along - from + FORD_FADE).min(to + FORD_FADE - along) / FORD_FADE).clamp(0.0, 1.0);
+                colours.shallows(d / wide(p)).lerp(colours.sand, FORD_SAND * into).with_w(1.0)
             };
             // In two halves, as the river is, so that each reaches from a bank to the middle.
-            for (a, b) in [(-wide, 0.0), (0.0, wide)] {
-                water(world, Waters::River, band((from - FORD_FADE, to + FORD_FADE), LIFT[3], a, b), &|p| wide - from_middle(p), &shallow);
+            for (a, b) in [((-1.0, 0.0), (0.0, 0.0)), ((0.0, 0.0), (1.0, 0.0))] {
+                water(world, Waters::River, band((from - FORD_FADE, to + FORD_FADE), LIFT[3], a, b), &|p| wide(p) - from_middle(p), &shallow);
             }
         }
     }

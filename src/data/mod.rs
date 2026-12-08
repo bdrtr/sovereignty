@@ -491,6 +491,19 @@ impl GameData {
             if t.sea.is_some_and(|s| !(0.0..1.0).contains(&s.shore) || s.shore_with_two.is_some_and(|w| !(0.0..1.0).contains(&w)) || s.shallows <= 0.0 || s.bay <= 0.0) {
                 return Err(invalid(file, format!("template \"{name}\": its shore is a share of the half extent, its shallows and bays above zero")));
             }
+            if let Some(r) = &t.river {
+                let share = |s: &f32| (0.0..1.0).contains(s);
+                if t.mirrored || t.sea.is_some() {
+                    return Err(invalid(file, format!("template \"{name}\": a river is on a turned map without a sea")));
+                }
+                if !(0.0 < r.narrow && r.narrow <= r.width) || r.taper < 0.0 || !range(r.wander) || !range(r.bend) || r.bend.0 <= 0.0 || r.ford <= 0.0 || r.narrow_length <= 0.0 || !r.fords.iter().chain(&r.narrows).all(share) {
+                    return Err(invalid(file, format!("template \"{name}\": its river's widths, lengths and ranges are above zero, its narrows no wider than it, its places shares of the half extent")));
+                }
+                let longest = self.buildings.values().filter_map(|b| b.span).fold(0.0, f32::max);
+                if !r.narrows.is_empty() && r.narrow >= longest {
+                    return Err(invalid(file, format!("template \"{name}\": its river's narrows ({} m) are no narrower than a bridge spans ({longest} m)", r.narrow)));
+                }
+            }
         }
         if !m.templates.is_empty() {
             for kind in [&m.neutral.game, &m.neutral.tree, &m.neutral.rich_mine.kind] {

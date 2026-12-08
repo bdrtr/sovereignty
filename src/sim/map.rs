@@ -1,8 +1,8 @@
 //! The ground a match is played on: a square centred on the world origin, with its hills
 //! ([`super::ground`]), and on a coast map a
 //! sea along its east edge (design document, section 9's map types: "Kıyı: haritanın bir yanı
-//! deniz"); on a river map a river across it from west to east, waded at its fords ("Nehir Boyu:
-//! haritayı ikiye bölen nehir, … sığ geçit").
+//! deniz"); on a river map a river across it from edge to edge, waded at its fords and bridged at
+//! its narrows ("Nehir Boyu: haritayı ikiye bölen nehir, 3 sığ geçit ve köprü yerleri").
 //!
 //! The sea is shallows along the shore, then deep water out to the edge (section 7: shallow water
 //! for the fishing boat, the transport and the galley; deep water for the galleon and the siege
@@ -42,38 +42,113 @@ pub struct MapSpec {
     pub template: Option<Cow<'static, str>>,
 }
 
-/// A river across a map from its west edge to its east: shallow water, but at its fords.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Which way a river runs across a map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Runs {
+    /// From the west edge to the east (along x): its middle a z.
+    WestEast,
+    /// From the north edge to the south (along z): its middle an x.
+    NorthSouth,
+}
+
+/// A river across a map from edge to edge: shallow water, but at its fords; as wide as a bridge's
+/// span (a building's `span` in `data/buildings.ron`) only at its narrows, where it may be bridged.
+///
+/// Measured along its run (`along`: x for a river running west to east, z for one running north to
+/// south) and across it (`across`: the other).
+#[derive(Clone, Debug, PartialEq)]
 pub struct River {
-    /// Where it runs on average, world z, metres.
+    /// Which way it runs.
+    pub runs: Runs,
+    /// Where it runs on average, across, metres.
     pub course: f32,
     /// How wide it is, metres.
     pub width: f32,
-    /// How far it wanders north and south of its course, metres.
+    /// How wide it is at its narrows, metres; their stretches widen back to `width` over `taper`
+    /// metres at either end.
+    pub narrow: f32,
+    pub taper: f32,
+    /// How far it wanders either side of its course, metres.
     pub wander: f32,
     /// The length of river over which it wanders out and back, metres.
     pub bend: f32,
-    /// Where it is waded: stretches of it, world x from and to, metres.
-    pub fords: &'static [(f32, f32)],
+    /// The river its own half turn about the centre (a map turned once, its two sides alike): it
+    /// passes through the centre, its middle at −`along` exactly minus its middle at `along`
+    /// (`course` 0).
+    pub turned: bool,
+    /// Where it is waded: stretches of it along its run, from and to, metres.
+    pub fords: Cow<'static, [(f32, f32)]>,
+    /// Where it narrows, the same way.
+    pub narrows: Cow<'static, [(f32, f32)]>,
 }
 
 impl River {
-    /// The river's middle, world z, at `x`.
-    pub fn middle_at(&self, x: f32) -> f32 {
-        self.course + self.wander * wave(x, self.bend)
+    /// World `(x, z)` as `(along, across)` the river.
+    pub fn local(&self, x: f32, z: f32) -> (f32, f32) {
+        match self.runs {
+            Runs::WestEast => (x, z),
+            Runs::NorthSouth => (z, x),
+        }
+    }
+
+    /// `(along, across)` the river as world `(x, z)`.
+    pub fn world(&self, along: f32, across: f32) -> (f32, f32) {
+        self.local(along, across)
+    }
+
+    /// The river's middle, across, at `along`.
+    pub fn middle_at(&self, along: f32) -> f32 {
+        if self.turned {
+            // A quarter of a bend on, the wave is 0 at the centre and odd about it; reckoned from
+            // `|along|`, so exactly.
+            let middle = self.wander * wave(along.abs() + self.bend * 0.25, self.bend);
+            if along < 0.0 { -middle } else { middle }
+        } else {
+            self.course + self.wander * wave(along, self.bend)
+        }
+    }
+
+    /// Whether the disc of `radius` about world `(x, z)` keeps clear of the river at its widest:
+    /// its distance from the middle, across, foreshortened by the steepest the middle turns.
+    pub fn clear_of(&self, x: f32, z: f32, radius: f32) -> bool {
+        let (along, across) = self.local(x, z);
+        let steepest = WAVE_STEEPEST * self.wander / self.bend;
+        ((across - self.middle_at(along)).abs() - self.width * 0.5) / (1.0 + steepest * steepest).sqrt() >= radius
+    }
+
+    /// How wide it is at `along`, metres: `narrow` in a narrows, widening back to `width` over
+    /// `taper` metres past either end, in an S.
+    pub fn width_at(&self, along: f32) -> f32 {
+        let past = self.narrows.iter().map(|&(from, to)| (from - along).max(along - to).max(0.0)).fold(f32::INFINITY, f32::min);
+        if past > 0.0 && past >= self.taper {
+            self.width
+        } else {
+            // Smoothed to an S, so the banks turn in and out without a corner.
+            let u = past / self.taper;
+            self.narrow + (self.width - self.narrow) * u * u * (3.0 - 2.0 * u)
+        }
+    }
+
+    /// Whether `along` is in a ford's stretch.
+    pub fn forded_at(&self, along: f32) -> bool {
+        self.fords.iter().any(|&(from, to)| (from..to).contains(&along))
     }
 
     /// The ground at world `(x, z)`: the river's, or `None` off it.
     pub fn surface_at(&self, x: f32, z: f32) -> Option<Surface> {
-        if (z - self.middle_at(x)).abs() >= self.width * 0.5 {
+        let (along, across) = self.local(x, z);
+        if (across - self.middle_at(along)).abs() >= self.width_at(along) * 0.5 {
             None
-        } else if self.fords.iter().any(|&(from, to)| (from..to).contains(&x)) {
+        } else if self.forded_at(along) {
             Some(Surface::Ford)
         } else {
             Some(Surface::Shallow)
         }
     }
 }
+
+/// The steepest [`wave`] turns: its slope at most this over its period.
+const WAVE_STEEPEST: f32 = 6.0;
 
 /// A smooth wave between −1 and 1 along `at`, out and back every `period`: a triangle wave smoothed
 /// to an S at each turn. No `sin`, whose last bit may differ between machines.
@@ -209,7 +284,18 @@ impl MapSpec {
     pub const RIVER: MapSpec = MapSpec {
         size: 160.0,
         sea: None,
-        river: Some(River { course: 0.0, width: 8.0, wander: 3.0, bend: 60.0, fords: &[(-56.0, -50.0)] }),
+        river: Some(River {
+            runs: Runs::WestEast,
+            course: 0.0,
+            width: 8.0,
+            narrow: 8.0,
+            taper: 0.0,
+            wander: 3.0,
+            bend: 60.0,
+            turned: false,
+            fords: Cow::Borrowed(&[(-56.0, -50.0)]),
+            narrows: Cow::Borrowed(&[]),
+        }),
         regions: Cow::Borrowed(RIVER_REGIONS),
         hills: Cow::Borrowed(&[]),
         template: None,
@@ -227,7 +313,7 @@ impl MapSpec {
     /// The ground at world `(x, z)`: land on a map without water.
     pub fn surface_at(&self, x: f32, z: f32) -> Surface {
         match self.sea.map(|s| s.surface_at(x, z)) {
-            Some(Surface::Land) | None => self.river.and_then(|r| r.surface_at(x, z)).unwrap_or(Surface::Land),
+            Some(Surface::Land) | None => self.river.as_ref().and_then(|r| r.surface_at(x, z)).unwrap_or(Surface::Land),
             Some(water) => water,
         }
     }
@@ -325,7 +411,7 @@ mod tests {
     #[test]
     fn the_river_is_waded_at_its_ford_and_sailed_all_along() {
         let map = MapSpec::RIVER;
-        let river = map.river.unwrap();
+        let river = map.river.clone().unwrap();
         for x in [-79.0, -30.0, 0.0, 15.0, 45.0, 79.0] {
             let middle = river.middle_at(x);
             assert!((-3.0..=3.0).contains(&middle), "it wanders within its 3 m: {middle} at {x}");

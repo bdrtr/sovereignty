@@ -10,9 +10,14 @@
 //!   would put on the other side; for four, mirrored east to west as well, the sea along both
 //!   edges, each player near one of them.
 //!
+//! A river runs from the north edge to the south through the centre, its own half turn, between
+//! the two sides of a map turned once (none for four for themselves: it parts a map in two). Its
+//! fords are neutral regions, rich (section 9: "geçit bölgeleri zengin bölge sayılır").
+//!
 //! The bases' places are the size's (`data/maps.ron`); then, in that order, the neutral flag
 //! points (one in the middle when their count leaves one over, on the symmetry's centre or axis;
-//! the ones nearest the centre rich), the sea's regions on its deep water, the hills, the forests,
+//! on a river its fords first; else the ones nearest the centre rich), the sea's regions on its
+//! deep water, the hills, the forests,
 //! the game about each neutral point and a gold mine in each rich region. Each is tried at random
 //! places until one keeps its distances from what is already there — from the bases, the flag
 //! points, the water, the map's edge — and is left out if none does.
@@ -27,11 +32,11 @@ use gizmo::ai::Surface;
 use gizmo::prelude::*;
 
 use super::ground::Hill;
-use super::map::{MapSpec, Sea};
+use super::map::{MapSpec, River, Runs, Sea};
 use super::region::NeutralRegion;
 use super::scenario::{MapNode, PlayerStart, Scenario};
 use super::PlayerId;
-use crate::data::maps::{MapSize, MapTemplate};
+use crate::data::maps::{MapSize, MapTemplate, RiverRules};
 use crate::data::GameData;
 use crate::grid::CELL_SIZE;
 
@@ -143,6 +148,14 @@ fn cell_middle(p: Vec2) -> Vec2 {
     ((p / CELL_SIZE).floor() + 0.5) * CELL_SIZE
 }
 
+/// The stretches `length` long about the places `shares` name along a river (see
+/// [`RiverRules::places`]), their ends on the cells' edges so that a stretch and its half turn take
+/// the same cells.
+fn stretches(shares: &[f32], length: f32, half: f32) -> Vec<(f32, f32)> {
+    let edge = |at: f32| (at / CELL_SIZE).round() * CELL_SIZE;
+    RiverRules::places(shares, half).into_iter().map(|a| (edge(a - length * 0.5), edge(a + length * 0.5))).collect()
+}
+
 /// Makes the map of `template` at `size` for `seed`, its players playing the test duel's nation
 /// until told others ([`Scenario::with_nations`]).
 pub fn generate(data: &GameData, template: &str, size: &str, seed: u64) -> Result<Scenario, MapError> {
@@ -150,7 +163,7 @@ pub fn generate(data: &GameData, template: &str, size: &str, seed: u64) -> Resul
     let t = rules.templates.get(template).ok_or_else(|| MapError::UnknownTemplate(template.into()))?;
     let s = rules.sizes.get(size).ok_or_else(|| MapError::UnknownSize(size.into()))?;
     let bases = if t.mirrored { &s.mirrored } else { &s.turned };
-    if bases.is_empty() {
+    if !rules.makes(template, size) {
         return Err(MapError::NotAtThisSize { template: template.into(), size: size.into() });
     }
     let symmetry = match (s.players / bases.len() as u32, t.mirrored) {
@@ -183,6 +196,7 @@ struct Maker<'a> {
     dice: Dice,
     half: f32,
     sea: Option<Sea>,
+    river: Option<River>,
     bases: Vec<Vec2>,
     regions: Vec<NeutralRegion>,
     hills: Vec<Hill>,
@@ -196,7 +210,23 @@ impl<'a> Maker<'a> {
         let half = size.size * 0.5;
         let two = symmetry == Symmetry::Mirrored(4);
         let sea = template.sea.map(|s| Sea { shore: if two { s.shore_with_two.unwrap_or(s.shore) } else { s.shore } * half, shallows: s.shallows, wander: s.wander, bay: s.bay, west: two });
-        Self { data, template, size, symmetry, dice: Dice(seed), half, sea, bases: Vec::new(), regions: Vec::new(), hills: Vec::new(), forests: Vec::new(), nodes: Vec::new() }
+        let mut dice = Dice(seed);
+        let river = template.river.as_ref().map(|r| {
+            let (wander, bend) = (dice.range(r.wander), dice.range(r.bend));
+            River {
+                runs: Runs::NorthSouth,
+                course: 0.0,
+                width: r.width,
+                narrow: r.narrow,
+                taper: r.taper,
+                wander,
+                bend,
+                turned: true,
+                fords: Cow::Owned(stretches(&r.fords, r.ford, half)),
+                narrows: Cow::Owned(stretches(&r.narrows, r.narrow_length, half)),
+            }
+        });
+        Self { data, template, size, symmetry, dice, half, sea, river, bases: Vec::new(), regions: Vec::new(), hills: Vec::new(), forests: Vec::new(), nodes: Vec::new() }
     }
 
     fn layout(&self) -> crate::data::maps::MapLayout {
@@ -208,13 +238,32 @@ impl<'a> Maker<'a> {
     }
 
     fn surface(&self, p: Vec2) -> Surface {
-        self.sea.map_or(Surface::Land, |s| s.surface_at(p.x, p.y))
+        match (&self.sea, &self.river) {
+            (Some(s), _) => s.surface_at(p.x, p.y),
+            (None, Some(r)) => r.surface_at(p.x, p.y).unwrap_or(Surface::Land),
+            (None, None) => Surface::Land,
+        }
     }
 
     /// Whether the disc of `radius` about `p` is on the map, a cell in from its edge, and land at
-    /// its middle and its four sides.
+    /// its middle and its four sides — and wholly clear of a river.
     fn on_land(&self, p: Vec2, radius: f32) -> bool {
-        p.abs().max_element() + radius <= self.half - CELL_SIZE && [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().all(|d| self.surface(p + *d * radius) == Surface::Land)
+        p.abs().max_element() + radius <= self.half - CELL_SIZE
+            && [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().all(|d| self.surface(p + *d * radius) == Surface::Land)
+            && self.river.as_ref().is_none_or(|r| r.clear_of(p.x, p.y, radius))
+    }
+
+    /// A river's fords' flag points, on the ford, in the middle of the river: the one at the
+    /// centre alone, then each with its half turn.
+    fn fords(&self) -> Vec<Vec<Vec2>> {
+        let (Some(river), Some(rules)) = (&self.river, &self.template.river) else { return Vec::new() };
+        let ahead = RiverRules::places(&rules.fords, self.half).into_iter().filter(|a| *a >= 0.0);
+        ahead
+            .map(|a| {
+                let (x, z) = river.world(a, river.middle_at(a));
+                if a == 0.0 { vec![Vec2::new(x, z)] } else { self.symmetry.images(Vec2::new(x, z)) }
+            })
+            .collect()
     }
 
     /// A random place on the map, its edge's margin kept.
@@ -244,21 +293,29 @@ impl<'a> Maker<'a> {
     }
 
     /// The neutral flag points: one in the middle when their count leaves one over, the rest in
-    /// copies; the copies nearest the centre rich.
+    /// copies. On a river its fords are the first and the rich ones, the one at the centre the
+    /// middle; elsewhere the copies nearest the centre are rich.
     fn flag_points(&mut self, size: &str) -> Result<(), MapError> {
         let parts = self.symmetry.parts();
         let (n, middle) = (self.size.neutral, self.size.neutral % parts);
         if middle > 1 {
             return Err(MapError::Regions(size.into()));
         }
+        let fords = self.fords();
+        let (ford_middle, ford_sets): (Vec<Vec<Vec2>>, Vec<Vec<Vec2>>) = fords.into_iter().partition(|f| f.len() == 1);
+        let river = self.river.is_some();
+        if river && (ford_middle.len() as u32 != middle || ford_sets.len() as u32 > (n - middle) / parts) {
+            return Err(MapError::Regions(size.into()));
+        }
         let radius = self.flag_radius();
         let mut gap = self.layout().region_gap;
         let mut points: Vec<Vec2> = Vec::new();
         if middle == 1 {
-            let centre = match self.symmetry {
-                Symmetry::Turned(_) | Symmetry::Mirrored(4) => Some(Vec2::ZERO),
+            let centre = match (ford_middle.first(), self.symmetry) {
+                (Some(ford), _) => Some(ford[0]),
+                (None, Symmetry::Turned(_) | Symmetry::Mirrored(4)) => Some(Vec2::ZERO),
                 // On the axis, on land, clear of the bases.
-                Symmetry::Mirrored(_) => {
+                (None, Symmetry::Mirrored(_)) => {
                     let reach = self.half - self.layout().edge;
                     let mut found = None;
                     for _ in 0..TRIES {
@@ -273,8 +330,9 @@ impl<'a> Maker<'a> {
             };
             points.push(centre.ok_or_else(|| MapError::NoRoom("the middle flag point".into()))?);
         }
-        let mut sets: Vec<Vec<Vec2>> = Vec::new();
-        for i in 0..(n - middle) / parts {
+        let mut sets: Vec<Vec<Vec2>> = ford_sets.clone();
+        points.extend(ford_sets.iter().flatten());
+        for i in ford_sets.len() as u32..(n - middle) / parts {
             let mut found = None;
             for _ in 0..=SHRINKS {
                 let (bases, taken) = (self.bases.clone(), points.clone());
@@ -292,12 +350,12 @@ impl<'a> Maker<'a> {
             points.extend(&set);
             sets.push(set);
         }
-        let rich = sets.iter().enumerate().min_by(|a, b| a.1[0].length().total_cmp(&b.1[0].length())).map(|(i, _)| i);
+        let rich = |i: usize| if river { i < ford_sets.len() } else { Some(i) == sets.iter().enumerate().min_by(|a, b| a.1[0].length().total_cmp(&b.1[0].length())).map(|(i, _)| i) };
         if middle == 1 {
-            self.regions.push(NeutralRegion { at: (points[0].x, points[0].y), rich: false, sea: false });
+            self.regions.push(NeutralRegion { at: (points[0].x, points[0].y), rich: river, sea: false });
         }
         for (i, set) in sets.iter().enumerate() {
-            self.regions.extend(set.iter().map(|p| NeutralRegion { at: (p.x, p.y), rich: Some(i) == rich, sea: false }));
+            self.regions.extend(set.iter().map(|p| NeutralRegion { at: (p.x, p.y), rich: rich(i), sea: false }));
         }
         Ok(())
     }
@@ -432,7 +490,7 @@ impl<'a> Maker<'a> {
             .enumerate()
             .map(|(i, base)| PlayerStart { player: PlayerId(i as u8), base: *base, nation: Scenario::NATION.into() })
             .collect();
-        let map = MapSpec { size: self.size.size, sea: self.sea, river: None, regions: Cow::Owned(self.regions), hills: Cow::Owned(self.hills), template: None };
+        let map = MapSpec { size: self.size.size, sea: self.sea, river: self.river, regions: Cow::Owned(self.regions), hills: Cow::Owned(self.hills), template: None };
         Scenario { map, players, nodes: self.nodes, settings: None }
     }
 }

@@ -29,7 +29,7 @@
 
 ## Hafta 5–7: Haritalar, eğitim, zorluk
 
-- [ ] `[OYUN]` Nehir Boyu haritası: 3 sığ geçit, köprü yerleri, nehirde gemiler
+- [x] `[OYUN]` Nehir Boyu haritası: 3 sığ geçit, köprü yerleri, nehirde gemiler — *2026-12-08:* `data/maps.ron`'da `river` şablonu ("Riverside"): nehir haritanın ortasından kuzeyden güneye akıyor, iki tarafın üsleri iki yakasında; harita yarım dönüşle kendi aynası (nehir hücresi hücresine iki yanda aynı). 16 m genişliğinde — köprünün 12 m açıklığından geniş —, dört köprü yerinde 8 m'ye daralıyor, yani köprü yalnız oralara kuruluyor. Üç geçit (ortada ve yarı genişliğin 0,6'sında kuzeyde ve güneyde, 10 m), her biri zengin bölge, bayrak noktası geçidin üstünde, yanında altın madeni (ortadakinin iki yakasında birer). Nehir sığ su: Balıkçı, Nakliye ve Kadırga gider, Kalyon gitmez; Liman ve Tersane kıyısına yarı suda kurulur. Kıvrımı ve genişliği tohumdan (4–8 m, 70–110 m). Ölçüler seçildi. 1v1 ve 2v2'de var; 4 kişilik (herkes kendine) haritası yok — ikiye bölen nehrin iki tarafı yok (seçildi); maç ayarları o boyutu atlıyor. Gece raporu artık dört şablonu sırayla oynuyor; 12 maçlık deneme: nehirde 3 maç da Egemenlik'le bitti (39–42 dk). Test: `a_river_parts_the_map_and_is_crossed_at_its_fords`. *Görsel set (köprü yerlerini gösteren işaretler, sazlık) aşağıdaki `[TASARIM]` maddesinde.*
 - [ ] `[OYUN]` Takımada haritası: her oyuncu kendi adasında
 - [ ] `[OYUN]` Eğitim görevi, 6 bölüm: toplama, inşa, ordu, çağ atlama, bölge alma, lojistik
 - [ ] `[OYUN]` Zorluk seviyeleri: Kolay, Zor, Sultan

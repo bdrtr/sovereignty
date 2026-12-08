@@ -65,7 +65,7 @@ fn river_run(dir: &Path) -> bool {
         }
     };
     let scenario = Scenario::river_duel();
-    let river = scenario.map.river.expect("the river map has a river");
+    let river = scenario.map.river.clone().expect("the river map has a river");
     let mut world = World::new();
     world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
     if let Err(e) = app::start_match_against(&mut world, files, &scenario, app::Opponents::Nobody) {

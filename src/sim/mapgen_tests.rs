@@ -1,5 +1,6 @@
 //! The map generator: the same seed the same map, symmetric, every size and template as section 9
-//! counts them, its distances kept, and every map one a match starts on.
+//! counts them, its distances kept, a river crossed only at its fords and bridged only at its
+//! narrows, and every map one a match starts on.
 
 use gizmo::prelude::*;
 
@@ -15,9 +16,9 @@ fn data() -> GameData {
 /// Every template with every size it has a map for.
 fn every(data: &GameData) -> Vec<(String, String)> {
     let mut all = Vec::new();
-    for (t, template) in &data.maps.templates {
-        for (s, size) in &data.maps.sizes {
-            if !template.mirrored || !size.mirrored.is_empty() {
+    for t in data.maps.templates.keys() {
+        for s in data.maps.sizes.keys() {
+            if data.maps.makes(t, s) {
                 all.push((t.clone(), s.clone()));
             }
         }
@@ -83,7 +84,8 @@ fn whatever_is_laid_has_its_copy_and_keeps_its_distances() {
                 assert!(map.map.regions.iter().any(|o| near(Vec2::new(o.at.0, o.at.1), copy(p)) && o.rich == r.rich && o.sea == r.sea), "{t} {s} {seed}: a region's copy");
                 assert!(bases.iter().all(|b| b.distance(p) >= layout.region_gap * 0.5), "{t} {s} {seed}: a flag point clear of the bases");
                 assert!(points.iter().filter(|o| !near(**o, p)).all(|o| o.distance(p) >= layout.region_gap * 0.5), "{t} {s} {seed}: flag points apart");
-                assert_eq!(r.sea, map.map.surface_at(p.x, p.y) != gizmo::ai::Surface::Land, "{t} {s} {seed}: a sea point on the water, a land one on land");
+                let wet = matches!(map.map.surface_at(p.x, p.y), gizmo::ai::Surface::Shallow | gizmo::ai::Surface::Deep);
+                assert_eq!(r.sea, wet, "{t} {s} {seed}: a sea point on the water, a land one on land or a ford");
             }
             for n in &map.nodes {
                 assert!(map.nodes.iter().any(|o| o.kind == n.kind && near(o.at, copy(n.at))), "{t} {s} {seed}: {} at {} has its copy", n.kind, n.at);
@@ -115,7 +117,8 @@ fn the_templates_differ_as_section_9_says() {
 fn each_player_has_a_rich_region_near_the_centre_with_a_mine_of_3000() {
     let data = data();
     let mine = &data.maps.neutral.rich_mine;
-    for (t, s) in every(&data) {
+    // A river's rich regions are its fords (`a_river_parts_the_map_and_is_crossed_at_its_fords`).
+    for (t, s) in every(&data).into_iter().filter(|(t, _)| data.maps.templates[t].river.is_none()) {
         let map = generate(&data, &t, &s, 11).unwrap();
         let size = &data.maps.sizes[&s];
         let parts = map.players.len() / if data.maps.templates[&t].mirrored { size.mirrored.len() } else { size.turned.len() };
@@ -148,6 +151,67 @@ fn a_coast_for_four_has_the_sea_on_both_sides_and_every_player_as_near_it() {
     let draught = data.resources[&fish.kind].water.unwrap();
     for at in scenario.sea_positions(fish, draught) {
         assert_ne!(scenario.map.surface_at(at.x, at.z), gizmo::ai::Surface::Land, "fish at {at} on the water");
+    }
+}
+
+/// The river (section 9, "Nehir Boyu"): it parts the map, the two sides' bases either side of it;
+/// walked across at its three fords alone, each a rich region with a gold mine on either bank;
+/// sailed from end to end by a boat; bridged only at its narrows; the same on both sides to the
+/// cell. No map for four for themselves.
+#[test]
+fn a_river_parts_the_map_and_is_crossed_at_its_fords() {
+    use gizmo::ai::{Mover, Surface, Travel};
+    let data = data();
+    let longest = (data.buildings["bridge"].span.unwrap() / crate::grid::CELL_SIZE).floor() as usize;
+    assert_eq!(generate(&data, "river", "4", 1), Err(MapError::NotAtThisSize { template: "river".into(), size: "4".into() }));
+    for (s, seed) in [("1v1", 1), ("1v1", 2), ("2v2", 3)] {
+        let map = generate(&data, "river", s, seed).unwrap();
+        let spec = &map.map;
+        let river = spec.river.clone().expect("a river");
+        let half = spec.half_extent();
+        // The two sides, west and east of it.
+        let side = |p: Vec2| (p.x - river.middle_at(p.y)).signum();
+        let sides: Vec<f32> = map.players.iter().map(|p| side(p.base)).collect();
+        assert_eq!(sides.iter().filter(|s| **s < 0.0).count(), sides.len() / 2, "{s} {seed}: half the bases either side: {sides:?}");
+        // Its three fords: rich regions on the ford, a mine on each bank by it.
+        let fords: Vec<_> = spec.regions.iter().filter(|r| spec.surface_at(r.at.0, r.at.1) == Surface::Ford).collect();
+        assert_eq!(fords.len(), 3, "{s} {seed}");
+        assert!(spec.regions.iter().all(|r| r.rich == fords.contains(&r)), "{s} {seed}: the fords and only they are rich");
+        let mines: Vec<Vec2> = map.nodes.iter().filter(|n| n.kind == data.maps.neutral.rich_mine.kind).map(|n| n.at).collect();
+        assert_eq!(mines.len(), 4, "{s} {seed}: a mine by each ford, two by the middle one: {mines:?}");
+        // The same to the cell on both sides.
+        let cells = (spec.size / crate::grid::CELL_SIZE) as i32;
+        let centre = |i: i32| -half + (i as f32 + 0.5) * crate::grid::CELL_SIZE;
+        for x in 0..cells {
+            for z in 0..cells {
+                assert_eq!(spec.surface_at(centre(x), centre(z)), spec.surface_at(-centre(x), -centre(z)), "{s} {seed}: the cell at {} {}", centre(x), centre(z));
+            }
+        }
+        // Walked across at a ford, never through the water; sailed from end to end.
+        let nav = spec.nav_grid();
+        let (a, b) = (map.players[0].base, map.players[1].base);
+        let walk = nav.find_path(Vec3::new(a.x, 0.0, a.y), Vec3::new(b.x, 0.0, b.y)).expect("base to base");
+        assert!(walk.iter().all(|w| matches!(spec.surface_at(w.x, w.z), Surface::Land | Surface::Ford)), "{s} {seed}: dry feet but at a ford");
+        let ends = [half - 3.0, -(half - 3.0)].map(|z| Vec3::new(river.middle_at(z), 0.0, z));
+        assert!(nav.find_path_as(ends[0], ends[1], Mover::new(Travel::ShallowDraught, None)).is_some(), "{s} {seed}: a boat sails it end to end");
+        // Bridged at a narrows: its water across no longer than a bridge spans; elsewhere longer.
+        let place = spec.placement_grid();
+        let wet_across = |z: f32| (0..cells).filter(|&x| place.is_water((x, place.cell_at(Vec3::new(0.0, 0.0, z)).1))).count();
+        for &(from, to) in river.narrows.iter() {
+            let z = (from + to) * 0.5;
+            assert!(wet_across(z - 1.0).max(wet_across(z + 1.0)) <= longest, "{s} {seed}: a bridge spans the narrows at {z}: {}", wet_across(z));
+        }
+        assert!(wet_across(half * 0.15) > longest, "{s} {seed}: no bridge spans it between: {}", wet_across(half * 0.15));
+        // A harbour and a dockyard stand on its bank, half on it: boats and warships on the river.
+        for kind in ["harbour", "dockyard"] {
+            let def = &data.buildings[kind];
+            let (w, d) = def.footprint.unwrap();
+            let size = ((w / crate::grid::CELL_SIZE) as u32, (d / crate::grid::CELL_SIZE) as u32);
+            let z = half * 0.15;
+            let bank = river.middle_at(z) + river.width_at(z) * 0.5;
+            let fits = (-4..=4).any(|k| place.fits(place.footprint_at(Vec3::new(bank + k as f32, 0.0, z), size), def.footing()));
+            assert!(fits, "{s} {seed}: a {kind} on the river's bank");
+        }
     }
 }
 

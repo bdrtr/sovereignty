@@ -102,6 +102,8 @@ struct Options {
     maps: Vec<(MapKind, String)>,
     /// A size's id and how many play it.
     sizes: Vec<(String, usize)>,
+    /// Per map, the sizes it has: a template's that `data/maps.ron` makes, a test map's its own.
+    fits: Vec<Vec<bool>>,
     /// The rules' targets, the Industrial age's, and each one's default.
     targets: Vec<u32>,
     industrial_target: u32,
@@ -217,14 +219,26 @@ impl Options {
     /// What the settings offer on `data`; on a phone or in a browser (`mobile`), no population cap
     /// above the data's `mobile_pop_cap`.
     fn of(data: &GameData, mobile: bool) -> Self {
-        let maps = data
+        let maps: Vec<(MapKind, String)> = data
             .maps
             .templates
             .iter()
             .map(|(id, t)| (MapKind::Template(id.clone()), t.name.clone()))
             .chain(TEST_MAPS.iter().map(|(id, name)| (MapKind::Test(id), (*name).to_string())))
             .collect();
-        let sizes = data.maps.sizes.iter().map(|(id, s)| (id.clone(), s.players as usize)).collect();
+        let sizes: Vec<(String, usize)> = data.maps.sizes.iter().map(|(id, s)| (id.clone(), s.players as usize)).collect();
+        let fits = maps
+            .iter()
+            .map(|(kind, _): &(MapKind, String)| {
+                sizes
+                    .iter()
+                    .map(|(size, _)| match kind {
+                        MapKind::Template(t) => data.maps.makes(t, size),
+                        MapKind::Test(_) => true,
+                    })
+                    .collect()
+            })
+            .collect();
         let settings = &data.rules.settings;
         let targets = settings.targets.clone();
         let defaults = [MatchSettings::default_target(data, false), MatchSettings::default_target(data, true)];
@@ -234,7 +248,7 @@ impl Options {
             .values()
             .map(|n| (n.id.clone(), n.name.clone(), describe::nation(data, &n.id)))
             .collect();
-        Self { maps, sizes, targets, industrial_target: settings.industrial.target, defaults, ages: MatchSettings::ages(data), pop_caps, nations }
+        Self { maps, sizes, fits, targets, industrial_target: settings.industrial.target, defaults, ages: MatchSettings::ages(data), pop_caps, nations }
     }
 
     /// The targets offered, then off: with the Industrial age, its own target among them.
@@ -311,13 +325,24 @@ impl Picked {
         !(matches!(setting, Setting::Size | Setting::Seed) && matches!(options.maps[self.map].0, MapKind::Test(_)))
     }
 
-    /// Moves `setting` on to its next value. Turning the Industrial age on or off brings the
-    /// target to that one's default, and a start in the Industrial age back to the age before it.
+    /// Moves `setting` on to its next value. A size the map has no map at is passed over, and a
+    /// map picked that has none at the size picked comes with its first. Turning the Industrial
+    /// age on or off brings the target to that one's default, and a start in the Industrial age
+    /// back to the age before it.
     fn next(&mut self, setting: Setting, options: &Options) {
         let on = |i: usize, n: usize| (i + 1) % n.max(1);
+        let fits = |map: usize, size: usize| options.fits[map][size];
         match setting {
-            Setting::Map => self.map = on(self.map, options.maps.len()),
-            Setting::Size => self.size = on(self.size, options.sizes.len()),
+            Setting::Map => {
+                self.map = on(self.map, options.maps.len());
+                if !fits(self.map, self.size) {
+                    self.size = (0..options.sizes.len()).find(|&s| fits(self.map, s)).unwrap_or(0);
+                }
+            }
+            Setting::Size => {
+                let n = options.sizes.len();
+                self.size = (1..=n).map(|k| (self.size + k) % n.max(1)).find(|&s| fits(self.map, s)).unwrap_or(self.size);
+            }
             Setting::Seed => self.seed = reroll(self.seed),
             Setting::Industrial => {
                 self.industrial = !self.industrial;
@@ -581,6 +606,7 @@ mod tests {
         let (data, options) = options();
         assert_eq!(options.maps.len(), data.maps.templates.len() + TEST_MAPS.len());
         assert_eq!(options.sizes.len(), data.maps.sizes.len());
+        assert!(options.fits.iter().all(|f| f.len() == options.sizes.len() && f.iter().any(|on| *on)), "every map at a size at least");
         let industrial = data.rules.settings.industrial.target;
         for on in [false, true] {
             let targets = options.targets(on);
@@ -610,6 +636,19 @@ mod tests {
         assert!(!picked.changes(Setting::Seed, &options) && !picked.changes(Setting::Size, &options));
         assert_eq!(picked.map(&options), MapChoice::Test("river".into()));
         assert!(picked.map(&options).scenario(&data).is_ok());
+        // The river template has no map for four for themselves: passed over, and left for its
+        // first size when it is picked at four.
+        let river = options.maps.iter().position(|m| m.0 == MapKind::Template("river".into())).unwrap();
+        let four = options.sizes.iter().position(|s| s.0 == "4").unwrap();
+        (picked.map, picked.size) = (river - 1, four);
+        picked.next(Setting::Map, &options);
+        assert_eq!(picked.map, river);
+        assert!(data.maps.makes("river", &options.sizes[picked.size].0), "{}", options.sizes[picked.size].0);
+        for _ in 0..options.sizes.len() * 2 {
+            picked.next(Setting::Size, &options);
+            assert_ne!(picked.size, four);
+            assert!(picked.map(&options).scenario(&data).is_ok());
+        }
     }
 
     #[test]

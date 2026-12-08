@@ -13,16 +13,17 @@ fn every_ordered_pair_of_different_nations_plays_once_a_round_on_each_template_i
     let data = data();
     let n = data.nations.len() as u32;
     let round = n * (n - 1);
+    let rounds = data.maps.templates.len() as u32;
     let mut pairs = BTreeMap::new();
     let mut templates = BTreeMap::<String, u32>::new();
-    for i in 0..round * 3 {
+    for i in 0..round * rounds {
         let (template, [a, b]) = pairing(&data, i).unwrap();
         assert_ne!(a, b, "match {i}: no mirror match");
         *pairs.entry((a, b)).or_insert(0) += 1;
         *templates.entry(template).or_default() += 1;
     }
     assert_eq!(pairs.len() as u32, round);
-    assert!(pairs.values().all(|c| *c == 3), "each pair from both seats, as often: {pairs:?}");
+    assert!(pairs.values().all(|c| *c == rounds), "each pair from both seats, as often: {pairs:?}");
     assert_eq!(templates.len(), data.maps.templates.len());
     assert!(templates.values().all(|c| *c == round), "each template as often: {templates:?}");
     // A pair meets on a different template each round.

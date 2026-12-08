@@ -46,7 +46,7 @@ pub fn run(units: Option<usize>, ships: usize, headless: bool) -> Result<(), Box
     if headless {
         run_headless(files, scenario)
     } else {
-        app::run_window_then(files, app::Start::Now(scenario, app::Opponents::Nobody), Some(app::FrameStats::new(WARMUP_S, MEASURE_S)), send_fleet)
+        app::run_window_then(files, app::Start::Now(Box::new(scenario), app::Opponents::Nobody), Some(app::FrameStats::new(WARMUP_S, MEASURE_S)), send_fleet)
     }
 }
 
@@ -102,7 +102,7 @@ const FRAME_DT: f32 = 1.0 / 60.0;
 /// The bench with no window: drawn on the GPU into a texture nobody sees (`gizmo::simple::GpuFrames`),
 /// each frame timed by the wall clock, the draw broken into its parts.
 fn run_headless(files: app::DataFiles, scenario: Scenario) -> Result<(), Box<dyn std::error::Error>> {
-    let start = app::Start::Now(scenario, app::Opponents::Nobody);
+    let start = app::Start::Now(Box::new(scenario), app::Opponents::Nobody);
     if let app::Start::Now(scenario, _) = &start {
         scenario.validate(files.get())?;
     }

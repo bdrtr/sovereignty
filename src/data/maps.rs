@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// Every map size and template (`data/maps.ron`).
+///
+/// Not every template has a map at every size ([`makes`](MapRules::makes)).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MapRules {
@@ -15,8 +17,18 @@ pub struct MapRules {
     pub layout: MapLayout,
     /// What the neutral ground holds, on every map.
     pub neutral: NeutralNodes,
-    /// By name (`plateau`, `steppe`, `coast`).
+    /// By name (`plateau`, `steppe`, `coast`, `river`).
     pub templates: BTreeMap<String, MapTemplate>,
+}
+
+impl MapRules {
+    /// Whether `template` has a map at `size`: a mirrored one where the size has mirrored bases,
+    /// a river where its turned bases are turned once (two sides for the river to part).
+    pub fn makes(&self, template: &str, size: &str) -> bool {
+        let (Some(t), Some(s)) = (self.templates.get(template), self.sizes.get(size)) else { return false };
+        let bases = if t.mirrored { &s.mirrored } else { &s.turned };
+        !bases.is_empty() && (t.river.is_none() || s.players == 2 * bases.len() as u32)
+    }
 }
 
 /// A match size (section 9's table).
@@ -95,6 +107,9 @@ pub struct MapTemplate {
     /// A sea along the east edge, if it has one.
     #[serde(default)]
     pub sea: Option<SeaRules>,
+    /// A river parting the map in two, if it has one: only on a map turned once, two sides.
+    #[serde(default)]
+    pub river: Option<RiverRules>,
     /// What decorates its open ground, if anything: only looked at, the simulation never knows.
     #[serde(default)]
     pub decor: Option<Decor>,
@@ -130,6 +145,41 @@ pub struct Forests {
     pub count: u32,
     pub trees: (u32, u32),
     pub radius: (f32, f32),
+}
+
+/// A template's river (section 9, "Nehir Boyu"): from the north edge to the south through the
+/// centre, between the two sides' bases; waded at its fords, bridged at its narrows. A place along
+/// it is a share of the half extent from the centre, north (+) or south; each is laid with its half
+/// turn, 0 once.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RiverRules {
+    /// How wide it is, metres: more than a bridge spans.
+    pub width: f32,
+    /// How wide it is at its narrows, metres, and how far each widens back, metres.
+    pub narrow: f32,
+    pub taper: f32,
+    /// How far it wanders either side of the centre, and over how much river it wanders out and
+    /// back, metres: ranges, the seed choosing.
+    pub wander: (f32, f32),
+    pub bend: (f32, f32),
+    /// Where its fords are, and how long each is, metres. Each is a rich neutral region (section 9:
+    /// "geçit bölgeleri zengin bölge sayılır"), its flag point on the ford.
+    pub fords: Vec<f32>,
+    pub ford: f32,
+    /// Where its narrows are, and how long each is, metres.
+    pub narrows: Vec<f32>,
+    pub narrow_length: f32,
+}
+
+impl RiverRules {
+    /// The places `shares` name, metres along a river on a map of half extent `half`: each with its
+    /// half turn, 0 once, south to north.
+    pub fn places(shares: &[f32], half: f32) -> Vec<f32> {
+        let mut out: Vec<f32> = shares.iter().flat_map(|s| if *s == 0.0 { vec![0.0] } else { vec![s.abs() * half, -s.abs() * half] }).collect();
+        out.sort_by(f32::total_cmp);
+        out
+    }
 }
 
 /// A template's sea along the east edge.

@@ -2,8 +2,9 @@
 
 The design document (section 10, "Ses") gives every nation a theme for the start of a match, for
 battle, for victory and for defeat, and the Industrial Age their orchestral versions (section 3).
-Phase 4 makes the first four: each nation's **start** theme. The others, and playing any of them,
-are phase 7's ("Ses kanalları", "Müzik"); the game has no sound yet.
+Phase 4 makes the first four: each nation's **start** theme. The others are phase 7's ("Müzik").
+The game plays the viewer's nation's start theme, looped on the music channel, from the start of a
+match (`src/sound/music.rs`, phase 7, 2026-12-08); the battle sounds are in [sound.md](sound.md).
 
 | nation | file | length | instruments asked for |
 |---|---|---|---|

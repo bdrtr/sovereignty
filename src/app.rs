@@ -278,6 +278,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     gizmo::rts::rts_overlays(world);
     lap(&mut parts, 4);
     hud::update(world);
+    crate::sound::update(world, dt);
     lap(&mut parts, 5);
     measure(world, dt, parts);
 }
@@ -428,6 +429,7 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     let language = crate::lang::system();
     tracing::info!(language, "the game speaks the system's language");
     scene.world.insert_resource(crate::lang::locale(language));
+    crate::sound::want(scene.world);
     match start {
         Start::Now(scenario, opponents) => {
             start_match_against(scene.world, files, scenario, *opponents).expect("the scenario was validated against this data");

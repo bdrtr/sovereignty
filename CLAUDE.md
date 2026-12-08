@@ -45,9 +45,10 @@ Layers, each depending only on those above it (also in `src/lib.rs`):
 | `lang` | the player's language: the interface's words (`assets/locale/*.json`), the names of things | `data` |
 | `sim` | fixed 20 Hz step, command queue, units, map, scenario | `grid`, `data` |
 | `view` | what is drawn: unit views, camera, scene | the above, `sim` read-only |
+| `sound` | what is heard: the battle where it happens (only where the viewer sees), the interface, the music | `data`, `sim` read-only, `view` |
 | `ai` | the computer opponents: what they know (their own sight), what they pursue, their orders as commands | `grid`, `data`, `sim` read-only |
 | `control` | the player's orders (`gizmo::rts`, the command grid) → simulation commands | `sim`, `view`, `lang` |
-| `hud` | what the player reads and clicks: strip, selection panel, command grid | `sim` read-only, `view`, `control`, `lang` |
+| `hud` | what the player reads and clicks: strip, selection panel, command grid | `sim` read-only, `view`, `control`, `lang`, `sound` |
 | `app` | engine loop, starting a match | everything |
 
 Rules that keep it that way:

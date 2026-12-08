@@ -228,6 +228,10 @@ pub fn update(world: &mut World) {
     let top = hud.sovereignty.bottom;
     hud.attack.update(world, room, top);
     world.insert_resource(hud);
+    // Any of its buttons pressed: a click.
+    if world.query::<&gizmo::ui::Clicked>().iter().any(|c| c.0) {
+        crate::sound::cue(world, crate::sound::Cue::Click);
+    }
     minimap::update(world);
 }
 

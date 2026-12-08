@@ -42,6 +42,7 @@ use gizmo::rts::{HealthBar, RingColour, Selectable};
 use crate::data::{Colour, GameData};
 use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimProjectile, SimResource, SimUnit, HZ};
 
+pub use effects::{Burst, Bursts};
 pub use logistics::LogisticsView;
 pub use models::{Models, PacksComing};
 pub use fog::Remembered;
@@ -245,6 +246,12 @@ pub fn sync(world: &mut World, dt: f32) {
                 }
             },
             None => {
+                // A shot loosed: heard where it is seen.
+                if matches!(what, Shown::Projectile(_)) {
+                    if let Some(p) = world.query::<&SimProjectile>().get(sim).map(|p| (p.from, p.splash.is_some())) {
+                        effects::burst(world, at, effects::Burst::Loosed { from: p.0, splash: p.1 });
+                    }
+                }
                 let view = spawn_view(world, sim, id, &what, at);
                 if matches!(what, Shown::Building(_)) {
                     show_building_state(world, sim, view);

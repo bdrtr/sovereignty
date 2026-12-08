@@ -88,6 +88,7 @@ impl AttackWarning {
             if let Some((a, _)) = away {
                 tracing::debug!(step = now, base = a.base, "the viewer is told of an attack off the screen");
                 self.said = Some((now, a.base));
+                crate::sound::cue(world, crate::sound::Cue::Horn);
             }
         }
 

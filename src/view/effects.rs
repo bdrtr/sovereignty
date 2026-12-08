@@ -4,6 +4,9 @@
 //! building collapses (its rubble is [`super::ruin`]'s); spray where a ship goes down. Only where
 //! the viewer sees: nothing out of sight is told by a burst.
 //!
+//! Each burst shown, and each shot loosed where the viewer sees, is also kept in [`Bursts`] for
+//! what else answers it: the sound (`crate::sound`).
+//!
 //! Fires are [`super::fire`]'s and trails [`super::trails`]'.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,7 +23,7 @@ const WALL: f32 = 1.5;
 
 /// What happened, to burst at.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Burst {
+pub enum Burst {
     /// A blow or an arrow landed on a unit.
     HitUnit,
     /// A blow, an arrow or a shot landed on a building.
@@ -33,7 +36,14 @@ pub(super) enum Burst {
     Raised(f32),
     /// A building of this footprint collapsed.
     Collapsed(f32),
+    /// A shot was loosed by `from` (an arrow, a ball, a stone: `splash` for one that strikes all
+    /// round where it lands). No particles: the shaft or the ball is drawn.
+    Loosed { from: SimId, splash: bool },
 }
+
+/// The bursts where the viewer sees since the sound last took them (a resource): each, and where.
+#[derive(Default)]
+pub struct Bursts(pub Vec<(Vec3, Burst)>);
 
 /// What was seen of each object last frame (a resource): its hit points, and the buildings going
 /// up.
@@ -100,6 +110,10 @@ pub(super) fn burst(world: &mut World, at: Vec3, what: Burst) {
     if !super::fog::sees(world, Vec2::new(at.x, at.z)) {
         return;
     }
+    world.get_resource_mut_or_default::<Bursts>().0.push((at, what));
+    if matches!(what, Burst::Loosed { .. }) {
+        return;
+    }
     let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     let e = emitter(what);
     let lasts = e.lifespan + e.lifespan_randomness;
@@ -120,6 +134,8 @@ fn emitter(what: Burst) -> ParticleEmitter {
         Burst::Sank => (24, spray, 3.0, 2.2, 1.1, (1.0, 0.3)),
         Burst::Raised(side) => ((6.0 * side).clamp(12.0, 60.0) as u32, dust, 0.5, 0.35 * side, 1.4, (1.2, 3.0)),
         Burst::Collapsed(side) => ((10.0 * side).clamp(30.0, 120.0) as u32, dust, 1.5, 0.5 * side, 2.6, (2.0, 5.0)),
+        // (never drawn: heard only)
+        Burst::Loosed { .. } => (0, dust, 0.0, 0.0, 0.0, (0.0, 0.0)),
     };
     let mut e = ParticleEmitter::one_shot(count);
     e.initial_velocity = Vec3::new(0.0, up, 0.0);

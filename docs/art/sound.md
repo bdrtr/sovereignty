@@ -1,0 +1,63 @@
+# Sound effects
+
+The design document (section 10, "Ses") wants the engine's four channels — music, sfx, ui,
+voice — with the battle's sounds placed in 3D and an attack off the screen announced. Phase 7
+plays them (`src/sound/`, 2026-12-08):
+
+- **sfx**: each burst the view shows is heard where it happens, and each shot loosed in sight is
+  heard as what loosed it — a bow, a gun, a cannon, a siege engine's arm. Only where the viewer
+  sees: a sound never tells what the fog hides. The ears hang over the point the camera looks
+  at, a third of its height apart, so the left of the screen is heard on the left.
+- **ui**: a click on the HUD; the war horn when an attack off the screen is said.
+- **music**: the viewer's nation's start theme ([music.md](music.md)).
+- **voice**: none yet (each nation's units in its own language: owner's call on generating them).
+
+Levels until the settings menu has sliders: music 0.45, sfx 0.9, ui 0.7, voice 1.0
+(`src/sound/mod.rs`, `LEVELS`).
+
+## How they are made
+
+Synthesised, not recorded: `python3 tools/audio/sfx.py` builds every cue from partials, filtered
+noise and a plucked string (numpy), from a fixed seed, and writes `assets/audio/sfx/<cue>_<n>.ogg`
+(mono, 44.1 kHz, Vorbis q4, 272 KB for the 24 files) and `sfx-sheet.png`: each take's waveform
+over its spectrogram (0–8 kHz, 60 dB). They are packed in `assets.pak` for the browser and the
+phone; the music is not packed yet.
+
+They are placeholders made without a microphone and judged from the sheet, not by ear: whoever
+listens first should say which are wrong. Catalogue sound effects (Artlist's SFX library) would
+replace them; each download is a licence, so that waits for the owner's word.
+
+| cue | takes | when | what it is |
+|---|---|---|---|
+| clash | 4 | a blow or an arrow lands on a unit | five inharmonic partials over a 1 kHz base, a 12 ms hiss, a 120 Hz body |
+| thunk | 3 | a blow lands on a building | low knock: 150–1200 Hz noise, 80 Hz, a 400 Hz wood tone |
+| arrow | 3 | a bow or a tower looses | a 90–120 Hz plucked string under a 0.9–3.2 kHz whoosh |
+| musket | 2 | a matchlock or a rifle fires | a 4 ms crack, a 40–600 Hz boom, a 0.7 s tail |
+| cannon | 2 | a cannon or a field gun fires | a 6 ms crack, a 25–300 Hz boom, a falling 46→30 Hz thump, a 1.8 s roll |
+| catapult | 2 | a mangonel or a siege ship looses | a creak, the beam's 65 Hz thump at 0.12 s, a stone's whoosh |
+| fall | 2 | a unit falls | a 60–80 Hz thud, earth, a rustle |
+| collapse | 2 | a building collapses | a 2.8 s rumble with eighteen timber knocks and grit |
+| splash | 1 | a ship goes down | a water rush and fifteen rising bubbles |
+| built | 1 | a building is finished | three hammer knocks |
+| horn | 1 | an attack off the screen | two blasts at 196 Hz (G3), twelve harmonics, breath |
+| click | 1 | a HUD button pressed | a 60 ms wooden tick |
+
+Each play takes one of the cue's takes at a pitch within ±6 %. A cue does not start again within
+its gap (70 ms for a clash, 0.5 s for a collapse), nor past its count playing at once, and no more
+than 24 battle sounds play together — the nearest first — so a hundred blows a second are a battle
+and not a buzz. A volley of twenty arrows is one twang.
+
+## What is wrong with them
+
+- **The cannon and the musket live below 600 Hz.** On a laptop's or a phone's speakers, which
+  give little under 200 Hz, a cannon will be a soft crack. A real gunshot's energy reaches far
+  higher; a recording would fix it.
+- **The clash is a bell.** Pure partials ringing 0.3 s read as a struck glass or a chime more than
+  as steel on steel; real blade hits are mostly noise with a short, rough ring.
+- **The arrow is mostly whoosh**: the string's twang sits under it and may not be heard at all.
+- **The horn is a synthesiser's brass**: twelve clean harmonics, no player's unsteadiness beyond a
+  little vibrato. A recorded horn or a voice (the design document's "üssüne saldırı var") would
+  carry more.
+- **The collapse's knocks are the building-hit's thunk** reused; it may be heard as many blows
+  rather than one fall.
+- **Volleys are thin**: twenty arrows loosed on one step are one sound (the gap), not a flight.

@@ -199,9 +199,18 @@ chevrons (`line_icons.py`), as are the Empire age's five lines.
 
 ![The technologies' icons, and the new upgrade lines', at 64 px](icons-techs.png)
 
-Every unit, building and technology now has its icon. What is wrong: the soldiers drawn from the
+**The ages** (`icon_props.py`, 2026-12-09): the four ages' emblems drawn together, of no nation's
+faith — the painted kingdom crown bore a cross and the empire's a crescent, and the Sovereignty and
+Industrial ages had none (the grid showed `research`). The Kingdom an open crown of six points with
+a crimson cap on a cushion; the Empire a closed crown, four arches over its cap and an orb; the
+Sovereignty a closed crown before two crossed sceptres; the Industrial a small crown on a steel
+cogwheel's hub.
+
+![The four ages' emblems, at 128 px and on a button at 64](icons-ages.png)
+
+Every unit, building, technology and age now has its icon. What is wrong: the soldiers drawn from the
 grey-box models are boxes and sticks beside the painted soldiers — a horse a blue box on four
 posts — and the two sets sit side by side on the same grid; a technology about a unit is that unit
-again, told apart by its badge alone; the kingdom age's crown still carries its cross. The painted
+again, told apart by its badge alone; the ages' cushion is faceted. The painted
 set's style would come back with generation, when Artlist's sign-in works.
 

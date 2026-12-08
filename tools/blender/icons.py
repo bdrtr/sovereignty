@@ -136,6 +136,8 @@ def render(name: str, out: Path):
     kind = kind_of(name)
     mounted = any(o.type == "ARMATURE" and o.name.startswith((sov.MOUNTED_RIG, sov.HORSE_RIG)) for o in scene.objects)
     turn, rise = math.radians(MOUNTED_TURN if mounted else TURN[kind]), math.radians(RAISE[kind])
+    if name in icon_props.VIEWS:
+        turn, rise = (math.radians(a) for a in icon_props.VIEWS[name])
     towards = Vector((math.sin(-turn) * math.cos(rise), -math.cos(turn) * math.cos(rise), math.sin(rise)))
     cam_data = bpy.data.cameras.new("icon")
     cam_data.type = "ORTHO"

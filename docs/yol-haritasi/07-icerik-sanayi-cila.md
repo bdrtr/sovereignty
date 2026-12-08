@@ -65,7 +65,7 @@
 
 - [ ] `[TASARIM]` Google Play mağaza görselleri ve GitHub sayfası görselleri
 - [ ] `[TASARIM]` Tanıtım sahneleri: gemi batışı, sur yıkımı, lokomotif, büyük savaş (motorun vitrini)
-- [ ] `[YAYIN]` GitHub Releases: Windows, Linux, macOS derlemeleri
+- [ ] `[YAYIN]` GitHub Releases: Windows, Linux, macOS derlemeleri — *2026-12-08, hazır, yayın sahibin:* `.github/workflows/release.yml`: `v*` etiketi itilince üç işletim sisteminde derliyor, `tools/package.sh` ile paketliyor, paketlenmiş kopyanın `--test`'ini kendi klasöründen oynatıyor ve üçünü taslak (ön sürüm) bir GitHub sürümüne koyuyor; sahip okuyup yayınlar. Elle çalıştırılınca yalnız derleyip saklıyor. `tools/package.sh` geride kalmıştı ve düzeltildi: ana menü amblemlerini, ses efektlerini ve müziği koymuyordu (sözler ikilinin içinde), Windows'ta `.exe` ve `.zip`, lisans dosyaları ve güncel bir README. Linux'ta paketlenip kendi klasöründen `--test` geçti (162 MB). Windows ve macOS'ta denenmedi (çalıştırıcılar GitHub'da); Gizmo `main`'e bağlı — sürümde bir etikete sabitlenmeli (`GIZMO_REF`).
 - [ ] `[YAYIN]` VPS'te web beta
 - [ ] `[YAYIN]` Google Play kapalı test kanalı
 - [x] `[YAYIN]` Hata bildirme yolu: GitHub Issues şablonu — *2026-12-08:* `.github/ISSUE_TEMPLATE/bug_report.yml` (GitHub'ın form şablonu): ne oldu, nasıl görülür, maçın neresinde, sürüm (ana menünün sağ altında yazıyor), nerede oynanıyor (Windows / Linux / macOS / Android / Web), cihaz; en başta maçın tekrar dosyasını eklemeyi istiyor — maç komutlarının yeniden oynanması olduğundan tekrar, hatayı olduğu gibi gösteriyor — ve oyun kapandıysa günlüğü (`GIZMO_LOG=info`). README'de durum satırı güncellendi ("faz 0" diyordu) ve hata bildirme bağlantısı eklendi. Şablon GitHub'a itilince görünür (itme sahibin).

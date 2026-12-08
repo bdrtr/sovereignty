@@ -500,9 +500,9 @@ fn a_computer_player_trains_the_counter_its_army_lacks_and_raises_the_building_f
     let own = Own::of(&world, COMPUTER, &villager).unwrap();
 
     let riders = having_seen(&[("light_cavalry", 6)]);
-    assert_eq!(super::army::pick(&world, &data, &plan, &own, &riders, "barracks").as_deref(), Some("militia"), "spearmen against riders");
+    assert_eq!(super::army::pick(&world, &data, &plan, &own, &riders, "barracks", true).as_deref(), Some("militia"), "spearmen against riders");
     let foot = having_seen(&[("militia", 6)]);
-    assert_eq!(super::army::pick(&world, &data, &plan, &own, &foot, "archery_range").as_deref(), Some("archer"), "archers against foot");
+    assert_eq!(super::army::pick(&world, &data, &plan, &own, &foot, "archery_range", true).as_deref(), Some("archer"), "archers against foot");
     assert_eq!(super::army::missing(&world, &data, &plan, &own, &foot), None, "it has a range for its archers");
 
     let archers = having_seen(&[("archer", 6)]);
@@ -801,4 +801,124 @@ fn the_lands_pieces_are_one_on_the_plateau_and_an_island_for_each_land_region_on
         Vec2::new(p.x, p.z)
     };
     assert_eq!(parts.at(&nav, at(shore)), parts.at(&nav, at(gizmo::ai::pathfinding::GridPos::new(shore.x - 1, 0, shore.z))));
+}
+
+#[test]
+fn the_difficulty_levels_are_the_documents_four_easiest_first_each_with_its_behaviour() {
+    let data = data();
+    let levels: Vec<String> = data
+        .difficulty
+        .in_order()
+        .into_iter()
+        .map(|(_, l)| format!("{} {}s ×{} holds off {}s, counters {}, raids {}, hunts {}, fronts {}", l.name, l.reaction, l.gather, l.holds_off, l.counters, l.raids, l.hunts, l.fronts))
+        .collect();
+    assert_eq!(
+        levels,
+        [
+            "Easy 3s ×0.8 holds off 600s, counters false, raids false, hunts false, fronts 1",
+            "Medium 1.5s ×1 holds off 0s, counters true, raids true, hunts false, fronts 1",
+            "Hard 0.5s ×1 holds off 0s, counters true, raids true, hunts true, fronts 2",
+            "Sultan 0.25s ×1.2 holds off 0s, counters true, raids true, hunts true, fronts 2",
+        ]
+    );
+}
+
+/// A computer player at `level` in a skirmish of `units`.
+fn skirmish_at(level: &str, units: &[(&str, PlayerId, Vec2)]) -> (World, Vec<sim::SimId>) {
+    let mut world = start();
+    world.get_resource_mut::<sim::settings::MatchSettings>().unwrap().difficulty = Some(level.into());
+    super::start(&mut world, &[COMPUTER], 3);
+    let ids = units.iter().map(|(kind, owner, at)| sim::spawn_for_test(&mut world, kind, *owner, *at)).collect();
+    (world, ids)
+}
+
+/// What the computer player's raid went for, if it raided, and whether its riders were sent at it.
+fn raided(world: &World, targets: &[sim::SimId]) -> Option<sim::SimId> {
+    let campaign = &world.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].campaign;
+    let target = campaign.raid_target.filter(|t| targets.contains(t))?;
+    let sent = world.get_resource::<CommandQueue>().unwrap().log.iter().any(|c| matches!(&c.kind, CommandKind::Attack { units, target: t } if c.player == COMPUTER && *t == target && *units == campaign.raiders));
+    sent.then_some(target)
+}
+
+#[test]
+fn easy_makes_no_raid_medium_raids_a_cart_and_hard_hunts_a_villager_seen_away_from_its_town_center() {
+    // A cart and a villager in the open, far from the human's town center, seen by a scout; three
+    // riders out of their sight.
+    let units = [
+        ("ox_cart", HUMAN, Vec2::new(0.0, 0.0)),
+        ("villager", HUMAN, Vec2::new(4.0, -6.0)),
+        ("scout", COMPUTER, Vec2::new(5.0, 0.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-34.0, 10.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-35.0, 12.0)),
+        ("light_cavalry", COMPUTER, Vec2::new(-36.0, 14.0)),
+    ];
+    let (mut easy, ids) = skirmish_at("easy", &units);
+    run(&mut easy, 3);
+    assert_eq!(raided(&easy, &ids[..2]), None, "easy holds off and raids no one");
+
+    let (mut medium, ids) = skirmish_at("medium", &units);
+    run(&mut medium, 3);
+    assert_eq!(raided(&medium, &ids[..2]), Some(ids[0]), "medium raids the cart");
+    let memory = &medium.get_resource::<AiPlayers>().unwrap().0[&COMPUTER].memory;
+    assert!(memory.prey.contains_key(&ids[1]), "and remembers the villager, away from any town center it knows");
+
+    // Hard: with no cart, the villager.
+    let (mut hard, ids) = skirmish_at("hard", &units[1..]);
+    run(&mut hard, 3);
+    assert_eq!(raided(&hard, &ids[..1]), Some(ids[0]), "hard hunts the villager");
+    let (mut medium, ids) = skirmish_at("medium", &units[1..]);
+    run(&mut medium, 3);
+    assert_eq!(raided(&medium, &ids[..1]), None, "medium does not");
+}
+
+#[test]
+fn easy_trains_a_mixed_army_and_answers_no_one() {
+    let mut world = start();
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let plan = data.ai.as_ref().unwrap().plan.clone();
+    let base = Scenario::test_duel().players[1].base;
+    let inward = (-base).normalize();
+    sim::raise_for_test(&mut world, "barracks", COMPUTER, base + inward * 30.0);
+    world.get_resource_mut::<sim::Ages>().unwrap().0.insert(COMPUTER, crate::data::Age::Kingdom);
+    let riders = having_seen(&[("light_cavalry", 6)]);
+    let own = Own::of(&world, COMPUTER, "villager").unwrap();
+    let counter = super::army::pick(&world, &data, &plan, &own, &riders, "barracks", true);
+    assert_eq!(counter.as_deref(), Some("militia"), "answering riders: spearmen (the militia line's)");
+    let mixed = super::army::pick(&world, &data, &plan, &own, &riders, "barracks", false).expect("a soldier");
+    // With one of that soldier in the army, the next is another.
+    sim::spawn_for_test(&mut world, &mixed, COMPUTER, base + inward * 20.0);
+    let own = Own::of(&world, COMPUTER, "villager").unwrap();
+    let next = super::army::pick(&world, &data, &plan, &own, &riders, "barracks", false).expect("a soldier");
+    assert_ne!(next, mixed, "a mix: the one it has fewest of");
+}
+
+#[test]
+fn hard_goes_to_war_on_two_fronts_far_enough_apart_with_soldiers_enough_for_each() {
+    let data = data();
+    let world = start();
+    let own = Own::of(&world, COMPUTER, "villager").unwrap();
+    let plan = data.ai.as_ref().unwrap().plan.clone();
+    let parts = super::landing::Parts::default();
+    let known = opening();
+    let hard = data.difficulty.level(Some("hard")).unwrap().clone();
+    let medium = data.difficulty.level(Some("medium")).unwrap().clone();
+    let ctx = |level| super::act::Ctx { world: &world, data: &data, own: &own, known: &known, rules: &plan, villagers: 20, villager: "villager", step: 0, parts: &parts, level };
+    let base = Vec2::new(48.0, -48.0);
+    // The nearest rival building and the next, 11 m from it; a third 58 m from the first.
+    let mut memory = Memory::from(0);
+    for (id, at) in [(900, Vec2::new(-48.0, 48.0)), (901, Vec2::new(20.0, 54.0)), (902, Vec2::new(10.0, 50.0))] {
+        memory.buildings.insert(sim::SimId(id), at);
+    }
+    let soldiers = |n: u32| (0..n).map(|i| (sim::SimId(500 + i), base + Vec2::new(i as f32, 0.0))).collect::<Vec<_>>();
+
+    let fronts = super::act::fronts(&ctx(&hard), &memory, base, soldiers(8));
+    let targets: Vec<Option<sim::SimId>> = fronts.iter().map(|f| f.0).collect();
+    assert_eq!(targets, [Some(sim::SimId(902)), Some(sim::SimId(900))], "the nearest, then the nearest 40 m from it");
+    assert_eq!(fronts.iter().map(|f| f.2.len()).collect::<Vec<_>>(), [4, 4], "four to a front");
+    assert_eq!(super::act::fronts(&ctx(&hard), &memory, base, soldiers(7)).len(), 1, "too few for two fronts");
+    assert_eq!(super::act::fronts(&ctx(&medium), &memory, base, soldiers(8)).len(), 1, "medium has one front");
+    let blind = super::act::fronts(&ctx(&hard), &Memory::from(0), base, soldiers(8));
+    assert_eq!((blind.len(), blind[0].0, blind[0].1), (1, None, -base), "nothing known: where a rival's base would stand");
+    let easy = data.difficulty.level(Some("easy")).unwrap().clone();
+    assert!(ctx(&easy).holding_off() && !ctx(&medium).holding_off(), "easy holds off at the start");
 }

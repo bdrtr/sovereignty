@@ -64,7 +64,7 @@ pub fn run(ctx: &Ctx, campaign: &mut Campaign, orders: &mut Orders) {
         return;
     };
     if dockyard.finished && dockyard.jobs.is_empty() && fleet.len() < wanted && own.population.used < own.population.cap {
-        let ship = super::army::pick(world, data, rules, own, known, &nv.dockyard);
+        let ship = super::army::pick(world, data, rules, own, known, &nv.dockyard, ctx.level.counters);
         if let Some((ship, price)) = ship.and_then(|s| data.unit(&s).map(|d| (s, d.cost))) {
             if orders.pay(price) {
                 orders.give(CommandKind::Train { building: dockyard.id, unit: ship }, &[]);

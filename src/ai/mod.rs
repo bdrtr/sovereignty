@@ -161,7 +161,7 @@ pub fn think(world: &mut World) {
         let every = ((level.reaction * HZ as f32).round() as u64).max(1);
         for (&player, ai) in ais.0.iter_mut().filter(|(_, a)| step >= a.next) {
             ai.next = step + every;
-            given.extend(weigh_and_act(world, data, rules, player, ai, step).into_iter().map(|kind| Command { player, step, kind }));
+            given.extend(weigh_and_act(world, data, rules, &level, player, ai, step).into_iter().map(|kind| Command { player, step, kind }));
         }
     }
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
@@ -174,7 +174,7 @@ pub fn think(world: &mut World) {
 }
 
 /// One computer player's weighing, plan and orders.
-fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerId, ai: &mut AiPlayer, step: u64) -> Vec<crate::sim::CommandKind> {
+fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, level: &crate::data::Difficulty, player: PlayerId, ai: &mut AiPlayer, step: u64) -> Vec<crate::sim::CommandKind> {
     let Some(own) = own::Own::of(world, player, &rules.strategy.villager) else { return Vec::new() };
     let Some(known) = perception::perceive(world, &own, &rules.strategy, &mut ai.memory) else { return Vec::new() };
     let weighing = strategy::weigh(&known, &rules.strategy, &ai.personality, Some(ai.priority));
@@ -227,7 +227,7 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     if let Some(i) = ready.iter().position(|a| matches!(a, plan::Act::TrainArmy(_))) {
         ready.retain(|a| !matches!(a, plan::Act::TrainArmy(_)));
         let mut all: Vec<plan::Act> = army::trained_at(world, data, p, &own).into_iter().map(plan::Act::TrainArmy).collect();
-        all.extend(army::missing(world, data, p, &own, &known).filter(|k| !own.going_up(k)).map(plan::Act::Build));
+        all.extend(army::missing(world, data, p, &own, &known).filter(|k| level.counters && !own.going_up(k)).map(plan::Act::Build));
         let at = i.min(ready.len());
         ready.splice(at..at, all);
     }
@@ -241,9 +241,9 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     economy::builders(&own, data, &mut orders);
     economy::houses(world, data, &own, p, &mut orders);
     let villager = data.units.values().find(|u| u.tags.contains(&rules.strategy.villager)).map_or("", |u| u.id.as_str());
-    raid::run(data, &own, p, &ai.memory, ai.priority == Priority::Defence, &mut ai.campaign, &mut orders);
     let parts = ai.parts.get_or_insert_with(|| world.get_resource::<gizmo::ai::NavGrid>().map(|nav| landing::Parts::of(&nav)).unwrap_or_default());
-    let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step, parts };
+    let ctx = act::Ctx { world, data, own: &own, known: &known, rules: p, villagers: measures.villagers, villager, step, parts, level };
+    raid::run(&ctx, &ai.memory, ai.priority == Priority::Defence, &mut ai.campaign, &mut orders);
     landing::take_regions(&ctx, &mut ai.campaign, &mut orders);
     act::carry_out(&ctx, &ready, &mut ai.memory, &mut ai.campaign, &mut orders);
     landing::sail(&ctx, &mut ai.campaign, &mut orders);

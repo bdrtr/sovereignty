@@ -175,8 +175,9 @@ fn computer_players_gather_at_their_difficultys_rate_and_a_level_the_data_lacks_
     let world = duel(MatchSettings { computers: vec![THEM], ..MatchSettings::of(&data) });
     assert_eq!((rate(&world, ME), rate(&world, THEM)), (1.0, 1.0));
 
-    // A level with one: its computer players alone have it.
-    data.difficulty.levels.insert("sultan".into(), crate::data::Difficulty { name: "Sultan".into(), reaction: 0.25, gather: 1.2 });
+    // Sultan's: its computer players alone have it.
+    let sultan = data.difficulty.level(Some("sultan")).cloned().expect("sultan");
+    assert_eq!((sultan.reaction, sultan.gather), (0.25, 1.2), "sultan: 0.25 s reaction, ×1.2 gathering");
     let mut world = World::new();
     let sultan = MatchSettings { computers: vec![THEM], difficulty: Some("sultan".into()), ..MatchSettings::of(&data) };
     setup(&mut world, data.clone(), &Scenario::test_duel().with_settings(sultan)).unwrap();

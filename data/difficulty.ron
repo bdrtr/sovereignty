@@ -1,10 +1,21 @@
 // The computer opponents' difficulty levels (design document, section 12, "Zorluk seviyeleri").
-// From the document's table: reaction time in seconds, and the gathering factor (above 1 shown to
-// the player). Medium chooses counters and takes regions, as the computer opponent does; easy,
-// hard and sultan, with their behaviours, come in phase 7.
+// From the document's table: reaction time in seconds, the gathering factor (above 1 shown to the
+// player), and each level's behaviour:
+//   Easy    3 s     ×0.8  "İlk 10 dk saldırmaz, karma ordu, karşılık seçmez"
+//   Medium  1.5 s   ×1.0  "Karşılık seçer, bölge alır"
+//   Hard    0.5 s   ×1.0  "Baskın, çoklu cephe, köylü avlama"
+//   Sultan  0.25 s  ×1.2  "Zor + ekonomik avantaj"
+// Raids on the rivals' logistics are section 12's ("Lojistik ve deniz") for every computer
+// opponent, and Medium has had them since phase 5; Easy, which holds off, makes none (chosen,
+// 2026-12-08). Hard's raiders also hunt villagers, and its army goes to war on two fronts — the
+// document says "çoklu", several; two is chosen (2026-12-08), how far apart and how many to a
+// front in data/ai/plan.ron's `fronts`.
 (
     default: "medium",
     levels: {
-        "medium": (name: "Medium", reaction: 1.5, gather: 1.0),
+        "easy": (name: "Easy", reaction: 3.0, gather: 0.8, holds_off: 600.0, counters: false, raids: false, hunts: false, fronts: 1),
+        "medium": (name: "Medium", reaction: 1.5, gather: 1.0, holds_off: 0.0, counters: true, raids: true, hunts: false, fronts: 1),
+        "hard": (name: "Hard", reaction: 0.5, gather: 1.0, holds_off: 0.0, counters: true, raids: true, hunts: true, fronts: 2),
+        "sultan": (name: "Sultan", reaction: 0.25, gather: 1.2, holds_off: 0.0, counters: true, raids: true, hunts: true, fronts: 2),
     },
 )

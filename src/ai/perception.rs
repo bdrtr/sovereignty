@@ -63,6 +63,13 @@ pub struct Haulage {
     pub carrier: bool,
 }
 
+/// A rival's villager as it was last seen away from their town centers: prey for raiders that hunt.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Prey {
+    pub at: Vec2,
+    step: u64,
+}
+
 /// What a computer player carries from one weighing to the next.
 #[derive(Clone, Debug, Default)]
 pub struct Memory {
@@ -72,6 +79,11 @@ pub struct Memory {
     pub buildings: BTreeMap<SimId, Vec2>,
     /// The rivals' carriers and logistics buildings seen (the rules' `carrier` and `haulage`).
     pub haulage: BTreeMap<SimId, Haulage>,
+    /// The rivals' town centers seen, where, until their place is seen without them.
+    pub centres: BTreeMap<SimId, Vec2>,
+    /// The rivals' villagers seen beyond the rules' base radius of every town center of theirs it
+    /// knows, until forgotten as a soldier is.
+    pub prey: BTreeMap<SimId, Prey>,
     /// Its villagers and buildings at the last weighing.
     mine: BTreeSet<SimId>,
     /// How many of them were gone at each weighing, within the window.
@@ -166,6 +178,7 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
     let mut sighted = BTreeSet::new();
     let mut intruders = Vec::new();
     let mut standing = BTreeSet::new();
+    let mut villagers_seen = Vec::new();
     for (id, e) in index.iter() {
         let Some(p) = at(e) else { continue };
         let visible = seen(p) == SightState::Visible;
@@ -173,6 +186,10 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
             let w = worth(&data, &u.kind);
             if data.unit(&u.kind).is_some_and(|d| d.tags.contains(&rules.carrier)) {
                 memory.haulage.insert(id, Haulage { at: p, step, carrier: true });
+                sighted.insert(id);
+            }
+            if data.unit(&u.kind).is_some_and(|d| d.tags.contains(&rules.villager)) {
+                villagers_seen.push((id, p));
                 sighted.insert(id);
             }
             if w > 0.0 {
@@ -185,6 +202,9 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
             }
         } else if let Some(b) = buildings.get(e).filter(|b| visible && b.owner != player) {
             memory.buildings.insert(id, p);
+            if b.kind == crate::sim::TOWN_CENTER {
+                memory.centres.insert(id, p);
+            }
             if rules.haulage.contains(&b.kind) {
                 memory.haulage.insert(id, Haulage { at: p, step, carrier: false });
             }
@@ -196,6 +216,15 @@ pub fn perceive(world: &World, own: &Own, rules: &StrategyRules, memory: &mut Me
     let keep = (rules.memory * HZ as f32) as u64;
     memory.seen.retain(|id, s| sighted.contains(id) || (step.saturating_sub(s.step) <= keep && seen(s.at) != SightState::Visible));
     memory.buildings.retain(|id, p| standing.contains(id) || seen(*p) != SightState::Visible);
+    memory.centres.retain(|id, _| memory.buildings.contains_key(id));
+    for (id, p) in villagers_seen {
+        if memory.centres.values().all(|c| c.distance(p) > rules.base_radius) {
+            memory.prey.insert(id, Prey { at: p, step });
+        } else {
+            memory.prey.remove(&id);
+        }
+    }
+    memory.prey.retain(|id, v| sighted.contains(id) || (step.saturating_sub(v.step) <= keep && seen(v.at) != SightState::Visible));
     memory.haulage.retain(|id, h| {
         let present = if h.carrier { sighted.contains(id) } else { standing.contains(id) };
         present || ((!h.carrier || step.saturating_sub(h.step) <= keep) && seen(h.at) != SightState::Visible)

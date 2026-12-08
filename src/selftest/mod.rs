@@ -1068,9 +1068,9 @@ fn match_settings(dir: &Path) -> bool {
             }
         }
     }
-    // The target and the cap one step on: 8,000 (the Industrial age's, on unless turned off) to
-    // 9,000, 150 to 200.
-    for setting in [Setting::Target, Setting::PopCap] {
+    // The target, the cap and the difficulty one step on: 8,000 (the Industrial age's, on unless
+    // turned off) to 9,000, 150 to 200, Medium to Hard.
+    for setting in [Setting::Target, Setting::PopCap, Setting::Difficulty] {
         if !setup(&run, &|s| s.button(setting)).is_some_and(|b| click_node(&mut run, b)) {
             tracing::error!(?setting, "the setting's button is not on screen");
             return false;
@@ -1103,6 +1103,11 @@ fn match_settings(dir: &Path) -> bool {
         tracing::error!(?rules, "the match did not start with the target and cap clicked (9,000 and 200)");
         ok = false;
     }
+    let difficulty = run.world.get_resource::<sim::settings::MatchSettings>().and_then(|s| s.difficulty.clone());
+    if difficulty.as_deref() != Some("hard") {
+        tracing::error!(?difficulty, "the match did not start at the difficulty clicked (hard)");
+        ok = false;
+    }
     if run.world.get_resource::<MatchSetup>().is_some() {
         tracing::error!("the match settings stayed on screen after Start");
         ok = false;
@@ -1112,7 +1117,7 @@ fn match_settings(dir: &Path) -> bool {
         tracing::error!("the match did not run after Start");
         ok = false;
     }
-    tracing::info!(?played, ?rules, steps, "match settings");
+    tracing::info!(?played, ?rules, ?difficulty, steps, "match settings");
     ok
 }
 

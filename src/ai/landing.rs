@@ -80,7 +80,7 @@ impl Parts {
         }
     }
 
-    /// The piece world `p` is on: its cell's, or on the water the nearest land's within [`LOOK`]
+    /// The piece world `p` is on: its cell's, or on the water the nearest land's within `LOOK`
     /// rings, the first found ring by ring in the cells' order; 0 if none.
     pub fn at(&self, nav: &NavGrid, p: Vec2) -> u16 {
         let c = nav.world_to_grid(Vec3::new(p.x, 0.0, p.y));
@@ -166,7 +166,7 @@ pub fn take_regions(ctx: &Ctx, campaign: &mut Campaign, orders: &mut Orders) {
         let region = regions
             .list
             .iter()
-            .filter(|r| matches!(r.kind, RegionKind::Normal | RegionKind::Rich) && r.owner != Some(ctx.own.player) && ctx.parts.at(&nav, r.centre) == piece)
+            .filter(|r| matches!(r.kind, RegionKind::Normal | RegionKind::Rich) && r.owner != Some(ctx.own.player) && (r.owner.is_none() || !ctx.holding_off()) && ctx.parts.at(&nav, r.centre) == piece)
             .min_by(|a, b| a.centre.distance(near).total_cmp(&b.centre.distance(near)).then(a.id.cmp(&b.id)));
         if let Some(r) = region {
             let units: Vec<SimId> = soldiers.iter().map(|s| s.0).collect();
@@ -179,7 +179,7 @@ pub fn take_regions(ctx: &Ctx, campaign: &mut Campaign, orders: &mut Orders) {
 /// building there nearest them, at the army's reorder pace — it is at war, as when it attacks on
 /// foot. After the army is given its orders and the voyage has taken its soldiers.
 pub fn fight(ctx: &Ctx, memory: &mut Memory, campaign: &mut Campaign, orders: &mut Orders) {
-    let Some(nav) = ctx.world.get_resource::<NavGrid>() else { return };
+    let Some(nav) = ctx.world.get_resource::<NavGrid>().filter(|_| !ctx.holding_off()) else { return };
     for (piece, soldiers) in away(ctx, &nav, orders) {
         let near = soldiers[0].1;
         let rival = memory.buildings.iter().filter(|(_, at)| ctx.parts.at(&nav, **at) == piece).min_by(|a, b| a.1.distance(near).total_cmp(&b.1.distance(near)).then(a.0.cmp(b.0))).map(|(id, _)| *id);

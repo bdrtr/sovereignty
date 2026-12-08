@@ -34,13 +34,13 @@ fn every_ordered_pair_of_different_nations_plays_once_a_round_on_each_template_i
 #[test]
 fn a_night_match_records_its_players_and_plays_the_same_twice() {
     let data = data();
-    let record = play(&data, 0, 2).unwrap();
+    let record = play(&data, 0, 2, None).unwrap();
     let (template, nations) = pairing(&data, 0).unwrap();
     assert_eq!((record.template.as_str(), record.index, record.seed), (template.as_str(), 0, 1));
     assert_eq!(record.players.iter().map(|p| p.nation.clone()).collect::<Vec<_>>(), nations.to_vec());
     assert!(record.players.iter().all(|p| !p.personality.is_empty()), "both computer players");
     assert_eq!((record.winner, record.minutes), (None, 2.0), "no one wins in two minutes");
-    assert_eq!(play(&data, 0, 2).unwrap(), record, "the same match twice");
+    assert_eq!(play(&data, 0, 2, None).unwrap(), record, "the same match twice");
 }
 
 fn record(index: u32, template: &str, nations: [&str; 2], winner: Option<u8>, minutes: f32, kingdom: [Option<f32>; 2]) -> MatchRecord {

@@ -3,9 +3,10 @@
 //! (or about `units`; with `--ships`, on the coast with two fleets of `n` ships in all fighting too)
 //! and reports the frame rate; `--headless` plays it without a window, the game's own work alone;
 //! `--sim` times the simulation's steps alone, nothing drawn.
-//! `sovereignty --night [matches] [--minutes m] [--out dir] [--threads n]` plays that many
-//! computer-against-computer matches headless (100, of up to 45 minutes, into `target/night`)
-//! and writes their records for the balance report; it fails on any error logged, as `--test` does.
+//! `sovereignty --night [matches] [--minutes m] [--out dir] [--threads n] [--difficulty id]` plays
+//! that many computer-against-computer matches headless (100, of up to 45 minutes, into
+//! `target/night`, at the default difficulty) and writes their records for the balance report; it
+//! fails on any error logged, as `--test` does.
 //!
 //! The window opens on the match settings. `--map coast` picks the coast test map there first
 //! (`duel`, `river` the others); `--map plateau` (or `steppe`, or `coast` or `river` with `--size` or `--seed`) a map made
@@ -30,6 +31,7 @@ fn main() {
             minutes: value("--minutes").and_then(|m| m.parse().ok()).unwrap_or(sovereignty::night::MINUTES),
             out: value("--out").map_or_else(|| "target/night".into(), Into::into),
             threads: value("--threads").and_then(|n| n.parse().ok()).unwrap_or(threads),
+            difficulty: value("--difficulty").cloned(),
         };
         gizmo::simple::run_self_test(|| sovereignty::night::run(&night));
     }

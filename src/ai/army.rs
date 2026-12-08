@@ -6,7 +6,9 @@
 //!
 //! What a building trains next is the counter furthest below its share of the army, counting
 //! what is in training, among those the building may train; when the counter wanted most is
-//! trained by no building it has, the cheapest building that trains it is raised.
+//! trained by no building it has, the cheapest building that trains it is raised. At a difficulty
+//! that does not answer ("karma ordu, karşılık seçmez"), a building trains the soldier of those it
+//! may train that the army has fewest of, and none is raised for a counter.
 
 use std::collections::BTreeMap;
 
@@ -91,10 +93,16 @@ fn trainable(world: &World, data: &GameData, rules: &PlanRules, player: PlayerId
     def.trains.iter().filter(|u| super::act::army_unit(data, rules, u) && nation::open_now(world, player, u)).cloned().collect()
 }
 
-/// The soldier to train at a building of `kind`: the counter most wanted that it trains, else the
-/// latest it trains.
-pub fn pick(world: &World, data: &GameData, rules: &PlanRules, own: &Own, known: &Perception, kind: &str) -> Option<String> {
+/// The soldier to train at a building of `kind`: answering the rivals (`counters`), the counter
+/// most wanted that it trains, else the latest it trains; else, for a mixed army, the one of those
+/// it trains that the army has fewest of (in training counted), the latest of those, the cheapest.
+pub fn pick(world: &World, data: &GameData, rules: &PlanRules, own: &Own, known: &Perception, kind: &str, counters: bool) -> Option<String> {
     let units = trainable(world, data, rules, own.player, kind);
+    if !counters {
+        let now = army_now(data, rules, own);
+        let fewest = units.iter().map(|u| now.get(u).copied().unwrap_or(0)).min()?;
+        return best(data, units.iter().filter(|u| now.get(*u).copied().unwrap_or(0) == fewest));
+    }
     for (tag, _) in shortfalls(data, rules, own, known) {
         if let Some(u) = best(data, units.iter().filter(|u| tagged(data, u, &tag))) {
             return Some(u);

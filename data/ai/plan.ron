@@ -81,6 +81,9 @@
     ),
     // Chosen 2026-12-06: two to four riders go raiding.
     raid: (tag: "cavalry", party: 4, least: 2),
+    // Chosen 2026-12-08: a second front (a difficulty's `fronts`) only on a target 40 m from the
+    // first, and with four soldiers to each front.
+    fronts: (apart: 40.0, least: 4),
     not_army: ["scout"],
     attack_hold: 60.0,
     defended_below: 0.15,

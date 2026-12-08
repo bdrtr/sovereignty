@@ -224,6 +224,16 @@ pub struct NavalRules {
     pub board_wait: f32,
 }
 
+/// The army at war on several fronts (section 12, "Zorluk seviyeleri": "çoklu cephe"), as many as
+/// its difficulty's `fronts`: each front's target at least `apart` metres from the others', and
+/// `least` soldiers to a front.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FrontRules {
+    pub apart: f32,
+    pub least: u32,
+}
+
 /// A small party of riders sent at the rivals' logistics it knows of (section 12): up to `party`
 /// soldiers with the `tag`, none with fewer than `least`; a raid is under way until its target is
 /// gone or forgotten, or its riders are.
@@ -327,6 +337,7 @@ pub struct PlanRules {
     pub mix: ArmyMix,
     pub logistics: LogisticsRules,
     pub raid: RaidRules,
+    pub fronts: FrontRules,
     pub naval: NavalRules,
     pub industry: IndustryRules,
     /// Units with any of these tags are not trained as the army (scouts scout), nor counted as
@@ -409,6 +420,9 @@ impl PlanRules {
         }
         if nv.boats == 0 || nv.shore_within <= 0.0 || nv.board_wait <= 0.0 {
             return Some("naval: boats and shore_within above zero".into());
+        }
+        if self.fronts.apart <= 0.0 || self.fronts.least == 0 {
+            return Some("fronts: apart above zero, a soldier to a front at least".into());
         }
         if self.raid.least == 0 || self.raid.party < self.raid.least || !data.units.values().any(|u| u.tags.contains(&self.raid.tag)) {
             return Some(format!("raid: a party of at least one, no smaller than its least, of units tagged \"{}\"", self.raid.tag));

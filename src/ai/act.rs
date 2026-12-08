@@ -4,15 +4,17 @@
 //!
 //! - Villagers are trained at its idle town centers up to the age's target; soldiers at its idle
 //!   buildings of the step's kind, the counter its army lacks most or else the latest it may
-//!   train there ([`super::army`]).
+//!   train there — at a difficulty that does not answer, the one it has fewest of
+//!   ([`super::army`]).
 //! - A building goes up by the node its drop-off takes (a mill by the bushes) or near its town
 //!   center, by the rules' number of villagers nearest the spot — unless one is already going up.
 //! - A given unit (an opening's step) at its idle buildings that train it, up to a count.
 //! - Technologies and the next age at an idle building of theirs.
 //! - The army goes to war on the nearest rival building it knows of, or where a rival's base would
-//!   stand on a map mirrored about its centre, as a player would guess; takes the nearest neutral
-//!   region it does not hold — one it can walk to first; falls on the rival soldier in its base
-//!   nearest its town center. An order to the army is given again only after the rules' `reorder`
+//!   stand on a map mirrored about its centre, as a player would guess — on as many fronts as its
+//!   difficulty has, and not while the difficulty holds it off; takes the nearest
+//!   region it does not hold — one it can walk to first, and while held off none a rival holds;
+//!   falls on the rival soldier in its base nearest its town center. An order to the army is given again only after the rules' `reorder`
 //!   seconds. Its soldiers on other land than where they are sent go by sea ([`super::landing`]);
 //!   it defends with those on its base's.
 
@@ -64,9 +66,16 @@ pub struct Ctx<'a> {
     pub step: u64,
     /// The land's pieces a unit walks between.
     pub parts: &'a Parts,
+    /// The match's difficulty.
+    pub level: &'a crate::data::Difficulty,
 }
 
 impl Ctx<'_> {
+    /// Whether its difficulty still holds it off war (Easy's first ten minutes).
+    pub fn holding_off(&self) -> bool {
+        self.step < (self.level.holds_off * HZ as f32) as u64
+    }
+
     /// Whether a unit walks from `from` to `to`: on a map of one piece of land always; else when
     /// both are on the same piece, or either is not on land.
     pub fn walks(&self, from: Vec2, to: Vec2) -> bool {
@@ -93,13 +102,50 @@ fn army(ctx: &Ctx, orders: &Orders, campaign: &Campaign) -> Vec<(SimId, Vec2)> {
         .collect()
 }
 
-/// Of `units`, those that walk to `to`; if some do not, the army is wanted there across the water.
+/// Of `units`, those that walk to `to`; if some do not, the army is wanted there across the water
+/// (the first such place this weighing).
 fn walkers(ctx: &Ctx, units: &[(SimId, Vec2)], to: Vec2, campaign: &mut Campaign) -> Vec<SimId> {
     let walk: Vec<SimId> = units.iter().filter(|(_, at)| ctx.walks(*at, to)).map(|(id, _)| *id).collect();
-    if walk.len() < units.len() {
+    if walk.len() < units.len() && campaign.over_sea.is_none() {
         campaign.over_sea = Some(to);
     }
     walk
+}
+
+/// A front: the rival building gone for (none: a place), where, and its soldiers with where they are.
+pub(super) type Front = (Option<SimId>, Vec2, Vec<(SimId, Vec2)>);
+
+/// Where the army goes to war, and with whom: the rival building it knows of nearest its base,
+/// then — as many fronts as its difficulty has, each with the rules' least soldiers — the next
+/// nearest at least the rules' `apart` from those chosen; with none known, where a rival's base
+/// would stand on a map mirrored about its centre (its own turned half round). Each front takes
+/// its share of the soldiers, those nearest it, the first front first.
+pub(super) fn fronts(ctx: &Ctx, memory: &Memory, base: Vec2, units: Vec<(SimId, Vec2)>) -> Vec<Front> {
+    let rules = &ctx.rules.fronts;
+    let most = (ctx.level.fronts as usize).min(units.len() / rules.least.max(1) as usize).max(1);
+    let mut known: Vec<(SimId, Vec2)> = memory.buildings.iter().map(|(id, at)| (*id, *at)).collect();
+    known.sort_by(|a, b| a.1.distance(base).total_cmp(&b.1.distance(base)).then(a.0.cmp(&b.0)));
+    let mut targets: Vec<(Option<SimId>, Vec2)> = Vec::new();
+    for (id, at) in known {
+        if targets.len() < most && targets.iter().all(|(_, t)| t.distance(at) >= rules.apart) {
+            targets.push((Some(id), at));
+        }
+    }
+    if targets.is_empty() {
+        targets.push((None, -base));
+    }
+    let mut left = units;
+    let count = targets.len();
+    targets
+        .into_iter()
+        .enumerate()
+        .map(|(i, (id, at))| {
+            let share = left.len().div_ceil(count - i);
+            left.sort_by(|a, b| a.1.distance(at).total_cmp(&b.1.distance(at)).then(a.0.cmp(&b.0)));
+            let rest = left.split_off(share);
+            (id, at, std::mem::replace(&mut left, rest))
+        })
+        .collect()
 }
 
 /// Whether a unit of `kind` is trained as the army: a soldier, not tagged as kept out of it.
@@ -131,7 +177,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
             }
             Act::TrainArmy(kind) => {
                 for b in own.buildings.iter().filter(|b| &b.kind == kind && b.finished && b.jobs.is_empty()) {
-                    let Some(unit) = super::army::pick(ctx.world, ctx.data, ctx.rules, own, ctx.known, kind) else { continue };
+                    let Some(unit) = super::army::pick(ctx.world, ctx.data, ctx.rules, own, ctx.known, kind, ctx.level.counters) else { continue };
                     let Some(price) = ctx.data.unit(&unit).map(|d| d.cost) else { continue };
                     if room() && orders.pay(price) {
                         orders.give(CommandKind::Train { building: b.id, unit }, &[]);
@@ -186,26 +232,24 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
             }
             Act::Attack => {
                 let units = army(ctx, orders, campaign);
-                if units.is_empty() {
+                if units.is_empty() || ctx.holding_off() {
                     continue;
                 }
-                let target = memory.buildings.iter().min_by(|a, b| a.1.distance(base).total_cmp(&b.1.distance(base)).then(a.0.cmp(b.0)));
-                // A map mirrored about its centre: the rival's base where its own is turned half
-                // round.
-                let at = target.map_or(-base, |(_, at)| *at);
-                let units = walkers(ctx, &units, at, campaign);
                 campaign.attacked_at = Some(ctx.step);
                 memory.last_war = ctx.step;
-                if units.is_empty() {
-                    continue;
+                for (front, (target, at, units)) in fronts(ctx, memory, base, units).into_iter().enumerate() {
+                    let units = walkers(ctx, &units, at, campaign);
+                    if units.is_empty() {
+                        continue;
+                    }
+                    let order = match target {
+                        Some(id) => CommandKind::Attack { units: units.clone(), target: id },
+                        None => CommandKind::Move { units: units.clone(), to: at },
+                    };
+                    tracing::debug!(step = ctx.step, player = own.player.0, front, ?order, "computer player goes to war");
+                    orders.give(order, &units);
+                    campaign.ordered_at = Some(ctx.step);
                 }
-                let order = match target {
-                    Some((&id, _)) => CommandKind::Attack { units: units.clone(), target: id },
-                    None => CommandKind::Move { units: units.clone(), to: -base },
-                };
-                tracing::debug!(step = ctx.step, player = own.player.0, ?order, "computer player goes to war");
-                orders.give(order, &units);
-                campaign.ordered_at = Some(ctx.step);
             }
             Act::TakeRegion => {
                 let units = army(ctx, orders, campaign);
@@ -216,7 +260,7 @@ pub fn carry_out(ctx: &Ctx, ready: &[Act], memory: &mut Memory, campaign: &mut C
                 let target = ctx.world.get_resource::<Regions>().and_then(|r| {
                     r.list
                         .iter()
-                        .filter(|r| matches!(r.kind, RegionKind::Normal | RegionKind::Rich) && r.owner != Some(own.player))
+                        .filter(|r| matches!(r.kind, RegionKind::Normal | RegionKind::Rich) && r.owner != Some(own.player) && (r.owner.is_none() || !ctx.holding_off()))
                         .min_by(|a, b| ctx.over_sea(a.centre).cmp(&ctx.over_sea(b.centre)).then(a.centre.distance(base).total_cmp(&b.centre.distance(base))).then(a.id.cmp(&b.id)))
                         .map(|r| r.centre)
                 });

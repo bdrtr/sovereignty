@@ -35,6 +35,8 @@ pub struct Night {
     pub out: PathBuf,
     /// Threads the matches are shared over.
     pub threads: usize,
+    /// The computer players' difficulty, by id; the data's default if none.
+    pub difficulty: Option<String>,
 }
 
 /// One match as it went (a line of the report's sources).
@@ -77,14 +79,15 @@ pub fn pairing(data: &GameData, index: u32) -> Option<(String, [String; 2])> {
     Some((template, pair))
 }
 
-/// Plays the `index`th match to its end or `minutes`, and records it.
-pub fn play(data: &GameData, index: u32, minutes: u32) -> Result<MatchRecord, String> {
+/// Plays the `index`th match to its end or `minutes`, its computer players at `difficulty` (the
+/// default if none), and records it.
+pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>) -> Result<MatchRecord, String> {
     let (template, nations) = pairing(data, index).ok_or("the data has fewer than two nations or no map template")?;
     let seed = u64::from(index) + 1;
     let map = MapChoice::Made { template: template.clone(), size: SIZE.into(), seed };
     let scenario = map.scenario(data).map_err(|e| e.to_string())?.with_nations(&nations);
     let seats: Vec<PlayerId> = scenario.players.iter().map(|p| p.player).collect();
-    let settings = MatchSettings { raids: false, computers: seats.clone(), ..MatchSettings::of(data) };
+    let settings = MatchSettings { raids: false, computers: seats.clone(), difficulty: difficulty.map(str::to_string), ..MatchSettings::of(data) };
     let mut world = World::new();
     sim::setup(&mut world, data.clone(), &scenario.with_settings(settings)).map_err(|e| e.to_string())?;
     let hash = sim::state_hash(&world);
@@ -157,7 +160,7 @@ pub fn run(night: &Night) -> bool {
                 if index >= night.matches {
                     break;
                 }
-                match play(&data, index, night.minutes) {
+                match play(&data, index, night.minutes, night.difficulty.as_deref()) {
                     Ok(r) => {
                         tracing::info!(index, template = %r.template, winner = ?r.winner, how = ?r.how, minutes = r.minutes, "night match played");
                         println!("{}", line(&r));

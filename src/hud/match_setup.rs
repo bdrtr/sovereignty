@@ -1,7 +1,8 @@
 //! The match settings, before a match (design document, section 8, "Maç ayarları"): the map — a
 //! template of `data/maps.ron` at a size from a seed, or a test map —, whether the Industrial age
 //! is played, the sovereignty target or none, whether a wonder wins, the age everyone starts in,
-//! the population cap, and every player's nation. Each is a button showing its value; a click moves it on to the next. What a nation does
+//! the population cap, the computer players' difficulty (a gathering advantage said beside its
+//! name: section 12, "oyuncuya açıkça bildirilir"), and every player's nation. Each is a button showing its value; a click moves it on to the next. What a nation does
 //! is on parchment at the right: the player's, or that of the player whose button is under the
 //! pointer. Start makes the map and the match; a map that cannot be made is said on the panel.
 //! Until a lobby exists (phase 7) this is the whole of it.
@@ -20,7 +21,7 @@ use crate::sim::{MapChoice, Scenario};
 
 /// The panel's size at most; it shrinks to the window, leaving [`MARGIN`] round it.
 const WIDTH: f32 = 820.0;
-const HEIGHT: f32 = 640.0;
+const HEIGHT: f32 = 700.0;
 const MARGIN: f32 = 8.0;
 const PAD: f32 = 24.0;
 /// A setting's row: its name's width, its button's, the height, the gap under it.
@@ -56,9 +57,10 @@ pub enum Setting {
     Wonder,
     Age,
     PopCap,
+    Difficulty,
 }
 
-const SETTINGS: [(Setting, &str); 8] = [
+const SETTINGS: [(Setting, &str); 9] = [
     (Setting::Map, "Map"),
     (Setting::Size, "Size"),
     (Setting::Seed, "Seed"),
@@ -67,6 +69,7 @@ const SETTINGS: [(Setting, &str); 8] = [
     (Setting::Wonder, "Wonder victory"),
     (Setting::Age, "Starting age"),
     (Setting::PopCap, "Population cap"),
+    (Setting::Difficulty, "Difficulty"),
 ];
 
 /// Whether this is a phone or a browser: the population cap is then at most the data's
@@ -94,6 +97,8 @@ struct Picked {
     pop_cap: usize,
     /// Each player's nation, into [`Options::nations`].
     nations: [usize; MOST_PLAYERS],
+    /// The computer players', into [`Options::difficulties`].
+    difficulty: usize,
 }
 
 /// What each setting offers, read from the data.
@@ -112,6 +117,9 @@ struct Options {
     pop_caps: Vec<u32>,
     /// A nation's id, name, and what it does, a line to a thing.
     nations: Vec<(String, String, Vec<String>)>,
+    /// A difficulty level's id, name and gathering factor, easiest first; and the default's place.
+    difficulties: Vec<(String, String, f32)>,
+    default_difficulty: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -190,6 +198,7 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
         age: Age::Tribal,
         pop_cap: options.pop_caps.iter().position(|c| *c == default_cap).unwrap_or(0),
         nations: std::array::from_fn(|i| (first + i) % n),
+        difficulty: options.default_difficulty,
     };
     let panel = panel(world, 3.0);
     let title = label(world, fonts.heading, 32.0, TextAnchor::Center);
@@ -248,7 +257,9 @@ impl Options {
             .values()
             .map(|n| (n.id.clone(), n.name.clone(), describe::nation(data, &n.id)))
             .collect();
-        Self { maps, sizes, fits, targets, industrial_target: settings.industrial.target, defaults, ages: MatchSettings::ages(data), pop_caps, nations }
+        let difficulties: Vec<(String, String, f32)> = data.difficulty.in_order().into_iter().map(|(id, l)| (id.clone(), l.name.clone(), l.gather)).collect();
+        let default_difficulty = difficulties.iter().position(|d| d.0 == data.difficulty.default).unwrap_or(0);
+        Self { maps, sizes, fits, targets, industrial_target: settings.industrial.target, defaults, ages: MatchSettings::ages(data), pop_caps, nations, difficulties, default_difficulty }
     }
 
     /// The targets offered, then off: with the Industrial age, its own target among them.
@@ -293,10 +304,10 @@ impl Picked {
             start_age: self.age,
             industrial: self.industrial,
             pop_cap: options.pop_caps[self.pop_cap],
-            // Computer players play the others (`app` names them), at the default difficulty.
+            // Computer players play the others (`app` names them), at the difficulty picked.
             raids: false,
             computers: Vec::new(),
-            difficulty: None,
+            difficulty: options.difficulties.get(self.difficulty).map(|d| d.0.clone()),
         }
     }
 
@@ -317,6 +328,11 @@ impl Picked {
             Setting::Wonder => if self.wonder { "On" } else { "Off" }.to_string(),
             Setting::Age => super::notice::age_name(self.age),
             Setting::PopCap => options.pop_caps[self.pop_cap].to_string(),
+            Setting::Difficulty => match options.difficulties.get(self.difficulty) {
+                Some((_, name, gather)) if *gather != 1.0 => format!("{name} (gathers ×{gather})"),
+                Some((_, name, _)) => name.clone(),
+                None => "—".to_string(),
+            },
         }
     }
 
@@ -355,6 +371,7 @@ impl Picked {
             Setting::Wonder => self.wonder = !self.wonder,
             Setting::Age => self.age = after(&options.ages(self.industrial), self.age),
             Setting::PopCap => self.pop_cap = on(self.pop_cap, options.pop_caps.len()),
+            Setting::Difficulty => self.difficulty = on(self.difficulty, options.difficulties.len()),
         }
     }
 }
@@ -620,7 +637,7 @@ mod tests {
     #[test]
     fn a_click_moves_a_setting_on_and_round_again() {
         let (data, options) = options();
-        let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: false, target: Some(6000), wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS] };
+        let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: false, target: Some(6000), wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS], difficulty: options.default_difficulty };
         for _ in 0..options.targets(false).len() {
             picked.next(Setting::Target, &options);
         }
@@ -652,10 +669,32 @@ mod tests {
     }
 
     #[test]
+    fn the_difficulty_goes_round_the_four_levels_from_medium_and_says_a_gathering_advantage() {
+        let (_, options) = options();
+        let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: false, target: None, wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS], difficulty: options.default_difficulty };
+        let mut seen = Vec::new();
+        for _ in 0..options.difficulties.len() {
+            seen.push((picked.shown(Setting::Difficulty, &options), picked.settings(&options).difficulty));
+            picked.next(Setting::Difficulty, &options);
+        }
+        let some = |s: &str| Some(s.to_string());
+        assert_eq!(
+            seen,
+            [
+                ("Medium".to_string(), some("medium")),
+                ("Hard".to_string(), some("hard")),
+                ("Sultan (gathers ×1.2)".to_string(), some("sultan")),
+                ("Easy (gathers ×0.8)".to_string(), some("easy")),
+            ]
+        );
+        assert_eq!(picked.difficulty, options.default_difficulty, "round again");
+    }
+
+    #[test]
     fn the_industrial_age_brings_its_target_and_takes_its_start_away_when_turned_off() {
         let (data, options) = options();
         let defaults = MatchSettings::of(&data);
-        let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: defaults.industrial, target: defaults.target, wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS] };
+        let mut picked = Picked { map: 0, size: 0, seed: 7, industrial: defaults.industrial, target: defaults.target, wonder: true, age: Age::Tribal, pop_cap: 0, nations: [0; MOST_PLAYERS], difficulty: options.default_difficulty };
         assert!(picked.industrial, "on unless turned off (section 3)");
         assert_eq!(picked.shown(Setting::Target, &options), "8,000", "its default target (section 8)");
         // Starting in it, then turning it off: the start goes back an age, the target to 6,000.

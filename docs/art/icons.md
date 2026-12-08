@@ -158,3 +158,23 @@ python3 tools/ui/motifs.py
 Known faults: the lion's eyes and mouth are lost below 128 px; the firesteels are drawn as the
 Byzantines drew them, B-shaped, so they read as letters. Nothing shows the motifs yet — the banners
 on the models and the nation screen are where they belong.
+
+## The blacksmith's later tiers (phase 7, 2026-12-08)
+
+The blacksmith's five technologies each have a second and a third tier (`fletching_2`,
+`fletching_3`, …), ten that fell back to `research`. `tools/ui/tier_icons.py` draws them from the
+first tier's own icon with the upgrade lines' brass badge, carrying the tier's Roman numeral —
+bars with serifs joined as on a coin — instead of the chevrons: one with the rest, and no
+generation.
+
+![The first tiers, their second and third, and an upgrade line's chevrons for comparison; at 128 and 64 px](icons-tiers.png)
+
+At 64 px the three bars of III stand close; they still read apart from II.
+
+**Still without an icon of their own** (the HUD draws `research`, or a unit's or building's
+button its name alone): 32 units (the nations' own, the navy, siege, the Industrial Age's),
+22 buildings (the empire's and the Industrial Age's, the navy's, the logistics') and 46
+technologies. The set they belong to is generated (Artlist, about nine credits an icon in v1), so
+drawing them is the owner's call on the credits; the units and buildings could instead be rendered
+from their models, but that would not match the painted set.
+

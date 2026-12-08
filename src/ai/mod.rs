@@ -173,6 +173,7 @@ fn weigh_and_act(world: &World, data: &GameData, rules: &AiData, player: PlayerI
     let Some(own) = own::Own::of(world, player, &rules.strategy.villager) else { return Vec::new() };
     let Some(known) = perception::perceive(world, &own, &rules.strategy, &mut ai.memory) else { return Vec::new() };
     let weighing = strategy::weigh(&known, &rules.strategy, &ai.personality, Some(ai.priority));
+    tracing::trace!(step, player = player.0, scores = ?weighing.scores, inputs = ?known.inputs, "computer player weighs its priorities");
     if weighing.chosen != ai.priority {
         tracing::debug!(step, player = player.0, from = ?ai.priority, to = ?weighing.chosen, score = weighing.scores[&weighing.chosen], "computer player's priority changed");
     }

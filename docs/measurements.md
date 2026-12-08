@@ -124,3 +124,32 @@ What it does not tell: the computer players build no walls or towers and do not 
 Byzantines' defence and trade bonuses go unused; an opening's steps after its advance are seldom
 played (it ends once the advance starts past its five minutes). The Ottomans, at 45%, are next if
 the nightly runs keep them there.
+
+## Match length with the Industrial Age (phase 7, weeks 1–4)
+
+`sovereignty --night 100` (2026-12-08), the Industrial Age on as by default (sovereignty target
+8,000), the rest as in the balance pass above. The roadmap's target: 28–32 minutes.
+
+| run | mean length | undecided (45 min) | Empire | Sovereignty age | Industrial age | nations |
+|---|---:|---:|---:|---:|---:|---|
+| **as it is** | **37.7 min** | **2** | **27–30 min** | **2 of 200 players** | **none** | **39–62%** |
+| the Age priority's curves gentler | 38.7 min | 27 | 19–21 min | 42 of 200, at 33–36 min | 3 of 200, at 44–45 min | 47–54% |
+| and villagers trained before the plan's steps | 40.4 min | 29 | 24 min | 32 of 200 | none | 44–55% |
+
+What the first run showed: the computer players hardly ever pursued the next age. Its priority's
+score halved while the age's buildings were missing and fell with the stock, and pursuing it is what
+raises those buildings and saves for it; the army spent the stock first, and through the Kingdom
+age the villagers stood at 20–25 of its 35, trained last with what the army and the saving left.
+Neither change is kept. The gentler curves (Age: the price `Linear(m: 0.5, b: 0.5)`, the
+requirements `Linear(m: 0.3, b: 0.7)`, the villagers `Linear(m: -0.6, b: 1.0)`) brought the ages
+about eight minutes sooner and every nation into the aim, but a quarter of the matches ran out the
+45 minutes, the length did not come down, and a computer player alone no longer had a mining camp by
+its tenth minute (it advanced first: `ai::tests`, the 15-minute economy). Training villagers first
+made the ages later, not sooner.
+
+Still outside 28–32 minutes. What sets the length is the target (8,000, the document's number), the
+points a region gives in each age, and how slowly the computer players climb the ages (the Empire at
+about 20 minutes against the document's good player's 9–10, the Industrial at about 44 against
+21–22). The first two are the owner's numbers; the third is the computer opponent's work of weeks
+5–7 (difficulty levels, personalities) and the balance pass of weeks 8–10.
+

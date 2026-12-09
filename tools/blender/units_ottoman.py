@@ -8,6 +8,8 @@ shields and cloth (design document: nation variants of the common units).
 - **Cloth.** A kaftan's skirt in the owner's colour below the tunic, an ochre sash at the waist;
   the long swordsman's plume is the *sorguç*, a jewel and a white feather at the helmet's front.
 - **Banner.** The *sancak*: a long swallow-tailed flag in the owner's colour under a gilded *alem*.
+- **Uniform.** The rifleman and the dragoon of the Tanzimat army wear the crimson *fes* with its
+  black tassel, on foot and mounted; the coat keeps its tails.
 
     blender --background --factory-startup --python tools/blender/units_ottoman.py -- [name ...]
 
@@ -29,6 +31,7 @@ SASH = "ottoman_ochre"
 GOLD = "gold_trim"
 STEEL = "steel"
 IRON = "iron"
+FEZ = "berry"
 
 
 def turban(b, z, radius=0.22):
@@ -93,7 +96,16 @@ def banner(b, x, top):
     b.ball(0.09, (x, 0, top + 0.08), GOLD)
 
 
-OTTOMAN = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, belt=SASH, nation="ottoman")
+def uniform(b, z, mounted):
+    """The *fes*, on foot or mounted: crimson felt narrowing to a flat crown, a black tassel
+    falling from the crown over the back."""
+    b.cylinder(0.18, 0.34, (0, 0.01, z + 0.1), FEZ, segments=8, top=0.15)
+    b.cylinder(0.025, 0.03, (0, 0.01, z + 0.28), IRON, segments=4)  # the tassel's knot
+    b.box((0.05, 0.05, 0.24), (0, 0.085, z + 0.17), IRON, rot=(28, 0, 0))  # the tassel
+
+
+OTTOMAN = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, belt=SASH,
+                nation="ottoman")
 
 
 if __name__ == "__main__":

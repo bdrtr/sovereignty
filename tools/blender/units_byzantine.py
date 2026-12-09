@@ -11,6 +11,9 @@ Komnenian army and its people (design document: nation variants of the common un
   belt; the plume is a dark-red crest arched along the helmet, front to back, on a gilded ridge.
 - **Banner.** The *labarum*: a square banner in the owner's colour hung from a crossbar before
   the pole, a gilded cross on it and a gilded hem, a gilded ball over all.
+- **Uniform.** An army that lived on into the Industrial Age: the rifleman in a purple kepi with
+  a gilded band and a gilded cross at its front; the dragoon in a steel helmet with a gilded brim
+  under the porphyry crest. The coat keeps its tails.
 
     blender --background --factory-startup --python tools/blender/units_byzantine.py -- [name ...]
 
@@ -106,7 +109,23 @@ def banner(b, x, top):
     b.ball(0.08, (x, 0, top + 0.06), GOLD)
 
 
-BYZANTINE = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, belt=BELT, nation="byzantine")
+def uniform(b, z, mounted):
+    """On foot a purple kepi, banded in gold, a gilded cross at its front, its peak; mounted a
+    round steel helmet with a gilded brim under the arched porphyry crest."""
+    if mounted:
+        b.dome(0.215, (0, 0, z - 0.05), STEEL, rise=0.25)
+        b.cylinder(0.222, 0.05, (0, 0, z - 0.04), GOLD, segments=8)  # the brim
+        plume(b, (0, 0, z + 0.3))
+        return
+    b.cylinder(0.185, 0.3, (0, 0.02, z + 0.08), FILLET, segments=8, top=0.17)
+    b.cylinder(0.19, 0.05, (0, 0.02, z - 0.04), GOLD, segments=8)  # its band
+    b.box((0.035, 0.03, 0.13), (0, -0.17, z + 0.11), GOLD)  # the cross
+    b.box((0.1, 0.03, 0.035), (0, -0.17, z + 0.13), GOLD)
+    b.box((0.28, 0.14, 0.03), (0, -0.2, z - 0.06), HAIR, rot=(-15, 0, 0))  # its peak
+
+
+BYZANTINE = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, belt=BELT,
+                  nation="byzantine")
 
 
 if __name__ == "__main__":

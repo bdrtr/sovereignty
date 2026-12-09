@@ -231,6 +231,23 @@ def _square_banner(b: Builder, x, top):
     b.box((0.9, 0.04, 0.6), (x - 0.47, 0, top - 0.4), PLAYER)
 
 
+def _shako(b: Builder, z, mounted):
+    # On foot a shako with a brass plate, its peak and a pompom; mounted a brass helmet under a
+    # black horsehair crest.
+    if mounted:
+        b.cylinder(0.21, 0.26, (0, 0, z + 0.07), "gold_trim", segments=8, top=0.16)
+        b.box((0.07, 0.48, 0.14), (0, 0.04, z + 0.25), "dark_timber")  # its crest
+        return
+    b.cylinder(0.19, 0.34, (0, 0.01, z + 0.1), "dark_timber", segments=8, top=0.22)
+    b.box((0.13, 0.04, 0.13), (0, -0.2, z + 0.1), "gold_trim")  # its plate
+    b.box((0.3, 0.16, 0.03), (0, -0.2, z - 0.06), "dark_timber", rot=(-15, 0, 0))  # its peak
+    b.ball(0.06, (0, -0.06, z + 0.33), "whitewash")  # its pompom
+
+
+def _coat_tails(b: Builder, z):
+    b.box((0.44, 0.24, 0.34), (0, 0.02, z + 0.86), PLAYER)
+
+
 @dataclass(frozen=True)
 class Dress:
     """What a nation's units wear over the shared bodies (design document: nation variants of the
@@ -243,7 +260,9 @@ class Dress:
     left arm, `size` the common plate's; `plume(b, loc)`; `robe(b, z)`: cloth below the tunic of a
     figure standing on its feet, built in the `hips` bone; `banner(b, x, top)`: what a standard
     bearer carries on a pole at `x` whose top is at `top`, facing the way he faces (±Y);
-    `belt`: the swatch of belts and sashes."""
+    `uniform(b, z, mounted)`: the Industrial Age soldier's headgear, on foot or mounted;
+    `tails(b, z)`: what hangs below his coat on foot, built in the `hips` bone; `belt`: the swatch
+    of belts and sashes."""
     cap: Callable = _cone_cap
     helmet: Callable = lambda b, z, size: _cone_cap(b, z, size, "steel")  # noqa: E731
     bare: Callable = _nothing
@@ -251,6 +270,8 @@ class Dress:
     plume: Callable = _plume
     robe: Callable = _nothing
     banner: Callable = _square_banner
+    uniform: Callable = _shako
+    tails: Callable = _coat_tails
     belt: str = "dark_timber"
     #: The atlas the dressed model samples: a nation's own swatches are only in its atlas.
     nation: str | None = None
@@ -700,37 +721,34 @@ def horse_wagon(b):
 
 # --- the Industrial Age's (design document, section 5, "Sanayi Çağı birlikleri") -----------------
 
-def rifleman(b):
+def rifleman(b, d: Dress = COMMON):
     # The line infantry of the Industrial Age: a shako with a brass plate and a pompom, a coat in
     # the owner's colour with its tails, crossed by white belts, a long rifle with its bayonet fixed,
-    # held as the janissary holds his musket (the left hand; it plays the archer's aim).
+    # held as the janissary holds his musket (the left hand; it plays the archer's aim). A nation
+    # changes the headgear and what hangs below the coat; the dress's robe is not a uniform's.
     human(b, tunic=PLAYER)
     with b.bone("hips"):
-        b.box((0.44, 0.24, 0.34), (0, 0.02, 0.86), PLAYER)  # the coat's tails
+        d.tails(b, 0.0)
     with b.bone("spine"):
         for a in (28, -28):
             b.box((0.07, 0.29, 0.9), (0, 0, 1.42), "whitewash", rot=(0, a, 0))  # cross belts
         b.box((0.26, 0.08, 0.16), (0, 0.17, 1.22), "dark_timber")  # cartridge box
     with b.bone("head"):
-        b.cylinder(0.19, 0.34, (0, 0.01, 2.3), "dark_timber", segments=8, top=0.22)  # the shako
-        b.box((0.13, 0.04, 0.13), (0, -0.2, 2.3), "gold_trim")  # its plate
-        b.box((0.3, 0.16, 0.03), (0, -0.2, 2.14), "dark_timber", rot=(-15, 0, 0))  # its peak
-        b.ball(0.06, (0, -0.06, 2.53), "whitewash")  # its pompom
+        d.uniform(b, 2.2, False)
     with b.bone("hand.L"):
         b.box((0.06, 1.55, 0.06), (0.3, -0.58, 1.1), "iron")  # the barrel
         b.box((0.1, 0.62, 0.13), (0.3, 0.12, 1.06), "raw_wood")  # the stock
         b.box((0.03, 0.42, 0.03), (0.3, -1.55, 1.13), "steel")  # the bayonet
 
 
-def dragoon(b):
-    # A mounted rifleman: a brass helmet with a black horsehair crest, a coat in the owner's colour,
-    # a carbine held out as a horse archer holds his bow (it shoots from the saddle), a sabre at the
-    # saddle and a rolled cloak behind it.
+def dragoon(b, d: Dress = COMMON):
+    # A mounted rifleman: a brass helmet with a black horsehair crest (the dress's mounted
+    # uniform), a coat in the owner's colour, a carbine held out as a horse archer holds his bow (it
+    # shoots from the saddle), a sabre at the saddle and a rolled cloak behind it.
     horse(b, coat="horse_bay")
     rider(b, tunic=PLAYER)
     with b.bone("rider.head"):
-        b.cylinder(0.21, 0.26, (0, 0, 3.22), "gold_trim", segments=8, top=0.16)  # the helmet
-        b.box((0.07, 0.48, 0.14), (0, 0.04, 3.4), "dark_timber")  # its crest
+        d.uniform(b, 3.15, True)
     with b.bone("rider.hand.L"):
         b.box((0.06, 1.0, 0.06), (0.42, -0.42, 2.05), "iron")  # the carbine's barrel
         b.box((0.09, 0.42, 0.12), (0.42, 0.12, 2.0), "raw_wood")  # its stock
@@ -1167,7 +1185,7 @@ def build_ship(name: str, r: Rigging = COMMON_RIGGING):
 #: The units that take a dress: the ones whose people a nation clothes.
 DRESSED = ("villager", "scout", "militia", "spearman", "pikeman", "swordsman", "long_swordsman",
            "archer", "crossbowman", "light_cavalry", "cavalry_company", "standard_bearer",
-           "halberdier", "guard", "heavy_crossbowman", "elite_light_cavalry")
+           "halberdier", "guard", "heavy_crossbowman", "elite_light_cavalry", "rifleman", "dragoon")
 
 
 # --- the four tribal-age buildings (design document, section 4: "Kabile" look) ---------------------

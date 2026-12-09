@@ -12,6 +12,9 @@ units).
   the owner's colour, front to back.
 - **Banner.** A square heraldic banner in the owner's colour under a white cross, flown from a
   lance-headed pole.
+- **Uniform.** The Victorian line: the rifleman in the white foreign-service helmet, a tall cork
+  dome with its peaks sloping before and behind, a brass spike; the dragoon in a brass helmet with a
+  white plume falling from its spike. The coat keeps its tails.
 
     blender --background --factory-startup --python tools/blender/units_england.py -- [name ...]
 
@@ -36,6 +39,7 @@ CROSS = "whitewash"
 LINEN = "daub"
 LEATHER = "oak_frame"
 HAIR = "oak_frame"
+BRASS = "gold_trim"
 #: Above this height the helmet is a rider's (`blockout.rider` builds it at 3.15 m): a knight's.
 MOUNTED = 3.0
 
@@ -109,7 +113,24 @@ def banner(b, x, top):
     b.cylinder(0.05, 0.22, (x, 0, top + 0.11), STEEL, segments=4, top=0.0)
 
 
-ENGLAND = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, belt=LEATHER, nation="england")
+def uniform(b, z, mounted):
+    """On foot the white cork helmet, its peaks sloping before and behind, a brass spike; mounted a
+    brass helmet and peak, a white plume falling back from its spike."""
+    if mounted:
+        b.dome(0.215, (0, 0, z - 0.05), BRASS, rise=0.26)
+        b.box((0.3, 0.14, 0.03), (0, -0.2, z - 0.05), BRASS, rot=(-15, 0, 0))  # its peak
+        b.cylinder(0.03, 0.12, (0, 0, z + 0.25), BRASS, segments=4, top=0.01)  # the spike
+        b.box((0.12, 0.12, 0.44), (0, 0.1, z + 0.12), CROSS, rot=(28, 0, 0))  # the plume
+        return
+    b.dome(0.2, (0, 0, z - 0.04), CROSS, rise=0.3)
+    b.box((0.3, 0.13, 0.03), (0, -0.24, z - 0.09), CROSS, rot=(-20, 0, 0))  # the peak before
+    b.box((0.3, 0.15, 0.03), (0, 0.25, z - 0.11), CROSS, rot=(25, 0, 0))  # and behind
+    b.cylinder(0.05, 0.04, (0, 0, z + 0.27), BRASS, segments=6)  # the spike's rose
+    b.cylinder(0.025, 0.14, (0, 0, z + 0.35), BRASS, segments=4, top=0.0)  # the spike
+
+
+ENGLAND = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, belt=LEATHER,
+                nation="england")
 
 
 if __name__ == "__main__":

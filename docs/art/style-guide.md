@@ -402,7 +402,7 @@ game's camera; the lean-to alone reads as a table until it stands against a wall
 **A nation's dress** (`blockout.Dress`) puts its headgear, shields, cloth and banner on the common
 units' bodies, skeletons and clips: the common unit recipes take a dress, and `COMMON` is the grey
 boxes' own. Each nation's is in `tools/blender/units_<nation>.py`, which hands it to
-`tools/blender/dressed.py`: the sixteen units of `blockout.DRESSED` built into
+`tools/blender/dressed.py`: the eighteen units of `blockout.DRESSED` built into
 `assets/models/<nation>/` (where the game finds them for an owner of that nation) and a sheet of
 every unit beside its common self, `docs/art/<nation>-units.png`.
 
@@ -426,6 +426,24 @@ afar; seen from in front, the shields on the left arm are edge-on, as the common
 nation's shield reads only from the side; England's great helm goes on every rider, the light
 cavalry's too (a rider's helmet is one hook, whatever the unit); the Byzantine crest and the
 Mongol tassel are thin from in front.
+
+![The rifleman and the dragoon beside their common selves: the Ottomans, Byzantium, England, the Mongols](industrial-uniforms.png)
+
+**The Industrial uniforms** (2026-12-09) are two more hooks of the dress: `uniform(b, z, mounted)`,
+the rifleman's and the dragoon's headgear (the common one a shako on foot, a brass helmet under a
+black crest mounted), and `tails(b, z)`, what hangs below the rifleman's coat (the common coat's
+tails). The coat stays the owner's colour under the white cross belts in every nation, so a line
+of riflemen is told by its player first and its nation second.
+
+| nation | rifleman | dragoon | below the coat |
+|---|---|---|---|
+| Ottomans | the crimson *fes* with its black tassel | the *fes* | the coat's tails |
+| Byzantium | a purple kepi, a gilded band, a gilded cross at the front | a round steel helmet with a gilded brim under the porphyry crest | the coat's tails |
+| England | the white cork foreign-service helmet, its peaks before and behind, a brass spike | a brass helmet, a white plume falling back from its spike | the coat's tails |
+| Mongols | the red *malgai*, a brass badge on its fur brim | the *malgai* | the *deel* and its orange sash |
+
+Known faults: the *fes*'s tassel and the English plume fall behind and barely show from in front;
+the Byzantine crest is thin from in front, as on the medieval helmet.
 
 ![The nations' ships, a nation to a row: Ottomans, Byzantium, England, Mongols](nation-ships.png)
 
@@ -474,6 +492,9 @@ until a nation has its own, built by `build_models.py` like the rest:
 | field gun | a slim steel barrel with a breech block, a single-pole trail, a gun shield in the owner's colour | cannon; the cannon's clips |
 | steam locomotive | a black boiler, a flared stack, a brass dome, a cab in the owner's colour, a cowcatcher; its wheels 1.24 m apart on the rails | the ram's: its two axles turn the driving wheels; `walk` rolls them with the frame level, `death` as an engine's |
 | steam frigate | a long dark hull with gunports, a funnel amidships between two masts under sail, paddle boxes in the owner's colour | her own (`rigs.SHIP`); the ships' clips |
+
+The rifleman's shako and the dragoon's brass helmet are the common uniform; each nation's is in its
+dress (above, "The Industrial uniforms").
 
 ![The factory, the telegraph tower and the star fort through the game camera](industrial-buildings.png)
 

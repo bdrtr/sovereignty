@@ -12,6 +12,9 @@
   helmet's spike.
 - **Banner.** The *tuğ*: a gilded point over a ring of black horsehair hanging round the pole, a
   pennant in the owner's colour under it.
+- **Uniform.** The Bogd Khan's soldiers, after 1911: the rifleman and the dragoon in the red
+  *malgai* with a brass badge on its fur brim; on foot the *deel* and its sash below the coat in
+  place of its tails.
 
     blender --background --factory-startup --python tools/blender/units_mongol.py -- [name ...]
 
@@ -97,7 +100,14 @@ def banner(b, x, top):
     b.prism([(x - 0.9, top - 0.92), (x, top - 1.15), (x, top - 0.68)], 0.04, (0, 0, 0), PLAYER)
 
 
-MONGOL = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, belt=SASH, nation="mongol")
+def uniform(b, z, mounted):
+    """The red *malgai*, on foot or mounted, a brass badge at the front of its fur brim."""
+    cap(b, z, (0.24, 0.28, 0.05), RED)
+    b.box((0.08, 0.03, 0.08), (0, -0.29, z - 0.03), "gold_trim")
+
+
+MONGOL = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, tails=robe, belt=SASH,
+               nation="mongol")
 
 
 if __name__ == "__main__":

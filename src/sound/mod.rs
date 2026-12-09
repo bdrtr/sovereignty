@@ -32,10 +32,8 @@ use std::collections::BTreeMap;
 use gizmo::audio::{AudioManager, Mixer, PlayOptions};
 use gizmo::prelude::*;
 
-use crate::data::GameData;
 use crate::prefs::{Prefs, Volume};
-use crate::sim::SimIndex;
-use crate::view::{Burst, Bursts};
+use crate::view::{Burst, Bursts, Shot};
 
 /// What is played.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -326,6 +324,8 @@ fn heard(world: &World, what: Burst) -> Option<Cue> {
         Burst::Raised(_) => Cue::Built,
         Burst::Collapsed(_) => Cue::Collapse,
         Burst::Loosed { from, splash } => shot(world, from, splash),
+        // Heard as the shot loosed, and as what it hits.
+        Burst::Fired { .. } | Burst::Landed { .. } => return None,
     })
 }
 
@@ -333,20 +333,11 @@ fn heard(world: &World, what: Burst) -> Option<Cue> {
 /// a stone that strikes all round, else a bow. The shooter's tags say which, a unit's or a
 /// building's; one already gone is judged by its shot.
 fn shot(world: &World, from: crate::sim::SimId, splash: bool) -> Cue {
-    let tags = world.get_resource::<GameData>().and_then(|data| {
-        let e = world.get_resource::<SimIndex>()?.entity(from)?;
-        let kind = world.query::<&crate::sim::SimUnit>().get(e).map(|u| u.kind.clone());
-        match kind {
-            Some(kind) => data.unit(&kind).map(|d| d.tags.clone()),
-            None => world.query::<&crate::sim::SimBuilding>().get(e).and_then(|b| data.buildings.get(&b.kind).map(|d| d.tags.clone())),
-        }
-    });
-    let gunpowder = tags.is_some_and(|t| t.iter().any(|t| t == "gunpowder"));
-    match (gunpowder, splash) {
-        (true, true) => Cue::Cannon,
-        (true, false) => Cue::Musket,
-        (false, true) => Cue::Catapult,
-        (false, false) => Cue::Arrow,
+    match Shot::of(world, from, splash) {
+        Shot::Cannon => Cue::Cannon,
+        Shot::Musket => Cue::Musket,
+        Shot::Stone => Cue::Catapult,
+        Shot::Arrow => Cue::Arrow,
     }
 }
 

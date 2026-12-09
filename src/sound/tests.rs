@@ -30,6 +30,9 @@ fn every_burst_has_its_sound() {
     let world = duel();
     let heard: Vec<Option<Cue>> = [Burst::HitUnit, Burst::HitBuilding, Burst::Fell, Burst::Sank, Burst::Raised(6.0), Burst::Collapsed(6.0)].into_iter().map(|b| heard(&world, b)).collect();
     assert_eq!(heard, [Some(Cue::Clash), Some(Cue::Thunk), Some(Cue::Fall), Some(Cue::Splash), Some(Cue::Built), Some(Cue::Collapse)]);
+    // A gun's flash is heard as its shot, a ball landing as what it hits.
+    assert_eq!(super::heard(&world, Burst::Fired { cannon: true, toward: Vec3::X }), None);
+    assert_eq!(super::heard(&world, Burst::Landed { wet: false }), None);
 }
 
 #[test]

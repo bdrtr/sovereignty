@@ -98,6 +98,11 @@ pub fn arrow_body(wood: Vec4) -> Vec<Part> {
     vec![part(Vec3::ZERO, Vec3::new(0.06, 0.06, 0.55), "standard_cube", wood)]
 }
 
+/// A ball in flight, or a stone: `radius` metres, larger than a real one so it is seen.
+pub fn ball_body(colour: Vec4, radius: f32) -> Vec<Part> {
+    vec![part(Vec3::ZERO, Vec3::splat(radius), "sphere", colour)]
+}
+
 /// A resource node by its kind; an unknown kind is a plain grey block.
 pub fn node_body(kind: &str, c: &NodeColours) -> Vec<Part> {
     match kind {

@@ -13,7 +13,9 @@
 //! Arrows fly as thin
 //! shafts with a short trail, and riders, siege and carts raise dust as they move ([`trails`]); a
 //! blow or an arrow that lands throws sparks, and dust rises where a unit falls, a building is
-//! finished or collapses ([`effects`]); a building below a third of its hit points burns ([`fire`]).
+//! finished or collapses; a gun fires with a flash and a puff of smoke, a cannon's ball flies as an
+//! iron ball trailing smoke and a siege engine's as a stone, and either throws up the ground where
+//! it comes down ([`effects`]); a building below a third of its hit points burns ([`fire`]).
 
 pub mod alerts;
 pub mod camera;
@@ -46,7 +48,7 @@ use gizmo::rts::{HealthBar, RingColour, Selectable};
 use crate::data::{Colour, GameData};
 use crate::sim::{Construction, Health, PlayerId, PrevPosition, SimBuilding, SimClock, SimId, SimProjectile, SimResource, SimUnit, HZ};
 
-pub use effects::{Burst, Bursts};
+pub use effects::{Burst, Bursts, Shot};
 pub use logistics::LogisticsView;
 pub use models::{Models, PacksComing};
 pub use fog::Remembered;
@@ -135,6 +137,11 @@ pub const CORPSE_SECONDS: u64 = 5;
 struct UnitView;
 gizmo::core::impl_component!(UnitView);
 
+/// A ball's or a stone's view: where it goes, it comes down on the ground and throws it up.
+#[derive(Clone, Copy, Debug)]
+struct Shell;
+gizmo::core::impl_component!(Shell);
+
 /// A dead unit's view, lying on the ground until the simulation step `until`.
 #[derive(Clone, Copy, Debug)]
 struct Corpse {
@@ -222,6 +229,14 @@ pub fn sync(world: &mut World, dt: f32) {
                 fall(world, view, now + CORPSE_SECONDS * u64::from(HZ));
             }
         } else {
+            // A ball or a stone comes down where it was going.
+            if world.query::<&Shell>().get(view).is_some() {
+                if let Some(at) = world.query::<&Transform>().get(view).map(|t| t.position) {
+                    let wet = world.get_resource::<gizmo::ai::NavGrid>().is_some_and(|nav| nav.surface_at_world(at) != gizmo::ai::Surface::Land);
+                    let ground = at.with_y(crate::sim::ground::height(world, Vec2::new(at.x, at.z)));
+                    effects::burst(world, ground, effects::Burst::Landed { wet });
+                }
+            }
             world.despawn_recursive(e);
         }
         tracing::trace!(id = id.0, "view removed");
@@ -268,10 +283,15 @@ pub fn sync(world: &mut World, dt: f32) {
                 }
             },
             None => {
-                // A shot loosed: heard where it is seen.
-                if matches!(what, Shown::Projectile(_)) {
+                // A shot loosed: heard where it is seen; a gun's flash and smoke at its muzzle.
+                if let Shown::Projectile(rotation) = what {
                     if let Some(p) = world.query::<&SimProjectile>().get(sim).map(|p| (p.from, p.splash.is_some())) {
                         effects::burst(world, at, effects::Burst::Loosed { from: p.0, splash: p.1 });
+                        let shot = effects::Shot::of(world, p.0, p.1);
+                        if matches!(shot, effects::Shot::Musket | effects::Shot::Cannon) {
+                            let toward = (rotation * Vec3::Z).try_normalize().unwrap_or(Vec3::Z);
+                            effects::burst(world, at, effects::Burst::Fired { cannon: shot == effects::Shot::Cannon, toward });
+                        }
                     }
                 }
                 let view = spawn_view(world, sim, id, &what, at);
@@ -394,7 +414,16 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
                 let colours = placeholder::NodeColours { wood: swatch("dark_timber"), leaf: swatch("leaf"), leaf_dark: swatch("leaf_dark"), berry: swatch("berry"), coat: swatch("deer_coat") };
                 (Some(Selectable::click_only(kind, r.radius, 1.0)), None, placeholder::node_body(&r.kind, &colours))
             }
-            Shown::Projectile(_) => (None, None, placeholder::arrow_body(swatch("dark_timber"))),
+            Shown::Projectile(_) => {
+                let shot = world.query::<&SimProjectile>().get(sim).map_or(effects::Shot::Arrow, |p| effects::Shot::of(world, p.from, p.splash.is_some()));
+                let body = match shot {
+                    effects::Shot::Arrow => placeholder::arrow_body(swatch("dark_timber")),
+                    effects::Shot::Stone => placeholder::ball_body(swatch("cut_stone"), 0.35),
+                    effects::Shot::Cannon => placeholder::ball_body(swatch("iron"), 0.24),
+                    effects::Shot::Musket => placeholder::ball_body(swatch("iron"), 0.09),
+                };
+                (None, None, body)
+            }
         }
     };
     let root = world.spawn_bundle((Transform::new(at), GlobalTransform::default(), SimView { id, sim }));
@@ -410,7 +439,11 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         }
     }
     if matches!(what, Shown::Projectile(_)) {
-        trails::attach(world, root, trails::Trail::Arrow);
+        let shot = world.query::<&SimProjectile>().get(sim).map_or(effects::Shot::Arrow, |p| effects::Shot::of(world, p.from, p.splash.is_some()));
+        trails::attach(world, root, if shot == effects::Shot::Cannon { trails::Trail::Smoke } else { trails::Trail::Arrow });
+        if shot.lands() {
+            world.add_component(world.live(root).expect("just spawned"), Shell);
+        }
     }
     if let Shown::Unit(unit) = what {
         if world.get_resource::<GameData>().is_some_and(|d| trails::dusty(&d, &unit.kind)) {

@@ -11,7 +11,8 @@
 //! - **No two alike.** A looping clip starts at a point of its own for each unit (by its id), so an
 //!   army does not breathe, walk or chop in step.
 //! - **A hit is felt.** Hurt, the body is knocked back and up for a moment, whatever clip it plays;
-//!   one that strikes without a clip of its own to do it with (a ship's broadside) kicks back.
+//!   one that strikes without a clip of its own to do it with (a ship's broadside) kicks back, and
+//!   a gun at the shoulder (the janissary's, the rifleman's) jolts its shooter as it fires.
 //!
 //! What a unit's clips are drawn for comes from them: `assets/models/motion.ron`, written by
 //! `tools/blender/animations.py --motion` (the ground a walk covers, the frame of a blow).
@@ -38,6 +39,8 @@ const FASTEST: f32 = 12.0;
 const FLINCH: Jolt = Jolt { seconds: 0.3, lean: 9.0, shove: 0.12 };
 /// A strike's kick where the unit has no clip to strike with: slower, and a hull's few degrees.
 const KICK: Jolt = Jolt { seconds: 0.7, lean: 2.5, shove: 0.0 };
+/// A hand gun's recoil, at the shot.
+const RECOIL: Jolt = Jolt { seconds: 0.25, lean: 6.0, shove: 0.08 };
 /// The clips that loop and are started at a point of each unit's own.
 const LOOPS: [&str; 11] = ["idle", "walk", "carry", "chop", "mine", "farm", "gather", "butcher", "build", "unload", "heal"];
 
@@ -79,9 +82,10 @@ pub(super) struct Motion {
     clip: Option<&'static str>,
     /// Its hit points last frame.
     hp: Option<f32>,
-    /// Seconds left of a flinch and of a kick.
+    /// Seconds left of a flinch, a kick and a recoil.
     flinch: f32,
     kick: f32,
+    recoil: f32,
     /// Its combat cooldown last frame, steps.
     cooldown: u32,
     /// Seconds since its last strike, and the strike's interval.
@@ -120,6 +124,8 @@ pub(super) fn update(world: &mut World, dt: f32) {
                 motion.struck = Some((0.0, c as f32 / HZ as f32));
                 if pace.attack.is_none() {
                     motion.kick = KICK.seconds;
+                } else if hand_gun(world, &kind) {
+                    motion.recoil = RECOIL.seconds;
                 }
             } else if let Some((since, every)) = motion.struck {
                 motion.struck = Some((since + dt, every));
@@ -132,6 +138,7 @@ pub(super) fn update(world: &mut World, dt: f32) {
         motion.hp = hp;
         motion.flinch = (motion.flinch - dt).max(0.0);
         motion.kick = (motion.kick - dt).max(0.0);
+        motion.recoil = (motion.recoil - dt).max(0.0);
         motion.readying = if clip == Some("attack") { motion.readying + dt } else { 0.0 };
         let changed = clip != motion.clip;
         motion.clip = clip;
@@ -157,9 +164,10 @@ pub(super) fn update(world: &mut World, dt: f32) {
             }
         }
         // The body: turned its way, and thrown back while it flinches or kicks.
-        let (flinch_lean, shove) = FLINCH.at(motion.flinch);
+        let (flinch_lean, flinch_shove) = FLINCH.at(motion.flinch);
         let (kick_lean, _) = KICK.at(motion.kick);
-        let lean = flinch_lean + kick_lean;
+        let (recoil_lean, recoil_shove) = RECOIL.at(motion.recoil);
+        let (lean, shove) = (flinch_lean + kick_lean + recoil_lean, flinch_shove + recoil_shove);
         let turned = Quat::from_rotation_y(heading);
         if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(body) {
             t.rotation = turned * Quat::from_rotation_x(-lean.to_radians());
@@ -170,6 +178,12 @@ pub(super) fn update(world: &mut World, dt: f32) {
             None => world.add_component(root, motion),
         }
     }
+}
+
+/// Whether a unit of `kind` fires a gun from the shoulder or the saddle (gunpowder, not a siege
+/// gun, whose clip kicks it).
+fn hand_gun(world: &World, kind: &str) -> bool {
+    world.get_resource::<crate::data::GameData>().and_then(|d| d.unit(kind).map(|u| u.tags.clone())).is_some_and(|tags| tags.iter().any(|t| t == "gunpowder") && !tags.iter().any(|t| t == "siege"))
 }
 
 /// Where in its attack clip a unit is: struck `since` seconds ago, a strike every `every`; or, not

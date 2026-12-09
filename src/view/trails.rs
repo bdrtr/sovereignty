@@ -1,4 +1,5 @@
-//! What follows a moving thing: a short pale trail behind every arrow, and dust kicked up behind
+//! What follows a moving thing: a short pale trail behind every arrow (and a musket's ball, a stone),
+//! a grey wake of powder smoke behind a cannon's ball, and dust kicked up behind
 //! what is heavy on its feet or its wheels — riders, siege engines, carts and caravans — while it
 //! moves (design document, section 13: "toz"). A trail is an emitter on the thing's view (its root,
 //! at a world position, as the engine's emitters want); it runs only while the thing is shown —
@@ -22,6 +23,7 @@ const MOVING: f32 = 0.02;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Trail {
     Arrow,
+    Smoke,
     Dust,
 }
 gizmo::core::impl_component!(Trail);
@@ -35,6 +37,7 @@ pub(super) fn dusty(data: &GameData, kind: &str) -> bool {
 pub(super) fn attach(world: &mut World, root: Entity, trail: Trail) {
     let emitter = match trail {
         Trail::Arrow => arrow(),
+        Trail::Smoke => smoke(),
         Trail::Dust => dust(),
     };
     if let Some(root) = world.live(root) {
@@ -55,7 +58,7 @@ pub(super) fn update(world: &mut World) {
                 let shown = hidden.get(view).is_none();
                 let on = shown
                     && match trail {
-                        Trail::Arrow => true,
+                        Trail::Arrow | Trail::Smoke => true,
                         Trail::Dust => moved.get(v.sim).is_some_and(|(t, p)| t.position.distance(p.0) > MOVING),
                     };
                 (on != e.is_active).then_some((view, on))
@@ -82,6 +85,22 @@ fn arrow() -> ParticleEmitter {
     e.size_end = 0.0;
     e.color_start = Vec4::new(0.95, 0.93, 0.85, 0.7);
     e.color_end = Vec4::new(0.95, 0.93, 0.85, 0.0);
+    e
+}
+
+/// A cannon's ball: a wake of its powder's smoke, longer and greyer than an arrow's, swelling as it
+/// hangs.
+fn smoke() -> ParticleEmitter {
+    let mut e = ParticleEmitter::new();
+    e.spawn_rate = 50.0;
+    e.initial_velocity = Vec3::ZERO;
+    e.velocity_randomness = 0.15;
+    e.lifespan = 0.6;
+    e.lifespan_randomness = 0.1;
+    e.size_start = 0.5;
+    e.size_end = 1.4;
+    e.color_start = Vec4::new(0.82, 0.82, 0.8, 0.6);
+    e.color_end = Vec4::new(0.8, 0.8, 0.78, 0.0);
     e
 }
 

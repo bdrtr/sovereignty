@@ -42,6 +42,7 @@ pub mod main_menu;
 pub mod map_preview;
 pub mod match_setup;
 pub mod minimap;
+mod pause;
 mod sovereignty_bar;
 mod surrender;
 mod tutorial;
@@ -201,6 +202,7 @@ pub struct Hud {
     attack: attack::AttackWarning,
     tips: tutorial::Tips,
     techs: techs::TechPage,
+    pause: pause::Pause,
     data_error: Entity,
 }
 
@@ -226,9 +228,10 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let attack = attack::AttackWarning::spawn(world, fonts);
     let tips = tutorial::Tips::spawn(world, fonts);
     let techs = techs::TechPage::spawn(world, fonts);
+    let pause = pause::Pause::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, stats, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, tips, techs, data_error });
+    world.insert_resource(Hud { strip, selection, grid, banner, stats, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, tips, techs, pause, data_error });
     // (over the HUD, so spawned after it; kept from the match settings screen if it was there)
     settings::spawn(world, fonts);
 }
@@ -265,8 +268,9 @@ pub fn update(world: &mut World) {
     hud.techs.update(world, window);
     let top = hud.sovereignty.bottom;
     hud.attack.update(world, room, top);
+    let under = hud.pause.update(world, window, top + attack::ROW);
     let beside = (window.x - sovereignty_bar::WIDTH) / 2.0;
-    if let Some(tutorial::Asked::Leave) = hud.tips.update(world, room, strip::HEIGHT, beside, top + attack::ROW) {
+    if let Some(tutorial::Asked::Leave) = hud.tips.update(world, room, strip::HEIGHT, beside, under) {
         world.insert_resource(LeaveAsked);
     }
     world.insert_resource(hud);
@@ -281,6 +285,11 @@ pub fn update(world: &mut World) {
 /// shows (for `--test`).
 pub fn attack_warning(world: &World) -> (Option<String>, Option<Entity>) {
     world.get_resource::<Hud>().map_or((None, None), |hud| (hud.attack.saying(world), hud.attack.arrow(world)))
+}
+
+/// The button that pauses the match and goes on with it (for `--test`).
+pub fn pause_button(world: &World) -> Option<Entity> {
+    world.get_resource::<Hud>().map(|h| h.pause.button())
 }
 
 /// Whether the technology page is open (for `--test`).

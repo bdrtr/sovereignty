@@ -250,12 +250,36 @@ read through the usual. The cog is drawn by `tools/ui/gear.py` (`assets/ui/frame
 
 ![The menu over the match settings, in Turkish](settings-menu.png)
 
-Faults: a slider has no handle, only its fill; the menu does not pause the match; a phone's notch
-strip is left out of the veil.
+In a match played, the match stops while the menu is open (since 2026-12-09; "Pausing", below).
+
+Faults: a slider has no handle, only its fill; a phone's notch strip is left out of the veil.
 
 In a match, beside Close, the way out (the owner's wish, 2026-12-09): "Leave the match" (asks
 again, then surrenders and goes to the main menu), or "Main menu" where nothing is at stake; and
 on the desktop "Quit", asking again while a match is played.
+
+## Pausing (phase 7, 2026-12-09)
+
+A match played stops at Space, or at a button at the strip's right end, left of the technology
+page's (`src/hud/pause.rs`), and goes on at either again; the settings menu stops it while it is
+open. Stopped, no step is taken and the engine's clock stands with the match's (`app`,
+`match_rate`): the computer players think nothing, every unit holds its pose mid-stride, smoke and
+dust hang where they were. The camera, the selection and the HUD go on, and orders can be given:
+they wait, queued, and are carried out the moment the match goes on. A plaque under the
+sovereignty bar says "Paused" and how to go on (Space; on a touch screen, the button). A replay
+keeps its own pause and pace (its ×2 and ×4 now quicken the clips and the smoke with the units,
+which until then walked a replay at ×4 on legs going at ×1), and a match given up goes on until
+the surrender is carried out. Only a match played on this machine stops: a networked one (phase 8)
+will need everyone in it to agree.
+
+The button's two faces — two bars while the match goes, a triangle while it is stopped, on the
+accent's fill — are drawn in the cog's manner by `tools/ui/pause.py`
+(`assets/ui/frame/pause.svg`, `play.svg`):
+
+![The pause's two faces at the strip's 40 px, a phone's 56 px, and large](pause-button.png)
+
+Faults: a phone's strip, with a third button at its end, puts the raid's time under it on a plaque
+sooner; the pause is not saved with anything — leaving the match leaves it.
 
 ## The technology page (phase 7, 2026-12-09)
 

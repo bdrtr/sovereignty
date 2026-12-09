@@ -8,8 +8,8 @@
 //! speed (a slider) and whether the screen's edge pans it, each a button showing its value that a
 //! click moves on; then "Controls", which opens the F1 panel (in a match, with a keyboard). A
 //! change is heard, seen and read at once; it is kept when a slider is let go or a button clicked.
-//! The match goes on under it, dimmed behind a veil that also keeps the pointer off what is under
-//! it. Beside Close, in a match, the way out (the owner's wish, 2026-12-09: "oyunu terk et, ana
+//! The match stops under it while it is open (`app`), dimmed behind a veil that also keeps the
+//! pointer off what is under it. Beside Close, in a match, the way out (the owner's wish, 2026-12-09: "oyunu terk et, ana
 //! menüye git"): "Main menu" while a replay is watched, in the tutorial or once the player's match
 //! is over (`super::may_leave`); while it is still played, "Leave the match", which asks again
 //! and then gives it up and goes to the main menu once the surrender is in (so the replay is kept

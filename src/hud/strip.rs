@@ -1,6 +1,7 @@
 //! The resource strip along the top: food, wood, gold, population (used / cap), idle villagers;
 //! when the next raid comes; at the right the age, in the heading face, and the controls' hint;
-//! at the far right, room for the settings' button ([`menu_box`], `super::settings`'s).
+//! at the far right, room for the settings' button ([`menu_box`], `super::settings`'s), the
+//! technology page's left of it ([`techs_box`]) and the pause's left of that ([`pause_box`]).
 //! Wood with a brass line along its foot. In a window too narrow for all of it the items close up,
 //! then the raid's time and the age go under the strip, each on a small plaque.
 
@@ -26,9 +27,9 @@ const AGE: f32 = 180.0;
 const HINT: f32 = 120.0;
 const RAID: f32 = 150.0;
 const EDGE: f32 = 16.0;
-/// The room the settings' button and the technology page's take at the strip's right end, before
-/// the edge: as large as a finger's.
-const MENU_ROOM: f32 = 2.0 * MENU_TOUCH + 3.0 * MENU_EDGE;
+/// The room the settings' button, the technology page's and the pause's take at the strip's right
+/// end, before the edge: as large as a finger's.
+const MENU_ROOM: f32 = 3.0 * MENU_TOUCH + 4.0 * MENU_EDGE;
 /// The settings' button: across, with a mouse and with a finger (48 dp at the touch screen's
 /// least scale, hanging below the strip); and its gap from the window's edge.
 const MENU: f32 = 40.0;
@@ -134,6 +135,12 @@ pub(super) fn menu_box(window: Vec2, touch: bool) -> (Vec2, Vec2) {
 /// Where the technology page's button goes: left of the settings' cog, its size.
 pub(super) fn techs_box(window: Vec2, touch: bool) -> (Vec2, Vec2) {
     let (at, size) = menu_box(window, touch);
+    (at - Vec2::new(size.x + MENU_EDGE, 0.0), size)
+}
+
+/// Where the pause's button goes: left of the technology page's, its size.
+pub(super) fn pause_box(window: Vec2, touch: bool) -> (Vec2, Vec2) {
+    let (at, size) = techs_box(window, touch);
     (at - Vec2::new(size.x + MENU_EDGE, 0.0), size)
 }
 

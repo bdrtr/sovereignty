@@ -3,7 +3,8 @@
 //!
 //! Every match is recorded as its commands ([`sim::replay`]); a window on the desktop keeps the
 //! recording when the match ends ([`replays`]), and a kept replay is watched again ([`watch_replay`])
-//! at the pace the HUD sets ([`view::Pace`]).
+//! at the pace the HUD sets ([`view::Pace`]). A match played stops at its pause, and under the
+//! settings menu ([`match_rate`]): the engine's clock with it, so nothing on the screen moves on.
 //!
 //! A window opens on the main menu ([`open_menu`]); from it the match settings, a match, and at
 //! its end back to the menu, the match taken off the world ([`session`]) — or a kept replay, the
@@ -167,7 +168,6 @@ pub fn watch_replay(world: &mut World, files: DataFiles, replay: sim::replay::Ma
     sim::replay::watch(world, data, replay).map_err(StartError::Watch)?;
     world.insert_resource(files);
     world.insert_resource(Viewer { player: viewer });
-    world.insert_resource(view::Pace::default());
     show(world, &scenario, viewer, &palette);
     tracing::info!(players = scenario.players.len(), viewer = viewer.0, "replay started");
     Ok(())
@@ -175,6 +175,8 @@ pub fn watch_replay(world: &mut World, files: DataFiles, replay: sim::replay::Ma
 
 /// The match's scene, seen from `viewer`'s base: the views, the camera, the selection's overlays.
 fn show(world: &mut World, scenario: &Scenario, viewer: sim::PlayerId, palette: &crate::data::Palette) {
+    // (a match begins going, whatever the last one or the last replay was left at)
+    world.insert_resource(view::Pace::default());
     let base = scenario.players.iter().find(|p| p.player == viewer).map_or(Vec2::ZERO, |p| p.base);
     let camera = RtsCamera::new(base, scenario.map.half_extent());
     view::spawn_scene(world, &scenario.map, palette, &camera);
@@ -216,6 +218,7 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     packs_arrived(world);
     crate::lang::follow(world);
     if world.get_resource::<Setting>().is_some() {
+        set_clock_rate(world, 1.0);
         set_up(world);
         hud::settings::update(world);
         return;
@@ -275,13 +278,11 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         control::apply(world, &orders);
     }
     lap(&mut parts, 0);
-    // The match's time this frame: a replay's at its pace.
+    // The match's time this frame, and the engine's clock (the clips, the particles) with it.
     let pace = world.get_resource::<view::Pace>().map(|p| *p).unwrap_or_default();
-    let match_dt = match watching {
-        Some(_) if pace.paused => 0.0,
-        Some(_) => dt * pace.speed as f32,
-        None => dt,
-    };
+    let rate = match_rate(pace, watching.is_some(), hud::settings::is_open(world));
+    set_clock_rate(world, rate);
+    let match_dt = dt * rate;
     let steps = world.get_resource_mut::<sim::SimClock>().map_or(0, |mut clock| clock.take_steps(match_dt));
     let steps = watching.map_or(u64::from(steps), |left| u64::from(steps).min(left));
     // Each step, the computer players think first: their orders are due as a player's are. A
@@ -308,6 +309,29 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
     measure(world, dt, parts);
     if world.remove_resource::<hud::LeaveAsked>().is_some() {
         back_to_menu(world);
+    }
+}
+
+/// How fast the match on the screen goes, × the frame's time: a replay at its pace, a match played
+/// at its own — and not at all while it is paused, or while the settings menu is open over it.
+fn match_rate(pace: view::Pace, watching: bool, menu_open: bool) -> f32 {
+    if pace.paused || menu_open {
+        0.0
+    } else if watching {
+        pace.speed as f32
+    } else {
+        1.0
+    }
+}
+
+/// Runs the engine's clock at `rate`: what it moves by itself — a model's clip, a particle, a
+/// sprite's frames — keeps the match's time, stopped with it and quickened with a replay; the
+/// camera and the HUD keep the frame's.
+fn set_clock_rate(world: &mut World, rate: f32) {
+    if let Some(mut time) = world.get_resource_mut::<gizmo::core::time::Time>() {
+        if time.time_scale() != rate {
+            time.set_time_scale(rate);
+        }
     }
 }
 
@@ -745,4 +769,23 @@ pub fn run_window_then(files: DataFiles, start: Start, stats: Option<FrameStats>
         .set_render_stage(gizmo::systems::render::RenderWorld::new().with_settings(view::graphics::follow()))
         .run()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A match played goes at 1 and a replay at its pace, and neither while paused or under the
+    /// settings menu.
+    #[test]
+    fn the_match_stops_at_its_pause_and_under_the_menu() {
+        let going = view::Pace { speed: 4, paused: false };
+        let paused = view::Pace { speed: 4, paused: true };
+        assert_eq!(match_rate(going, false, false), 1.0, "a match played keeps its own time");
+        assert_eq!(match_rate(going, true, false), 4.0, "a replay at ×4");
+        assert_eq!(match_rate(paused, false, false), 0.0);
+        assert_eq!(match_rate(paused, true, false), 0.0);
+        assert_eq!(match_rate(going, false, true), 0.0, "under the settings menu");
+        assert_eq!(match_rate(going, true, true), 0.0);
+    }
 }

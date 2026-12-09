@@ -27,6 +27,10 @@ pub fn surrender(world: &mut World) {
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
         queue.push(Command { player, step, kind: CommandKind::Surrender });
     }
+    // A paused match goes on: the surrender is carried out at its next step.
+    if let Some(mut pace) = world.get_resource_mut::<crate::view::Pace>() {
+        pace.paused = false;
+    }
 }
 
 /// Queues the frame's orders, and the building it put down, as commands from the viewing player.

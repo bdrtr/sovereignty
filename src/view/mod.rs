@@ -88,9 +88,10 @@ impl Viewer {
     pub const ONLOOKER: Viewer = Viewer { player: PlayerId(u8::MAX) };
 }
 
-/// How fast the match on the screen plays (a resource while a replay is watched): `speed` times
-/// the frame's time in steps — a replay's ×1, ×2, ×4 ([`PACES`]) — or none while `paused`. A
-/// presentation fact: a step is the same step at any pace.
+/// How fast the match on the screen plays (a resource, from a match's or a replay's start): `speed`
+/// times the frame's time in steps — a replay's ×1, ×2, ×4 ([`PACES`]); a match played keeps 1 —
+/// or none while `paused`, a replay's (`hud::replay`) or a match's (`hud::pause`). A presentation
+/// fact: a step is the same step at any pace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pace {
     pub speed: u32,

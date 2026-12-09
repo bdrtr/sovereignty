@@ -291,6 +291,14 @@ impl Look {
     }
 }
 
+/// The name of the model `look` is drawn with, without its age or damage: the nation's own
+/// (`ottoman/factory`) or the shared one (`factory`); `None` without the models (headless).
+pub(super) fn drawn(world: &World, look: &Look) -> Option<String> {
+    let models = world.get_resource::<Models>()?;
+    let kind = models.variant(&look.kind, look.variant);
+    Some(models.style(&kind, look.age, look.nation.as_deref()).0)
+}
+
 /// Gives `root` the model `look` asks for if there is one, moving as `moves` says; false when
 /// there is not, and the placeholder is drawn instead.
 pub(super) fn attach(world: &mut World, root: Entity, look: &Look, owner: Option<Vec4>, moves: Moves) -> bool {

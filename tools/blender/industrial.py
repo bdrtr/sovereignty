@@ -1,8 +1,9 @@
 """Pieces the Industrial Age adds to every nation's town (design document, section 3: brick
 factories, smoke rising from the stacks, iron), each in the swatches the nation passes: a smokestack,
 a clock, an iron railing, a gas lamp, a pit's headframe and its wheel, rails and an ore cart, a sash
-window, a pediment, a field gun. A nation's `<kind>_industrial` models are its own kit's walls and roofs with
-these among them (tools/blender/*_buildings.py).
+window, a pediment, a field gun, a works' sawtooth roof, a telegraph mast, the bastioned trace of a
+fort. A nation's `<kind>_industrial` models, and its factory, telegraph tower and star fort, are its
+own kit's walls and roofs with these among them (tools/blender/*_buildings.py).
 
 Every piece is built at the position it is given, its front to -Y (the camera), like a kit piece.
 """
@@ -127,3 +128,49 @@ def field_gun(b, at, carriage="dark_timber", barrel=IRON, turn=0.0):
 def pediment(b, width, rise, at, swatch, depth=0.3):
     """A triangular gable over a portico or a window, `width` across its base at `at`."""
     b.prism([(-width / 2, 0), (width / 2, 0), (0, rise)], depth, at, swatch)
+
+
+def sawtooth(b, w, d, z, teeth, rise, roof, glass=IRON):
+    """A works' sawtooth roof over a `w` x `d` hall centred on the origin, its walls' top at `z`:
+    `teeth` ridges across it, each tooth's steep glazed face to the front (-Y). Turned north, as a
+    real works' are, its glass was away from the camera and the roof a flat slab from above."""
+    step = d / teeth
+    for i in range(teeth):
+        y = -d / 2 + step * (i + 0.5)
+        b.prism([(-step / 2, 0.0), (step / 2, 0.0), (-step / 2, rise)], w + 0.2, (0, y, z), roof, turn=90)
+        b.box((w, 0.06, rise * 0.85), (0, y - step / 2 - 0.03, z + rise * 0.5), glass)
+
+
+def telegraph_mast(b, at, height, pole="dark_timber", insulator="whitewash", arms=2):
+    """A telegraph mast standing on `at` (x, y, z): a pole `height` high, `arms` crossarms near its
+    top along X, two white insulators on each."""
+    x, y, z = at
+    b.cylinder(0.07, height, (x, y, z + height / 2), pole, segments=5)
+    for k in range(arms):
+        arm = z + height - 0.25 - 0.45 * k
+        b.box((1.1, 0.08, 0.08), (x, y, arm), pole)
+        for dx in (-0.45, 0.45):
+            b.box((0.08, 0.08, 0.16), (x + dx, y, arm + 0.12), insulator)
+
+
+def bastions(b, half, height, face, top, band=None, gun=IRON, curtain=1.2, size=3.5):
+    """The trace of a small bastioned fort round the origin: four curtain walls `half` metres out
+    and `height` high, faced in `face` and topped with `top` (turf, beaten earth), a diamond bastion
+    at each corner standing a little higher with a gun looking out over its point; a `band` course
+    round them halfway up when given. Its gate and what stands inside are the nation's."""
+    for side in (-1, 1):
+        b.box((2 * half, curtain, height), (0, side * half, height / 2), face)
+        b.box((curtain, 2 * half, height), (side * half, 0, height / 2), face)
+        b.box((2 * half, curtain - 0.2, 0.12), (0, side * half, height + 0.06), top)
+        b.box((curtain - 0.2, 2 * half, 0.12), (side * half, 0, height + 0.06), top)
+        if band:
+            b.box((2 * half, curtain + 0.06, 0.24), (0, side * half, height * 0.5), band)
+            b.box((curtain + 0.06, 2 * half, 0.24), (side * half, 0, height * 0.5), band)
+    for x in (-half, half):
+        for y in (-half, half):
+            b.box((size, size, height + 0.2), (x, y, (height + 0.2) / 2), face, rot=(0, 0, 45))
+            b.box((size - 0.4, size - 0.4, 0.12), (x, y, height + 0.26), top, rot=(0, 0, 45))
+            if band:
+                b.box((size + 0.06, size + 0.06, 0.24), (x, y, height * 0.5), band, rot=(0, 0, 45))
+            out = math.atan2(y, x)
+            b.cylinder(0.16, 1.4, (x + 0.9 * math.cos(out), y + 0.9 * math.sin(out), height + 0.55), gun, rot=(0, 80, math.degrees(out)), segments=6)

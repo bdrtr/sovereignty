@@ -136,7 +136,8 @@ are the nation's kit with the pieces every nation's Industrial town shares
 and its wheel, rails and an ore cart, a sash window, a pediment, a field gun), through the same
 pipeline, each with its two damaged states — 72 models. The camps turn to steam alike in every
 nation — a sawmill, a steam mill, a pit with its headframe — and tell apart by their nation's walls
-and roofs. The Factory, the Telegraph Tower and the Star Fort stay the shared grey boxes for all.
+and roofs. The Factory, the Telegraph Tower and the Star Fort, the age's own kinds, are each
+nation's own too (below, after the four towns).
 
 ![The Ottoman Industrial buildings and two damaged states](ottoman-industrial-buildings.png)
 
@@ -170,10 +171,43 @@ and roofs. The Factory, the Telegraph Tower and the Star Fort stay the shared gr
   a front door in the owner's colour; the barracks' crenellated gate tower; at the pit, the Cornish
   engine house of grey stone with its stack in the back corner.
 
-Known faults: the camps' stacks do not smoke (`src/view/stacks.rs` knows the shared Factory and
-Foundry only; each nation's stack top would need its own entry, `industrial.smokestack` returns it);
-the Ottoman sawmill's saw stands under its roof, unseen from the camera; a brick block losing its
-front in a damaged state shows its pale inside.
+Known faults: the camps' stacks do not smoke (`src/view/stacks.rs` breathes from the factory's
+and the foundry's only); the Ottoman sawmill's saw stands under its roof, unseen from the camera; a
+brick block losing its front in a damaged state shows its pale inside.
+
+![Each nation's Factory, Telegraph Tower and Star Fort: the Ottomans, Byzantium, England, the Mongols](industrial-own-buildings.png)
+
+**The age's own kinds, by nation** (2026-12-09). Each nation builds its Factory, Telegraph Tower
+and Star Fort in its own way (`<nation>/factory`, `telegraph_tower`, `star_fort`, each with its two
+damaged states — 36 models), from three more shared pieces in `tools/blender/industrial.py`: a
+sawtooth roof whose glass faces the camera, a telegraph mast with its crossarms and insulators, and
+a bastioned trace (four curtains, a diamond bastion with its gun at each corner, an optional band).
+
+- **The Ottomans:** a weaving shed under a tile sawtooth behind a plastered office with a pointed
+  gate, the tughra, an ochre pediment and a clock; a brick stack with ochre bands. The telegraph
+  tower a plastered shaft under a marble gallery and a lead dome with its finial, the mast on the
+  gallery. The star fort in stone with an ochre band, a domed gatehouse with the tughra, a barracks,
+  a domed powder magazine and a cypress.
+- **Byzantium:** a banded factory under tile with an arched hall door, a two-storey office with a
+  hanging over its door, a stack banded in stone, amphorae, the labarum. The telegraph tower an
+  octagonal brick tower banded in stone under a tile cone. The star fort in brick with a stone band,
+  its gate between two marble towers, a domed chapel and a barracks inside.
+- **England:** a cotton mill of three brick floors of sashes with a stair tower and its weathervane,
+  an engine house and a square chimney, cotton bales in the yard. The telegraph tower a brick tower
+  carrying a shutter telegraph (six shutters, two open). The star fort in grey stone grassed on top,
+  a crenellated gatehouse, a Martello tower with a field gun on its roof, a barracks.
+- **The Mongols:** a whitewashed shed under a grey tile sawtooth, a brick office under its pavilion
+  roof, an iron stack, bales of wool, a plank fence. The telegraph tower four red posts leaning in,
+  braced, a little blue-roofed ger on the deck with the mast through its crown. The star fort of
+  rammed earth under plank palisades, a gate under a lookout on red posts, the black and the white
+  standard, gers with their stovepipes, a powder store.
+
+Each nation's factory and foundry smoke from their own stacks: `src/view/stacks.rs` looks a
+stack's top up by the model drawn (`TOPS`, measured on the exported models; a test fails when a
+breathing model has no entry). Before this the four nations' foundries smoked where the shared
+foundry's chimneys stand. Known faults: the Byzantine fort's gate towers are bare marble blocks; the
+Mongol fort's lookout roof and its powder store's crowd one another seen from the camera; the
+English telegraph tower is the plainest of the four.
 
 ![Damaged states: whole, below 66%, below 33%](ottoman-damage.png)
 

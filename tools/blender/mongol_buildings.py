@@ -9,7 +9,8 @@ standards. What must stand for good is built as Karakorum and the Yuan built it:
 walls, timber halls with red pillars under grey glazed tile, a white stupa (design document,
 sections 3 and 10; docs/art/moodboards.md). The Industrial Age is a Mongolia that lived on as its
 own, after Urga about 1900: yards fenced in planks, gers with iron stovepipes, whitewashed brick
-halls under the grey tile, the telegraph. A building's footprint centre is its origin and its
+halls under the grey tile, the telegraph; its own kinds (factory, telegraph tower, star fort) one
+model each. A building's footprint centre is its origin and its
 door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one,
 `<kind>_industrial` its Industrial one. The
 owner's colour is in the trim band of each building's own ger and on its banners and canopies.
@@ -811,6 +812,76 @@ def coastal_tower(b):
         b.ball(0.4, (x, y, 0.4), kit.STONE)
 
 
+# --- the Industrial Age's own kinds: one model each ------------------------------------------------
+
+def factory(b):
+    # The wool and felt works of a settled Mongolia: a whitewashed shed under a sawtooth of grey
+    # tile, its glass to the camera, a painted door; before it the office, a whitewashed hall in
+    # the blue frieze under its pavilion roof, the owner's board over its door; the iron stack at
+    # the back corner, bales of wool in the yard, a plank fence along the front with the owner's
+    # banner at its gap; 8 x 8 m.
+    with b.at((0, 2.2, 0)):
+        b.box((7.4, 3.4, 0.35), (0, 0, 0.175), kit.STONE)
+        b.box((7.0, 3.0, 2.8), (0, 0, 1.4), kit.WHITE)
+        b.box((7.1, 3.1, 0.25), (0, 0, 2.68), kit.BLUE)
+        ind.sawtooth(b, 7.0, 3.0, 2.8, 2, 1.0, kit.TILE)
+        b.box((1.6, 0.1, 2.0), (2.0, -1.52, 1.35), kit.DOOR)  # the shed's door
+    with b.at((-1.5, -0.7, 0)):
+        brick_hall(b, 4.2, 2.2, windows=3)
+        b.box((1.3, 0.06, 0.3), (0, -1.17, 2.45), PLAYER)  # the owner's board
+    ind.smokestack(b, (2.8, 3.0, 0), 9.0, radius=0.4, swatch=kit.IRON, crown=kit.DARK)
+    sacks(b, ((1.4, -1.4), (2.1, -1.7), (1.7, -2.3), (2.6, -2.2)))
+    plank_fence(b, -3.9, -3.8, -0.9, -3.8)
+    plank_fence(b, 0.9, -3.8, 3.9, -3.8)
+    banner(b, 0.0, -3.2)
+
+
+def telegraph_tower(b):
+    # A telegraph tower of the steppe: four red posts leaning in, braced in dark timber, a deck at the
+    # top with a little blue-roofed ger on it, its trim band in the owner's colour, the mast with its
+    # insulators up through the ger's crown; 2 x 2 m.
+    for x in (-0.8, 0.8):
+        for y in (-0.8, 0.8):
+            b.box((0.16, 0.16, 6.2), (x * 0.82, y * 0.82, 3.1), kit.RED, rot=(y * 3.5, -x * 3.5, 0))
+    for z in (1.6, 3.4, 5.0):
+        for side in (-1, 1):
+            b.box((1.6, 0.08, 0.1), (0, side * 0.72, z), kit.DARK)
+            b.box((0.08, 1.6, 0.1), (side * 0.72, 0, z), kit.DARK)
+    b.box((1.9, 1.9, 0.14), (0, 0, 6.1), kit.WOOD)  # the deck
+    with b.at((0, 0, 6.17)):
+        ger(b, 0.8, 0.9, 0.55, roof=kit.BLUE, motif=kit.WHITE, n=4, segments=10, crown=False)
+    ind.telegraph_mast(b, (0, 0, 7.6), 1.8)
+
+
+def star_fort(b):
+    # A frontier fort: rammed earth walls grassed on top under a plank palisade, a diamond bastion
+    # at each corner with its gun; the painted gate under a lookout on red posts with its pavilion
+    # roof, the black and the white standards before it; inside, the garrison's gers, their stoves'
+    # pipes through the crowns, a whitewashed powder store, the owner's banner; 14 x 14 m.
+    half = 4.4
+    ind.bastions(b, half, 2.2, kit.EARTH, "leaf_dark", band=kit.STONE)
+    for side in (-1, 1):
+        with b.at((0, 0, 2.2)):
+            plank_fence(b, -3.1, side * half, 3.1, side * half, h=1.0)
+            plank_fence(b, side * half, -3.1, side * half, 3.1, h=1.0)
+    b.box((1.7, 0.12, 2.1), (0, -half - 0.66, 1.05), kit.DOOR)  # the gate
+    for x in (-1.1, 1.1):
+        for y in (-half - 0.7, -half + 0.7):
+            b.cylinder(0.13, 5.0, (x, y, 2.5), kit.RED, segments=6)
+    b.box((2.6, 1.8, 0.18), (0, -half, 3.6), kit.DARK)  # the lookout's floor
+    with b.at((0, -half, 5.0)):
+        kit.pavilion_roof(b, 2.2, 1.4, rise=0.7, eave=0.3, flare=0.2)
+    tug(b, -1.9, -half - 1.3, 5.0, size=0.8)
+    tug(b, 1.9, -half - 1.3, 5.0, size=0.8, hair=kit.WHITE)
+    for (x, y, r, roof) in ((-1.6, 1.3, 1.4, kit.BLUE), (1.7, 1.7, 1.2, kit.FELT)):
+        with b.at((x, y, 0)):
+            ger(b, r, 1.3, 0.9, roof=roof, segments=12, n=6)
+            stovepipe(b, 0.16, 0.1, 2.2, 1.3)
+    with b.at((1.7, -1.4, 0)):
+        brick_hall(b, 2.0, 1.6, windows=1)
+    banner(b, -1.2, -1.6)
+
+
 BUILDINGS = {
     f.__name__: f
     for f in (
@@ -819,7 +890,7 @@ BUILDINGS = {
         town_center_industrial, house_industrial, barracks_industrial, lumber_camp_industrial,
         mill_industrial, mining_camp_industrial,
         archery_range, stable, blacksmith, market, castle, foundry, temple, wonder, ordu,
-        harbour, dockyard, coastal_tower,
+        harbour, dockyard, coastal_tower, factory, telegraph_tower, star_fort,
     )
 }
 
@@ -828,9 +899,10 @@ BUILDINGS = {
 DAMAGED = tuple(BUILDINGS)
 #: Above what height a building's faces are its upper ones, those damage takes away: a ger's roof
 #: and the top of its wall; on what stands for good, its roofs and the tops of its walls.
-UPPER = {"castle": 2.2, "coastal_tower": 3.4, "foundry": 2.6, "temple": 2.4, "dockyard": 2.4}
+UPPER = {"castle": 2.2, "coastal_tower": 3.4, "foundry": 2.6, "temple": 2.4, "dockyard": 2.4, "factory": 2.6, "telegraph_tower": 5.0, "star_fort": 2.2}
 #: What a fallen camp leaves: torn felt and broken stakes; a fallen wall, earth and stone.
-RUBBLE = {"castle": (kit.EARTH, kit.STONE), "coastal_tower": (kit.EARTH, kit.STONE), "foundry": ("brick", kit.STONE)}
+RUBBLE = {"castle": (kit.EARTH, kit.STONE), "coastal_tower": (kit.EARTH, kit.STONE), "foundry": ("brick", kit.STONE),
+          "factory": (kit.WHITE, kit.STONE), "star_fort": (kit.EARTH, kit.STONE)}
 
 
 def make(name: str):

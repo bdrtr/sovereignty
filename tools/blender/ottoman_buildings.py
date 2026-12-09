@@ -4,7 +4,8 @@ The tribal age is a frontier town: whitewashed walls on an ochre plinth, low hip
 timber sheds. The kingdom age stands on stone and goes up a storey: the projecting timber upper
 floor, Iznik tile bands, a first lead dome over the town center's hall, banners (design document,
 sections 3 and 10; docs/art/moodboards.md). The Industrial Age is the Tanzimat town: neoclassical
-stone and plaster, a clock tower, brick stacks. A building's footprint centre is its origin and its
+stone and plaster, a clock tower, brick stacks; its own kinds (factory, telegraph tower, star
+fort) one model each. A building's footprint centre is its origin and its
 door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one,
 `<kind>_industrial` its Industrial one.
 
@@ -757,6 +758,87 @@ def coastal_tower(b):
         b.ball(0.4, (x, y, 0.4), kit.STONE)  # rocks round the plinth
 
 
+# --- the Industrial Age's own kinds: one model each ------------------------------------------------
+
+def factory(b):
+    # The *Fabrika-i Hümayun*: a plastered works hall trimmed in ochre under a sawtooth of tile, its
+    # glass to the camera, its brick stack banded in ochre at the back corner; before it the office,
+    # two storeys under a pediment with the clock in it and the gilded tughra over the gate; crates
+    # and drums in the yard, the owner's pennant; 8 x 8 m.
+    _block(b, 7.0, 4.4, 3.6, (0, 1.6, 0), floors=1)
+    with b.at((0, 1.6, 0)):
+        ind.sawtooth(b, 7.0, 4.4, 3.6, 3, 1.2, kit.TILE)
+    b.box((1.8, 0.1, 2.4), (2.1, -0.65, 1.2), kit.DARK)  # the hall's doors
+    b.box((2.4, 0.06, 0.55), (2.1, -0.66, 2.85), PLAYER)  # the owner's sign over them
+    _block(b, 4.2, 2.4, 5.4, (-1.3, -1.8, 0))
+    _windows(b, (-2.6, 0.0), -3.0, (1.5, 4.0), w=0.6, h=1.1)
+    _windows(b, (-1.3,), -3.0, (4.0,), w=0.6, h=1.1)
+    b.prism([(-0.55, 0), (0.55, 0), (0.55, 1.7), (0, 2.2), (-0.55, 1.7)], 0.1, (-1.3, -3.05, 0.5), kit.DARK)  # the gate
+    b.box((0.9, 0.06, 0.4), (-1.3, -3.08, 2.95), kit.GOLD)  # the tughra over it
+    with b.at((-1.3, -1.8, 0)):
+        roof(b, 4.2, 2.4, 5.4, rise=1.0, eave=0.3)
+    ind.pediment(b, 4.4, 1.0, (-1.3, -2.85, 5.4), kit.OCHRE, depth=0.4)
+    ind.clock(b, (-1.3, -3.08, 5.8), 0.32, face=kit.MARBLE, rim=kit.GOLD)
+    ind.smokestack(b, (2.7, 3.0, 0), 9.6, radius=0.45, swatch="brick")
+    for z in (3.6, 6.6):
+        b.cylinder(0.45 - 0.126 * (z - 1.0) / 8.6 + 0.03, 0.22, (2.7, 3.0, z), kit.OCHRE, segments=8)
+    for x, y in ((2.4, -2.6), (3.2, -2.9)):
+        b.box((0.65, 0.65, 0.6), (x, y, 0.3), kit.TIMBER)  # crates
+    b.cylinder(0.26, 0.6, (1.4, -3.1, 0.3), kit.IRON, segments=6)  # a drum
+    pennant(b, (-3.7, -3.4, 0), 5.5)
+
+
+def telegraph_tower(b):
+    # The *telgrafhane*'s tower: a plastered shaft on an ochre plinth, its courses, a band in the
+    # owner's colour a little under a railed marble gallery, a lantern under a lead dome and its *alem*, the
+    # mast with its insulators at the gallery's back corner; 2 x 2 m, 10 m.
+    b.box((1.9, 1.9, 0.6), (0, 0, 0.3), kit.OCHRE)
+    b.box((1.5, 1.5, 6.6), (0, 0, 3.3), kit.PLASTER)
+    for z in (2.6, 4.8):
+        b.box((1.56, 1.56, 0.16), (0, 0, z), kit.OCHRE)
+    b.prism([(-0.4, 0), (0.4, 0), (0.4, 1.3), (0, 1.7), (-0.4, 1.3)], 0.1, (0, -0.76, 0.6), kit.DARK)  # the door
+    for z in (3.5, 5.1):
+        ind.sash_window(b, (0, -0.76, z), 0.4, 0.7, frame=kit.MARBLE, glass=kit.DARK)
+    b.box((1.54, 1.54, 0.4), (0, 0, 6.0), PLAYER)  # the band, below the gallery's shadow
+    b.box((2.1, 2.1, 0.18), (0, 0, 6.69), kit.MARBLE)  # the gallery
+    for k in range(4):
+        with b.at((0, 0, 6.78), 90 * k):
+            ind.railing(b, -1.0, 1.0, -1.0, height=0.6, spacing=0.5)
+    b.box((1.0, 1.0, 1.2), (0, 0, 7.38), kit.PLASTER)  # the lantern
+    for k in range(2):
+        with b.at((0, 0, 0), 90 * k):
+            b.box((0.5, 0.06, 0.7), (0, -0.52, 7.4), kit.DARK)
+    b.box((1.2, 1.2, 0.14), (0, 0, 8.05), kit.OCHRE)
+    b.dome(0.6, (0, 0, 8.12), kit.LEAD, segments=8, rings=2, rise=0.7)
+    kit.alem(b, 8.8, 0.6)
+    ind.telegraph_mast(b, (0.55, 0.6, 6.78), 3.4)
+
+
+def star_fort(b):
+    # A *tabya*: stone-faced earthen walls grassed on top and coped in ochre, a diamond bastion at
+    # each corner with its gun; the gate in an ochre gatehouse under a little lead dome, a pointed
+    # arch and the gilded tughra; inside, the barracks under tile, the powder magazine domed in lead,
+    # a cypress, the owner's pennant; 14 x 14 m.
+    half = 4.4
+    ind.bastions(b, half, 2.2, kit.STONE, "leaf_dark", band=kit.OCHRE)
+    b.box((2.6, 1.8, 3.2), (0, -half, 1.6), kit.OCHRE)  # the gatehouse
+    b.prism([(-0.6, 0), (0.6, 0), (0.6, 1.4), (0, 2.1), (-0.6, 1.4)], 0.1, (0, -half - 0.92, 0), kit.DARK)
+    b.box((0.8, 0.06, 0.35), (0, -half - 0.94, 2.6), kit.GOLD)
+    b.box((2.8, 2.0, 0.16), (0, -half, 3.28), kit.STONE)
+    b.dome(0.8, (0, -half, 3.36), kit.LEAD, segments=8, rings=2, rise=0.75)
+    with b.at((0, -half, 0)):
+        kit.alem(b, 4.1, 0.6)
+    _block(b, 4.2, 2.0, 2.8, (0.4, 1.7, 0), floors=1)  # the barracks
+    _windows(b, (-0.9, 0.4, 1.7), 0.7, (1.5,), w=0.5, h=0.8)
+    with b.at((0.4, 1.7, 0)):
+        roof(b, 4.2, 2.0, 2.8, rise=0.8, eave=0.3)
+    b.box((1.6, 1.6, 1.6), (-2.0, -1.3, 0.8), kit.OCHRE)  # the powder magazine
+    b.dome(0.8, (-2.0, -1.3, 1.6), kit.LEAD, segments=8, rings=2, rise=0.7)
+    with b.at((-2.6, 1.9, 0), 0, (0.7, 0.7, 0.7)):
+        kit.cypress(b)
+    pennant(b, (2.0, -1.6, 0), 7.0)
+
+
 BUILDINGS = {
     f.__name__: f
     for f in (
@@ -765,7 +847,7 @@ BUILDINGS = {
         town_center_industrial, house_industrial, barracks_industrial, lumber_camp_industrial,
         mill_industrial, mining_camp_industrial,
         archery_range, stable, blacksmith, market, castle, foundry, kulliye, wonder,
-        harbour, dockyard, coastal_tower,
+        harbour, dockyard, coastal_tower, factory, telegraph_tower, star_fort,
     )
 }
 

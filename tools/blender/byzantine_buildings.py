@@ -5,7 +5,8 @@ sheds, a squat stone watchtower. The kingdom age goes up a storey in brick bande
 (the nation's striped wall), gains domes on windowed drums, arcades and the owner's labarum
 (design document, sections 3 and 10; docs/art/moodboards.md, "Byzantium": the striped wall and the
 low dome). The Industrial Age is a Byzantium that lived on: the banded wall three storeys high, iron
-balconies, a campanile with its clock, brick stacks. A building's footprint centre is its origin
+balconies, a campanile with its clock, brick stacks; its own kinds (factory, telegraph tower,
+star fort) one model each. A building's footprint centre is its origin
 and its door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its kingdom one,
 `<kind>_industrial` its Industrial one. The sea buildings stand on the shore, their
 land half to -X and their water half to +X.
@@ -948,6 +949,86 @@ def thema_fort(b):
     labarum(b, (-1.4, -3.1, 2.6), 0.8)
 
 
+# --- the Industrial Age's own kinds: one model each ------------------------------------------------
+
+def factory(b):
+    # The imperial works: a banded hall under a sawtooth of tile, its glass to the camera, round-
+    # arched windows along it and its great arched door; before it the office, two banded storeys
+    # under a hipped roof, the owner's hanging over its marble-framed door; the stack banded in
+    # stone at the back corner, jars in the yard, the owner's labarum; 8 x 8 m.
+    with b.at((0, 1.5, 0)):
+        block(b, 7.0, 4.4)
+        ind.sawtooth(b, 7.0, 4.4, S, 3, 1.2, kit.TILE)
+        with b.at((2.0, -2.2, 0)):
+            b.prism(kit.round_arch(1.6, 1.5, 4), 0.05, (0, -0.03, 0), kit.DARK)  # the hall's door
+            b.prism(kit.arch_ring(0.8, 1.0, 1.5, 4), 0.06, (0, -0.04, 0), kit.STONE)
+    with b.at((-1.4, -1.9, 0)):
+        block(b, 3.8, 2.4, storeys=2)
+        window_row(b, 3.8, 2.4, 2, 0.0, width=0.6)
+        window_row(b, 3.8, 2.4, 3, S, width=0.6)
+        with b.at((0, -1.2, 0)):
+            b.prism(kit.round_arch(1.0, 1.3, 4), 0.05, (0, -0.03, 0), kit.DARK)  # the office door
+            b.prism(kit.arch_ring(0.5, 0.68, 1.3, 4), 0.06, (0, -0.04, 0), kit.MARBLE)
+        hanging(b, (0, -1.2 - kit.FACE, 2 * S - 0.25), 1.2, 1.1)
+        with b.at((0, 0, 2 * S)):
+            kit.hip_roof(b, 3.8, 2.4, rise=0.9, eave=0.3)
+    ind.smokestack(b, (2.7, 3.0, 0), 9.6, radius=0.45, swatch=kit.BRICK, crown=kit.STONE)
+    for z in (3.0, 5.0, 7.0):
+        b.cylinder(0.45 - 0.126 * (z - 1.0) / 8.6 + 0.03, 0.22, (2.7, 3.0, z), kit.STONE, segments=8)
+    with b.at((2.6, -2.9, 0), 0, (0.8, 0.8, 0.8)):
+        kit.amphorae(b)
+    labarum(b, (-3.3, -3.6, 0), 0.9)
+
+
+def telegraph_tower(b):
+    # A telegraph tower raised as the land walls' towers were: octagonal, brick banded in stone on a
+    # stone foot, a round-arched door and windows, a band in the owner's colour under its cornice,
+    # an iron-railed gallery round a tile cone, the mast with its insulators at the top; 2 x 2 m.
+    b.cylinder(1.08, 0.5, (0, 0, 0.25), kit.STONE, segments=8)
+    b.cylinder(0.95, 7.0, (0, 0, 4.0), kit.BRICK, segments=8)
+    for z in (1.7, 3.1, 4.5, 5.9):
+        b.cylinder(0.98, 0.22, (0, 0, z), kit.STONE, segments=8, caps=False)
+    with b.at((0, -0.9, 0.5)):
+        b.prism(kit.round_arch(0.7, 1.3, 4), 0.06, (0, -0.02, 0), kit.DARK)  # the door
+        b.prism(kit.arch_ring(0.35, 0.5, 1.3, 4), 0.07, (0, -0.03, 0), kit.MARBLE)
+    for z in (3.4, 5.0):
+        b.prism(kit.round_arch(0.36, 0.5, 4), 0.06, (0, -0.92, z), kit.DARK)
+    b.cylinder(0.97, 0.4, (0, 0, 6.85), PLAYER, segments=8, caps=False)  # the owner's band
+    b.cylinder(1.12, 0.22, (0, 0, 7.6), kit.STONE, segments=8)  # the cornice and the gallery's floor
+    for k in range(4):
+        with b.at((0, 0, 7.71), 90 * k):
+            ind.railing(b, -0.95, 0.95, -0.95, height=0.6, spacing=0.48)
+    b.cylinder(0.78, 1.3, (0, 0, 8.36), kit.TILE, segments=8, top=0.08)
+    ind.telegraph_mast(b, (0, 0, 8.9), 1.9)
+
+
+def star_fort(b):
+    # A fort in the manner of the land walls: brick banded in stone, grassed on top, a diamond
+    # bastion at each corner with its gun; the gate between two marble towers under a round arch;
+    # inside, a little cross-in-square chapel under its dome, the barracks under tile, the owner's
+    # labarum; 14 x 14 m.
+    half = 4.4
+    ind.bastions(b, half, 2.4, kit.BRICK, "leaf_dark", band=kit.STONE)
+    b.box((1.8, 1.6, 2.8), (0, -half, 1.4), kit.BRICK)  # the gate between its towers
+    with b.at((0, -half - 0.8, 0)):
+        b.prism(kit.round_arch(1.0, 1.4, 4), 0.06, (0, -0.02, 0), kit.DARK)
+        b.prism(kit.arch_ring(0.5, 0.75, 1.4, 4), 0.07, (0, -0.03, 0), kit.MARBLE)
+    for x in (-1.5, 1.5):
+        b.box((1.3, 1.9, 3.6), (x, -half, 1.8), kit.MARBLE)
+        b.box((1.5, 2.1, 0.25), (x, -half, 3.72), kit.STONE)
+    b.box((1.9, 1.7, 0.2), (0, -half, 2.9), kit.STONE)
+    with b.at((-1.7, 0.6, 0)):  # the chapel
+        block(b, 2.6, 2.6)
+        with b.at((0, 0, S), 0, (0.62, 0.62, 0.62)):
+            _dome(b)
+    with b.at((1.7, 2.0, 0)):  # the barracks
+        block(b, 3.4, 1.8, corners=False)
+        window_row(b, 3.4, 1.8, 3, 0.0, width=0.5)
+        with b.at((0, 0, S)):
+            kit.gable_roof(b, 3.4, 1.8, eave=0.25)
+    labarum(b, (2.4, -2.2, 0), 1.0)
+
+
 BUILDINGS = {
     f.__name__: f
     for f in (
@@ -956,7 +1037,7 @@ BUILDINGS = {
         town_center_industrial, house_industrial, barracks_industrial, lumber_camp_industrial,
         mill_industrial, mining_camp_industrial,
         archery_range, stable, blacksmith, market, castle, foundry, temple, wonder,
-        harbour, dockyard, coastal_tower, thema_fort,
+        harbour, dockyard, coastal_tower, thema_fort, factory, telegraph_tower, star_fort,
     )
 }
 

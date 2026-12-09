@@ -7,7 +7,8 @@ under slate or tile, drum turrets under slate cones, heraldic banners. The later
 ashlar and Gothic: the castle's drum towers and keep, the parish church's spire, the cathedral
 (design document, sections 3 and 10; docs/art/moodboards.md, "England": the silhouette is **the drum
 tower and the spire**). The Industrial Age is the Georgian and Victorian town: red brick, white
-sashes, slate, a clock in a cupola, the Cornish engine house. A building's footprint centre is its
+sashes, slate, a clock in a cupola, the Cornish engine house; its own kinds (the cotton mill, the
+shutter telegraph, the coast's bastioned fort) one model each. A building's footprint centre is its
 origin and its door faces -Y (the camera); `<kind>` is its tribal model, `<kind>_kingdom` its
 kingdom one, `<kind>_industrial` its Industrial one.
 
@@ -1205,6 +1206,90 @@ def motte(b):
     rect(b, 0, top + 1.4, 0.7, 1.0, 0.1 - 0.92, PLAYER)
 
 
+# --- the Industrial Age's own kinds: one model each ------------------------------------------------
+
+def factory(b):
+    # A cotton mill: three storeys of red brick in rows of white sashes under slate, the owner's
+    # name painted across it over the loading door, the stair tower a storey higher at its end, the
+    # engine house with its tall arched window, the square chimney behind; bales in the yard, the
+    # owner's banner; 8 x 8 m.
+    brick_block(b, 6.6, 3.4, 8.4, (-0.4, 1.9, 0), floors=3)
+    y = 1.9 - 1.7 - 0.01
+    sashes(b, (-1.6, -0.5, 1.7, 2.6), y, (1.5,), w=0.6, h=1.2)
+    sashes(b, (-1.6, -0.5, 0.6, 1.7, 2.6), y, (4.3, 7.0), w=0.6, h=1.2)
+    rect(b, 0.6, 0.0, 1.2, 2.2, y, kit.DARK)  # the loading door
+    rect(b, 0.5, 2.95, 3.4, 0.5, y - 0.02, PLAYER)  # the owner's name
+    with b.at((-0.4, 1.9, 0)):
+        hip_roof(b, 6.6, 3.4, 8.4, pitch=0.5, eave=0.25, swatch=kit.SLATE)
+    brick_block(b, 1.6, 1.6, 10.4, (-3.0, 0.0, 0), floors=4)  # the stair tower
+    rect(b, -3.0, 0.0, 0.9, 1.9, -0.81, kit.DARK)
+    sashes(b, (-3.0,), -0.81, (3.6, 6.2, 8.8), w=0.5, h=1.0)
+    with b.at((-3.0, 0.0, 0)):
+        hip_roof(b, 1.6, 1.6, 10.4, pitch=1.2, eave=0.15, swatch=kit.SLATE)
+        b.cylinder(0.04, 0.7, (0, 0, 11.6), kit.GOLD, segments=4)  # the weathervane
+        b.box((0.45, 0.04, 0.18), (0.14, 0, 11.85), kit.GOLD)
+    brick_block(b, 1.6, 2.0, 4.2, (3.1, 0.7, 0), floors=1)  # the engine house
+    arch(b, 3.1, 1.0, 0.7, 1.8, 0.7 - 1.0 - 0.01, kit.DARK)
+    with b.at((3.1, 0.7, 0)):
+        hip_roof(b, 1.6, 2.0, 4.2, pitch=0.8, eave=0.15, swatch=kit.SLATE)
+    b.box((1.5, 1.5, 1.4), (3.2, 3.0, 0.7), BRICK)  # the chimney: its plinth, its square shaft
+    b.box((1.6, 1.6, 0.15), (3.2, 3.0, 1.45), kit.ASHLAR)
+    b.cylinder(0.72, 9.0, (3.2, 3.0, 5.9), BRICK, segments=4, top=0.5, rot=(0, 0, 45))
+    b.box((0.95, 0.95, 0.3), (3.2, 3.0, 10.55), kit.ASHLAR)
+    for x, yy in ((1.0, -2.4), (1.6, -2.8), (2.2, -2.3)):
+        sack(b, (x, yy))  # cotton bales
+    b.box((0.65, 0.65, 0.6), (-0.4, -3.0, 0.3), kit.WOOD)
+    with b.at((-1.6, -3.2, 0), 0, (0.8, 0.8, 0.8)):
+        kit.banner_pole(b)
+
+
+def telegraph_tower(b):
+    # The Admiralty's shutter telegraph on a brick tower: red brick with ashlar quoins, its door in
+    # the owner's colour, an ashlar parapet, and on the roof the frame of six shutters, four shut
+    # and two open in a signal, the owner's flag over it; 2 x 2 m.
+    brick_block(b, 1.6, 1.6, 6.0, (0, 0, 0), floors=2)
+    rect(b, 0, 0.0, 0.7, 1.7, -0.81, PLAYER)  # the door
+    sashes(b, (0,), -0.81, (4.3,), w=0.5, h=0.9)
+    b.box((1.8, 1.8, 0.2), (0, 0, 6.1), kit.ASHLAR)
+    for x in (-0.62, 0.62):
+        b.box((0.1, 0.1, 2.9), (x, 0, 7.65), WHITE)  # the frame
+    for z in (6.4, 9.1):
+        b.box((1.34, 0.1, 0.1), (0, 0, z), WHITE)
+    b.box((0.06, 0.06, 2.7), (0, 0, 7.75), WHITE)
+    for (x, z, shut) in ((-0.3, 8.6, True), (0.3, 8.6, False), (-0.3, 7.8, False), (0.3, 7.8, True), (-0.3, 7.0, True), (0.3, 7.0, True)):
+        if shut:
+            b.box((0.46, 0.05, 0.62), (x, 0, z), kit.DARK)
+        else:
+            b.box((0.46, 0.5, 0.05), (x, 0, z), kit.DARK)
+    b.cylinder(0.03, 0.8, (0, 0, 9.55), kit.DARK, segments=4)  # the flagstaff
+    b.box((0.55, 0.04, 0.35), (0.3, 0, 9.75), PLAYER)
+
+
+def star_fort(b):
+    # A bastioned fort of the coast: grey ashlar faced, turfed, an ashlar course round it, a gun on
+    # each bastion; the gate under a crenellated brick gatehouse flying the owner's banner; inside,
+    # a Martello tower with its gun on the roof and the barracks under slate; 14 x 14 m.
+    half = 4.4
+    ind.bastions(b, half, 2.2, kit.GREY, kit.TURF, band=kit.ASHLAR)
+    brick_block(b, 2.6, 1.8, 3.4, (0, -half, 0), floors=1)  # the gatehouse
+    arch(b, 0, 0.0, 1.2, 1.5, -half - 0.91, kit.DARK)
+    for x in (-1.05, -0.35, 0.35, 1.05):
+        b.box((0.45, 0.4, 0.5), (x, -half - 0.7, 3.65), kit.ASHLAR)
+    with b.at((0, -half + 0.2, 3.4), 0, (0.6, 0.6, 0.6)):
+        kit.banner_pole(b)
+    with b.at((-1.6, 0.8, 0)):  # the Martello tower
+        b.cylinder(1.9, 0.5, (0, 0, 0.25), kit.GREY, segments=12, top=1.7)
+        b.cylinder(1.7, 3.4, (0, 0, 2.2), kit.ASHLAR, segments=12, top=1.5)
+        b.cylinder(1.56, 0.4, (0, 0, 4.1), kit.GREY, segments=12)
+        rect(b, 0, 2.0, 0.6, 1.1, -1.66, kit.DARK)  # its door, a floor up
+        with b.at((0, 0, 4.3)):
+            ind.field_gun(b, (0, 0.2), carriage=kit.OAK)
+    brick_block(b, 3.2, 1.8, 2.8, (1.8, 2.0, 0), floors=1)  # the barracks
+    sashes(b, (0.9, 1.8, 2.7), 2.0 - 0.9 - 0.01, (1.5,), w=0.55, h=0.9)
+    with b.at((1.8, 2.0, 0)):
+        hip_roof(b, 3.2, 1.8, 2.8, pitch=0.7, eave=0.2, swatch=kit.SLATE)
+
+
 BUILDINGS = {
     f.__name__: f
     for f in (
@@ -1213,7 +1298,7 @@ BUILDINGS = {
         town_center_industrial, house_industrial, barracks_industrial, lumber_camp_industrial,
         mill_industrial, mining_camp_industrial,
         archery_range, stable, blacksmith, market, castle, foundry, temple, wonder,
-        harbour, dockyard, coastal_tower, motte,
+        harbour, dockyard, coastal_tower, motte, factory, telegraph_tower, star_fort,
     )
 }
 

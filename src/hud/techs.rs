@@ -17,7 +17,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 use gizmo::ui::{BorderColor, ZIndex};
 
-use super::{bare_button, button, clicked, label, node, place, pointed_at, raise, set_button_fill, set_fill, set_icon, set_text, thick_panel, Button, Fonts, ACCENT, BUTTON_FILL, EDGE, HOVER, OVER, OVER_MARKS};
+use super::{bare_button, button, clicked, label, node, place, pointed_at, raise, set_fill, set_icon, set_text, thick_panel, Button, Fonts, ACCENT, BUTTON_FILL, EDGE, HOVER, OVER, OVER_MARKS};
 use crate::data::{Age, BuildMenu, GameData, TechDef};
 use crate::lang::{self, Kind};
 use crate::sim::tech::{self, Standing};
@@ -153,7 +153,7 @@ impl TechPage {
         let touch = super::touch_first(world);
         let (opener_at, opener_size) = super::strip::techs_box(window, touch);
         place(world, self.opener, opener_at, opener_size, true);
-        set_button_fill(world, self.opener, if self.open || pointed_at(world, self.opener) { HOVER } else { BUTTON_FILL }, true);
+        set_fill(world, self.opener, if self.open || pointed_at(world, self.opener) { HOVER } else { BUTTON_FILL });
         if key || clicked(world, self.opener) || (self.open && (clicked(world, self.close.0) || (shut && !super::settings::is_open(world)))) {
             self.open = !self.open;
             tracing::debug!(open = self.open, "technology page");
@@ -342,7 +342,7 @@ fn show_tech(world: &mut World, slot: &Slot, def: &TechDef, standing: Standing, 
         Standing::Waits => (BUTTON_FILL, EDGE, HALF),
         Standing::Later(_) => (BUTTON_FILL, FAINT, DIM),
     };
-    set_button_fill(world, slot.button, fill, true);
+    set_fill(world, slot.button, fill);
     if let Some(mut b) = world.query_mut::<&mut BorderColor>().get_mut(slot.button) {
         if b.0 != edge {
             b.0 = edge;

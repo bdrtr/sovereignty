@@ -73,8 +73,11 @@ id (a higher generation) after every fresh one, so a screen spawned after anothe
 its first nodes over its later ones — the match settings' panel over its own Start and Back. Gizmo
 paints them in spawn order now (the allocator's birth numbers).
 
-Faults: the icons are still the painted ones, warm and detailed beside the flat glass; the attack's
-red dart and the tutorial's arrow are still outlined for the wood; every layer with a frosted box
+The icons followed, the same day: all 201 drawn flat from one palette ([icons.md](icons.md),
+"Icons v2 — flat"), and the attack's dart and the tutorial's arrow flat, rimmed in the glass's dark.
+A button no longer lights its middle behind an icon.
+
+Faults: every layer with a frosted box
 costs a blur of the frame (in a match the HUD's, and a tooltip's or a page's over it), not yet
 measured on a phone; the glass takes nothing of the player's colour.
 
@@ -307,12 +310,12 @@ screen's edge, as an attack is, and a click or a tap there takes the camera to i
 ![In Turkish: the raiders, then the region's flag, off the screen to the right](tutorial-edge.png)
 
 The arrow is drawn by `tools/ui/guide_arrow.py` (`assets/ui/frame/guide_arrow.svg`, pointing right,
-turned by the HUD): broad, with a shaft, in bright gold `#e7b347` outlined in the wood's dark, so it
-does not read as the attack's red dart.
+turned by the HUD): broad, with a shaft, in bright gold `#f8cb4a` (its upper half lighter), rimmed
+in the glass's dark, so it does not read as the attack's red dart.
 
-![The arrow down at 48 and 64 px and turned four ways, on the ground, the wood and the parchment](guide-arrow.png)
+![The arrow down at 48 and 64 px and turned four ways, on the ground, the glass and a button](guide-arrow.png)
 
 Faults: over a button of the grid's top row the arrow covers part of a quick button above it; the
-light on the arrow's top edge does not show at 48 px; the minimap does not mark what the arrow
+minimap does not mark what the arrow
 points at; the tip's words say "right-click … (on a touch screen, tap)" in one sentence rather than
 the one that fits the screen.

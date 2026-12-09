@@ -1,139 +1,128 @@
-# Icons v1
+# Icons v2 — flat
 
-36 icons for phase 1: the resources, the four buildings and five units of the core prototype, the
-commands of the 3 × 4 grid, and the work a right click would start, shown beside the pointer
-(`hud/cursor.rs`). The design document wants 64 × 64 px icons on dark wood and brass
-panels (section 10); each icon is kept at 128 px (`assets/ui/icons/<name>.png`) and 64 px
-(`<name>@64.png`).
+Every icon the HUD shows — the 4 resources, the orders of the command grid and the work beside the
+pointer, 45 units, 41 buildings, 81 technologies and the 4 ages, 201 in all — drawn flat for the
+glass look (roadmap phase 7, 2026-12-09; the owner chose the flat style over line, glyph and
+half-flat ones): a few flat colours from one palette, no gradient, no shadow, no outline, soft
+rounded shapes, a part told from its neighbour by its colour or by the darker tone of it. Each is
+kept at 128 px (`assets/ui/icons/<name>.png`) and 64 px (`<name>@64.png`, what the HUD loads), both
+rendered from the vector drawing, so the 64 px one is drawn at its size rather than shrunk.
 
-![The 32 icons at 64 px, doubled, on the panel colour](icons-v0.png)
+They replace v1 — painted sheets generated on Artlist (phases 1–2), the rest drawn from the grey-box
+models in Blender (phase 7), and the technologies as their subject's icon again with a brass badge —
+which was three hands on one grid, warm-lit and dark-outlined for the wood and brass panels.
 
-| sheet | icons, row by row |
+```
+python3 tools/ui/flat/icons.py                     # draws all 201 into assets/ui/icons/
+python3 tools/ui/flat/icons.py villager farm       # only these
+python3 tools/ui/flat/icons.py --check             # every unit, building and technology has a drawing,
+                                                   # and every icon file is made by one
+python3 tools/ui/flat/icons.py --sheet out.png units riders   # a sheet of groups or names
+```
+
+| file | what it holds |
 |---|---|
-| 1 — units and buildings | `food` `wood` `gold` `population` · `town_center` `house` `barracks` `lumber_camp` · `villager` `militia` `archer` `light_cavalry` · `scout` `idle_villager` `gather` `build` |
-| 2 — commands | `move` `stop` `attack` `repair` · `rally_point` `repeat` `garrison` `ungarrison` · `delete` `stance_aggressive` `stance_defensive` `stance_ground` · `stance_passive` `patrol` `research` `cancel` |
-| 3 — work (the pointer's) | `chop` `hunt` · `mine` `carry` |
+| `tools/ui/flat/kit.py` | the palette, the shapes (rect, circle, polygon with soft corners, stroke, group, mirror, place), rendering through `rsvg-convert`, the sheets |
+| `tools/ui/flat/people.py` | a figure from the waist up — its body (tunic, mail, surcoat, plate, leather, robe, coat, kaftan, lamellar, scale), its hat (straw, cap, helm, kettle, morion, great helm, hood, turban, börk, Mongol hat, spangenhelm, shako, cowl) — its weapons and shields, a banner, a horse side on and a rider for it |
+| `tools/ui/flat/units.py` | the units on foot and on horseback |
+| `tools/ui/flat/things.py` | siege engines, carts and wagons, the locomotive, the ships |
+| `tools/ui/flat/buildings.py` | the buildings, seen from the front |
+| `tools/ui/flat/orders.py` | the resources, the orders, the pointer's work, the ages |
+| `tools/ui/flat/techs.py` | the technologies, and the badges |
+| `tools/ui/flat/registry.py` | every icon by its name, and its group on the sheets |
 
-**v1** (phase 2, 2026-12-01) adds 53: the phase's buildings and units, every technology, the two
-ages to advance into, upgrading a building, the logistics view and a cart's route.
+## The palette
 
-![The 53 icons of v1 at 64 px, doubled, on the panel colour](icons-v1.png)
+Mid and light tones: the icons stand on dark glass, where a dark part would sink. Each colour has a
+darker tone for a plane turned away or a part set into it.
 
-| sheet | icons, row by row |
-|---|---|
-| 4 — buildings | `mining_camp` `mill` `farm` `granary` · `track` `stone_road` `wooden_fence` `watch_tower` · `archery_range` `stable` `blacksmith` `market` · `arrow_tower` `wooden_wall` `wooden_gate` `ox_cart` |
-| 5 — units and technologies | `standard_bearer` `swordsman` `caravan` `spearman` · `pikeman` `long_swordsman` `crossbowman` `cavalry_company` · `wheelbarrow` `hand_cart` `census` `double_axe` · `bow_saw` `two_man_saw` `plow` `irrigation` |
-| 6 — technologies and orders | `three_field_system` `gold_mining` `deep_gallery` `iron_casting` · `fletching` `scale_armor` `horse_armor` `leather_vest` · `trade_routes` `axle_grease` `big_granary` `kingdom_age` · `empire_age` `upgrade` `logistics` `haul` |
-| drawn | the five upgrade lines (`spearman_line` … `cavalry_company_line`): the unit they make with a brass badge of two upward chevrons, by `tools/ui/line_icons.py` |
+| name | base | dark | for |
+|---|---|---|---|
+| `TEAM` | `#4f8af7` | `#3466d1` | the player's colour: tunics, banners, shields, sails — as on the models |
+| `SKIN` | `#f2c6a0` | `#d9a07a` | faces and hands (faceless: the head is a disc) |
+| `STEEL` | `#e1e7ef` | `#a9b5c6` | blades, helmets, mail |
+| `IRON` | `#97a2b3` | `#717c8e` | tools, barrels, rails |
+| `WOOD`, `TIMBER` | `#d39a66`, `#a8744b` | | shafts and planks; beams and posts |
+| `GOLD` | `#f8cb4a` | `#d9a31c` | coins, crowns, trims, the badges |
+| `RED` | `#ef6058` | `#c4443e` | the alarm, cancel, roofs of brick |
+| `STONE`, `PLASTER`, `ROOF`, `THATCH` | `#d9d3c7`, `#f4ebd9`, `#e6845c`, `#f0c46b` | | walls and roofs |
+| `GREEN`, `FOREST`, `GRASS`, `SOIL`, `WATER` | | | fields, hoods, the ground under a road, the sea |
+| `FIRE`, `SMOKE`, `SOOT` | | | flames; smoke; holes, cannon iron and rails, used small |
 
-The command grid names a technology's icon by its id, advancing by the age (`kingdom_age`), an
-upgrade `upgrade`; the HUD falls back to `research` for a name with no icon. Known fault: the
-kingdom age's crown carries a cross, wrong for the Ottomans (the empire age's has a crescent); to
-redraw with the nations' own icons (phase 3).
+## What they show
 
-## On a phone (phase 6, 2026-12-08)
+![Units on foot and riders, at 96 and 48 px on the HUD's buttons](icons-people.png)
+
+**People.** A figure from the waist up, a little left of the middle, its right hand holding what
+it fights with; a line's ranks told apart by armour and hat as much as by weapon: militia a cap, a
+club and a wooden shield; spearman a helm, spear and blue shield; pikeman a kettle hat, mail, a
+leaning pike; halberdier plate, morion, halberd. Swordsman, long swordsman (great helm, two-handed
+sword), guard (plume, heater shield). Archer a hood and bow; longbowman a bow taller than he is;
+crossbowman and heavy crossbowman (plate and a pavise). The nations' own: the janissary's börk and
+musket, the cataphract's gilded spangenhelm and scale on man and horse, the keshik's lamellar and
+horsetail lance, the mangudai's bow at a gallop, the royal knight's crowned helm. **Riders** sit a
+horse side on: the light cavalry's lance and pennant, the company's banner, armour and caparisons
+for the heavier.
+
+![Siege engines, carts and ships](icons-things.png)
+
+**Things that roll or float**, side on and facing right: ram, mangonel, cannon (bronze), field gun
+(steel), the şahi cannon (gold), the Greek-fire siphon; the ox cart, horse wagon on its rails, the
+Mongols' packed ger, the caravan's camel, the locomotive; nine ships on a band of water.
+
+![Buildings](icons-buildings.png)
+
+**Buildings** from the front, each with what it is for before it: logs and an axe at the lumber
+camp, gold and a pickaxe at the mining camp, the mill's sails, the market's striped awning, an
+anvil at the blacksmith's, a horse at the stable's door, a target for the archery range. Roads and
+rails go away from the viewer; the star fort is seen from above. Of no faith: the temple is a
+domed rotunda, the ages' crowns carry no cross or crescent; the külliye's dome and minarets are
+the Ottomans' own building.
+
+![Resources, orders, the pointer's work and the ages](icons-orders.png)
+
+**Orders** are things to do, not glyphs: a boot to move, a raised hand to stop, crossed swords,
+a hammer and saw, a flag planted, the gate with a gold arrow in or out, a torch to delete; the four
+stances (a thrusting sword, a shield, a spear planted, a white flag). **The ages**: an open crown on
+a cushion, a closed crown on it, the closed crown in a gold laurel wreath, a small crown on a
+cogwheel.
+
+![Technologies, the lines' upgrades and the tiers](icons-techs.png)
+
+**Technologies** show what they are about — the double axe, the two-man saw, the plough, a scroll
+of people for the census, a drum for drill, a post horn for the relays, a flask for chemistry, a
+compass, a paddle wheel. Where one improves a single thing, that thing's own icon is drawn smaller
+with a gold badge: two chevrons for a line's upgrade (and Firearm Reform's riflemen), a numeral for
+the blacksmith's second and third tiers, a star for the Devşirme, the Imperial Gunners and the
+Fortified Bastions.
+
+## On a phone
 
 ![Every icon as a phone shows it: 78 px, then at half that, the squint test](icons-phone.png)
 
-The legibility test (roadmap, phase 6). On the phone `phone_shot` takes (a Redmi Note 12 Pro held
-sideways) a 64 px button is 78 frame pixels, about 7 mm under the thumb; `tools/ui/phone_icons.py`
-draws every icon at that size on a button as the HUD fills it, and again at half that size for
-the outline alone.
+`tools/ui/phone_icons.py` draws every icon as the phone of phase 6 shows it — a 64 px button is 78
+frame pixels on a Redmi Note 12 Pro held sideways — on the HUD's button, and again at half that
+size for the outline alone:
 
 ```
 python3 tools/ui/phone_icons.py docs/art/icons-phone.png --columns 15
-python3 tools/ui/phone_icons.py /tmp/bare.png --columns 15 --bare   # the buttons as they were
 ```
 
-What it found, and what was done:
-- **On bare ink the painted outlines were lost.** The icons are drawn with dark outlines, and the
-  buttons' ink is nearly as dark: the thin tools (`bow_saw`, `two_man_saw`, `hunt`,
-  `stance_ground`, `plow`) all but vanished, and the brown of the wooden buildings and the horses
-  (`barracks`, `lumber_camp`, `scout`) sank into it. The icons were not redrawn: a button showing
-  one is now lit behind it, a warm light at the centre fading to the ink at the corners
-  (`src/hud/mod.rs`, BACKLIGHT). An empty slot stays unlit, which also tells it from a full one.
-  A light halo round each icon was tried too: it read better at the squint size but made the
-  paintings look like stickers.
-- **The rest reads at 78 px**, each by its own shape: the infantry by their weapons, the stances,
-  the gate's arrows in and out, the crowns.
-- **At half size**, what goes is small detail: the upgrade lines' chevron badge (still a yellow
-  disc), the gate against the wall, militia against swordsman. Each pair shows a name on the tip,
-  and at the phone's real size they are told apart; kept.
-- Not yet looked at on the phone itself, in a match.
+The buttons no longer light the middle behind an icon: that was for the painted icons' dark
+outlines on the dark wood (phase 6); the flat ones are light on the glass.
 
-## How they are made
-
-Each sheet is one generation on Artlist — sixteen icons drawn together keep one hand. GPT Image 2.6
-(Flare, high quality, 2K, transparent background), square. Sheet 1 is text-to-image; sheet 2 is the
-same model's image-to-image with sheet 1 as its style reference. Two takes of each; the kept ones
-are `assets/ui/icons/source/`. Cost: 220 + 320 credits (2026-11-29).
-
-`tools/ui/cut_icons.py` cuts a sheet: it finds the islands of opaque pixels, joins each to the grid
-cell its centre falls in (an icon drawn in pieces — a sword and its speed lines — stays one), and
-centres every icon on a square canvas. It refuses a sheet with an empty cell.
-
-```
-python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet1-units-buildings.png food wood gold population town_center house barracks lumber_camp villager militia archer light_cavalry scout idle_villager gather build
-python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet2-commands.png move stop attack repair rally_point repeat garrison ungarrison delete stance_aggressive stance_defensive stance_ground stance_passive patrol research cancel
-python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet3-work.png chop hunt mine carry --grid 2
-python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet4-buildings.png mining_camp mill farm granary track stone_road wooden_fence watch_tower archery_range stable blacksmith market arrow_tower wooden_wall wooden_gate ox_cart
-python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet5-units-techs.png standard_bearer swordsman caravan spearman pikeman long_swordsman crossbowman cavalry_company wheelbarrow hand_cart census double_axe bow_saw two_man_saw plow irrigation
-python3 tools/ui/cut_icons.py assets/ui/icons/source/sheet6-techs.png three_field_system gold_mining deep_gallery iron_casting fletching scale_armor horse_armor leather_vest trade_routes axle_grease big_granary kingdom_age empire_age upgrade logistics haul
-python3 tools/ui/line_icons.py
-```
-
-**Sheets 4–6** (v1): GPT Image 2.6 (Flare, high, 2K, transparent), image-to-image with sheet 1 as
-the style reference, one take each, 160 credits a sheet (480, 2026-12-01). Each prompt opens as
-sheet 2's — "a style reference only; a new sheet of 16 icons in exactly its style … every cell
-filled" — and names the sixteen row by row: sheet 4 the mining camp (a shed by a gold-veined rock
-and a pickaxe), the mill (a stone mill house with a millstone and a flour sack), the farm (a fenced
-plot of furrows), the granary (on stone piers), the track (a rutted dirt path), the stone road
-(flagstones between kerbs), the fence, the watch tower, an archery target, a stable door with a
-horse, an anvil, a striped market stall, a round stone arrow tower, a log palisade, its gate, and
-the ox cart; sheet 5 the eight soldiers from the waist up in blue, then a wheelbarrow, a hand cart,
-a census scroll, a double axe, a bow saw, a two-man saw, a plough and an irrigation sluice; sheet 6
-three fields, a pickaxe and lantern on gold, a mine mouth, iron poured, fletched arrows, scale
-armour, a barded horse, a leather vest, pack animals on a road to a domed town, a wheel with a
-grease pot, a granary with a blue up arrow, a crown on a cushion, an imperial crown with a
-crescent, a building with gold chevrons, a map of joined towns, an ox cart between two arrows.
-
-**Sheet 1 prompt.** A set of 16 game interface icons for a medieval real-time strategy game, laid
-out in a 4 by 4 grid with wide empty transparent gaps between them; every icon stands alone, centred
-in its own cell, never touching another. Transparent background. Style for all 16, identical:
-stylised low-poly look, flat colour with soft gradients, bold silhouette readable at 64 pixels, a
-thin dark brown outline, warm late-afternoon light from the upper left, three-quarter view for
-objects. No frame, no border, no plate behind the icons, no text, no letters, no numbers. Palette:
-earthy medieval tones (timber brown, straw thatch, cream plaster, grey stone, dark iron, gold), with
-royal blue (#0443FF) wherever a team colour belongs (banners, tunics, shields). Then one line per
-row naming each icon and what it shows (the table above, left to right): a basket of bread, meat and
-berries; three chopped logs; gold nuggets and coins; three figures; a timber-and-stone hall with a
-blue banner; a thatched cottage; a palisaded hall with crossed spears; a timber shed with logs and
-an axe; a peasant with an axe; a spearman with a round blue shield; a hooded archer drawing; a
-horseman with a lance and a blue pennant; a light rider galloping; a villager asleep against an
-axe; a sickle over a basket; a hammer over a beam.
-
-**Sheet 3** (2 × 2, image-to-image with sheet 1 as the style reference, 160 credits,
-2026-11-30): a woodcutter's axe biting into a log, chips flying; a hunting spear crossed with a short
-bow; an iron pickaxe on a grey rock veined with gold; a small handcart with a sack and logs.
-
-**Sheet 2 prompt.** The attached image is a style reference only; a new sheet of 16 icons in
-exactly its style, size and grid, same constraints. A boot striding with a motion trail; a raised
-gauntleted hand; two crossed swords; a mallet crossed with a saw; a blue flag planted in the ground;
-two curved wooden arrows in a circle; a palisade gate with a blue arrow in; the same with the arrow
-out; a burning torch; a sword thrust with speed lines; a blue kite shield; a spear planted upright;
-a white flag; two footprints with a double-headed arrow; an open book with a quill and ink; a red
-brushed X.
+What is weak: at half size the badges' chevrons and numerals become a gold dot, and a line's ranks
+(spearman, pikeman) and the two crossbowmen are told apart mostly by their names on the tip; the
+aggressive stance's thin sword; the dockyard's ribs read as a cage. The heads have no faces.
 
 ## Rules
 
-- **Team colour.** The royal blue in the icons is the player colour, as on the models. Another
-  player's icon is the same picture with that blue recoloured; the recolouring arrives with the
-  selection panel (HUD v0).
-- **Reading at size.** Every icon is checked at 64 px on the panel colour (the picture above). The
-  weakest are `stance_ground` and `delete`, both thin upright shapes; they stay for v0.
-- **The style is painted, not low-poly.** The models are flat low-poly; the icons came out as a
-  painted illustration of them. On the panels (dark wood, parchment) the two sit well together; if
-  the finished models read as a different world, the icons are made again from renders of them.
+- **One palette.** A new icon takes its colours from `kit.py`; a colour not there is added there,
+  with its darker tone, or not used.
+- **Team colour.** `TEAM` is the player's blue, as on the models. Another player's icon would be the
+  same drawing with `TEAM` swapped: a drawing, not a recoloured picture.
+- **Reading at size.** Every icon is looked at at 64 px on a button (the sheets above) and on the
+  phone sheet before it goes in; no part thinner than 3 units of the 128-unit square.
 
 ## Banner motifs
 
@@ -158,59 +147,3 @@ python3 tools/ui/motifs.py
 Known faults: the lion's eyes and mouth are lost below 128 px; the firesteels are drawn as the
 Byzantines drew them, B-shaped, so they read as letters. Nothing shows the motifs yet — the banners
 on the models and the nation screen are where they belong.
-
-## The blacksmith's later tiers (phase 7, 2026-12-08)
-
-The blacksmith's five technologies each have a second and a third tier (`fletching_2`,
-`fletching_3`, …), ten that fell back to `research`. `tools/ui/tier_icons.py` draws them from the
-first tier's own icon with the upgrade lines' brass badge, carrying the tier's Roman numeral —
-bars with serifs joined as on a coin — instead of the chevrons: one with the rest, and no
-generation.
-
-![The first tiers, their second and third, and an upgrade line's chevrons for comparison; at 128 and 64 px](icons-tiers.png)
-
-At 64 px the three bars of III stand close; they still read apart from II.
-
-## The rest, drawn from the models (phase 7, 2026-12-08)
-
-Artlist's sign-in failed on its side, and the owner chose to draw every missing icon in Blender —
-the units too, knowing they would be plainer than the painted set. 32 units, 22 buildings and 46
-technologies had none.
-
-**Units and buildings** (`tools/blender/icons.py`, then `tools/ui/model_icons.py`): each model as
-the game has it (`assets/models/blockout/`, else a nation's), the player colour in the painted
-icons' blue `#2B55B5`, seen in orthographic from the front and a little to the left — a soldier on
-foot from the waist up, a rider from the side where its horse shows, a building from above —
-warmly lit from the top left with a cool rim light, its edges inked (Blender's Freestyle, so a low
-model's few faces read as drawn rather than as boxes), on nothing. A wall is a run of three pieces
-and a gate stands between two of its wall's, as one piece alone reads as a tower. Four things the
-game draws without a model — the Mongols' ger cart, the bridge, the wagon rail and the siege
-workshop — are built for their icons alone (`tools/blender/icon_props.py`). The finishing crops each
-render to what it shows, gives it the painted set's margin and a soft dark edge, and writes it at
-128 and 64 px.
-
-![The 54 units and buildings drawn from their models, at 64 px on the command grid's buttons](icons-models.png)
-
-**Technologies** (`tools/ui/tech_icons.py`): what a technology is about — the unit, the building or
-the ship it improves, by that thing's own icon, painted or drawn — with the line icons' brass badge
-carrying a four-pointed star: Compass a transport, Magna Carta a villager, Tümen a keshik. Firearm
-Reform, which turns three lines' soldiers into riflemen, is the rifleman with the upgrade lines'
-chevrons (`line_icons.py`), as are the Empire age's five lines.
-
-![The technologies' icons, and the new upgrade lines', at 64 px](icons-techs.png)
-
-**The ages** (`icon_props.py`, 2026-12-09): the four ages' emblems drawn together, of no nation's
-faith — the painted kingdom crown bore a cross and the empire's a crescent, and the Sovereignty and
-Industrial ages had none (the grid showed `research`). The Kingdom an open crown of six points with
-a crimson cap on a cushion; the Empire a closed crown, four arches over its cap and an orb; the
-Sovereignty a closed crown before two crossed sceptres; the Industrial a small crown on a steel
-cogwheel's hub.
-
-![The four ages' emblems, at 128 px and on a button at 64](icons-ages.png)
-
-Every unit, building, technology and age now has its icon. What is wrong: the soldiers drawn from the
-grey-box models are boxes and sticks beside the painted soldiers — a horse a blue box on four
-posts — and the two sets sit side by side on the same grid; a technology about a unit is that unit
-again, told apart by its badge alone; the ages' cushion is faceted. The painted
-set's style would come back with generation, when Artlist's sign-in works.
-

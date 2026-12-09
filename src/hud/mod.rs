@@ -571,23 +571,6 @@ fn set_icon(world: &mut World, e: Entity, name: Option<&str>) {
     }
 }
 
-/// The light behind an icon on a button, added to its fill at the centre and fading out to its
-/// corners: the painted icons' dark outlines are lost on a bare dark button at a phone's size
-/// (`docs/art/icons.md`, "On a phone"). The empty slots stay unlit.
-const BACKLIGHT: Vec4 = Vec4::new(0.060, 0.064, 0.072, 0.0);
-
-/// Fills button `e` with `fill`, lit behind its icon ([`BACKLIGHT`]) when it shows one.
-fn set_button_fill(world: &mut World, e: Entity, fill: Vec4, icon: bool) {
-    let want = icon.then(|| BackgroundGradient::radial(Vec2::splat(0.5), fill + BACKLIGHT, fill));
-    if world.query::<&BackgroundGradient>().get(e).copied() != want {
-        world.remove_component::<BackgroundGradient>(e);
-        if let Some(lit) = want {
-            world.add_component(e, lit);
-        }
-    }
-    set_fill(world, e, fill);
-}
-
 fn set_fill(world: &mut World, e: Entity, fill: Vec4) {
     if let Some(mut b) = world.query_mut::<&mut BackgroundColor>().get_mut(e) {
         if b.0 != fill {

@@ -7,7 +7,7 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 
-use super::{bare_button, clicked, frost, label, place, pointed_at, raise, set_button_fill, set_icon, set_text, thick_panel, BUTTON_FILL, OVER, PRESSED};
+use super::{bare_button, clicked, frost, label, place, pointed_at, raise, set_fill, set_icon, set_text, thick_panel, BUTTON_FILL, OVER, PRESSED};
 use crate::control::quick::{self, Quick};
 
 /// A button's side — on a touch screen the grid's, a finger's 48 dp — and the gap between two and
@@ -77,7 +77,7 @@ impl QuickButtons {
                 }
             }
             let pointed = pointed_at(world, b);
-            set_button_fill(world, b, if quick::on(world, what) || pointed { PRESSED } else { BUTTON_FILL }, true);
+            set_fill(world, b, if quick::on(world, what) || pointed { PRESSED } else { BUTTON_FILL });
             if pointed {
                 tip = Some((label, x + button / 2.0));
             }

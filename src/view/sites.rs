@@ -16,7 +16,14 @@ use crate::data::GameData;
 use crate::sim::{Construction, SimBuilding, SimClock, SimId};
 
 /// The kinds and tags no scaffold stands round.
-const FLAT: [&str; 6] = ["farm", "track", "stone_road", "wagon_rail", "bridge", "wooden_fence"];
+const FLAT: [&str; 6] = [
+    "farm",
+    "track",
+    "stone_road",
+    "wagon_rail",
+    "bridge",
+    "wooden_fence",
+];
 const UNSCAFFOLDED_TAGS: [&str; 2] = ["wall", "rail"];
 /// How far out from the footprint's edge the poles stand, metres; how far apart at most.
 const OUT: f32 = 0.35;
@@ -47,27 +54,53 @@ pub(super) fn update(world: &mut World) {
             .query::<(&SimBuilding, &Construction, &Transform)>()
             .iter()
             .filter_map(|(b, c, t)| {
-                let tags = data.as_ref().and_then(|d| d.buildings.get(&b.kind).map(|def| def.tags.clone())).unwrap_or_default();
-                let flat = FLAT.contains(&b.kind.as_str()) || tags.iter().any(|t| UNSCAFFOLDED_TAGS.contains(&t.as_str()));
-                (!flat).then(|| (b.id, t.position, b.footprint, tags.iter().any(|t| t == "tower"), c.work_done))
+                let tags = data
+                    .as_ref()
+                    .and_then(|d| d.buildings.get(&b.kind).map(|def| def.tags.clone()))
+                    .unwrap_or_default();
+                let flat = FLAT.contains(&b.kind.as_str())
+                    || tags.iter().any(|t| UNSCAFFOLDED_TAGS.contains(&t.as_str()));
+                (!flat).then(|| {
+                    (
+                        b.id,
+                        t.position,
+                        b.footprint,
+                        tags.iter().any(|t| t == "tower"),
+                        c.work_done,
+                    )
+                })
             })
             .collect()
     };
     let up: std::collections::BTreeSet<SimId> = going_up.iter().map(|g| g.0).collect();
-    let struck: Vec<SimId> = sites.0.keys().filter(|id| !up.contains(id)).copied().collect();
+    let struck: Vec<SimId> = sites
+        .0
+        .keys()
+        .filter(|id| !up.contains(id))
+        .copied()
+        .collect();
     for id in struck {
         if let Some(e) = sites.0.remove(&id).and_then(|(e, _)| world.live(e)) {
             world.despawn_recursive(e);
         }
     }
     for (id, at, footprint, tower, work) in going_up {
-        let Some((view, ground)) = super::view_of(world, id) else { continue };
+        let Some((view, ground)) = super::view_of(world, id) else {
+            continue;
+        };
         let hidden = world.query::<&IsHidden>().get(view).is_some();
         let (scaffold, before) = match sites.0.get(&id).copied() {
             Some((e, before)) if world.live(e).is_some() => (e, before),
             _ => {
-                let height = if tower { TOWER_HEIGHT } else { super::placeholder::building_height(footprint) };
-                (raise(world, Vec3::new(at.x, ground.y, at.z), footprint, height), work)
+                let height = if tower {
+                    TOWER_HEIGHT
+                } else {
+                    super::placeholder::building_height(footprint)
+                };
+                (
+                    raise(world, Vec3::new(at.x, ground.y, at.z), footprint, height),
+                    work,
+                )
             }
         };
         match (hidden, world.query::<&IsHidden>().get(scaffold).is_some()) {
@@ -77,8 +110,16 @@ pub(super) fn update(world: &mut World) {
         }
         // Chips fly while it is worked, now and then, from a side of its own each time.
         if work > before && !hidden && (now + u64::from(id.0)).is_multiple_of(CHIPS_EVERY) {
-            let side = edge(footprint, now.wrapping_mul(2_654_435_761).wrapping_add(u64::from(id.0)));
-            super::effects::burst(world, Vec3::new(at.x, ground.y, at.z) + side + Vec3::Y * 0.6, super::effects::Burst::Worked);
+            let side = edge(
+                footprint,
+                now.wrapping_mul(2_654_435_761)
+                    .wrapping_add(u64::from(id.0)),
+            );
+            super::effects::burst(
+                world,
+                Vec3::new(at.x, ground.y, at.z) + side + Vec3::Y * 0.6,
+                super::effects::Burst::Worked,
+            );
         }
         sites.0.insert(id, (scaffold, work));
     }
@@ -101,7 +142,13 @@ fn edge(footprint: Vec2, seed: u64) -> Vec3 {
 fn raise(world: &mut World, at: Vec3, footprint: Vec2, height: f32) -> Entity {
     let wood = world
         .get_resource::<GameData>()
-        .and_then(|d| d.palette.materials.iter().find(|s| s.name == "raw_wood").map(|s| super::albedo(s.colour)))
+        .and_then(|d| {
+            d.palette
+                .materials
+                .iter()
+                .find(|s| s.name == "raw_wood")
+                .map(|s| super::albedo(s.colour))
+        })
         .unwrap_or(Vec4::new(0.45, 0.32, 0.2, 1.0));
     let root = world.spawn_bundle((Transform::new(at), GlobalTransform::default()));
     for (centre, half) in frame(footprint, height) {
@@ -137,7 +184,10 @@ fn frame(footprint: Vec2, height: f32) -> Vec<(Vec3, Vec3)> {
         feet.push(Vec2::new(-hx, -z));
     }
     for foot in feet {
-        timbers.push((Vec3::new(foot.x, height * 0.5, foot.y), Vec3::new(POLE, height * 0.5, POLE)));
+        timbers.push((
+            Vec3::new(foot.x, height * 0.5, foot.y),
+            Vec3::new(POLE, height * 0.5, POLE),
+        ));
     }
     // Ledgers round at each storey, the top one just under the poles' tops.
     let storeys = ((height - 0.3) / STOREY).floor().max(1.0) as usize;
@@ -163,17 +213,29 @@ mod tests {
         // 6.7 m a side at most 2.6 m apart: three gaps a side, twelve poles round.
         assert_eq!(poles.len(), 12);
         assert_eq!(ledgers.len(), 4 * 2, "two storeys under 4.3 m");
-        assert!(poles.iter().all(|(c, _)| c.x.abs().max(c.z.abs()) > 3.0), "outside the footprint");
+        assert!(
+            poles.iter().all(|(c, _)| c.x.abs().max(c.z.abs()) > 3.0),
+            "outside the footprint"
+        );
         assert!(ledgers.iter().all(|(c, _)| c.y < 4.3));
         // A tower's 2 m: a pole at each corner at least.
-        assert!(frame(Vec2::new(2.0, 2.0), TOWER_HEIGHT).iter().filter(|(_, h)| h.y > 1.0).count() >= 4);
+        assert!(
+            frame(Vec2::new(2.0, 2.0), TOWER_HEIGHT)
+                .iter()
+                .filter(|(_, h)| h.y > 1.0)
+                .count()
+                >= 4
+        );
     }
 
     #[test]
     fn chips_fly_from_the_edge_of_the_footprint() {
         for seed in 0..40 {
             let p = edge(Vec2::new(8.0, 6.0), seed * 7919);
-            assert!((p.x.abs() - 4.0).abs() < 1e-4 || (p.z.abs() - 3.0).abs() < 1e-4, "{p}");
+            assert!(
+                (p.x.abs() - 4.0).abs() < 1e-4 || (p.z.abs() - 3.0).abs() < 1e-4,
+                "{p}"
+            );
             assert!(p.x.abs() <= 4.0 + 1e-4 && p.z.abs() <= 3.0 + 1e-4);
         }
     }

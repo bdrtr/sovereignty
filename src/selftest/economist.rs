@@ -24,7 +24,8 @@ use gizmo::rts::{CellRect, PlacementGrid};
 use crate::data::{Age, GameData, Resource};
 use crate::grid::CELL_SIZE;
 use crate::sim::{
-    self, age, Command, CommandKind, CommandQueue, Construction, PlayerId, ProductionQueue, SimBuilding, SimClock, SimId, SimIndex, SimResource, SimUnit, Stocks, Task, Worker,
+    self, age, Command, CommandKind, CommandQueue, Construction, PlayerId, ProductionQueue,
+    SimBuilding, SimClock, SimId, SimIndex, SimResource, SimUnit, Stocks, Task, Worker,
 };
 
 /// Who it plays.
@@ -46,9 +47,21 @@ struct LastThought(u64);
 /// What share of the villagers works food, wood and gold in `age`.
 fn shares(age: Age) -> [(Resource, f32); 3] {
     match age {
-        Age::Tribal => [(Resource::Food, 0.60), (Resource::Wood, 0.32), (Resource::Gold, 0.08)],
-        Age::Kingdom => [(Resource::Food, 0.50), (Resource::Wood, 0.20), (Resource::Gold, 0.30)],
-        _ => [(Resource::Food, 0.40), (Resource::Wood, 0.30), (Resource::Gold, 0.30)],
+        Age::Tribal => [
+            (Resource::Food, 0.60),
+            (Resource::Wood, 0.32),
+            (Resource::Gold, 0.08),
+        ],
+        Age::Kingdom => [
+            (Resource::Food, 0.50),
+            (Resource::Wood, 0.20),
+            (Resource::Gold, 0.30),
+        ],
+        _ => [
+            (Resource::Food, 0.40),
+            (Resource::Wood, 0.30),
+            (Resource::Gold, 0.30),
+        ],
     }
 }
 
@@ -65,36 +78,79 @@ const PLAN: [(&str, usize, Age, Option<&str>); 5] = [
 /// Gives this second's orders, once, if a second has passed since the last ones.
 pub(super) fn think(world: &mut World) {
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    if !step.is_multiple_of(u64::from(sim::HZ)) || world.get_resource::<LastThought>().is_some_and(|l| l.0 == step) {
+    if !step.is_multiple_of(u64::from(sim::HZ))
+        || world
+            .get_resource::<LastThought>()
+            .is_some_and(|l| l.0 == step)
+    {
         return;
     }
     world.insert_resource(LastThought(step));
-    let Some((tc, tc_entity, base)) = building_of(world, "town_center") else { return };
-    let Some(data) = world.get_resource::<GameData>().map(|d| d.clone()) else { return };
+    let Some((tc, tc_entity, base)) = building_of(world, "town_center") else {
+        return;
+    };
+    let Some(data) = world.get_resource::<GameData>().map(|d| d.clone()) else {
+        return;
+    };
     let mut orders: Vec<CommandKind> = Vec::new();
-    let mut stock = world.get_resource::<Stocks>().and_then(|s| s.0.get(&ME).copied()).unwrap_or_default();
+    let mut stock = world
+        .get_resource::<Stocks>()
+        .and_then(|s| s.0.get(&ME).copied())
+        .unwrap_or_default();
     let now = age::of(world, ME);
     let villagers = units_of(world, "villager");
     let mut workers: Vec<(SimId, Task, Option<Resource>)> = {
         let index = world.get_resource::<SimIndex>();
         let w = world.query::<&Worker>();
-        villagers.iter().filter_map(|&id| index.as_ref()?.entity(id).and_then(|e| w.get(e)).map(|w| (id, w.task.clone(), w.carrying.map(|c| c.0)))).collect()
+        villagers
+            .iter()
+            .filter_map(|&id| {
+                index
+                    .as_ref()?
+                    .entity(id)
+                    .and_then(|e| w.get(e))
+                    .map(|w| (id, w.task.clone(), w.carrying.map(|c| c.0)))
+            })
+            .collect()
     };
-    let free: Vec<SimId> = workers.iter().filter(|(_, t, _)| !matches!(t, Task::Build(_))).map(|(id, _, _)| *id).collect();
+    let free: Vec<SimId> = workers
+        .iter()
+        .filter(|(_, t, _)| !matches!(t, Task::Build(_)))
+        .map(|(id, _, _)| *id)
+        .collect();
     let mut spare = free.iter().rev().copied();
 
     // A foundation nobody is building gets a builder.
-    let building: Vec<SimId> = workers.iter().filter_map(|(_, t, _)| if let Task::Build(s) = t { Some(*s) } else { None }).collect();
-    for site in foundations(world).into_iter().filter(|s| !building.contains(s)) {
+    let building: Vec<SimId> = workers
+        .iter()
+        .filter_map(|(_, t, _)| {
+            if let Task::Build(s) = t {
+                Some(*s)
+            } else {
+                None
+            }
+        })
+        .collect();
+    for site in foundations(world)
+        .into_iter()
+        .filter(|s| !building.contains(s))
+    {
         if let Some(b) = spare.next() {
-            orders.push(CommandKind::Construct { units: vec![b], site });
+            orders.push(CommandKind::Construct {
+                units: vec![b],
+                site,
+            });
         }
     }
 
     // What the next age and the plan's buildings still to raise cost, whole units.
     let goal = {
-        let mut g = age::next(&data, now).map_or(sim::Stock::default(), |a| sim::Stock::from_cost(a.cost));
-        for (kind, ..) in PLAN.iter().filter(|(kind, _, at, _)| building_of(world, kind).is_none() && *at <= age::next(&data, now).map_or(now, |a| a.age)) {
+        let mut g =
+            age::next(&data, now).map_or(sim::Stock::default(), |a| sim::Stock::from_cost(a.cost));
+        for (kind, ..) in PLAN.iter().filter(|(kind, _, at, _)| {
+            building_of(world, kind).is_none()
+                && *at <= age::next(&data, now).map_or(now, |a| a.age)
+        }) {
             if let Some(def) = data.buildings.get(*kind) {
                 let c = sim::Stock::from_cost(def.cost);
                 g.food += c.food;
@@ -111,7 +167,10 @@ pub(super) fn think(world: &mut World) {
     // Advance as soon as it can; save for it once only the price is missing.
     let mut saving = false;
     if let Some(next) = age::next(&data, now) {
-        let busy = world.query::<&ProductionQueue>().get(tc_entity).is_some_and(|q| q.items.iter().any(|j| matches!(j, sim::Job::Advance(_))));
+        let busy = world
+            .query::<&ProductionQueue>()
+            .get(tc_entity)
+            .is_some_and(|q| q.items.iter().any(|j| matches!(j, sim::Job::Advance(_))));
         let price = sim::Stock::from_cost(next.cost);
         if !busy && age::unmet(world, ME, next).is_none() {
             if stock.covers(&price) {
@@ -124,18 +183,35 @@ pub(super) fn think(world: &mut World) {
     }
 
     // The town center trains villagers until there are enough.
-    let repeat = world.query::<&ProductionQueue>().get(tc_entity).is_some_and(|q| q.repeat);
+    let repeat = world
+        .query::<&ProductionQueue>()
+        .get(tc_entity)
+        .is_some_and(|q| q.repeat);
     let want = villagers.len() < VILLAGERS && !saving;
-    if want && world.query::<&ProductionQueue>().get(tc_entity).is_some_and(|q| q.items.is_empty()) {
-        orders.push(CommandKind::Train { building: tc, unit: "villager".into() });
+    if want
+        && world
+            .query::<&ProductionQueue>()
+            .get(tc_entity)
+            .is_some_and(|q| q.items.is_empty())
+    {
+        orders.push(CommandKind::Train {
+            building: tc,
+            unit: "villager".into(),
+        });
     }
     if want != repeat {
-        orders.push(CommandKind::Repeat { building: tc, on: want });
+        orders.push(CommandKind::Repeat {
+            building: tc,
+            on: want,
+        });
     }
 
     // A house when the population nears its cap and none is going up.
     let pop = sim::population(world, ME);
-    if pop.cap < pop.used + HOUSE_MARGIN && pop.cap < data.rules.pop_cap && !going_up(world, "house") {
+    if pop.cap < pop.used + HOUSE_MARGIN
+        && pop.cap < data.rules.pop_cap
+        && !going_up(world, "house")
+    {
         if let Some(b) = spare.next() {
             if let Some(order) = build(world, &data, &mut stock, "house", base, 14.0, b) {
                 orders.push(order);
@@ -145,9 +221,13 @@ pub(super) fn think(world: &mut World) {
 
     // The plan's buildings, one going up at a time.
     if !PLAN.iter().any(|(kind, ..)| going_up(world, kind)) {
-        let next = PLAN.iter().find(|(kind, need, at, _)| building_of(world, kind).is_none() && villagers.len() >= *need && now >= *at);
+        let next = PLAN.iter().find(|(kind, need, at, _)| {
+            building_of(world, kind).is_none() && villagers.len() >= *need && now >= *at
+        });
         if let Some(&(kind, _, _, by)) = next {
-            let near = by.and_then(|k| node_of_kind(world, k, base)).unwrap_or(base);
+            let near = by
+                .and_then(|k| node_of_kind(world, k, base))
+                .unwrap_or(base);
             let reach = if by.is_some() { 4.0 } else { 14.0 };
             if let Some(b) = spare.next() {
                 if let Some(order) = build(world, &data, &mut stock, kind, near, reach, b) {
@@ -158,33 +238,51 @@ pub(super) fn think(world: &mut World) {
     }
 
     // The age's shares, a quarter of it for what is held beyond the goal.
-    let share: Vec<(Resource, f32)> = shares(now).iter().map(|&(r, s)| (r, if surplus(r) > 150 { s * 0.25 } else { s })).collect();
+    let share: Vec<(Resource, f32)> = shares(now)
+        .iter()
+        .map(|&(r, s)| (r, if surplus(r) > 150 { s * 0.25 } else { s }))
+        .collect();
 
     // Idle villagers to the resource furthest below its share.
-    let count = |r: Resource| workers.iter().filter(|(_, t, carrying)| works(world, t, *carrying) == Some(r)).count() as f32;
+    let count = |r: Resource| {
+        workers
+            .iter()
+            .filter(|(_, t, carrying)| works(world, t, *carrying) == Some(r))
+            .count() as f32
+    };
     let mut working: Vec<(Resource, f32)> = share.iter().map(|&(r, _)| (r, count(r))).collect();
     let total = villagers.len() as f32;
     let mut farming_laid = going_up(world, "farm");
     for unit in sim::worker::idle(world, ME) {
-        let Some(&(want, _)) = share
-            .iter()
-            .max_by(|a, b| {
-                let gap = |(r, s): &(Resource, f32)| s * total - working.iter().find(|w| w.0 == *r).map_or(0.0, |w| w.1);
-                gap(a).total_cmp(&gap(b))
-            })
-        else {
+        let Some(&(want, _)) = share.iter().max_by(|a, b| {
+            let gap = |(r, s): &(Resource, f32)| {
+                s * total - working.iter().find(|w| w.0 == *r).map_or(0.0, |w| w.1)
+            };
+            gap(a).total_cmp(&gap(b))
+        }) else {
             continue;
         };
         let order = match want {
             Resource::Food => match food_node(world, &workers, base) {
-                Some(node) => Some(CommandKind::Gather { units: vec![unit], node }),
+                Some(node) => Some(CommandKind::Gather {
+                    units: vec![unit],
+                    node,
+                }),
                 None if !farming_laid => {
                     farming_laid = true;
                     build(world, &data, &mut stock, "farm", base, 12.0, unit)
                 }
-                None => nearest_node(world, &workers, Resource::Wood, base).map(|node| CommandKind::Gather { units: vec![unit], node }),
+                None => nearest_node(world, &workers, Resource::Wood, base).map(|node| {
+                    CommandKind::Gather {
+                        units: vec![unit],
+                        node,
+                    }
+                }),
             },
-            r => nearest_node(world, &workers, r, base).map(|node| CommandKind::Gather { units: vec![unit], node }),
+            r => nearest_node(world, &workers, r, base).map(|node| CommandKind::Gather {
+                units: vec![unit],
+                node,
+            }),
         };
         if let Some(order) = order {
             // Seen by the next one's choice this second.
@@ -199,19 +297,34 @@ pub(super) fn think(world: &mut World) {
     }
 
     // One worker a second from the resource furthest over its share to the one furthest under.
-    let gap = |r: Resource| share.iter().find(|s| s.0 == r).map_or(0.0, |s| s.1 * total) - working.iter().find(|w| w.0 == r).map_or(0.0, |w| w.1);
+    let gap = |r: Resource| {
+        share.iter().find(|s| s.0 == r).map_or(0.0, |s| s.1 * total)
+            - working.iter().find(|w| w.0 == r).map_or(0.0, |w| w.1)
+    };
     let order = |a: &Resource, b: &Resource| gap(*a).total_cmp(&gap(*b));
     let all = [Resource::Food, Resource::Wood, Resource::Gold];
-    if let (Some(under), Some(over)) = (all.iter().max_by(|a, b| order(a, b)), all.iter().min_by(|a, b| order(a, b))) {
+    if let (Some(under), Some(over)) = (
+        all.iter().max_by(|a, b| order(a, b)),
+        all.iter().min_by(|a, b| order(a, b)),
+    ) {
         if gap(*under) >= 1.0 && gap(*over) <= -1.0 {
             // A worker at the over-share resource's work, not carrying home.
-            let mover = workers.iter().find(|(_, t, _)| matches!(t, Task::Gathering(_) | Task::ToNode(_)) && works(world, t, None) == Some(*over)).map(|w| w.0);
+            let mover = workers
+                .iter()
+                .find(|(_, t, _)| {
+                    matches!(t, Task::Gathering(_) | Task::ToNode(_))
+                        && works(world, t, None) == Some(*over)
+                })
+                .map(|w| w.0);
             let target = match under {
                 Resource::Food => food_node(world, &workers, base),
                 r => nearest_node(world, &workers, *r, base),
             };
             if let (Some(mover), Some(node)) = (mover, target) {
-                orders.push(CommandKind::Gather { units: vec![mover], node });
+                orders.push(CommandKind::Gather {
+                    units: vec![mover],
+                    node,
+                });
             }
         }
     }
@@ -221,13 +334,29 @@ pub(super) fn think(world: &mut World) {
     if saving {
         if let Some((market, entity, _)) = building_of(world, "market") {
             let finished = world.query::<&Construction>().get(entity).is_none();
-            let price = |r: Resource| world.get_resource::<sim::Prices>().map_or(u64::MAX, |p| p.gold(&data.rules.market, ME, r)) as i64;
-            let short = [Resource::Food, Resource::Wood].into_iter().find(|r| surplus(*r) < 0);
+            let price = |r: Resource| {
+                world
+                    .get_resource::<sim::Prices>()
+                    .map_or(u64::MAX, |p| p.gold(&data.rules.market, ME, r)) as i64
+            };
+            let short = [Resource::Food, Resource::Wood]
+                .into_iter()
+                .find(|r| surplus(*r) < 0);
             if let (true, Some(short)) = (finished, short) {
                 if surplus(Resource::Gold) >= price(short) {
-                    orders.push(CommandKind::Barter { market, resource: short, buy: true });
-                } else if short != Resource::Wood && surplus(Resource::Wood) >= i64::from(data.rules.market.lot) {
-                    orders.push(CommandKind::Barter { market, resource: Resource::Wood, buy: false });
+                    orders.push(CommandKind::Barter {
+                        market,
+                        resource: short,
+                        buy: true,
+                    });
+                } else if short != Resource::Wood
+                    && surplus(Resource::Wood) >= i64::from(data.rules.market.lot)
+                {
+                    orders.push(CommandKind::Barter {
+                        market,
+                        resource: Resource::Wood,
+                        buy: false,
+                    });
                 }
             }
         }
@@ -235,7 +364,11 @@ pub(super) fn think(world: &mut World) {
 
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
         for kind in orders {
-            queue.push(Command { player: ME, step, kind });
+            queue.push(Command {
+                player: ME,
+                step,
+                kind,
+            });
         }
     }
 }
@@ -251,7 +384,10 @@ fn works(world: &World, task: &Task, carrying: Option<Resource>) -> Option<Resou
 
 fn node(world: &World, id: SimId) -> Option<(SimResource, Vec3)> {
     let e = world.get_resource::<SimIndex>()?.entity(id)?;
-    world.query::<(&SimResource, &Transform)>().get(e).map(|(r, t)| (r.clone(), t.position))
+    world
+        .query::<(&SimResource, &Transform)>()
+        .get(e)
+        .map(|(r, t)| (r.clone(), t.position))
 }
 
 /// How many villagers work one bush, deer or tree at most; a mine takes [`PER_MINE`].
@@ -264,20 +400,43 @@ fn on(worked: &[SimId], node: SimId) -> usize {
 }
 
 fn worked(workers: &[(SimId, Task, Option<Resource>)]) -> Vec<SimId> {
-    workers.iter().filter_map(|(_, t, _)| if let Task::ToNode(n) | Task::Gathering(n) = t { Some(*n) } else { None }).collect()
+    workers
+        .iter()
+        .filter_map(|(_, t, _)| {
+            if let Task::ToNode(n) | Task::Gathering(n) = t {
+                Some(*n)
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// Food to send a villager to: a field of its own nobody works, else the nearest wild food within
 /// [`WILD_FOOD`] of the town center.
-fn food_node(world: &World, workers: &[(SimId, Task, Option<Resource>)], base: Vec3) -> Option<SimId> {
+fn food_node(
+    world: &World,
+    workers: &[(SimId, Task, Option<Resource>)],
+    base: Vec3,
+) -> Option<SimId> {
     let worked = worked(workers);
     let index = world.get_resource::<SimIndex>()?;
     let nodes = world.query::<(&SimResource, &Transform)>();
-    let mine: Option<SimId> = index.iter().find_map(|(id, e)| nodes.get(e).filter(|(r, _)| r.farm.is_some_and(|f| f.1 == ME) && !worked.contains(&id)).map(|_| id));
+    let mine: Option<SimId> = index.iter().find_map(|(id, e)| {
+        nodes
+            .get(e)
+            .filter(|(r, _)| r.farm.is_some_and(|f| f.1 == ME) && !worked.contains(&id))
+            .map(|_| id)
+    });
     mine.or_else(|| {
         index
             .iter()
-            .filter_map(|(id, e)| nodes.get(e).filter(|(r, _)| r.resource == Resource::Food && r.farm.is_none()).map(|(_, t)| (id, t.position.distance(base))))
+            .filter_map(|(id, e)| {
+                nodes
+                    .get(e)
+                    .filter(|(r, _)| r.resource == Resource::Food && r.farm.is_none())
+                    .map(|(_, t)| (id, t.position.distance(base)))
+            })
             .filter(|(id, d)| *d <= WILD_FOOD && on(&worked, *id) < PER_NODE)
             .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
             .map(|(id, _)| id)
@@ -286,7 +445,15 @@ fn food_node(world: &World, workers: &[(SimId, Task, Option<Resource>)], base: V
 
 /// A `Build` order for `kind` on free ground within `reach` of `near` (a ring at a time, from
 /// close), by `builder`, paid out of `stock` — `None` when it cannot be paid for or nothing is free.
-fn build(world: &World, data: &GameData, stock: &mut sim::Stock, kind: &str, near: Vec3, reach: f32, builder: SimId) -> Option<CommandKind> {
+fn build(
+    world: &World,
+    data: &GameData,
+    stock: &mut sim::Stock,
+    kind: &str,
+    near: Vec3,
+    reach: f32,
+    builder: SimId,
+) -> Option<CommandKind> {
     // Every building inside the main stock's radius: a drop-off out of it would keep what it is
     // brought instead of paying for the next age.
     let (_, _, base) = building_of(world, "town_center")?;
@@ -298,7 +465,10 @@ fn build(world: &World, data: &GameData, stock: &mut sim::Stock, kind: &str, nea
     }
     let (w, d) = def.footprint?;
     // A cell of room on every side, so paths stay open.
-    let size = ((w / CELL_SIZE).round() as u32 + 2, (d / CELL_SIZE).round() as u32 + 2);
+    let size = (
+        (w / CELL_SIZE).round() as u32 + 2,
+        (d / CELL_SIZE).round() as u32 + 2,
+    );
     let grid = world.get_resource::<PlacementGrid>()?;
     let spot = (0..8).find_map(|ring| {
         let r = reach + ring as f32 * 3.0;
@@ -307,11 +477,16 @@ fn build(world: &World, data: &GameData, stock: &mut sim::Stock, kind: &str, nea
             let at = Vec2::new(near.x + r * angle.cos(), near.z + r * angle.sin());
             let cells = grid.footprint_at(Vec3::new(at.x, 0.0, at.y), size);
             let spot = centre(&grid, cells);
-            (grid.is_free(cells) && Vec2::new(base.x, base.z).distance(spot) <= within).then_some(spot)
+            (grid.is_free(cells) && Vec2::new(base.x, base.z).distance(spot) <= within)
+                .then_some(spot)
         })
     })?;
     stock.pay(&price);
-    Some(CommandKind::Build { units: vec![builder], building: kind.to_string(), at: spot })
+    Some(CommandKind::Build {
+        units: vec![builder],
+        building: kind.to_string(),
+        at: spot,
+    })
 }
 
 fn centre(grid: &PlacementGrid, cells: CellRect) -> Vec2 {
@@ -323,36 +498,78 @@ fn centre(grid: &PlacementGrid, cells: CellRect) -> Vec2 {
 fn building_of(world: &World, kind: &str) -> Option<(SimId, Entity, Vec3)> {
     let index = world.get_resource::<SimIndex>()?;
     let buildings = world.query::<(&SimBuilding, &Transform)>();
-    let found = index.iter().find_map(|(id, e)| buildings.get(e).filter(|(b, _)| b.owner == ME && b.kind == kind).map(|(_, t)| (id, e, t.position)));
+    let found = index.iter().find_map(|(id, e)| {
+        buildings
+            .get(e)
+            .filter(|(b, _)| b.owner == ME && b.kind == kind)
+            .map(|(_, t)| (id, e, t.position))
+    });
     found
 }
 
 /// Whether a foundation of my `kind` is going up.
 fn going_up(world: &World, kind: &str) -> bool {
-    world.query::<(&SimBuilding, &Construction)>().iter().any(|(b, _)| b.owner == ME && b.kind == kind)
+    world
+        .query::<(&SimBuilding, &Construction)>()
+        .iter()
+        .any(|(b, _)| b.owner == ME && b.kind == kind)
 }
 
 fn foundations(world: &World) -> Vec<SimId> {
-    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let Some(index) = world.get_resource::<SimIndex>() else {
+        return Vec::new();
+    };
     let sites = world.query::<(&SimBuilding, &Construction)>();
-    index.iter().filter(|(_, e)| sites.get(*e).is_some_and(|(b, _)| b.owner == ME)).map(|(id, _)| id).collect()
+    index
+        .iter()
+        .filter(|(_, e)| sites.get(*e).is_some_and(|(b, _)| b.owner == ME))
+        .map(|(id, _)| id)
+        .collect()
 }
 
 fn units_of(world: &World, kind: &str) -> Vec<SimId> {
-    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let Some(index) = world.get_resource::<SimIndex>() else {
+        return Vec::new();
+    };
     let units = world.query::<&SimUnit>();
-    index.iter().filter(|(_, e)| units.get(*e).is_some_and(|u| u.owner == ME && u.kind == kind)).map(|(id, _)| id).collect()
+    index
+        .iter()
+        .filter(|(_, e)| {
+            units
+                .get(*e)
+                .is_some_and(|u| u.owner == ME && u.kind == kind)
+        })
+        .map(|(id, _)| id)
+        .collect()
 }
 
 /// The node of `resource` I may work nearest `from` that is not full of workers, ties by id.
-fn nearest_node(world: &World, workers: &[(SimId, Task, Option<Resource>)], resource: Resource, from: Vec3) -> Option<SimId> {
+fn nearest_node(
+    world: &World,
+    workers: &[(SimId, Task, Option<Resource>)],
+    resource: Resource,
+    from: Vec3,
+) -> Option<SimId> {
     let worked = worked(workers);
     let index = world.get_resource::<SimIndex>()?;
     let nodes = world.query::<(&SimResource, &Transform)>();
     index
         .iter()
-        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.resource == resource && n.farm.is_none_or(|f| f.1 == ME)).map(|(n, t)| (id, n.resource, t.position.distance(from))))
-        .filter(|(id, r, d)| *d <= REACH && on(&worked, *id) < if *r == Resource::Gold { PER_MINE } else { PER_NODE })
+        .filter_map(|(id, e)| {
+            nodes
+                .get(e)
+                .filter(|(n, _)| n.resource == resource && n.farm.is_none_or(|f| f.1 == ME))
+                .map(|(n, t)| (id, n.resource, t.position.distance(from)))
+        })
+        .filter(|(id, r, d)| {
+            *d <= REACH
+                && on(&worked, *id)
+                    < if *r == Resource::Gold {
+                        PER_MINE
+                    } else {
+                        PER_NODE
+                    }
+        })
         .map(|(id, _, d)| (id, d))
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
         .map(|(id, _)| id)
@@ -364,7 +581,16 @@ fn node_of_kind(world: &World, kind: &str, from: Vec3) -> Option<Vec3> {
     let nodes = world.query::<(&SimResource, &Transform)>();
     index
         .iter()
-        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.kind == kind).map(|(_, t)| (id, t.position)))
-        .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)).then(a.0.cmp(&b.0)))
+        .filter_map(|(id, e)| {
+            nodes
+                .get(e)
+                .filter(|(n, _)| n.kind == kind)
+                .map(|(_, t)| (id, t.position))
+        })
+        .min_by(|a, b| {
+            a.1.distance(from)
+                .total_cmp(&b.1.distance(from))
+                .then(a.0.cmp(&b.0))
+        })
         .map(|(_, at)| at)
 }

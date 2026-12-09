@@ -9,8 +9,11 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 use gizmo::ui::BorderColor;
 
-use super::{badge, bare_button, label, panel, place, place_badge, raise, set_fill, set_icon, set_text, thick_panel, BUTTON_FILL, EDGE, HOVER, OVER, PRESSED};
 use super::describe;
+use super::{
+    badge, bare_button, label, panel, place, place_badge, raise, set_fill, set_icon, set_text,
+    thick_panel, BUTTON_FILL, EDGE, HOVER, OVER, PRESSED,
+};
 use crate::control::grid::{self, Action, Grid, Slot};
 use crate::data::GameData;
 
@@ -52,7 +55,12 @@ impl Panel {
         let tip_panel = thick_panel(world);
         let tip = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
         raise(world, &[tip_panel, tip], OVER);
-        Self { panel, buttons, tip_panel, tip }
+        Self {
+            panel,
+            buttons,
+            tip_panel,
+            tip,
+        }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
@@ -67,16 +75,33 @@ impl Panel {
         for (i, (button, key)) in self.buttons.iter().enumerate() {
             let (row, col) = (i / 4, i % 4);
             let slot = g[row][col].clone();
-            let b_at = at + Vec2::new(PAD + col as f32 * (BUTTON + GAP), PAD + row as f32 * (BUTTON + GAP));
+            let b_at = at
+                + Vec2::new(
+                    PAD + col as f32 * (BUTTON + GAP),
+                    PAD + row as f32 * (BUTTON + GAP),
+                );
             place(world, *button, b_at, Vec2::splat(BUTTON), shown);
             set_icon(world, *button, slot.as_ref().map(|s| s.icon.as_str()));
-            let shade = if slot.as_ref().is_none_or(|s| s.available) { Vec4::ONE } else { DIM };
+            let shade = if slot.as_ref().is_none_or(|s| s.available) {
+                Vec4::ONE
+            } else {
+                DIM
+            };
             if let Some(mut sprite) = world.query_mut::<&mut Sprite>().get_mut(*button) {
                 if sprite.color != shade {
                     sprite.color = shade;
                 }
             }
-            place_badge(world, *key, b_at, Vec2::splat(BUTTON), &slot.as_ref().map_or(String::new(), |s| s.key.to_uppercase()), shown && letters && slot.is_some());
+            place_badge(
+                world,
+                *key,
+                b_at,
+                Vec2::splat(BUTTON),
+                &slot
+                    .as_ref()
+                    .map_or(String::new(), |s| s.key.to_uppercase()),
+                shown && letters && slot.is_some(),
+            );
             // (under a finger, only while pressed: nothing hovers there)
             let hovered = super::pointed_at(world, *button);
             let fill = match &slot {
@@ -103,13 +128,24 @@ impl Panel {
         let lines = tip.as_ref().map_or(1, |t| t.lines().count().max(1));
         let size = Vec2::new(TIP_WIDTH.min(window.x), lines as f32 * TIP_LINE + 12.0);
         // (above the quick buttons' row)
-        let tip_at = Vec2::new(window.x - size.x - MARGIN, at.y - super::quick::row(world) - size.y - 6.0);
+        let tip_at = Vec2::new(
+            window.x - size.x - MARGIN,
+            at.y - super::quick::row(world) - size.y - 6.0,
+        );
         place(world, self.tip_panel, tip_at, size, tip.is_some());
-        place(world, self.tip, tip_at + Vec2::new(10.0, 6.0), size - Vec2::new(20.0, 12.0), tip.is_some());
+        place(
+            world,
+            self.tip,
+            tip_at + Vec2::new(10.0, 6.0),
+            size - Vec2::new(20.0, 12.0),
+            tip.is_some(),
+        );
         set_text(world, self.tip, &tip.unwrap_or_default());
         if let Some(slot) = clicked {
             let shift = world.get_resource::<Input>().is_some_and(|i| {
-                ["lshift", "rshift"].iter().any(|k| code_from_name(k).is_some_and(|c| i.is_key_pressed(c)))
+                ["lshift", "rshift"]
+                    .iter()
+                    .any(|k| code_from_name(k).is_some_and(|c| i.is_key_pressed(c)))
             });
             tracing::debug!(key = slot.key, action = ?slot.action, "grid button");
             grid::perform(world, &slot.action, shift);
@@ -121,12 +157,19 @@ impl Panel {
 /// (`docs/art/ui.md`: the phone's bottom panels take too much of its height to stand empty); and
 /// while a replay is watched, nothing to order in it ([`super::replay`] stands there).
 fn folded(world: &World, g: &Grid) -> bool {
-    world.get_resource::<crate::sim::replay::Watching>().is_some() || (super::touch_first(world) && g.iter().flatten().all(Option::is_none))
+    world
+        .get_resource::<crate::sim::replay::Watching>()
+        .is_some()
+        || (super::touch_first(world) && g.iter().flatten().all(Option::is_none))
 }
 
 /// The box `(at, size)` of the button that does what `wanted` says, while it shows (the tutorial
 /// points at it).
-pub(super) fn button_box(world: &World, window: Vec2, wanted: impl Fn(&Action) -> bool) -> Option<(Vec2, Vec2)> {
+pub(super) fn button_box(
+    world: &World,
+    window: Vec2,
+    wanted: impl Fn(&Action) -> bool,
+) -> Option<(Vec2, Vec2)> {
     let g = grid::grid(world);
     if folded(world, &g) {
         return None;
@@ -134,14 +177,23 @@ pub(super) fn button_box(world: &World, window: Vec2, wanted: impl Fn(&Action) -
     let at = Vec2::new(window.x - WIDTH - MARGIN, window.y - HEIGHT - MARGIN);
     let i = (0..12).find(|i| g[i / 4][i % 4].as_ref().is_some_and(|s| wanted(&s.action)))?;
     let (row, col) = (i / 4, i % 4);
-    Some((at + Vec2::new(PAD + col as f32 * (BUTTON + GAP), PAD + row as f32 * (BUTTON + GAP)), Vec2::splat(BUTTON)))
+    Some((
+        at + Vec2::new(
+            PAD + col as f32 * (BUTTON + GAP),
+            PAD + row as f32 * (BUTTON + GAP),
+        ),
+        Vec2::splat(BUTTON),
+    ))
 }
 
 /// The top of what stands at the bottom right: the grid's, a replay's panel in its place, or with
 /// the grid folded away the window's bottom less the margin — for what stands over it (the quick
 /// buttons).
 pub(super) fn top(world: &World, window: Vec2) -> f32 {
-    if world.get_resource::<crate::sim::replay::Watching>().is_some() {
+    if world
+        .get_resource::<crate::sim::replay::Watching>()
+        .is_some()
+    {
         window.y - super::replay::HEIGHT - MARGIN
     } else if folded(world, &grid::grid(world)) {
         window.y - MARGIN
@@ -153,19 +205,31 @@ pub(super) fn top(world: &World, window: Vec2) -> f32 {
 /// What a slot is: a building or a unit described from the data, anything else by its name. The
 /// first line is the slot's own — its name with what limits it, at the viewer's price.
 fn tooltip(world: &World, slot: &Slot) -> String {
-    let title = slot.cost.map_or(slot.label.clone(), |c| crate::lang::text_with(world, "describe.title", &[("name", &slot.label), ("cost", &describe::price(world, c))]));
-    let lines = world.get_resource::<GameData>().map(|data| match &slot.action {
-        Action::Place(building) => describe::building(world, &data, building),
-        Action::Train(unit) => describe::unit(world, &data, unit),
-        Action::Research(tech) => describe::tech(world, &data, tech),
-        _ => Vec::new(),
+    let title = slot.cost.map_or(slot.label.clone(), |c| {
+        crate::lang::text_with(
+            world,
+            "describe.title",
+            &[("name", &slot.label), ("cost", &describe::price(world, c))],
+        )
     });
+    let lines = world
+        .get_resource::<GameData>()
+        .map(|data| match &slot.action {
+            Action::Place(building) => describe::building(world, &data, building),
+            Action::Train(unit) => describe::unit(world, &data, unit),
+            Action::Research(tech) => describe::tech(world, &data, tech),
+            _ => Vec::new(),
+        });
     let mut lines = lines.unwrap_or_default();
     match lines.first_mut() {
         Some(first) => *first = title,
         None => lines.push(title),
     }
-    lines.iter().flat_map(|l| wrap(l, TIP_CHARS)).collect::<Vec<_>>().join("\n")
+    lines
+        .iter()
+        .flat_map(|l| wrap(l, TIP_CHARS))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// `text` cut into lines of at most `width` characters, between words (a longer word stands alone).
@@ -189,6 +253,9 @@ pub(super) fn wrap(text: &str, width: usize) -> Vec<String> {
 mod tests {
     #[test]
     fn a_long_line_wraps_between_words() {
-        assert_eq!(super::wrap("a home for more of your people", 12), ["a home for", "more of your", "people"]);
+        assert_eq!(
+            super::wrap("a home for more of your people", 12),
+            ["a home for", "more of your", "people"]
+        );
     }
 }

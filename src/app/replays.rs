@@ -27,27 +27,46 @@ pub fn folder() -> Option<PathBuf> {
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     {
         let save = gizmo::app::save::SaveData::open("sovereignty");
-        save.path().and_then(Path::parent).map(|dir| dir.join("replays"))
+        save.path()
+            .and_then(Path::parent)
+            .map(|dir| dir.join("replays"))
     }
 }
 
 /// Once the match has a winner: its recording ended and written to the folder, and the HUD told
 /// where. Nothing without a folder or a recording.
 pub fn keep(world: &mut World) {
-    if !world.get_resource::<Outcome>().is_some_and(|o| o.winner.is_some()) {
+    if !world
+        .get_resource::<Outcome>()
+        .is_some_and(|o| o.winner.is_some())
+    {
         return;
     }
-    let Some(dir) = world.get_resource::<ReplayFolder>().map(|f| f.0.clone()) else { return };
-    let Some(replay) = replay::finish(world) else { return };
+    let Some(dir) = world.get_resource::<ReplayFolder>().map(|f| f.0.clone()) else {
+        return;
+    };
+    let Some(replay) = replay::finish(world) else {
+        return;
+    };
     let path = dir.join(file_name(gizmo::core::time::unix_time() as u64, &replay));
-    let written = replay::to_text(&replay).map_err(|e| e.to_string()).and_then(|text| {
-        std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, text)).map_err(|e| e.to_string())
-    });
+    let written = replay::to_text(&replay)
+        .map_err(|e| e.to_string())
+        .and_then(|text| {
+            std::fs::create_dir_all(&dir)
+                .and_then(|()| std::fs::write(&path, text))
+                .map_err(|e| e.to_string())
+        });
     match written {
         Ok(()) => {
             tracing::info!(path = %path.display(), steps = replay.last_step, commands = replay.commands.len(), "the match's replay was kept");
-            let name = path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
-            let words = crate::lang::text_with(world, "replay.kept", &[("name", &name), ("folder", &homely(&dir))]);
+            let name = path
+                .file_name()
+                .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+            let words = crate::lang::text_with(
+                world,
+                "replay.kept",
+                &[("name", &name), ("folder", &homely(&dir))],
+            );
             hud::show_replay_kept(world, &words);
         }
         Err(error) => {
@@ -71,7 +90,11 @@ fn homely(dir: &Path) -> String {
 /// that cannot be read is passed over, and warned of.
 pub fn list(dir: &Path, most: usize) -> Vec<hud::main_menu::KeptReplay> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
-        .map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "ron")).collect())
+        .map(|d| {
+            d.filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|x| x == "ron"))
+                .collect()
+        })
         .unwrap_or_default();
     // (named by when they ended: the newest last)
     paths.sort();
@@ -81,8 +104,20 @@ pub fn list(dir: &Path, most: usize) -> Vec<hud::main_menu::KeptReplay> {
         .filter_map(|path| match load(&path) {
             Ok(replay) => Some(hud::main_menu::KeptReplay {
                 when: when(&path),
-                map: replay.header.scenario.map.template.as_deref().map(str::to_owned),
-                nations: replay.header.scenario.players.iter().map(|p| p.nation.clone()).collect(),
+                map: replay
+                    .header
+                    .scenario
+                    .map
+                    .template
+                    .as_deref()
+                    .map(str::to_owned),
+                nations: replay
+                    .header
+                    .scenario
+                    .players
+                    .iter()
+                    .map(|p| p.nation.clone())
+                    .collect(),
                 steps: replay.last_step,
                 path,
             }),
@@ -98,10 +133,16 @@ pub fn list(dir: &Path, most: usize) -> Vec<hud::main_menu::KeptReplay> {
 /// When a replay's match ended, from its file's name ([`file_name`]): `2026-12-08 14:30 UTC`; the
 /// name itself if it is not one of ours.
 fn when(path: &Path) -> String {
-    let stem = path.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned());
+    let stem = path
+        .file_stem()
+        .map_or(String::new(), |s| s.to_string_lossy().into_owned());
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     match (stem.get(..10), stem.get(11..13), stem.get(13..15)) {
-        (Some(date), Some(hour), Some(minute)) if digits(&date.replace('-', "")) && digits(hour) && digits(minute) => format!("{date} {hour}:{minute} UTC"),
+        (Some(date), Some(hour), Some(minute))
+            if digits(&date.replace('-', "")) && digits(hour) && digits(minute) =>
+        {
+            format!("{date} {hour}:{minute} UTC")
+        }
         _ => stem,
     }
 }
@@ -116,7 +157,13 @@ pub fn load(path: &Path) -> Result<MatchReplay, String> {
 fn file_name(unix: u64, replay: &MatchReplay) -> String {
     let (year, month, day) = civil(unix / 86_400);
     let (hour, minute) = (unix % 86_400 / 3_600, unix % 3_600 / 60);
-    let map = replay.header.scenario.map.template.as_deref().unwrap_or("test");
+    let map = replay
+        .header
+        .scenario
+        .map
+        .template
+        .as_deref()
+        .unwrap_or("test");
     format!("{year:04}-{month:02}-{day:02}-{hour:02}{minute:02}-{map}.ron")
 }
 
@@ -153,7 +200,10 @@ mod tests {
         assert_eq!(file_name(unix, &replay), "2026-12-08-1430-test.ron");
         replay.header.scenario.map.template = Some("plateau".into());
         assert_eq!(file_name(unix, &replay), "2026-12-08-1430-plateau.ron");
-        assert_eq!(when(Path::new("/r/2026-12-08-1430-plateau.ron")), "2026-12-08 14:30 UTC");
+        assert_eq!(
+            when(Path::new("/r/2026-12-08-1430-plateau.ron")),
+            "2026-12-08 14:30 UTC"
+        );
         assert_eq!(when(Path::new("/r/mine.ron")), "mine");
     }
 
@@ -161,7 +211,12 @@ mod tests {
     fn the_menu_lists_the_kept_replays_newest_first_and_passes_over_one_it_cannot_read() {
         let dir = std::env::temp_dir().join(format!("sovereignty-replays-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let replay = MatchReplay::new(replay::Header { game: "0".into(), data: 0, scenario: crate::sim::Scenario::test_duel(), viewer: crate::sim::PlayerId(0) });
+        let replay = MatchReplay::new(replay::Header {
+            game: "0".into(),
+            data: 0,
+            scenario: crate::sim::Scenario::test_duel(),
+            viewer: crate::sim::PlayerId(0),
+        });
         let text = replay::to_text(&replay).unwrap();
         for name in ["2026-12-07-0900-test.ron", "2026-12-08-1430-test.ron"] {
             std::fs::write(dir.join(name), &text).unwrap();

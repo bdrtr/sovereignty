@@ -32,7 +32,9 @@ pub struct Cover {
 impl Cover {
     /// Whether `viewer` cannot see unit `unit` for the forest it is in.
     pub fn hides(&self, viewer: PlayerId, unit: SimId) -> bool {
-        self.hidden.get(&unit).is_some_and(|from| from & (1 << viewer.0.min(63)) != 0)
+        self.hidden
+            .get(&unit)
+            .is_some_and(|from| from & (1 << viewer.0.min(63)) != 0)
     }
 
     /// How many units are hidden from anyone.
@@ -43,13 +45,22 @@ impl Cover {
 
 /// Whether `viewer` cannot see unit `unit` for the forest it is in (no cover: it can).
 pub fn hides(world: &World, viewer: PlayerId, unit: SimId) -> bool {
-    world.get_resource::<Cover>().is_some_and(|c| c.hides(viewer, unit))
+    world
+        .get_resource::<Cover>()
+        .is_some_and(|c| c.hides(viewer, unit))
 }
 
 /// Works the cover out again, with sight (`super::step`).
 pub(super) fn step(world: &mut World) {
-    let Some((rules, updates)) = world.get_resource::<GameData>().map(|d| (d.rules.cover.clone(), d.rules.sight.updates.max(1))) else { return };
-    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    let Some((rules, updates)) = world
+        .get_resource::<GameData>()
+        .map(|d| (d.rules.cover.clone(), d.rules.sight.updates.max(1)))
+    else {
+        return;
+    };
+    let step = world
+        .get_resource::<super::SimClock>()
+        .map_or(0, |c| c.step);
     if !step.is_multiple_of(u64::from((super::HZ / updates).max(1))) {
         return;
     }
@@ -60,7 +71,12 @@ pub(super) fn step(world: &mut World) {
     let flat = |t: &Transform| Vec2::new(t.position.x, t.position.z);
 
     // The forests: trees joined by `link`, through a grid of `link`-metre buckets.
-    let trees: Vec<Vec2> = world.query::<(&SimResource, &Transform)>().iter().filter(|(n, _)| n.kind == rules.node && n.remaining > 0).map(|(_, t)| flat(t)).collect();
+    let trees: Vec<Vec2> = world
+        .query::<(&SimResource, &Transform)>()
+        .iter()
+        .filter(|(n, _)| n.kind == rules.node && n.remaining > 0)
+        .map(|(_, t)| flat(t))
+        .collect();
     let bucket = |p: Vec2, size: f32| ((p.x / size).floor() as i32, (p.y / size).floor() as i32);
     let mut buckets: BTreeMap<(i32, i32), Vec<usize>> = BTreeMap::new();
     for (i, p) in trees.iter().enumerate() {
@@ -72,7 +88,11 @@ pub(super) fn step(world: &mut World) {
         let mut found = Vec::new();
         for dx in -span..=span {
             for dz in -span..=span {
-                for &j in buckets.get(&(bx + dx, bz + dz)).map(Vec::as_slice).unwrap_or_default() {
+                for &j in buckets
+                    .get(&(bx + dx, bz + dz))
+                    .map(Vec::as_slice)
+                    .unwrap_or_default()
+                {
                     if trees[j].distance(p) <= reach {
                         found.push(j);
                     }
@@ -120,11 +140,26 @@ pub(super) fn step(world: &mut World) {
             if around.len() < rules.around as usize {
                 continue;
             }
-            let nearest = around.iter().copied().min_by(|a, b| trees[*a].distance(at).total_cmp(&trees[*b].distance(at)).then(a.cmp(b))).expect("around is not empty");
-            inside.entry((forest[nearest], u.owner)).or_default().push((u.id, at));
+            let nearest = around
+                .iter()
+                .copied()
+                .min_by(|a, b| {
+                    trees[*a]
+                        .distance(at)
+                        .total_cmp(&trees[*b].distance(at))
+                        .then(a.cmp(b))
+                })
+                .expect("around is not empty");
+            inside
+                .entry((forest[nearest], u.owner))
+                .or_default()
+                .push((u.id, at));
         }
     }
-    let players = world.get_resource::<super::Nations>().map(|n| n.0.keys().copied().collect::<BTreeSet<PlayerId>>()).unwrap_or_default();
+    let players = world
+        .get_resource::<super::Nations>()
+        .map(|n| n.0.keys().copied().collect::<BTreeSet<PlayerId>>())
+        .unwrap_or_default();
     let mut hidden = BTreeMap::new();
     for ((f, owner), mut units) in inside {
         units.sort_by_key(|(id, _)| *id);
@@ -133,7 +168,12 @@ pub(super) fn step(world: &mut World) {
             // Hidden from every other side that has no one within `reveal` of it.
             let from = players
                 .iter()
-                .filter(|p| **p != owner && !everyone.iter().any(|(o, q)| o == *p && q.distance(at) <= rules.reveal))
+                .filter(|p| {
+                    **p != owner
+                        && !everyone
+                            .iter()
+                            .any(|(o, q)| o == *p && q.distance(at) <= rules.reveal)
+                })
                 .fold(0u64, |bits, p| bits | (1 << p.0.min(63)));
             if from != 0 {
                 hidden.insert(id, from);

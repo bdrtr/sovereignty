@@ -38,13 +38,18 @@ pub enum Shot {
 
 impl Shot {
     pub fn of(world: &World, from: SimId, splash: bool) -> Self {
-        let tags = world.get_resource::<crate::data::GameData>().and_then(|data| {
-            let e = world.get_resource::<crate::sim::SimIndex>()?.entity(from)?;
-            match world.query::<&SimUnit>().get(e).map(|u| u.kind.clone()) {
-                Some(kind) => data.unit(&kind).map(|d| d.tags.clone()),
-                None => world.query::<&SimBuilding>().get(e).and_then(|b| data.buildings.get(&b.kind).map(|d| d.tags.clone())),
-            }
-        });
+        let tags = world
+            .get_resource::<crate::data::GameData>()
+            .and_then(|data| {
+                let e = world.get_resource::<crate::sim::SimIndex>()?.entity(from)?;
+                match world.query::<&SimUnit>().get(e).map(|u| u.kind.clone()) {
+                    Some(kind) => data.unit(&kind).map(|d| d.tags.clone()),
+                    None => world
+                        .query::<&SimBuilding>()
+                        .get(e)
+                        .and_then(|b| data.buildings.get(&b.kind).map(|d| d.tags.clone())),
+                }
+            });
         let gunpowder = tags.is_some_and(|t| t.iter().any(|t| t == "gunpowder"));
         match (gunpowder, splash) {
             (true, true) => Shot::Cannon,
@@ -115,14 +120,21 @@ pub(super) fn update(world: &mut World) {
     let mut health = BTreeMap::new();
     let mut going_up = BTreeSet::new();
     for (unit, h, t) in world.query::<(&SimUnit, &Health, &Transform)>().iter() {
-        if seen.health.get(&unit.id).is_some_and(|&before| h.hp < before) {
+        if seen
+            .health
+            .get(&unit.id)
+            .is_some_and(|&before| h.hp < before)
+        {
             bursts.push((t.position + Vec3::Y * CHEST, Burst::HitUnit));
         }
         health.insert(unit.id, h.hp);
     }
     {
         let construction = world.query::<&Construction>();
-        for (e, b, h, t) in world.query::<(Entity, &SimBuilding, &Health, &Transform)>().iter() {
+        for (e, b, h, t) in world
+            .query::<(Entity, &SimBuilding, &Health, &Transform)>()
+            .iter()
+        {
             let rising = construction.get(e).is_some();
             if rising {
                 going_up.insert(b.id);
@@ -142,7 +154,12 @@ pub(super) fn update(world: &mut World) {
     for (at, what) in bursts {
         burst(world, at, what);
     }
-    let gone: Vec<Entity> = world.query::<(Entity, &Fades)>().iter().filter(|(_, f)| f.until <= now).map(|(e, _)| e).collect();
+    let gone: Vec<Entity> = world
+        .query::<(Entity, &Fades)>()
+        .iter()
+        .filter(|(_, f)| f.until <= now)
+        .map(|(e, _)| e)
+        .collect();
     for e in gone {
         if let Some(e) = world.live(e) {
             world.despawn(e);
@@ -156,12 +173,20 @@ pub(super) fn burst(world: &mut World, at: Vec3, what: Burst) {
     if !super::fog::sees(world, Vec2::new(at.x, at.z)) {
         return;
     }
-    world.get_resource_mut_or_default::<Bursts>().0.push((at, what));
+    world
+        .get_resource_mut_or_default::<Bursts>()
+        .0
+        .push((at, what));
     let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     for e in emitters(what) {
         let lasts = e.lifespan + e.lifespan_randomness;
         let until = now + ((lasts * HZ as f32).ceil() as u64).max(1);
-        world.spawn_bundle((Transform::new(at), GlobalTransform::default(), e, Fades { until }));
+        world.spawn_bundle((
+            Transform::new(at),
+            GlobalTransform::default(),
+            e,
+            Fades { until },
+        ));
     }
 }
 
@@ -191,7 +216,11 @@ fn flash(cannon: bool) -> ParticleEmitter {
 /// cannon's a cloud that hangs for seconds, a musket's a puff.
 fn smoke(cannon: bool, toward: Vec3) -> ParticleEmitter {
     // Thin: a line of sixteen firing together must not wall itself in.
-    let (count, push, life, size, alpha) = if cannon { (16, 4.5, 2.4, (1.2, 5.0), 0.5) } else { (5, 2.0, 1.1, (0.6, 2.0), 0.32) };
+    let (count, push, life, size, alpha) = if cannon {
+        (16, 4.5, 2.4, (1.2, 5.0), 0.5)
+    } else {
+        (5, 2.0, 1.1, (0.6, 2.0), 0.32)
+    };
     let mut e = ParticleEmitter::one_shot(count);
     e.initial_velocity = toward * push + Vec3::Y * 0.4;
     e.velocity_randomness = push * 0.35;
@@ -208,17 +237,42 @@ fn smoke(cannon: bool, toward: Vec3) -> ParticleEmitter {
 /// pixels.
 fn emitter(what: Burst) -> ParticleEmitter {
     // Steel on flesh, timber and plaster, the dry ground's tan, sea spray.
-    let (sparks, chips, dust, spray) =
-        (Vec4::new(1.0, 0.55, 0.12, 1.0), Vec4::new(0.55, 0.45, 0.33, 1.0), Vec4::new(0.56, 0.47, 0.33, 0.7), Vec4::new(0.92, 0.95, 0.97, 0.85));
+    let (sparks, chips, dust, spray) = (
+        Vec4::new(1.0, 0.55, 0.12, 1.0),
+        Vec4::new(0.55, 0.45, 0.33, 1.0),
+        Vec4::new(0.56, 0.47, 0.33, 0.7),
+        Vec4::new(0.92, 0.95, 0.97, 0.85),
+    );
     let (count, colour, up, spread, life, size) = match what {
         Burst::HitUnit => (8, sparks, 1.2, 2.5, 0.3, (1.0, 0.0)),
         Burst::HitBuilding => (10, chips, 1.2, 1.5, 0.6, (1.4, 0.0)),
         Burst::Fell => (16, dust, 0.7, 1.3, 1.0, (1.0, 2.6)),
         Burst::Sank => (24, spray, 3.0, 2.2, 1.1, (1.0, 0.3)),
-        Burst::Raised(side) => ((6.0 * side).clamp(12.0, 60.0) as u32, dust, 0.5, 0.35 * side, 1.4, (1.2, 3.0)),
-        Burst::Collapsed(side) => ((10.0 * side).clamp(30.0, 120.0) as u32, dust, 1.5, 0.5 * side, 2.6, (2.0, 5.0)),
+        Burst::Raised(side) => (
+            (6.0 * side).clamp(12.0, 60.0) as u32,
+            dust,
+            0.5,
+            0.35 * side,
+            1.4,
+            (1.2, 3.0),
+        ),
+        Burst::Collapsed(side) => (
+            (10.0 * side).clamp(30.0, 120.0) as u32,
+            dust,
+            1.5,
+            0.5 * side,
+            2.6,
+            (2.0, 5.0),
+        ),
         // Clods of the dry ground and its dust thrown up and falling back; or a plume of water.
-        Burst::Landed { wet: false } => (18, Vec4::new(0.42, 0.34, 0.24, 0.9), 3.2, 1.8, 0.9, (1.1, 2.8)),
+        Burst::Landed { wet: false } => (
+            18,
+            Vec4::new(0.42, 0.34, 0.24, 0.9),
+            3.2,
+            1.8,
+            0.9,
+            (1.1, 2.8),
+        ),
         Burst::Landed { wet: true } => (16, spray, 4.0, 1.2, 0.9, (1.0, 0.4)),
         Burst::Worked => (7, chips, 1.6, 1.4, 0.7, (0.9, 0.5)),
         // (drawn by `emitters`, or not at all)
@@ -233,7 +287,11 @@ fn emitter(what: Burst) -> ParticleEmitter {
     e.size_end = size.1;
     e.color_start = colour;
     // Sparks cool toward red; dust and spray only fade.
-    e.color_end = if matches!(what, Burst::HitUnit | Burst::HitBuilding) { Vec4::new(colour.x, colour.y * 0.6, colour.z * 0.4, 0.0) } else { colour.truncate().extend(0.0) };
+    e.color_end = if matches!(what, Burst::HitUnit | Burst::HitBuilding) {
+        Vec4::new(colour.x, colour.y * 0.6, colour.z * 0.4, 0.0)
+    } else {
+        colour.truncate().extend(0.0)
+    };
     e
 }
 
@@ -249,7 +307,9 @@ mod tests {
         data.rules.waves.clear();
         let mut world = World::new();
         setup(&mut world, data, &Scenario::test_duel()).expect("the duel sets up");
-        world.insert_resource(Viewer { player: PlayerId(0) });
+        world.insert_resource(Viewer {
+            player: PlayerId(0),
+        });
         world
     }
 
@@ -264,35 +324,94 @@ mod tests {
             crate::sim::step(&mut world);
         }
         update(&mut world);
-        let mine = world.query::<(Entity, &SimUnit)>().iter().find(|(_, u)| u.owner == PlayerId(0)).map(|(e, _)| e).unwrap();
-        let theirs = world.query::<(Entity, &SimUnit)>().iter().find(|(_, u)| u.owner == PlayerId(1)).map(|(e, _)| e).unwrap();
+        let mine = world
+            .query::<(Entity, &SimUnit)>()
+            .iter()
+            .find(|(_, u)| u.owner == PlayerId(0))
+            .map(|(e, _)| e)
+            .unwrap();
+        let theirs = world
+            .query::<(Entity, &SimUnit)>()
+            .iter()
+            .find(|(_, u)| u.owner == PlayerId(1))
+            .map(|(e, _)| e)
+            .unwrap();
         for e in [mine, theirs] {
             world.query_mut::<&mut Health>().get_mut(e).unwrap().hp -= 1.0;
         }
         update(&mut world);
-        assert_eq!(bursts(&world), 1, "the viewer's own unit is hit in sight; the rival's, far off in the fog, is not shown");
+        assert_eq!(
+            bursts(&world),
+            1,
+            "the viewer's own unit is hit in sight; the rival's, far off in the fog, is not shown"
+        );
     }
 
     #[test]
-    fn a_gun_fires_with_a_flash_and_smoke_ahead_of_it_and_a_ball_throws_up_the_ground_it_lands_on() {
-        let cannon = emitters(Burst::Fired { cannon: true, toward: Vec3::X });
+    fn a_gun_fires_with_a_flash_and_smoke_ahead_of_it_and_a_ball_throws_up_the_ground_it_lands_on()
+    {
+        let cannon = emitters(Burst::Fired {
+            cannon: true,
+            toward: Vec3::X,
+        });
         assert_eq!(cannon.len(), 2, "a flash and its smoke");
-        assert!(cannon[0].lifespan < 0.2 && cannon[1].lifespan > 1.0, "a flash, then smoke that hangs");
-        assert!(cannon[1].initial_velocity.x > 0.0, "the smoke rolls out ahead of the muzzle");
-        let musket = emitters(Burst::Fired { cannon: false, toward: Vec3::X });
-        assert!(musket[1].size_end < cannon[1].size_end && musket[1].lifespan < cannon[1].lifespan, "a musket's a puff");
-        assert!(emitters(Burst::Loosed { from: SimId(1), splash: false }).is_empty(), "a shot loosed is drawn by itself");
-        let (dry, wet) = (emitter(Burst::Landed { wet: false }), emitter(Burst::Landed { wet: true }));
-        assert!(dry.color_start != wet.color_start, "earth on the ground, water in the sea");
-        assert!(Shot::Cannon.lands() && Shot::Stone.lands() && !Shot::Musket.lands() && !Shot::Arrow.lands());
+        assert!(
+            cannon[0].lifespan < 0.2 && cannon[1].lifespan > 1.0,
+            "a flash, then smoke that hangs"
+        );
+        assert!(
+            cannon[1].initial_velocity.x > 0.0,
+            "the smoke rolls out ahead of the muzzle"
+        );
+        let musket = emitters(Burst::Fired {
+            cannon: false,
+            toward: Vec3::X,
+        });
+        assert!(
+            musket[1].size_end < cannon[1].size_end && musket[1].lifespan < cannon[1].lifespan,
+            "a musket's a puff"
+        );
+        assert!(
+            emitters(Burst::Loosed {
+                from: SimId(1),
+                splash: false
+            })
+            .is_empty(),
+            "a shot loosed is drawn by itself"
+        );
+        let (dry, wet) = (
+            emitter(Burst::Landed { wet: false }),
+            emitter(Burst::Landed { wet: true }),
+        );
+        assert!(
+            dry.color_start != wet.color_start,
+            "earth on the ground, water in the sea"
+        );
+        assert!(
+            Shot::Cannon.lands()
+                && Shot::Stone.lands()
+                && !Shot::Musket.lands()
+                && !Shot::Arrow.lands()
+        );
     }
 
     #[test]
     fn a_building_finished_raises_dust_once_and_the_bursts_go_when_their_particles_have() {
         let mut world = duel();
         crate::sim::step(&mut world);
-        let tc = world.query::<(Entity, &SimBuilding)>().iter().find(|(_, b)| b.owner == PlayerId(0)).map(|(e, _)| e).unwrap();
-        world.add_component(tc, Construction { work_done: 0, work_total: 100 });
+        let tc = world
+            .query::<(Entity, &SimBuilding)>()
+            .iter()
+            .find(|(_, b)| b.owner == PlayerId(0))
+            .map(|(e, _)| e)
+            .unwrap();
+        world.add_component(
+            tc,
+            Construction {
+                work_done: 0,
+                work_total: 100,
+            },
+        );
         update(&mut world);
         assert_eq!(bursts(&world), 0, "going up, nothing yet");
         world.remove_component::<Construction>(tc);

@@ -39,13 +39,25 @@ const LIFT: [f32; 3] = [0.026, 0.030, 0.034];
 /// Brings the drawn network up to date with the finished road pieces.
 pub(super) fn update(world: &mut World) {
     let pieces: BTreeMap<String, BTreeSet<(i32, i32)>> = {
-        let (Some(data), Some(grid)) = (world.get_resource::<GameData>(), world.get_resource::<PlacementGrid>()) else { return };
+        let (Some(data), Some(grid)) = (
+            world.get_resource::<GameData>(),
+            world.get_resource::<PlacementGrid>(),
+        ) else {
+            return;
+        };
         let buildings = world.query::<(gizmo::prelude::Entity, &SimBuilding, &Transform)>();
         let sites = world.query::<&Construction>();
         let mut out: BTreeMap<String, BTreeSet<(i32, i32)>> = BTreeMap::new();
         for (e, b, t) in buildings.iter() {
-            if sites.get(e).is_none() && data.buildings.get(&b.kind).is_some_and(|d| d.ground_speed.is_some() || d.rail) {
-                out.entry(b.kind.clone()).or_default().insert(grid.cell_at(t.position));
+            if sites.get(e).is_none()
+                && data
+                    .buildings
+                    .get(&b.kind)
+                    .is_some_and(|d| d.ground_speed.is_some() || d.rail)
+            {
+                out.entry(b.kind.clone())
+                    .or_default()
+                    .insert(grid.cell_at(t.position));
             }
         }
         out
@@ -54,7 +66,11 @@ pub(super) fn update(world: &mut World) {
     let kinds: BTreeSet<String> = pieces.keys().chain(views.drawn.keys()).cloned().collect();
     for kind in kinds {
         let cells = pieces.get(&kind).cloned().unwrap_or_default();
-        if views.drawn.get(&kind).is_some_and(|(drawn, _)| *drawn == cells) {
+        if views
+            .drawn
+            .get(&kind)
+            .is_some_and(|(drawn, _)| *drawn == cells)
+        {
             continue;
         }
         if let Some((_, old)) = views.drawn.remove(&kind) {
@@ -73,11 +89,25 @@ pub(super) fn update(world: &mut World) {
 
 fn draw(world: &mut World, kind: &str, cells: &BTreeSet<(i32, i32)>) -> Entity {
     let (width, texture) = look(kind);
-    let centre = |c: (i32, i32)| world.get_resource::<PlacementGrid>().map_or(Vec2::ZERO, |g| {
-        let p = g.centre_of(gizmo::rts::CellRect { x: c.0, z: c.1, width: 1, depth: 1 });
-        Vec2::new(p.x, p.z)
-    });
-    let ribbon = |lift: f32| Ribbon { lift, skirt: 0.0, repeat: width * 2.0, ..Ribbon::new(width) };
+    let centre = |c: (i32, i32)| {
+        world
+            .get_resource::<PlacementGrid>()
+            .map_or(Vec2::ZERO, |g| {
+                let p = g.centre_of(gizmo::rts::CellRect {
+                    x: c.0,
+                    z: c.1,
+                    width: 1,
+                    depth: 1,
+                });
+                Vec2::new(p.x, p.z)
+            })
+    };
+    let ribbon = |lift: f32| Ribbon {
+        lift,
+        skirt: 0.0,
+        repeat: width * 2.0,
+        ..Ribbon::new(width)
+    };
     let ground = super::ground::heights(world);
     let mut vertices = Vec::new();
     // Straight runs along x, then along z: one strip each, so the texture runs on unbroken, each
@@ -85,7 +115,13 @@ fn draw(world: &mut World, kind: &str, cells: &BTreeSet<(i32, i32)>) -> Entity {
     let runs = |along_x: bool| {
         let mut out: Vec<((i32, i32), (i32, i32))> = Vec::new();
         for &c in cells {
-            let step = |c: (i32, i32), k: i32| if along_x { (c.0 + k, c.1) } else { (c.0, c.1 + k) };
+            let step = |c: (i32, i32), k: i32| {
+                if along_x {
+                    (c.0 + k, c.1)
+                } else {
+                    (c.0, c.1 + k)
+                }
+            };
             if cells.contains(&step(c, -1)) {
                 continue;
             }
@@ -112,22 +148,37 @@ fn draw(world: &mut World, kind: &str, cells: &BTreeSet<(i32, i32)>) -> Entity {
             let mut c = first;
             while c != last {
                 alone.remove(&c);
-                c = if along_x { (c.0 + 1, c.1) } else { (c.0, c.1 + 1) };
+                c = if along_x {
+                    (c.0 + 1, c.1)
+                } else {
+                    (c.0, c.1 + 1)
+                };
             }
         }
     }
     // A piece with no neighbour: a square of road.
     for &c in &alone {
         let half = Vec2::new(width * 0.5, 0.0);
-        vertices.extend(ribbon_data(&[centre(c) - half, centre(c) + half], &ribbon(LIFT[0]), &ground));
+        vertices.extend(ribbon_data(
+            &[centre(c) - half, centre(c) + half],
+            &ribbon(LIFT[0]),
+            &ground,
+        ));
     }
-    let path = crate::data::root().join("assets/textures").join(texture).to_string_lossy().into_owned();
+    let path = crate::data::root()
+        .join("assets/textures")
+        .join(texture)
+        .to_string_lossy()
+        .into_owned();
     world.spawn_bundle((
         Transform::new(Vec3::ZERO),
         GlobalTransform::default(),
         MeshData::new(vertices),
         // The track's ragged grass edges are cut out.
-        MaterialDesc::new().with_pbr(Vec4::ONE, 0.95, 0.0).with_alpha_cutoff(0.5).with_texture_source(path),
+        MaterialDesc::new()
+            .with_pbr(Vec4::ONE, 0.95, 0.0)
+            .with_alpha_cutoff(0.5)
+            .with_texture_source(path),
         MeshRenderer::new(),
     ))
 }

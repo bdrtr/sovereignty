@@ -13,136 +13,136 @@
 //! 4. combat, sight, regions and victory *(phases 1–4)*.
 
 pub mod age;
+#[cfg(test)]
+mod aim_tests;
 mod bridge;
 #[cfg(test)]
 mod bridge_tests;
 mod building;
+mod capture;
+#[cfg(test)]
+mod capture_tests;
 mod clock;
+#[cfg(test)]
+mod coast_tests;
 pub mod combat;
 mod command;
 pub mod construction;
+pub mod cover;
+#[cfg(test)]
+mod defence_tech_tests;
 pub mod depot;
 pub mod economy;
 pub mod factory;
 #[cfg(test)]
 mod factory_tests;
+pub mod farm;
+#[cfg(test)]
+mod fish_tests;
+#[cfg(test)]
+mod fleet_tests;
+pub mod garrison;
+#[cfg(test)]
+mod garrison_tests;
+pub mod gather;
+pub mod ground;
+mod haul;
+mod heal;
+mod health;
+mod ids;
 #[cfg(test)]
 mod industrial_bonuses_tests;
 #[cfg(test)]
 mod industrial_techs_tests;
 #[cfg(test)]
 mod industrial_units_tests;
-pub mod farm;
-pub mod gather;
-pub mod garrison;
-mod heal;
-mod siege;
-pub mod market;
-mod haul;
-mod health;
-mod ids;
-pub mod notice;
+#[cfg(test)]
+mod landing_tests;
+#[cfg(test)]
+mod link_tests;
 pub mod map;
 pub mod mapgen;
 #[cfg(test)]
 mod mapgen_tests;
 mod march;
+pub mod market;
+#[cfg(test)]
+mod military_tech_tests;
 pub mod modifiers;
 pub mod nation;
+#[cfg(test)]
+mod nation_sea_tests;
+#[cfg(test)]
+mod nation_tech_tests;
+#[cfg(test)]
+mod nation_tests;
+#[cfg(test)]
+mod naval_tech_tests;
+pub mod notice;
+#[cfg(test)]
+mod own_buildings_tests;
 pub mod packing;
+#[cfg(test)]
+mod packing_tests;
+pub mod production;
+#[cfg(test)]
+mod rail_tests;
 pub mod rails;
+pub mod reach;
+pub mod region;
+mod reload;
 pub mod replay;
 #[cfg(test)]
 mod replay_tests;
+mod resource;
+pub mod roads;
+mod scenario;
+#[cfg(test)]
+mod sea_haul_tests;
+#[cfg(test)]
+mod sea_region_tests;
 pub mod settings;
 #[cfg(test)]
 mod settings_tests;
 #[cfg(test)]
-mod rail_tests;
-#[cfg(test)]
-mod nation_tests;
-#[cfg(test)]
-mod nation_sea_tests;
-#[cfg(test)]
-mod garrison_tests;
+mod shore_fire_tests;
+mod siege;
 #[cfg(test)]
 mod siege_tests;
+pub mod sight;
+pub mod sovereignty;
 #[cfg(test)]
-mod unique_tests;
-#[cfg(test)]
-mod super_tests;
-#[cfg(test)]
-mod own_buildings_tests;
-#[cfg(test)]
-mod packing_tests;
-#[cfg(test)]
-mod military_tech_tests;
-#[cfg(test)]
-mod defence_tech_tests;
-#[cfg(test)]
-mod aim_tests;
-#[cfg(test)]
-mod stats_tests;
+mod sovereignty_tests;
 #[cfg(test)]
 mod spread_tests;
 #[cfg(test)]
 mod standing_tests;
+pub mod stats;
 #[cfg(test)]
-mod nation_tech_tests;
+mod stats_tests;
 #[cfg(test)]
-mod coast_tests;
-#[cfg(test)]
-mod capture_tests;
-#[cfg(test)]
-mod sovereignty_tests;
-#[cfg(test)]
-mod link_tests;
-#[cfg(test)]
-mod tax_tests;
-#[cfg(test)]
-mod sea_region_tests;
+mod super_tests;
+pub mod supply;
 #[cfg(test)]
 mod supply_tests;
+pub mod tax;
 #[cfg(test)]
-mod victory_tests;
-#[cfg(test)]
-mod fleet_tests;
-#[cfg(test)]
-mod shore_fire_tests;
-#[cfg(test)]
-mod naval_tech_tests;
-#[cfg(test)]
-mod sea_haul_tests;
-#[cfg(test)]
-mod fish_tests;
-pub mod production;
-pub mod reach;
-pub mod cover;
+mod tax_tests;
 pub mod tech;
 pub mod telegraph;
 #[cfg(test)]
 mod telegraph_tests;
 mod tower;
 mod trade;
-mod resource;
-mod reload;
-pub mod roads;
-#[cfg(test)]
-mod transport_tests;
 pub mod transport;
 #[cfg(test)]
-mod landing_tests;
-pub mod region;
-mod capture;
-mod scenario;
-pub mod sovereignty;
-pub mod tax;
-pub mod supply;
-pub mod ground;
-pub mod sight;
-pub mod stats;
+mod transport_tests;
+#[cfg(test)]
+mod unique_tests;
 mod unit;
 pub mod victory;
+#[cfg(test)]
+mod victory_tests;
 mod waves;
 pub mod worker;
 
@@ -156,44 +156,61 @@ pub use building::{SimBuilding, TOWN_CENTER};
 /// A finished building of `def` for `owner` at world `(x, z)` `at` if the ground is open there: for
 /// tests outside the simulation.
 #[cfg(test)]
-pub fn spawn_building_for_tests(world: &mut World, def: &crate::data::BuildingDef, owner: PlayerId, at: Vec2) -> Option<Entity> {
-    building::spawn(world, def, owner, Vec3::new(at.x, 0.0, at.y)).ok().map(|(_, e)| e)
+pub fn spawn_building_for_tests(
+    world: &mut World,
+    def: &crate::data::BuildingDef,
+    owner: PlayerId,
+    at: Vec2,
+) -> Option<Entity> {
+    building::spawn(world, def, owner, Vec3::new(at.x, 0.0, at.y))
+        .ok()
+        .map(|(_, e)| e)
 }
 
 /// A unit of `def` of `owner`'s at `at`, as if trained there.
 #[cfg(test)]
-pub fn spawn_unit_for_tests(world: &mut World, def: &crate::data::UnitDef, owner: PlayerId, at: Vec2) -> SimId {
+pub fn spawn_unit_for_tests(
+    world: &mut World,
+    def: &crate::data::UnitDef,
+    owner: PlayerId,
+    at: Vec2,
+) -> SimId {
     unit::spawn(world, def, owner, Vec3::new(at.x, 0.0, at.y))
 }
+pub use age::Ages;
 pub use clock::{SimClock, DT, HZ, MAX_STEPS_PER_FRAME};
+pub use combat::{Combat, LastHurt, SimProjectile, Stance};
 pub use command::{Command, CommandKind, CommandQueue};
+pub use construction::{Construction, Refused};
+pub use depot::Store;
 pub use economy::{population, Population, Stock, Stocks};
 pub use farm::Reseeds;
-pub use combat::{Combat, LastHurt, SimProjectile, Stance};
-pub use construction::{Construction, Refused};
-pub use victory::{Outcome, Victory};
-pub use notice::{Notice, NoticeKind, Notices};
-pub use health::Health;
-pub use heal::mending;
-pub use production::{Job, ProductionQueue, Rally};
-pub use modifiers::Modifiers;
-pub use tech::{Researched, Standing};
-pub use age::Ages;
-pub use market::Prices;
-pub use rails::Rails;
-pub use trade::Trader;
-pub use depot::Store;
 pub use haul::{ends as route_ends, Hauler};
-pub use worker::{Task, Worker};
+pub use heal::mending;
+pub use health::Health;
 pub use ids::{SimId, SimIndex};
+pub use market::Prices;
+pub use modifiers::Modifiers;
+pub use notice::{Notice, NoticeKind, Notices};
+pub use production::{Job, ProductionQueue, Rally};
+pub use rails::Rails;
 pub use resource::SimResource;
-pub use scenario::{MapChoice, MapNode, PlacedBuilding, PlacedUnit, PlayerStart, Scenario, SetupError, START_SPACING};
+pub use scenario::{
+    MapChoice, MapNode, PlacedBuilding, PlacedUnit, PlayerStart, Scenario, SetupError,
+    START_SPACING,
+};
+pub use tech::{Researched, Standing};
+pub use trade::Trader;
 pub use unit::{PrevPosition, SimUnit};
+pub use victory::{Outcome, Victory};
+pub use worker::{Task, Worker};
 
 use crate::data::{GameData, ResourceDef};
 
 /// A player, numbered from 0.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct PlayerId(pub u8);
 
 /// The nation each player plays (a resource, set at setup).
@@ -206,7 +223,10 @@ const BASE_CLEARING: f32 = 12.0;
 /// A unit of `kind` for `owner` at world `(x, z)` `at`, set down by a test as a scenario would.
 #[cfg(test)]
 pub fn spawn_for_test(world: &mut World, kind: &str, owner: PlayerId, at: Vec2) -> SimId {
-    let def = world.get_resource::<GameData>().and_then(|d| d.unit(kind).cloned()).expect("a unit in the data");
+    let def = world
+        .get_resource::<GameData>()
+        .and_then(|d| d.unit(kind).cloned())
+        .expect("a unit in the data");
     let id = unit::spawn(world, &def, owner, Vec3::new(at.x, 0.0, at.y));
     combat::index_units(world);
     id
@@ -216,8 +236,13 @@ pub fn spawn_for_test(world: &mut World, kind: &str, owner: PlayerId, at: Vec2) 
 /// scenario's start buildings are.
 #[cfg(test)]
 pub fn raise_for_test(world: &mut World, kind: &str, owner: PlayerId, at: Vec2) -> SimId {
-    let def = world.get_resource::<GameData>().and_then(|d| d.buildings.get(kind).cloned()).expect("a building in the data");
-    building::spawn(world, &def, owner, Vec3::new(at.x, 0.0, at.y)).expect("room for it").0
+    let def = world
+        .get_resource::<GameData>()
+        .and_then(|d| d.buildings.get(kind).cloned())
+        .expect("a building in the data");
+    building::spawn(world, &def, owner, Vec3::new(at.x, 0.0, at.y))
+        .expect("room for it")
+        .0
 }
 
 /// Builds a match in an empty world: the data, the clock, the command queue, the map's
@@ -226,7 +251,10 @@ pub fn raise_for_test(world: &mut World, kind: &str, owner: PlayerId, at: Vec2) 
 pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Result<(), SetupError> {
     scenario.validate(&data)?;
     // The match's settings over the data's rules, before anything reads them.
-    let settings = scenario.settings.clone().unwrap_or_else(|| settings::MatchSettings::of(&data));
+    let settings = scenario
+        .settings
+        .clone()
+        .unwrap_or_else(|| settings::MatchSettings::of(&data));
     settings.apply(&mut data);
     world.insert_resource(settings.clone());
     world.insert_resource(SimClock::default());
@@ -245,25 +273,66 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
     world.insert_resource(region::Regions::of(scenario));
     world.insert_resource(sovereignty::Sovereignty::default());
     world.insert_resource(ground::field(&scenario.map));
-    world.insert_resource(sight::Sight::new(scenario.map.size, scenario.players.iter().map(|s| usize::from(s.player.0) + 1).max().unwrap_or(0)));
+    world.insert_resource(sight::Sight::new(
+        scenario.map.size,
+        scenario
+            .players
+            .iter()
+            .map(|s| usize::from(s.player.0) + 1)
+            .max()
+            .unwrap_or(0),
+    ));
     // In the world before anything is spawned: what spawns reads it (a building's queue, a unit's
     // speed).
     world.insert_resource(data.clone());
-    world.insert_resource(Nations(scenario.players.iter().map(|s| (s.player, s.nation.clone())).collect()));
-    world.insert_resource(stats::Records(scenario.players.iter().map(|s| (s.player, stats::Record::default())).collect()));
+    world.insert_resource(Nations(
+        scenario
+            .players
+            .iter()
+            .map(|s| (s.player, s.nation.clone()))
+            .collect(),
+    ));
+    world.insert_resource(stats::Records(
+        scenario
+            .players
+            .iter()
+            .map(|s| (s.player, stats::Record::default()))
+            .collect(),
+    ));
     let mut stocks = Stocks::default();
     let rules = data.rules.clone();
     for start in &scenario.players {
-        let nation = data.nations.get(&start.nation).expect("checked by Scenario::validate");
-        stocks.0.insert(start.player, Stock::from_cost(nation::starting_stock(rules.starting_stock, nation)));
+        let nation = data
+            .nations
+            .get(&start.nation)
+            .expect("checked by Scenario::validate");
+        stocks.0.insert(
+            start.player,
+            Stock::from_cost(nation::starting_stock(rules.starting_stock, nation)),
+        );
         // Before anything of theirs stands: what spawns reads it (a tower's hit points).
         nation::start(world, start.player);
         age::start_in(world, start.player, settings.start_age);
-        if let Some(level) = settings.level(&data).filter(|l| settings.computers.contains(&start.player) && l.gather != 1.0) {
+        if let Some(level) = settings
+            .level(&data)
+            .filter(|l| settings.computers.contains(&start.player) && l.gather != 1.0)
+        {
             tracing::info!(player = start.player.0, difficulty = %level.name, gather = level.gather, "a computer player gathers at its difficulty's rate");
-            modifiers::apply(world, start.player, &crate::data::Effect::Multiply { tag: modifiers::ANY_UNIT.into(), stat: crate::data::Stat::GatherRate, by: level.gather });
+            modifiers::apply(
+                world,
+                start.player,
+                &crate::data::Effect::Multiply {
+                    tag: modifiers::ANY_UNIT.into(),
+                    stat: crate::data::Stat::GatherRate,
+                    by: level.gather,
+                },
+            );
         }
-        let start_units: Vec<&String> = rules.start_units.iter().chain(&nation.starting_units).collect();
+        let start_units: Vec<&String> = rules
+            .start_units
+            .iter()
+            .chain(&nation.starting_units)
+            .collect();
         let centre = Vec3::new(start.base.x, 0.0, start.base.y);
         for kind in &rules.start_buildings {
             let def = data.buildings.get(kind).expect("checked by GameData::load");
@@ -273,16 +342,26 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
         }
         // Nodes keep clear of the base's buildings and the ring of cells around them.
         let mut reserved = {
-            let grid = world.get_resource::<gizmo::rts::PlacementGrid>().expect("inserted above");
+            let grid = world
+                .get_resource::<gizmo::rts::PlacementGrid>()
+                .expect("inserted above");
             let mut reserved = Scenario::clearing(start.base, &grid, BASE_CLEARING);
             // And the spots the starting units line up on.
-            reserved.extend((0..start_units.len()).map(|i| grid.cell_at(Scenario::start_position(start.base, i))));
+            reserved.extend(
+                (0..start_units.len())
+                    .map(|i| grid.cell_at(Scenario::start_position(start.base, i))),
+            );
             reserved
         };
         for nodes in &rules.start_nodes {
-            let def = data.resources.get(&nodes.kind).expect("checked by GameData::load");
+            let def = data
+                .resources
+                .get(&nodes.kind)
+                .expect("checked by GameData::load");
             let spots = {
-                let grid = world.get_resource::<gizmo::rts::PlacementGrid>().expect("inserted above");
+                let grid = world
+                    .get_resource::<gizmo::rts::PlacementGrid>()
+                    .expect("inserted above");
                 Scenario::node_positions(start.base, nodes, &grid, &mut reserved)
             };
             for at in spots {
@@ -291,29 +370,58 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
         }
         for (i, kind) in start_units.into_iter().enumerate() {
             let def = data.unit(kind).expect("checked by GameData::load");
-            unit::spawn(world, def, start.player, Scenario::start_position(start.base, i));
+            unit::spawn(
+                world,
+                def,
+                start.player,
+                Scenario::start_position(start.base, i),
+            );
         }
         // The fleet, each ship on water it can sail.
-        let ships: Vec<_> = rules.start_ships.iter().filter_map(|s| data.unit(s)).collect();
+        let ships: Vec<_> = rules
+            .start_ships
+            .iter()
+            .filter_map(|s| data.unit(s))
+            .collect();
         let draughts: Vec<_> = ships.iter().filter_map(|u| u.water).collect();
-        for (def, at) in ships.iter().zip(scenario.fleet_positions(start.base, &draughts)) {
+        for (def, at) in ships
+            .iter()
+            .zip(scenario.fleet_positions(start.base, &draughts))
+        {
             unit::spawn(world, def, start.player, at);
         }
     }
     // The buildings the scenario puts on the map beyond the bases', finished (checked by
     // `Scenario::validate`); one whose ground is taken is left out.
     for placed in &scenario.buildings {
-        let def = data.buildings.get(&placed.kind).expect("checked by Scenario::validate");
-        match building::spawn(world, def, placed.player, Vec3::new(placed.at.x, 0.0, placed.at.y)) {
+        let def = data
+            .buildings
+            .get(&placed.kind)
+            .expect("checked by Scenario::validate");
+        match building::spawn(
+            world,
+            def,
+            placed.player,
+            Vec3::new(placed.at.x, 0.0, placed.at.y),
+        ) {
             Ok((_, entity)) => construction::stands(world, entity),
-            Err(blocked) => tracing::warn!(building = %placed.kind, player = placed.player.0, ?blocked, "a scenario's building could not stand; left out"),
+            Err(blocked) => {
+                tracing::warn!(building = %placed.kind, player = placed.player.0, ?blocked, "a scenario's building could not stand; left out")
+            }
         }
     }
     // The water's nodes (fish): in the sea, on a map that has one, and in a river.
     for nodes in &rules.sea_nodes {
-        let def = data.resources.get(&nodes.kind).expect("checked by GameData::load");
+        let def = data
+            .resources
+            .get(&nodes.kind)
+            .expect("checked by GameData::load");
         let draught = def.water.expect("checked by GameData::load");
-        for at in scenario.sea_positions(nodes, draught).into_iter().chain(scenario.river_positions(nodes, draught)) {
+        for at in scenario
+            .sea_positions(nodes, draught)
+            .into_iter()
+            .chain(scenario.river_positions(nodes, draught))
+        {
             resource::spawn(world, def, at);
         }
     }
@@ -326,29 +434,55 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
         };
         let at = Vec3::new(node.at.x, 0.0, node.at.y);
         let free = {
-            let grid = world.get_resource::<gizmo::rts::PlacementGrid>().expect("inserted above");
+            let grid = world
+                .get_resource::<gizmo::rts::PlacementGrid>()
+                .expect("inserted above");
             let (x, z) = grid.cell_at(at);
-            grid.is_free(gizmo::rts::CellRect { x, z, width: 1, depth: 1 })
+            grid.is_free(gizmo::rts::CellRect {
+                x,
+                z,
+                width: 1,
+                depth: 1,
+            })
         };
         if !free {
             continue;
         }
         match node.amount {
-            Some(amount) => resource::spawn(world, &ResourceDef { amount, ..def.clone() }, at),
+            Some(amount) => resource::spawn(
+                world,
+                &ResourceDef {
+                    amount,
+                    ..def.clone()
+                },
+                at,
+            ),
             None => resource::spawn(world, def, at),
         };
     }
     // The units the scenario puts on the map beyond the bases' (checked by `Scenario::validate`); a
     // wagon on its owner's rails, the piece nearest where it was put, or left out without any.
     for placed in &scenario.units {
-        let def = data.unit(&placed.kind).expect("checked by Scenario::validate");
-        let rail = def.rails.then(|| rails::nearest(world, placed.player, placed.at));
+        let def = data
+            .unit(&placed.kind)
+            .expect("checked by Scenario::validate");
+        let rail = def
+            .rails
+            .then(|| rails::nearest(world, placed.player, placed.at));
         if rail == Some(None) {
             tracing::warn!(unit = %placed.kind, player = placed.player.0, "a scenario's wagon has no rails of its owner's to run on; left out");
             continue;
         }
-        let id = unit::spawn(world, def, placed.player, Vec3::new(placed.at.x, 0.0, placed.at.y));
-        if let (Some(Some(cell)), Some(e)) = (rail, world.get_resource::<SimIndex>().and_then(|i| i.entity(id))) {
+        let id = unit::spawn(
+            world,
+            def,
+            placed.player,
+            Vec3::new(placed.at.x, 0.0, placed.at.y),
+        );
+        if let (Some(Some(cell)), Some(e)) = (
+            rail,
+            world.get_resource::<SimIndex>().and_then(|i| i.entity(id)),
+        ) {
             rails::put_on(world, placed.player, e, cell);
         }
     }
@@ -370,21 +504,37 @@ pub fn replace_data(world: &mut World, mut data: GameData) {
     world.insert_resource(data);
     let done = reload::refresh(world, old.as_ref());
     if done.orphaned > 0 {
-        tracing::warn!(orphaned = done.orphaned, "units whose kind is no longer in units.ron keep their old stats");
+        tracing::warn!(
+            orphaned = done.orphaned,
+            "units whose kind is no longer in units.ron keep their old stats"
+        );
     }
-    tracing::info!(units = done.units, nodes = done.nodes, step = world.get_resource::<SimClock>().map_or(0, |c| c.step), "game data replaced");
+    tracing::info!(
+        units = done.units,
+        nodes = done.nodes,
+        step = world.get_resource::<SimClock>().map_or(0, |c| c.step),
+        "game data replaced"
+    );
 }
 
 /// One step.
 pub fn step(world: &mut World) {
     // Where everything stood before this step moves it: the views blend from here.
-    for (mut prev, t) in world.query_mut::<(&mut PrevPosition, &Transform)>().iter_mut() {
+    for (mut prev, t) in world
+        .query_mut::<(&mut PrevPosition, &Transform)>()
+        .iter_mut()
+    {
         prev.0 = t.position;
     }
-    let now = world.get_resource::<SimClock>().map_or(0, |clock| clock.step);
+    let now = world
+        .get_resource::<SimClock>()
+        .map_or(0, |clock| clock.step);
     replay::before_step(world, now);
     reach::step(world);
-    let due = world.get_resource_mut::<CommandQueue>().map(|mut queue| queue.take_due(now)).unwrap_or_default();
+    let due = world
+        .get_resource_mut::<CommandQueue>()
+        .map(|mut queue| queue.take_due(now))
+        .unwrap_or_default();
     for command in &due {
         command::apply(world, command);
     }
@@ -429,7 +579,10 @@ pub fn step(world: &mut World) {
 /// are agents on the ground plane.
 fn movement(world: &mut World) {
     gizmo::ai::system::ai_frame(world, DT);
-    for (mut t, v, _) in world.query_mut::<(&mut Transform, &Velocity, &SimUnit)>().iter_mut() {
+    for (mut t, v, _) in world
+        .query_mut::<(&mut Transform, &Velocity, &SimUnit)>()
+        .iter_mut()
+    {
         t.position += Vec3::new(v.linear.x, 0.0, v.linear.z) * DT;
     }
 }
@@ -441,7 +594,10 @@ fn movement(world: &mut World) {
 /// every build and can be written into a replay.
 pub fn state_hash(world: &World) -> u64 {
     let mut h = Fnv1a::default();
-    world.get_resource::<SimClock>().map_or(0, |c| c.step).hash(&mut h);
+    world
+        .get_resource::<SimClock>()
+        .map_or(0, |c| c.step)
+        .hash(&mut h);
     if let Some(stocks) = world.get_resource::<Stocks>() {
         for (player, stock) in &stocks.0 {
             player.hash(&mut h);
@@ -479,7 +635,9 @@ pub fn state_hash(world: &World) -> u64 {
     if let Some(outcome) = world.get_resource::<Outcome>() {
         outcome.hash_into(&mut h);
     }
-    let Some(index) = world.get_resource::<SimIndex>() else { return h.finish() };
+    let Some(index) = world.get_resource::<SimIndex>() else {
+        return h.finish();
+    };
     let units = world.query::<(&SimUnit, &Transform)>();
     let workers = world.query::<&Worker>();
     let health = world.query::<&Health>();
@@ -540,7 +698,12 @@ pub fn state_hash(world: &World) -> u64 {
             out_of_supply.get(entity).copied().hash(&mut h);
         }
         if let Some((p, t)) = arrows.get(entity) {
-            (p.target, p.damage.to_bits(), p.aim.map(|a| (a.x.to_bits(), a.z.to_bits()))).hash(&mut h);
+            (
+                p.target,
+                p.damage.to_bits(),
+                p.aim.map(|a| (a.x.to_bits(), a.z.to_bits())),
+            )
+                .hash(&mut h);
             for c in t.position.to_array() {
                 c.to_bits().hash(&mut h);
             }
@@ -596,7 +759,9 @@ mod tests {
 
     /// A started test duel from the repository's data.
     fn duel() -> World {
-        let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
+        let mut data = GameData::load(&crate::data::default_dir())
+            .expect("repository data loads")
+            .as_documented();
         // No region tax: what these tests count in the stock is what was paid and carried home.
         data.rules.regions.tax = 0.0;
         let mut world = World::new();
@@ -607,7 +772,14 @@ mod tests {
     fn unit_of(world: &World, player: PlayerId, kind: &str) -> (SimId, Entity) {
         let index = world.get_resource::<SimIndex>().unwrap();
         let units = world.query::<&SimUnit>();
-        let found = index.iter().find(|(_, e)| units.get(*e).is_some_and(|u| u.owner == player && u.kind == kind)).unwrap();
+        let found = index
+            .iter()
+            .find(|(_, e)| {
+                units
+                    .get(*e)
+                    .is_some_and(|u| u.owner == player && u.kind == kind)
+            })
+            .unwrap();
         found
     }
 
@@ -620,19 +792,44 @@ mod tests {
         let from = world.query::<&Transform>().get(entity).unwrap().position;
         // 30 m toward the map's centre: open ground, the start's nodes lie to the sides.
         let to = Vec2::new(from.x, from.z) + Scenario::facing(Vec2::new(from.x, from.z)) * 30.0;
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Move { units: vec![id], to } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Move {
+                    units: vec![id],
+                    to,
+                },
+            });
         for _ in 0..(5 * HZ) {
             step(&mut world);
         }
-        let walked = world.query::<&Transform>().get(entity).unwrap().position.distance(from);
+        let walked = world
+            .query::<&Transform>()
+            .get(entity)
+            .unwrap()
+            .position
+            .distance(from);
         // Its speed for 5 s, less about a second the engine's agents take to reach full speed.
-        assert!(walked > speed * 4.0, "walked {walked} m in 5 s at {speed} m/s");
+        assert!(
+            walked > speed * 4.0,
+            "walked {walked} m in 5 s at {speed} m/s"
+        );
     }
 
     fn town_center(world: &World, player: PlayerId) -> (SimId, Entity) {
         let index = world.get_resource::<SimIndex>().unwrap();
         let buildings = world.query::<&SimBuilding>();
-        let found = index.iter().find(|(_, e)| buildings.get(*e).is_some_and(|b| b.owner == player && b.kind == "town_center")).unwrap();
+        let found = index
+            .iter()
+            .find(|(_, e)| {
+                buildings
+                    .get(*e)
+                    .is_some_and(|b| b.owner == player && b.kind == "town_center")
+            })
+            .unwrap();
         found
     }
 
@@ -646,8 +843,22 @@ mod tests {
         let (tc, entity) = town_center(&world, PlayerId(0));
         {
             let mut queue = world.get_resource_mut::<CommandQueue>().unwrap();
-            queue.push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Train { building: tc, unit: "villager".into() } });
-            queue.push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Repeat { building: tc, on: true } });
+            queue.push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Train {
+                    building: tc,
+                    unit: "villager".into(),
+                },
+            });
+            queue.push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Repeat {
+                    building: tc,
+                    on: true,
+                },
+            });
         }
         step(&mut world);
         assert_eq!(food(&world), 150, "the first villager is paid when queued");
@@ -655,21 +866,55 @@ mod tests {
         for _ in 0..(25 * HZ + 2) {
             step(&mut world);
         }
-        let queued = world.query::<&ProductionQueue>().get(entity).unwrap().items.len();
+        let queued = world
+            .query::<&ProductionQueue>()
+            .get(entity)
+            .unwrap()
+            .items
+            .len();
         assert_eq!((queued, food(&world)), (1, 100));
         // With no food the queue runs empty and waits; food comes, and it trains again.
-        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().food = 0;
+        world
+            .get_resource_mut::<Stocks>()
+            .unwrap()
+            .0
+            .get_mut(&PlayerId(0))
+            .unwrap()
+            .food = 0;
         for _ in 0..(25 * HZ + 2) {
             step(&mut world);
         }
-        assert!(world.query::<&ProductionQueue>().get(entity).unwrap().items.is_empty(), "nothing to pay with");
-        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().add(crate::data::Resource::Food, 60 * economy::MICRO);
+        assert!(
+            world
+                .query::<&ProductionQueue>()
+                .get(entity)
+                .unwrap()
+                .items
+                .is_empty(),
+            "nothing to pay with"
+        );
+        world
+            .get_resource_mut::<Stocks>()
+            .unwrap()
+            .0
+            .get_mut(&PlayerId(0))
+            .unwrap()
+            .add(crate::data::Resource::Food, 60 * economy::MICRO);
         step(&mut world);
-        assert_eq!(world.query::<&ProductionQueue>().get(entity).unwrap().items.len(), 1, "queued again once paid for");
+        assert_eq!(
+            world
+                .query::<&ProductionQueue>()
+                .get(entity)
+                .unwrap()
+                .items
+                .len(),
+            1,
+            "queued again once paid for"
+        );
         assert_eq!(food(&world), 10);
     }
 
-/// Both players' villagers to the food nearest each, and both town centers training villagers
+    /// Both players' villagers to the food nearest each, and both town centers training villagers
     /// without end: a minute of this spawns units, walks a crowd and gathers.
     fn busy_economy(world: &mut World) {
         let orders: Vec<Command> = {
@@ -679,27 +924,61 @@ mod tests {
             let mut orders = Vec::new();
             for player in [PlayerId(0), PlayerId(1)] {
                 for (id, e) in index.iter() {
-                    let Some((u, t)) = units.get(e).filter(|(u, _)| u.owner == player && u.kind == "villager") else { continue };
+                    let Some((u, t)) = units
+                        .get(e)
+                        .filter(|(u, _)| u.owner == player && u.kind == "villager")
+                    else {
+                        continue;
+                    };
                     let _ = u;
                     let node = index
                         .iter()
-                        .filter_map(|(n, ne)| nodes.get(ne).filter(|(r, _)| r.resource == crate::data::Resource::Food).map(|(_, nt)| (n, nt.position.distance(t.position))))
+                        .filter_map(|(n, ne)| {
+                            nodes
+                                .get(ne)
+                                .filter(|(r, _)| r.resource == crate::data::Resource::Food)
+                                .map(|(_, nt)| (n, nt.position.distance(t.position)))
+                        })
                         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
                         .map(|(n, _)| n)
                         .unwrap();
-                    orders.push(Command { player, step: 0, kind: CommandKind::Gather { units: vec![id], node } });
+                    orders.push(Command {
+                        player,
+                        step: 0,
+                        kind: CommandKind::Gather {
+                            units: vec![id],
+                            node,
+                        },
+                    });
                 }
             }
             orders
         };
-        let centers = [town_center(world, PlayerId(0)).0, town_center(world, PlayerId(1)).0];
+        let centers = [
+            town_center(world, PlayerId(0)).0,
+            town_center(world, PlayerId(1)).0,
+        ];
         let mut queue = world.get_resource_mut::<CommandQueue>().unwrap();
         for c in orders {
             queue.push(c);
         }
         for (player, tc) in [PlayerId(0), PlayerId(1)].into_iter().zip(centers) {
-            queue.push(Command { player, step: 0, kind: CommandKind::Train { building: tc, unit: "villager".into() } });
-            queue.push(Command { player, step: 0, kind: CommandKind::Repeat { building: tc, on: true } });
+            queue.push(Command {
+                player,
+                step: 0,
+                kind: CommandKind::Train {
+                    building: tc,
+                    unit: "villager".into(),
+                },
+            });
+            queue.push(Command {
+                player,
+                step: 0,
+                kind: CommandKind::Repeat {
+                    building: tc,
+                    on: true,
+                },
+            });
         }
     }
 
@@ -715,8 +994,19 @@ mod tests {
         let mut squads = [Vec::new(), Vec::new()];
         for (side, player) in [PlayerId(0), PlayerId(1)].into_iter().enumerate() {
             let x = if side == 0 { -14.0 } else { 14.0 };
-            for (i, kind) in ["militia", "militia", "militia", "militia", "militia", "militia", "archer", "archer", "archer", "archer"].iter().enumerate() {
-                let at = centre + Vec3::new(x * if *kind == "archer" { 1.4 } else { 1.0 }, 0.0, -7.5 + 1.5 * i as f32);
+            for (i, kind) in [
+                "militia", "militia", "militia", "militia", "militia", "militia", "archer",
+                "archer", "archer", "archer",
+            ]
+            .iter()
+            .enumerate()
+            {
+                let at = centre
+                    + Vec3::new(
+                        x * if *kind == "archer" { 1.4 } else { 1.0 },
+                        0.0,
+                        -7.5 + 1.5 * i as f32,
+                    );
                 squads[side].push(unit::spawn(world, &data.units[*kind], player, at));
             }
         }
@@ -724,7 +1014,14 @@ mod tests {
         for (side, player) in [PlayerId(0), PlayerId(1)].into_iter().enumerate() {
             let foe = &squads[1 - side];
             for (i, &unit) in squads[side].iter().enumerate() {
-                queue.push(Command { player, step: 0, kind: CommandKind::Attack { units: vec![unit], target: foe[i % foe.len()] } });
+                queue.push(Command {
+                    player,
+                    step: 0,
+                    kind: CommandKind::Attack {
+                        units: vec![unit],
+                        target: foe[i % foe.len()],
+                    },
+                });
             }
         }
     }
@@ -750,7 +1047,10 @@ mod tests {
             }
             step(&mut plain);
             for k in 0..3 {
-                strangers.push_back(busy.spawn_bundle((Transform::new(Vec3::new(k as f32, 0.0, n as f32)), GlobalTransform::default())));
+                strangers.push_back(busy.spawn_bundle((
+                    Transform::new(Vec3::new(k as f32, 0.0, n as f32)),
+                    GlobalTransform::default(),
+                )));
             }
             // Most go again soon (their ids are reused); one in three stays, so the ids the
             // simulation's own entities get drift ever further from the plain world's.
@@ -763,10 +1063,21 @@ mod tests {
                 }
             }
             step(&mut busy);
-            assert_eq!(state_hash(&plain), state_hash(&busy), "the two worlds part at step {n}");
+            assert_eq!(
+                state_hash(&plain),
+                state_hash(&busy),
+                "the two worlds part at step {n}"
+            );
         }
-        let soldiers = plain.query::<&SimUnit>().iter().filter(|u| u.kind != "villager" && u.kind != "scout").count();
-        assert!(soldiers < 20, "the battle was fought: {soldiers} of 20 soldiers stand");
+        let soldiers = plain
+            .query::<&SimUnit>()
+            .iter()
+            .filter(|u| u.kind != "villager" && u.kind != "scout")
+            .count();
+        assert!(
+            soldiers < 20,
+            "the battle was fought: {soldiers} of 20 soldiers stand"
+        );
     }
 
     /// A move ordered onto a building — a right click on one's own town center, or on its roof
@@ -781,16 +1092,42 @@ mod tests {
         // From 25 m out, toward the map's centre (open ground), so standing still cannot pass.
         let away = Scenario::facing(Vec2::new(centre.x, centre.z)) * 25.0;
         let start = centre + Vec3::new(away.x, 0.0, away.y);
-        world.query_mut::<&mut Transform>().get_mut(entity).unwrap().position = start;
-        world.query_mut::<&mut PrevPosition>().get_mut(entity).unwrap().0 = start;
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Move { units: vec![id], to: Vec2::new(centre.x, centre.z) } });
+        world
+            .query_mut::<&mut Transform>()
+            .get_mut(entity)
+            .unwrap()
+            .position = start;
+        world
+            .query_mut::<&mut PrevPosition>()
+            .get_mut(entity)
+            .unwrap()
+            .0 = start;
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Move {
+                    units: vec![id],
+                    to: Vec2::new(centre.x, centre.z),
+                },
+            });
         for _ in 0..(15 * HZ) {
             step(&mut world);
         }
         let at = world.query::<&Transform>().get(entity).unwrap().position;
-        let footprint = world.query::<&SimBuilding>().get(tc_entity).unwrap().footprint;
+        let footprint = world
+            .query::<&SimBuilding>()
+            .get(tc_entity)
+            .unwrap()
+            .footprint;
         let reach = footprint.max_element() * 0.5 * std::f32::consts::SQRT_2 + 2.5;
-        assert!(at.distance(centre) < reach, "the scout stopped {} m from the town center's centre", at.distance(centre));
+        assert!(
+            at.distance(centre) < reach,
+            "the scout stopped {} m from the town center's centre",
+            at.distance(centre)
+        );
     }
 
     /// A finished `kind` building of player 0's, 14 m out from its town center (`side` turns it
@@ -802,8 +1139,18 @@ mod tests {
             world.query::<&Transform>().get(e).unwrap().position
         };
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
-        let dir = Vec2::new(ahead.x * side.cos() - ahead.y * side.sin(), ahead.x * side.sin() + ahead.y * side.cos());
-        building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0).expect("open ground").0
+        let dir = Vec2::new(
+            ahead.x * side.cos() - ahead.y * side.sin(),
+            ahead.x * side.sin() + ahead.y * side.cos(),
+        );
+        building::spawn(
+            world,
+            &data.buildings[kind],
+            PlayerId(0),
+            centre + Vec3::new(dir.x, 0.0, dir.y) * 14.0,
+        )
+        .expect("open ground")
+        .0
     }
 
     /// A finished building of player 0's of `kind` on the first open ground round its town center,
@@ -816,8 +1163,17 @@ mod tests {
         };
         (0..48)
             .find_map(|k| {
-                let (distance, turn) = (16.0 + 4.0 * (k / 12) as f32, k as f32 * std::f32::consts::TAU / 12.0);
-                building::spawn(world, &def, PlayerId(0), centre + Vec3::new(turn.cos(), 0.0, turn.sin()) * distance).ok()
+                let (distance, turn) = (
+                    16.0 + 4.0 * (k / 12) as f32,
+                    k as f32 * std::f32::consts::TAU / 12.0,
+                );
+                building::spawn(
+                    world,
+                    &def,
+                    PlayerId(0),
+                    centre + Vec3::new(turn.cos(), 0.0, turn.sin()) * distance,
+                )
+                .ok()
             })
             .unwrap_or_else(|| panic!("no open ground for a {kind}"))
     }
@@ -831,8 +1187,17 @@ mod tests {
             world.query::<&Transform>().get(e).unwrap().position
         };
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
-        let dir = Vec2::new(ahead.x * turn.cos() - ahead.y * turn.sin(), ahead.x * turn.sin() + ahead.y * turn.cos());
-        building::spawn(world, &data.buildings[kind], PlayerId(0), centre + Vec3::new(dir.x, 0.0, dir.y) * distance).expect("open ground")
+        let dir = Vec2::new(
+            ahead.x * turn.cos() - ahead.y * turn.sin(),
+            ahead.x * turn.sin() + ahead.y * turn.cos(),
+        );
+        building::spawn(
+            world,
+            &data.buildings[kind],
+            PlayerId(0),
+            centre + Vec3::new(dir.x, 0.0, dir.y) * distance,
+        )
+        .expect("open ground")
     }
 
     /// New data reaches what is already on the map: a tree's rate and amount, a villager's load and
@@ -842,7 +1207,12 @@ mod tests {
         let mut world = duel();
         tech::complete(&mut world, PlayerId(0), "wheelbarrow");
         let (_, villager) = unit_of(&world, PlayerId(0), "villager");
-        let tree = world.query::<(Entity, &SimResource)>().iter().find(|(_, r)| r.kind == "tree").map(|(e, _)| e).unwrap();
+        let tree = world
+            .query::<(Entity, &SimResource)>()
+            .iter()
+            .find(|(_, r)| r.kind == "tree")
+            .map(|(e, _)| e)
+            .unwrap();
         let held = world.query::<&SimResource>().get(tree).unwrap().remaining;
         let mut data = world.get_resource::<GameData>().unwrap().clone();
         data.resources.get_mut("tree").unwrap().rate = 0.8;
@@ -852,12 +1222,27 @@ mod tests {
         replace_data(&mut world, data);
         let node = world.query::<&SimResource>().get(tree).unwrap().clone();
         assert_eq!(node.rate, economy::per_step(0.8), "the tree's rate");
-        assert_eq!(node.remaining, held * 2, "what it holds keeps its share of the amount");
-        assert_eq!(world.query::<&Worker>().get(villager).unwrap().capacity, 20 * economy::MICRO, "the villager's load");
+        assert_eq!(
+            node.remaining,
+            held * 2,
+            "what it holds keeps its share of the amount"
+        );
+        assert_eq!(
+            world.query::<&Worker>().get(villager).unwrap().capacity,
+            20 * economy::MICRO,
+            "the villager's load"
+        );
         let h = *world.query::<&Health>().get(villager).unwrap();
         assert_eq!((h.hp, h.max), (h.max, h.max), "full hit points stay full");
-        let speed = world.query::<&gizmo::ai::NavAgent>().get(villager).unwrap().max_speed;
-        assert!((speed - 3.0 * 1.10).abs() < 1e-4, "the new speed, with the wheelbarrow's 10%: {speed}");
+        let speed = world
+            .query::<&gizmo::ai::NavAgent>()
+            .get(villager)
+            .unwrap()
+            .max_speed;
+        assert!(
+            (speed - 3.0 * 1.10).abs() < 1e-4,
+            "the new speed, with the wheelbarrow's 10%: {speed}"
+        );
     }
 
     /// A road laid from the town center to a far lumber camp: each finished piece is fast ground,
@@ -873,37 +1258,94 @@ mod tests {
         let ahead = Scenario::facing(Vec2::new(tc_at.x, tc_at.z));
         let along = if ahead.x >= 0.0 { 1.0 } else { -1.0 };
         let camp_at = tc_at + Vec3::new(along * 40.0, 0.0, 0.0);
-        let (_, camp) = building::spawn(&mut world, &data.buildings["lumber_camp"], PlayerId(0), camp_at).expect("open ground");
+        let (_, camp) = building::spawn(
+            &mut world,
+            &data.buildings["lumber_camp"],
+            PlayerId(0),
+            camp_at,
+        )
+        .expect("open ground");
         step(&mut world);
         assert!(!depot::is_main(&world, camp), "40 m out: a local store");
         // A track along z = the town center's, from its edge (5 m) to the camp's (3 m short).
-        let grid = world.get_resource::<gizmo::rts::PlacementGrid>().unwrap().clone();
-        let (from, to) = (grid.cell_at(tc_at + Vec3::new(along * 6.0, 0.0, 0.0)), grid.cell_at(camp_at - Vec3::new(along * 4.0, 0.0, 0.0)));
+        let grid = world
+            .get_resource::<gizmo::rts::PlacementGrid>()
+            .unwrap()
+            .clone();
+        let (from, to) = (
+            grid.cell_at(tc_at + Vec3::new(along * 6.0, 0.0, 0.0)),
+            grid.cell_at(camp_at - Vec3::new(along * 4.0, 0.0, 0.0)),
+        );
         let cells = grid.route(from, to, 100).expect("open ground between");
         let mut pieces = Vec::new();
         for c in &cells {
-            let at = grid.centre_of(gizmo::rts::CellRect { x: c.0, z: c.1, width: 1, depth: 1 });
-            pieces.push(building::spawn(&mut world, &data.buildings["track"], PlayerId(0), at).expect("free").1);
+            let at = grid.centre_of(gizmo::rts::CellRect {
+                x: c.0,
+                z: c.1,
+                width: 1,
+                depth: 1,
+            });
+            pieces.push(
+                building::spawn(&mut world, &data.buildings["track"], PlayerId(0), at)
+                    .expect("free")
+                    .1,
+            );
         }
         // Spawned whole, as a finished piece: paved as its builders' last stroke would.
         for &p in &pieces {
             roads::pave(&mut world, p);
         }
         let nav = world.get_resource::<gizmo::ai::NavGrid>().unwrap();
-        let mid = world.query::<&Transform>().get(pieces[pieces.len() / 2]).unwrap().position;
-        assert_eq!(nav.speed_at_world(mid), data.buildings["track"].ground_speed.unwrap(), "fast ground");
+        let mid = world
+            .query::<&Transform>()
+            .get(pieces[pieces.len() / 2])
+            .unwrap()
+            .position;
+        assert_eq!(
+            nav.speed_at_world(mid),
+            data.buildings["track"].ground_speed.unwrap(),
+            "fast ground"
+        );
         drop(nav);
         step(&mut world);
-        assert!(depot::is_connected(&world, camp), "the road joins it to the town center");
-        assert!(!depot::is_main(&world, camp), "and it still keeps its own store: carts haul it");
+        assert!(
+            depot::is_connected(&world, camp),
+            "the road joins it to the town center"
+        );
+        assert!(
+            !depot::is_main(&world, camp),
+            "and it still keeps its own store: carts haul it"
+        );
         let piece = world.query::<&SimBuilding>().get(pieces[0]).unwrap().id;
-        let raider = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), mid + Vec3::new(0.0, 0.0, 3.0));
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(1), step: 0, kind: CommandKind::Attack { units: vec![raider], target: piece } });
+        let raider = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(1),
+            mid + Vec3::new(0.0, 0.0, 3.0),
+        );
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(1),
+                step: 0,
+                kind: CommandKind::Attack {
+                    units: vec![raider],
+                    target: piece,
+                },
+            });
         for _ in 0..(5 * HZ) {
             step(&mut world);
         }
-        assert!(world.live(pieces[0]).is_some(), "a road cannot be destroyed");
-        assert_eq!(world.query::<&Health>().get(pieces[0]).unwrap().hp, data.buildings["track"].hp, "nor struck");
+        assert!(
+            world.live(pieces[0]).is_some(),
+            "a road cannot be destroyed"
+        );
+        assert_eq!(
+            world.query::<&Health>().get(pieces[0]).unwrap().hp,
+            data.buildings["track"].hp,
+            "nor struck"
+        );
     }
 
     /// Wood brought to a lumber camp near the town center is in the main stock at once; brought to
@@ -913,13 +1355,31 @@ mod tests {
         let mut world = duel();
         let (_, near) = building_at(&mut world, "lumber_camp", 16.0, 0.0);
         let (_, far) = building_at(&mut world, "lumber_camp", 50.0, 0.0);
-        let wood = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood);
+        let wood = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood)
+        };
         let before = wood(&world);
-        assert!(depot::deliver(&mut world, PlayerId(0), near, crate::data::Resource::Wood, 10 * economy::MICRO));
+        assert!(depot::deliver(
+            &mut world,
+            PlayerId(0),
+            near,
+            crate::data::Resource::Wood,
+            10 * economy::MICRO
+        ));
         assert_eq!(wood(&world), before + 10, "near: the main stock");
-        assert!(depot::deliver(&mut world, PlayerId(0), far, crate::data::Resource::Wood, 10 * economy::MICRO));
+        assert!(depot::deliver(
+            &mut world,
+            PlayerId(0),
+            far,
+            crate::data::Resource::Wood,
+            10 * economy::MICRO
+        ));
         assert_eq!(wood(&world), before + 10, "far: not the main stock");
-        assert_eq!(world.query::<&Store>().get(far).map(|s| s.total()), Some(10), "but the camp's");
+        assert_eq!(
+            world.query::<&Store>().get(far).map(|s| s.total()),
+            Some(10),
+            "but the camp's"
+        );
     }
 
     /// A granary holds 600; a load that would pass that waits. An ox cart routed from it hauls what
@@ -930,23 +1390,73 @@ mod tests {
         let data = world.get_resource::<GameData>().unwrap().clone();
         let (granary, entity) = building_at(&mut world, "granary", 45.0, 0.6);
         for _ in 0..60 {
-            assert!(depot::deliver(&mut world, PlayerId(0), entity, crate::data::Resource::Gold, 10 * economy::MICRO));
+            assert!(depot::deliver(
+                &mut world,
+                PlayerId(0),
+                entity,
+                crate::data::Resource::Gold,
+                10 * economy::MICRO
+            ));
         }
-        assert!(!depot::deliver(&mut world, PlayerId(0), entity, crate::data::Resource::Gold, 10 * economy::MICRO), "600 and full");
+        assert!(
+            !depot::deliver(
+                &mut world,
+                PlayerId(0),
+                entity,
+                crate::data::Resource::Gold,
+                10 * economy::MICRO
+            ),
+            "600 and full"
+        );
         let at = world.query::<&Transform>().get(entity).unwrap().position;
-        let cart = unit::spawn(&mut world, &data.units["ox_cart"], PlayerId(0), at + Vec3::new(0.0, 0.0, 5.0));
-        let gold = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
+        let cart = unit::spawn(
+            &mut world,
+            &data.units["ox_cart"],
+            PlayerId(0),
+            at + Vec3::new(0.0, 0.0, 5.0),
+        );
+        let gold = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold)
+        };
         let before = gold(&world);
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Haul { units: vec![cart], from: granary, to: None } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Haul {
+                    units: vec![cart],
+                    from: granary,
+                    to: None,
+                },
+            });
         for _ in 0..(90 * HZ) {
             step(&mut world);
         }
         let got = gold(&world) - before;
         assert!(got >= 60 && got % 60 == 0, "whole loads of 60 home: {got}");
-        let cart_entity = world.get_resource::<SimIndex>().unwrap().entity(cart).unwrap();
-        let on_board = world.query::<&Hauler>().get(cart_entity).unwrap().load.map_or(0, |(_, n)| n / economy::MICRO);
-        assert_eq!(world.query::<&Store>().get(entity).unwrap().total() + on_board + got, 600, "what left the granary came home, or is on its way");
-        assert_eq!(world.get_resource::<stats::Records>().unwrap().0[&PlayerId(0)].hauled / economy::MICRO, got, "and the match's record counts what came home");
+        let cart_entity = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(cart)
+            .unwrap();
+        let on_board = world
+            .query::<&Hauler>()
+            .get(cart_entity)
+            .unwrap()
+            .load
+            .map_or(0, |(_, n)| n / economy::MICRO);
+        assert_eq!(
+            world.query::<&Store>().get(entity).unwrap().total() + on_board + got,
+            600,
+            "what left the granary came home, or is on its way"
+        );
+        assert_eq!(
+            world.get_resource::<stats::Records>().unwrap().0[&PlayerId(0)].hauled / economy::MICRO,
+            got,
+            "and the match's record counts what came home"
+        );
     }
 
     /// A store destroyed is plundered: half of what it held goes to whoever struck it last.
@@ -955,14 +1465,37 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let (_, camp) = building_at(&mut world, "lumber_camp", 50.0, 0.0);
-        assert!(depot::deliver(&mut world, PlayerId(0), camp, crate::data::Resource::Wood, 100 * economy::MICRO));
+        assert!(depot::deliver(
+            &mut world,
+            PlayerId(0),
+            camp,
+            crate::data::Resource::Wood,
+            100 * economy::MICRO
+        ));
         let at = world.query::<&Transform>().get(camp).unwrap().position;
-        let raider = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(5.0, 0.0, 0.0));
-        let wood = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(1)].whole(crate::data::Resource::Wood);
+        let raider = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(1),
+            at + Vec3::new(5.0, 0.0, 0.0),
+        );
+        let wood = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(1)].whole(crate::data::Resource::Wood)
+        };
         let before = wood(&world);
         world.query_mut::<&mut Health>().get_mut(camp).unwrap().hp = 1.0;
         let target = world.query::<&SimBuilding>().get(camp).unwrap().id;
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(1), step: 0, kind: CommandKind::Attack { units: vec![raider], target } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(1),
+                step: 0,
+                kind: CommandKind::Attack {
+                    units: vec![raider],
+                    target,
+                },
+            });
         for _ in 0..(10 * HZ) {
             step(&mut world);
         }
@@ -978,24 +1511,63 @@ mod tests {
         let data = world.get_resource::<GameData>().unwrap().clone();
         let rules = data.rules.market;
         let market = own_building(&mut world, "market", 0.0);
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 0, wood: 500, gold: 500 }));
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 0,
+                wood: 500,
+                gold: 500,
+            }),
+        );
         let stock = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)];
-        let order = |w: &mut World, kind| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind });
+        let order = |w: &mut World, kind| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind,
+            })
+        };
         use crate::data::Resource::{Food, Gold, Wood};
-        order(&mut world, CommandKind::Barter { market, resource: Food, buy: true });
-        order(&mut world, CommandKind::Barter { market, resource: Wood, buy: false });
+        order(
+            &mut world,
+            CommandKind::Barter {
+                market,
+                resource: Food,
+                buy: true,
+            },
+        );
+        order(
+            &mut world,
+            CommandKind::Barter {
+                market,
+                resource: Wood,
+                buy: false,
+            },
+        );
         step(&mut world);
         let s = stock(&world);
         assert_eq!(s.whole(Food), u64::from(rules.lot));
         assert_eq!(s.whole(Wood), 500 - u64::from(rules.lot));
-        assert_eq!(s.whole(Gold), 500, "paid 100 for food, got 100 for wood, both at balance");
-        let price = |w: &World, r| w.get_resource::<Prices>().unwrap().gold(&rules, PlayerId(0), r);
+        assert_eq!(
+            s.whole(Gold),
+            500,
+            "paid 100 for food, got 100 for wood, both at balance"
+        );
+        let price = |w: &World, r| {
+            w.get_resource::<Prices>()
+                .unwrap()
+                .gold(&rules, PlayerId(0), r)
+        };
         assert_eq!(price(&world, Food), 103, "bought: dearer");
         assert_eq!(price(&world, Wood), 97, "sold: cheaper");
         for _ in 0..((rules.recovery as u64 + 1) * u64::from(HZ)) {
             step(&mut world);
         }
-        assert_eq!((price(&world, Food), price(&world, Wood)), (100, 100), "back to balance");
+        assert_eq!(
+            (price(&world, Food), price(&world, Wood)),
+            (100, 100),
+            "back to balance"
+        );
     }
 
     /// A caravan sent between two of its owner's markets walks there and back, and each time it is
@@ -1006,13 +1578,30 @@ mod tests {
         let data = world.get_resource::<GameData>().unwrap().clone();
         let home = own_building(&mut world, "market", 0.0);
         let away = own_building(&mut world, "market", -1.2);
-        let at = |w: &World, id: SimId| w.query::<&Transform>().get(w.get_resource::<SimIndex>().unwrap().entity(id).unwrap()).unwrap().position;
+        let at = |w: &World, id: SimId| {
+            w.query::<&Transform>()
+                .get(w.get_resource::<SimIndex>().unwrap().entity(id).unwrap())
+                .unwrap()
+                .position
+        };
         let distance = at(&world, home).distance(at(&world, away));
         let start = at(&world, home) + Vec3::new(0.0, 0.0, -5.5);
         let caravan = unit::spawn(&mut world, &data.units["caravan"], PlayerId(0), start);
-        let gold = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
+        let gold = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold)
+        };
         let before = gold(&world);
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Trade { units: vec![caravan], market: away } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Trade {
+                    units: vec![caravan],
+                    market: away,
+                },
+            });
         // Paid once a trip: the first payment is one trip's, and it keeps going for a second.
         let per_trip = f64::from(distance) * f64::from(data.rules.market.gold_per_metre);
         let mut payments = Vec::new();
@@ -1027,7 +1616,10 @@ mod tests {
         }
         assert!(payments.len() >= 2, "it keeps trading: {payments:?}");
         // Gold is kept in millionths; the shown whole gold of one trip is its floor or ceiling.
-        assert!(payments.iter().all(|&p| (p as f64 - per_trip).abs() <= 1.0), "{distance:.1} m a trip: {payments:?}, expected about {per_trip:.1}");
+        assert!(
+            payments.iter().all(|&p| (p as f64 - per_trip).abs() <= 1.0),
+            "{distance:.1} m a trip: {payments:?}, expected about {per_trip:.1}"
+        );
     }
 
     /// Upgrading the spear line turns the militia in the field into spearmen at once — a wounded
@@ -1038,29 +1630,95 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let barracks = own_building(&mut world, "barracks", 0.0);
-        let soldier = unit::spawn(&mut world, &data.units["militia"], PlayerId(0), Vec3::new(1.0, 0.0, 1.0));
-        let entity = world.get_resource::<SimIndex>().unwrap().entity(soldier).unwrap();
-        world.query_mut::<&mut Health>().get_mut(entity).unwrap().hp = data.units["militia"].hp / 2.0;
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 1000, wood: 1000, gold: 1000 }));
+        let soldier = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(0),
+            Vec3::new(1.0, 0.0, 1.0),
+        );
+        let entity = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(soldier)
+            .unwrap();
+        world.query_mut::<&mut Health>().get_mut(entity).unwrap().hp =
+            data.units["militia"].hp / 2.0;
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 1000,
+                wood: 1000,
+                gold: 1000,
+            }),
+        );
         // The spear line opens in the Kingdom Age.
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Kingdom);
-        let order = |w: &mut World, kind| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind });
-        order(&mut world, CommandKind::Train { building: barracks, unit: "militia".into() });
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), crate::data::Age::Kingdom);
+        let order = |w: &mut World, kind| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind,
+            })
+        };
+        order(
+            &mut world,
+            CommandKind::Train {
+                building: barracks,
+                unit: "militia".into(),
+            },
+        );
         step(&mut world);
         tech::complete(&mut world, PlayerId(0), "spearman_line");
         let u = world.query::<&SimUnit>().get(entity).unwrap().kind.clone();
         let h = *world.query::<&Health>().get(entity).unwrap();
         assert_eq!(u, "spearman");
-        assert_eq!((h.max, h.hp), (data.units["spearman"].hp, data.units["spearman"].hp / 2.0), "half, as before");
+        assert_eq!(
+            (h.max, h.hp),
+            (data.units["spearman"].hp, data.units["spearman"].hp / 2.0),
+            "half, as before"
+        );
         for _ in 0..((data.units["militia"].train_time.unwrap() as u64 + 2) * u64::from(HZ)) {
             step(&mut world);
         }
-        let spearmen = world.query::<&SimUnit>().iter().filter(|u| u.owner == PlayerId(0) && u.kind == "spearman").count();
+        let spearmen = world
+            .query::<&SimUnit>()
+            .iter()
+            .filter(|u| u.owner == PlayerId(0) && u.kind == "spearman")
+            .count();
         assert_eq!(spearmen, 2, "the queued militia came out a spearman");
-        order(&mut world, CommandKind::Train { building: barracks, unit: "militia".into() });
-        order(&mut world, CommandKind::Train { building: barracks, unit: "spearman".into() });
+        order(
+            &mut world,
+            CommandKind::Train {
+                building: barracks,
+                unit: "militia".into(),
+            },
+        );
+        order(
+            &mut world,
+            CommandKind::Train {
+                building: barracks,
+                unit: "spearman".into(),
+            },
+        );
         step(&mut world);
-        let queued: Vec<String> = world.query::<&ProductionQueue>().get(world.get_resource::<SimIndex>().unwrap().entity(barracks).unwrap()).unwrap().items.iter().map(|j| j.id().to_string()).collect();
+        let queued: Vec<String> = world
+            .query::<&ProductionQueue>()
+            .get(
+                world
+                    .get_resource::<SimIndex>()
+                    .unwrap()
+                    .entity(barracks)
+                    .unwrap(),
+            )
+            .unwrap()
+            .items
+            .iter()
+            .map(|j| j.id().to_string())
+            .collect();
         assert_eq!(queued, ["spearman"], "militia no longer, spearmen now");
     }
 
@@ -1071,29 +1729,79 @@ mod tests {
     fn the_fourth_tier_crowns_each_line() {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
-        for (below, top) in [("pikeman", "halberdier"), ("long_swordsman", "guard"), ("crossbowman", "heavy_crossbowman"), ("cavalry_company", "elite_light_cavalry"), ("heavy_cavalry", "armoured_cavalry")] {
+        for (below, top) in [
+            ("pikeman", "halberdier"),
+            ("long_swordsman", "guard"),
+            ("crossbowman", "heavy_crossbowman"),
+            ("cavalry_company", "elite_light_cavalry"),
+            ("heavy_cavalry", "armoured_cavalry"),
+        ] {
             let (b, t) = (&data.units[below], &data.units[top]);
             let line = data.techs.values().find(|x| x.effects.iter().any(|e| matches!(e, crate::data::Effect::Convert { from, to } if from == below && to == top)));
             let line = line.unwrap_or_else(|| panic!("no line from {below} to {top}"));
-            assert_eq!((line.age, line.cost.food, line.cost.gold), (crate::data::Age::Sovereignty, 400, 300), "{top}");
+            assert_eq!(
+                (line.age, line.cost.food, line.cost.gold),
+                (crate::data::Age::Sovereignty, 400, 300),
+                "{top}"
+            );
             assert_eq!(t.hp, (b.hp * 1.25).round(), "{top}'s hit points");
-            let (bd, td) = (b.attack.as_ref().unwrap().damage, t.attack.as_ref().unwrap().damage);
+            let (bd, td) = (
+                b.attack.as_ref().unwrap().damage,
+                t.attack.as_ref().unwrap().damage,
+            );
             assert_eq!(td, (bd * 1.25).round(), "{top}'s attack");
         }
         let barracks = own_building(&mut world, "barracks", 0.0);
-        let pike = unit::spawn(&mut world, &data.units["pikeman"], PlayerId(0), Vec3::new(1.0, 0.0, 1.0));
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 1000, wood: 1000, gold: 1000 }));
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Sovereignty);
+        let pike = unit::spawn(
+            &mut world,
+            &data.units["pikeman"],
+            PlayerId(0),
+            Vec3::new(1.0, 0.0, 1.0),
+        );
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 1000,
+                wood: 1000,
+                gold: 1000,
+            }),
+        );
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), crate::data::Age::Sovereignty);
         for line in ["spearman_line", "pikeman_line", "halberdier_line"] {
             tech::complete(&mut world, PlayerId(0), line);
         }
-        let entity = world.get_resource::<SimIndex>().unwrap().entity(pike).unwrap();
-        assert_eq!(world.query::<&SimUnit>().get(entity).unwrap().kind, "halberdier");
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Train { building: barracks, unit: "halberdier".into() } });
+        let entity = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(pike)
+            .unwrap();
+        assert_eq!(
+            world.query::<&SimUnit>().get(entity).unwrap().kind,
+            "halberdier"
+        );
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Train {
+                    building: barracks,
+                    unit: "halberdier".into(),
+                },
+            });
         for _ in 0..((data.units["halberdier"].train_time.unwrap() as u64 + 2) * u64::from(HZ)) {
             step(&mut world);
         }
-        let halberdiers = world.query::<&SimUnit>().iter().filter(|u| u.owner == PlayerId(0) && u.kind == "halberdier").count();
+        let halberdiers = world
+            .query::<&SimUnit>()
+            .iter()
+            .filter(|u| u.owner == PlayerId(0) && u.kind == "halberdier")
+            .count();
         assert_eq!(halberdiers, 2, "one in the field, one trained");
     }
 
@@ -1103,15 +1811,35 @@ mod tests {
     fn blacksmith_technologies_change_the_blows() {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
-        let theirs = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), Vec3::new(1.0, 0.0, 0.0));
-        let target = world.get_resource::<SimIndex>().unwrap().entity(theirs).unwrap();
-        let blow = |w: &World| combat::damage(w, &combat::attack_of(w, PlayerId(0), &data.units["militia"]).unwrap(), &[], target);
+        let theirs = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(1),
+            Vec3::new(1.0, 0.0, 0.0),
+        );
+        let target = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(theirs)
+            .unwrap();
+        let blow = |w: &World| {
+            combat::damage(
+                w,
+                &combat::attack_of(w, PlayerId(0), &data.units["militia"]).unwrap(),
+                &[],
+                target,
+            )
+        };
         let base = blow(&world);
         tech::complete(&mut world, PlayerId(0), "iron_casting");
         assert_eq!(blow(&world), base + 1.0, "Iron Casting");
         tech::complete(&mut world, PlayerId(1), "scale_armor");
         assert_eq!(blow(&world), base, "the rival's Scale Armour");
-        let range = |w: &World| combat::attack_of(w, PlayerId(0), &data.units["archer"]).unwrap().range;
+        let range = |w: &World| {
+            combat::attack_of(w, PlayerId(0), &data.units["archer"])
+                .unwrap()
+                .range
+        };
         let before = range(&world);
         tech::complete(&mut world, PlayerId(0), "fletching");
         assert_eq!(range(&world), before + 1.0, "Fletching");
@@ -1125,14 +1853,33 @@ mod tests {
         let data = world.get_resource::<GameData>().unwrap().clone();
         let at = Vec3::new(0.0, 0.0, 0.0);
         let near = unit::spawn(&mut world, &data.units["militia"], PlayerId(0), at);
-        let far = unit::spawn(&mut world, &data.units["militia"], PlayerId(0), at + Vec3::new(20.0, 0.0, 0.0));
-        unit::spawn(&mut world, &data.units["standard_bearer"], PlayerId(0), at + Vec3::new(3.0, 0.0, 0.0));
+        let far = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(0),
+            at + Vec3::new(20.0, 0.0, 0.0),
+        );
+        unit::spawn(
+            &mut world,
+            &data.units["standard_bearer"],
+            PlayerId(0),
+            at + Vec3::new(3.0, 0.0, 0.0),
+        );
         combat::index_units(&mut world);
         let attack = data.units["militia"].attack.clone().unwrap();
-        let entity = |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+        let entity =
+            |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
         let full = (attack.damage - data.units["militia"].armor.melee).max(1.0);
-        assert_eq!(combat::damage(&world, &attack, &[], entity(&world, far)), full, "out of the banner's reach");
-        assert_eq!(combat::damage(&world, &attack, &[], entity(&world, near)), (full - 1.0).max(1.0), "one more armour under it");
+        assert_eq!(
+            combat::damage(&world, &attack, &[], entity(&world, far)),
+            full,
+            "out of the banner's reach"
+        );
+        assert_eq!(
+            combat::damage(&world, &attack, &[], entity(&world, near)),
+            (full - 1.0).max(1.0),
+            "one more armour under it"
+        );
     }
 
     /// A priest standing by heals a hurt militia a hit point a second, up to its full hit points;
@@ -1142,11 +1889,27 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let at = Vec3::new(0.0, 0.0, 0.0);
-        let entity = |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+        let entity =
+            |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
         unit::spawn(&mut world, &data.units["priest"], PlayerId(0), at);
-        let militia = unit::spawn(&mut world, &data.units["militia"], PlayerId(0), at + Vec3::new(4.0, 0.0, 0.0));
-        let ram = unit::spawn(&mut world, &data.units["ram"], PlayerId(0), at + Vec3::new(-4.0, 0.0, 0.0));
-        let rival = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(0.0, 0.0, 6.0));
+        let militia = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(0),
+            at + Vec3::new(4.0, 0.0, 0.0),
+        );
+        let ram = unit::spawn(
+            &mut world,
+            &data.units["ram"],
+            PlayerId(0),
+            at + Vec3::new(-4.0, 0.0, 0.0),
+        );
+        let rival = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(1),
+            at + Vec3::new(0.0, 0.0, 6.0),
+        );
         for id in [militia, ram, rival] {
             let e = entity(&world, id);
             combat::set_stance(&mut world, e, Stance::Passive);
@@ -1157,13 +1920,21 @@ mod tests {
         }
         let hp = |w: &World, id: SimId| w.query::<&Health>().get(entity(w, id)).unwrap().hp;
         let rate = data.units["priest"].heal.as_ref().unwrap().rate;
-        assert!((hp(&world, militia) - (10.0 + 5.0 * rate)).abs() < 1e-3, "{}", hp(&world, militia));
+        assert!(
+            (hp(&world, militia) - (10.0 + 5.0 * rate)).abs() < 1e-3,
+            "{}",
+            hp(&world, militia)
+        );
         assert_eq!(hp(&world, ram), 10.0, "a siege engine is not healed");
         assert_eq!(hp(&world, rival), 10.0, "nor another player's unit");
         for _ in 0..(60 * HZ) {
             step(&mut world);
         }
-        assert_eq!(hp(&world, militia), data.units["militia"].hp, "up to its full hit points");
+        assert_eq!(
+            hp(&world, militia),
+            data.units["militia"].hp,
+            "up to its full hit points"
+        );
     }
 
     /// The Empire Age's buildings train its units: the stable heavy cavalry, the temple priests,
@@ -1171,15 +1942,42 @@ mod tests {
     #[test]
     fn the_empire_ages_buildings_train_its_units() {
         let mut world = duel();
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 5000, wood: 5000, gold: 5000 }));
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Empire);
-        for (building, unit) in [("stable", "heavy_cavalry"), ("temple", "priest"), ("siege_workshop", "ram"), ("siege_workshop", "mangonel"), ("foundry", "cannon")] {
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 5000,
+                wood: 5000,
+                gold: 5000,
+            }),
+        );
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), crate::data::Age::Empire);
+        for (building, unit) in [
+            ("stable", "heavy_cavalry"),
+            ("temple", "priest"),
+            ("siege_workshop", "ram"),
+            ("siege_workshop", "mangonel"),
+            ("foundry", "cannon"),
+        ] {
             let (id, _) = building_at_open(&mut world, building);
             if unit == "cannon" {
-                assert!(matches!(production::train(&mut world, PlayerId(0), id, unit), Err(production::Refused::TooEarly)));
-                world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Sovereignty);
+                assert!(matches!(
+                    production::train(&mut world, PlayerId(0), id, unit),
+                    Err(production::Refused::TooEarly)
+                ));
+                world
+                    .get_resource_mut::<Ages>()
+                    .unwrap()
+                    .0
+                    .insert(PlayerId(0), crate::data::Age::Sovereignty);
             }
-            assert!(production::train(&mut world, PlayerId(0), id, unit).is_ok(), "the {building} trains the {unit}");
+            assert!(
+                production::train(&mut world, PlayerId(0), id, unit).is_ok(),
+                "the {building} trains the {unit}"
+            );
         }
     }
 
@@ -1187,20 +1985,47 @@ mod tests {
     #[test]
     fn a_wonder_waits_for_the_sovereignty_age_and_costs_a_thousand_of_each() {
         let mut world = duel();
-        let rich = crate::data::Cost { food: 5000, wood: 5000, gold: 5000 };
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(rich));
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Empire);
+        let rich = crate::data::Cost {
+            food: 5000,
+            wood: 5000,
+            gold: 5000,
+        };
+        world
+            .get_resource_mut::<Stocks>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), Stock::from_cost(rich));
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), crate::data::Age::Empire);
         let centre = {
             let (_, e) = town_center(&world, PlayerId(0));
             world.query::<&Transform>().get(e).unwrap().position
         };
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
         let at = Vec2::new(centre.x, centre.z) + ahead * 26.0;
-        assert!(matches!(construction::place(&mut world, PlayerId(0), "wonder", at), Err(construction::Refused::TooEarly)));
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Sovereignty);
-        construction::place(&mut world, PlayerId(0), "wonder", at).expect("open ground, the age and the price");
+        assert!(matches!(
+            construction::place(&mut world, PlayerId(0), "wonder", at),
+            Err(construction::Refused::TooEarly)
+        ));
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), crate::data::Age::Sovereignty);
+        construction::place(&mut world, PlayerId(0), "wonder", at)
+            .expect("open ground, the age and the price");
         let left = world.get_resource::<Stocks>().unwrap().0[&PlayerId(0)];
-        assert_eq!(left, Stock::from_cost(crate::data::Cost { food: 4000, wood: 4000, gold: 4000 }));
+        assert_eq!(
+            left,
+            Stock::from_cost(crate::data::Cost {
+                food: 4000,
+                wood: 4000,
+                gold: 4000
+            })
+        );
     }
 
     /// A wall with a gate in it: the owner's villager walks through the gate; the rival's never
@@ -1219,24 +2044,51 @@ mod tests {
         for k in -7..=7 {
             let at = Vec3::new(middle.x, 0.0, middle.y + k as f32 * crate::grid::CELL_SIZE);
             let kind = if k == 0 { "wooden_gate" } else { "wooden_wall" };
-            building::spawn(&mut world, &data.buildings[kind], PlayerId(0), at).expect("open ground");
+            building::spawn(&mut world, &data.buildings[kind], PlayerId(0), at)
+                .expect("open ground");
         }
         let side = |x: f32| Vec3::new(middle.x + x, 0.0, middle.y);
         let friend = unit::spawn(&mut world, &data.units["villager"], PlayerId(0), side(-6.0));
-        let stranger = unit::spawn(&mut world, &data.units["villager"], PlayerId(1), side(-6.0) + Vec3::new(0.0, 0.0, 2.0));
+        let stranger = unit::spawn(
+            &mut world,
+            &data.units["villager"],
+            PlayerId(1),
+            side(-6.0) + Vec3::new(0.0, 0.0, 2.0),
+        );
         for (who, id) in [(PlayerId(0), friend), (PlayerId(1), stranger)] {
-            world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: who, step: 0, kind: CommandKind::Move { units: vec![id], to: Vec2::new(middle.x + 6.0, middle.y) } });
+            world
+                .get_resource_mut::<CommandQueue>()
+                .unwrap()
+                .push(Command {
+                    player: who,
+                    step: 0,
+                    kind: CommandKind::Move {
+                        units: vec![id],
+                        to: Vec2::new(middle.x + 6.0, middle.y),
+                    },
+                });
         }
         let gate = Vec3::new(middle.x, 0.0, middle.y);
-        let at = |w: &World, id: SimId| w.query::<&Transform>().get(w.get_resource::<SimIndex>().unwrap().entity(id).unwrap()).unwrap().position;
+        let at = |w: &World, id: SimId| {
+            w.query::<&Transform>()
+                .get(w.get_resource::<SimIndex>().unwrap().entity(id).unwrap())
+                .unwrap()
+                .position
+        };
         let (mut friend_closest, mut stranger_closest) = (f32::MAX, f32::MAX);
         for _ in 0..(8 * HZ) {
             step(&mut world);
             friend_closest = friend_closest.min(at(&world, friend).distance(gate));
             stranger_closest = stranger_closest.min(at(&world, stranger).distance(gate));
         }
-        assert!(friend_closest < 0.8 && at(&world, friend).x - middle.x > 4.0, "through its own gate");
-        assert!(stranger_closest > crate::grid::CELL_SIZE, "the rival never steps into it: {stranger_closest}");
+        assert!(
+            friend_closest < 0.8 && at(&world, friend).x - middle.x > 4.0,
+            "through its own gate"
+        );
+        assert!(
+            stranger_closest > crate::grid::CELL_SIZE,
+            "the rival never steps into it: {stranger_closest}"
+        );
     }
 
     /// An arrow tower shoots an enemy within 8 m of it — the shot lands, for its damage less the
@@ -1246,22 +2098,60 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let tower = own_building(&mut world, "arrow_tower", 0.0);
-        let at = world.query::<&Transform>().get(world.get_resource::<SimIndex>().unwrap().entity(tower).unwrap()).unwrap().position;
-        let near = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(6.0, 0.0, 0.0));
-        let far = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(-14.0, 0.0, 0.0));
-        let hp = |w: &World, id: SimId| w.get_resource::<SimIndex>().unwrap().entity(id).and_then(|e| w.query::<&Health>().get(e).map(|h| h.hp));
+        let at = world
+            .query::<&Transform>()
+            .get(
+                world
+                    .get_resource::<SimIndex>()
+                    .unwrap()
+                    .entity(tower)
+                    .unwrap(),
+            )
+            .unwrap()
+            .position;
+        let near = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(1),
+            at + Vec3::new(6.0, 0.0, 0.0),
+        );
+        let far = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(1),
+            at + Vec3::new(-14.0, 0.0, 0.0),
+        );
+        let hp = |w: &World, id: SimId| {
+            w.get_resource::<SimIndex>()
+                .unwrap()
+                .entity(id)
+                .and_then(|e| w.query::<&Health>().get(e).map(|h| h.hp))
+        };
         // Hold them still: stand ground and nothing to walk to.
         for id in [near, far] {
-            let e = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+            let e = world
+                .get_resource::<SimIndex>()
+                .unwrap()
+                .entity(id)
+                .unwrap();
             combat::set_stance(&mut world, e, Stance::Passive);
         }
         for _ in 0..HZ {
             step(&mut world);
         }
         let shot = data.units["militia"].hp - hp(&world, near).unwrap();
-        let damage = data.buildings["arrow_tower"].attack.as_ref().unwrap().damage - data.units["militia"].armor.pierce;
+        let damage = data.buildings["arrow_tower"]
+            .attack
+            .as_ref()
+            .unwrap()
+            .damage
+            - data.units["militia"].armor.pierce;
         assert_eq!(shot, damage.max(1.0), "one arrow landed on the near one");
-        assert_eq!(hp(&world, far), Some(data.units["militia"].hp), "the far one is out of range");
+        assert_eq!(
+            hp(&world, far),
+            Some(data.units["militia"].hp),
+            "the far one is out of range"
+        );
     }
 
     /// A castle looses its four arrows together at one enemy (section 4: "4 ok").
@@ -1273,8 +2163,17 @@ mod tests {
         let b = world.query::<&SimBuilding>().get(entity).unwrap().clone();
         let at = world.query::<&Transform>().get(entity).unwrap().position;
         let edge = b.footprint.x * 0.5;
-        let near = unit::spawn(&mut world, &data.units["militia"], PlayerId(1), at + Vec3::new(edge + 5.0, 0.0, 0.0));
-        let e = world.get_resource::<SimIndex>().unwrap().entity(near).unwrap();
+        let near = unit::spawn(
+            &mut world,
+            &data.units["militia"],
+            PlayerId(1),
+            at + Vec3::new(edge + 5.0, 0.0, 0.0),
+        );
+        let e = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(near)
+            .unwrap();
         combat::set_stance(&mut world, e, Stance::Passive);
         let hp = |w: &World| w.query::<&Health>().get(e).map(|h| h.hp);
         for _ in 0..HZ {
@@ -1282,7 +2181,12 @@ mod tests {
         }
         let attack = data.buildings["castle"].attack.clone().unwrap();
         let one = (attack.damage - data.units["militia"].armor.pierce).max(1.0);
-        assert_eq!(data.units["militia"].hp - hp(&world).unwrap(), one * attack.shots as f32, "{} arrows landed from castle {castle:?}", attack.shots);
+        assert_eq!(
+            data.units["militia"].hp - hp(&world).unwrap(),
+            one * attack.shots as f32,
+            "{} arrows landed from castle {castle:?}",
+            attack.shots
+        );
     }
 
     /// A watch tower upgraded in the Kingdom Age becomes an arrow tower where it stands, paid at
@@ -1292,32 +2196,92 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let tower = own_building(&mut world, "watch_tower", 0.0);
-        let entity = world.get_resource::<SimIndex>().unwrap().entity(tower).unwrap();
-        world.query_mut::<&mut Health>().get_mut(entity).unwrap().hp = data.buildings["watch_tower"].hp / 2.0;
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 500, wood: 500, gold: 500 }));
-        let upgrade = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Upgrade { building: tower } });
+        let entity = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(tower)
+            .unwrap();
+        world.query_mut::<&mut Health>().get_mut(entity).unwrap().hp =
+            data.buildings["watch_tower"].hp / 2.0;
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 500,
+                wood: 500,
+                gold: 500,
+            }),
+        );
+        let upgrade = |w: &mut World| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Upgrade { building: tower },
+            })
+        };
         upgrade(&mut world);
         step(&mut world);
-        assert!(world.query::<&ProductionQueue>().get(entity).unwrap().items.is_empty(), "not in the tribal age");
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Kingdom);
+        assert!(
+            world
+                .query::<&ProductionQueue>()
+                .get(entity)
+                .unwrap()
+                .items
+                .is_empty(),
+            "not in the tribal age"
+        );
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), crate::data::Age::Kingdom);
         upgrade(&mut world);
         for _ in 0..((data.buildings["arrow_tower"].build_time as u64 + 1) * u64::from(HZ)) {
             step(&mut world);
         }
-        let b = world.query::<&SimBuilding>().get(entity).unwrap().kind.clone();
+        let b = world
+            .query::<&SimBuilding>()
+            .get(entity)
+            .unwrap()
+            .kind
+            .clone();
         assert_eq!(b, "arrow_tower");
         let h = *world.query::<&Health>().get(entity).unwrap();
-        assert_eq!((h.max, h.hp), (data.buildings["arrow_tower"].hp, data.buildings["arrow_tower"].hp / 2.0), "half its hit points, as before");
-        let gold = world.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
-        assert_eq!(gold, 500 - u64::from(data.buildings["arrow_tower"].cost.gold));
+        assert_eq!(
+            (h.max, h.hp),
+            (
+                data.buildings["arrow_tower"].hp,
+                data.buildings["arrow_tower"].hp / 2.0
+            ),
+            "half its hit points, as before"
+        );
+        let gold = world.get_resource::<Stocks>().unwrap().0[&PlayerId(0)]
+            .whole(crate::data::Resource::Gold);
+        assert_eq!(
+            gold,
+            500 - u64::from(data.buildings["arrow_tower"].cost.gold)
+        );
         // And in the Empire Age into a stone tower, the line's last.
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 500, wood: 500, gold: 500 }));
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Empire);
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 500,
+                wood: 500,
+                gold: 500,
+            }),
+        );
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), crate::data::Age::Empire);
         upgrade(&mut world);
         for _ in 0..((data.buildings["stone_tower"].build_time as u64 + 1) * u64::from(HZ)) {
             step(&mut world);
         }
-        assert_eq!(world.query::<&SimBuilding>().get(entity).unwrap().kind, "stone_tower");
+        assert_eq!(
+            world.query::<&SimBuilding>().get(entity).unwrap().kind,
+            "stone_tower"
+        );
     }
 
     /// A fence laid as a line: a foundation on every cell, each paid for, and the villagers build
@@ -1333,30 +2297,69 @@ mod tests {
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
         let across = Vec2::X; // along the grid: the game lays a line cell by cell
         let start = Vec2::new(centre.x, centre.z) + ahead * 24.0;
-        let at: Vec<Vec2> = (0..5).map(|k| start + across * (k as f32 * crate::grid::CELL_SIZE)).collect();
+        let at: Vec<Vec2> = (0..5)
+            .map(|k| start + across * (k as f32 * crate::grid::CELL_SIZE))
+            .collect();
         let workers: Vec<SimId> = {
             let index = world.get_resource::<SimIndex>().unwrap();
             let units = world.query::<&SimUnit>();
-            let found = index.iter().filter(|(_, e)| units.get(*e).is_some_and(|u| u.owner == PlayerId(0) && u.kind == "villager")).map(|(id, _)| id).take(2).collect();
+            let found = index
+                .iter()
+                .filter(|(_, e)| {
+                    units
+                        .get(*e)
+                        .is_some_and(|u| u.owner == PlayerId(0) && u.kind == "villager")
+                })
+                .map(|(id, _)| id)
+                .take(2)
+                .collect();
             found
         };
-        let wood = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood);
+        let wood = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood)
+        };
         let before = wood(&world);
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::BuildLine { units: workers, building: "wooden_fence".into(), at } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::BuildLine {
+                    units: workers,
+                    building: "wooden_fence".into(),
+                    at,
+                },
+            });
         step(&mut world);
-        assert_eq!(before - wood(&world), 5 * u64::from(data.buildings["wooden_fence"].cost.wood), "each piece paid");
+        assert_eq!(
+            before - wood(&world),
+            5 * u64::from(data.buildings["wooden_fence"].cost.wood),
+            "each piece paid"
+        );
         let fences = |w: &World| {
             let index = w.get_resource::<SimIndex>().unwrap();
             let b = w.query::<&SimBuilding>();
             let sites = w.query::<&Construction>();
-            let all: Vec<bool> = index.iter().filter_map(|(_, e)| b.get(e).filter(|b| b.kind == "wooden_fence").map(|_| sites.get(e).is_none())).collect();
+            let all: Vec<bool> = index
+                .iter()
+                .filter_map(|(_, e)| {
+                    b.get(e)
+                        .filter(|b| b.kind == "wooden_fence")
+                        .map(|_| sites.get(e).is_none())
+                })
+                .collect();
             all
         };
         assert_eq!(fences(&world).len(), 5, "a foundation on every cell");
         for _ in 0..(60 * HZ) {
             step(&mut world);
         }
-        assert!(fences(&world).iter().all(|done| *done), "the whole line stands: {:?}", fences(&world));
+        assert!(
+            fences(&world).iter().all(|done| *done),
+            "the whole line stands: {:?}",
+            fences(&world)
+        );
     }
 
     /// Advancing needs two kinds of tribal buildings besides the town center; then it is paid,
@@ -1366,33 +2369,92 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let (tc, tc_entity) = town_center(&world, PlayerId(0));
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 2000, wood: 2000, gold: 2000 }));
-        let order = |w: &mut World, kind| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind });
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 2000,
+                wood: 2000,
+                gold: 2000,
+            }),
+        );
+        let order = |w: &mut World, kind| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind,
+            })
+        };
         order(&mut world, CommandKind::Advance { building: tc });
         step(&mut world);
-        let queued = |w: &World| w.query::<&ProductionQueue>().get(tc_entity).unwrap().items.clone();
+        let queued = |w: &World| {
+            w.query::<&ProductionQueue>()
+                .get(tc_entity)
+                .unwrap()
+                .items
+                .clone()
+        };
         assert!(queued(&world).is_empty(), "no buildings yet");
-        assert_eq!(world.get_resource::<Notices>().unwrap().latest(PlayerId(0)).map(|n| n.kind), Some(NoticeKind::NeedsKindsOf { age: crate::data::Age::Tribal, count: 2 }));
+        assert_eq!(
+            world
+                .get_resource::<Notices>()
+                .unwrap()
+                .latest(PlayerId(0))
+                .map(|n| n.kind),
+            Some(NoticeKind::NeedsKindsOf {
+                age: crate::data::Age::Tribal,
+                count: 2
+            })
+        );
         own_building(&mut world, "house", 0.0);
         own_building(&mut world, "lumber_camp", -1.0);
-        let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food);
+        let food = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food)
+        };
         let before = food(&world);
         order(&mut world, CommandKind::Advance { building: tc });
-        order(&mut world, CommandKind::Train { building: tc, unit: "villager".into() });
+        order(
+            &mut world,
+            CommandKind::Train {
+                building: tc,
+                unit: "villager".into(),
+            },
+        );
         step(&mut world);
-        assert_eq!(before - food(&world), u64::from(data.ages[&crate::data::Age::Kingdom].cost.food) + u64::from(data.units["villager"].cost.food));
+        assert_eq!(
+            before - food(&world),
+            u64::from(data.ages[&crate::data::Age::Kingdom].cost.food)
+                + u64::from(data.units["villager"].cost.food)
+        );
         let steps = (data.ages[&crate::data::Age::Kingdom].time * HZ as f32) as u64;
         for _ in 0..steps - 5 {
             step(&mut world);
         }
-        assert_eq!(age::of(&world, PlayerId(0)), crate::data::Age::Tribal, "not before its time");
-        assert!(matches!(queued(&world).back(), Some(Job::Unit(_))), "the villager waits behind the advance");
+        assert_eq!(
+            age::of(&world, PlayerId(0)),
+            crate::data::Age::Tribal,
+            "not before its time"
+        );
+        assert!(
+            matches!(queued(&world).back(), Some(Job::Unit(_))),
+            "the villager waits behind the advance"
+        );
         for _ in 0..10 {
             step(&mut world);
         }
         assert_eq!(age::of(&world, PlayerId(0)), crate::data::Age::Kingdom);
-        let told = NoticeKind::Advanced { who: PlayerId(0), age: crate::data::Age::Kingdom };
-        assert_eq!(world.get_resource::<Notices>().unwrap().latest(PlayerId(1)).map(|n| n.kind), Some(told), "the rival is told");
+        let told = NoticeKind::Advanced {
+            who: PlayerId(0),
+            age: crate::data::Age::Kingdom,
+        };
+        assert_eq!(
+            world
+                .get_resource::<Notices>()
+                .unwrap()
+                .latest(PlayerId(1))
+                .map(|n| n.kind),
+            Some(told),
+            "the rival is told"
+        );
     }
 
     /// The Sovereignty Age waits for a finished castle and a university (section 3), says so by
@@ -1403,17 +2465,48 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let (tc, _) = town_center(&world, PlayerId(0));
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), Age::Empire);
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 5000, wood: 5000, gold: 5000 }));
-        let advance = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Advance { building: tc } });
-        let told = |w: &World| w.get_resource::<Notices>().unwrap().latest(PlayerId(0)).map(|n| n.kind);
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), Age::Empire);
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 5000,
+                wood: 5000,
+                gold: 5000,
+            }),
+        );
+        let advance = |w: &mut World| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Advance { building: tc },
+            })
+        };
+        let told = |w: &World| {
+            w.get_resource::<Notices>()
+                .unwrap()
+                .latest(PlayerId(0))
+                .map(|n| n.kind)
+        };
         advance(&mut world);
         step(&mut world);
-        assert_eq!(told(&world), Some(NoticeKind::NeedsNamed { age: Age::Sovereignty }), "neither yet");
+        assert_eq!(
+            told(&world),
+            Some(NoticeKind::NeedsNamed {
+                age: Age::Sovereignty
+            }),
+            "neither yet"
+        );
         building_at_open(&mut world, "castle");
         advance(&mut world);
         step(&mut world);
-        assert!(!age::advancing(&world, PlayerId(0)), "a castle alone is not enough");
+        assert!(
+            !age::advancing(&world, PlayerId(0)),
+            "a castle alone is not enough"
+        );
         building_at_open(&mut world, "university");
         advance(&mut world);
         step(&mut world);
@@ -1432,18 +2525,55 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let (tc, _) = town_center(&world, PlayerId(0));
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), Age::Sovereignty);
-        world.get_resource_mut::<Stocks>().unwrap().0.insert(PlayerId(0), Stock::from_cost(crate::data::Cost { food: 5000, wood: 5000, gold: 5000 }));
-        let advance = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Advance { building: tc } });
-        let told = |w: &World| w.get_resource::<Notices>().unwrap().latest(PlayerId(0)).map(|n| n.kind);
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), Age::Sovereignty);
+        world.get_resource_mut::<Stocks>().unwrap().0.insert(
+            PlayerId(0),
+            Stock::from_cost(crate::data::Cost {
+                food: 5000,
+                wood: 5000,
+                gold: 5000,
+            }),
+        );
+        let advance = |w: &mut World| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Advance { building: tc },
+            })
+        };
+        let told = |w: &World| {
+            w.get_resource::<Notices>()
+                .unwrap()
+                .latest(PlayerId(0))
+                .map(|n| n.kind)
+        };
         building_at_open(&mut world, "foundry");
         building_at_open(&mut world, "station");
         advance(&mut world);
         step(&mut world);
-        assert_eq!(told(&world), Some(NoticeKind::NeedsNamed { age: Age::Industrial }), "not without Iron Rail");
+        assert_eq!(
+            told(&world),
+            Some(NoticeKind::NeedsNamed {
+                age: Age::Industrial
+            }),
+            "not without Iron Rail"
+        );
         assert!(!age::advancing(&world, PlayerId(0)));
-        world.get_resource_mut::<Researched>().unwrap().0.entry(PlayerId(0)).or_default().insert("iron_rail".into());
-        let stock = |w: &World| [Resource::Food, Resource::Wood, Resource::Gold].map(|r| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(r));
+        world
+            .get_resource_mut::<Researched>()
+            .unwrap()
+            .0
+            .entry(PlayerId(0))
+            .or_default()
+            .insert("iron_rail".into());
+        let stock = |w: &World| {
+            [Resource::Food, Resource::Wood, Resource::Gold]
+                .map(|r| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(r))
+        };
         let before = stock(&world);
         advance(&mut world);
         step(&mut world);
@@ -1451,12 +2581,23 @@ mod tests {
         let cost = data.ages[&Age::Industrial].cost;
         assert_eq!((cost.food, cost.wood, cost.gold), (1500, 500, 1200));
         let after = stock(&world);
-        assert_eq!([before[0] - after[0], before[1] - after[1], before[2] - after[2]], [1500, 500, 1200], "paid when queued");
+        assert_eq!(
+            [
+                before[0] - after[0],
+                before[1] - after[1],
+                before[2] - after[2]
+            ],
+            [1500, 500, 1200],
+            "paid when queued"
+        );
         for _ in 0..(180 * HZ) as u64 + 5 {
             step(&mut world);
         }
         assert_eq!(age::of(&world, PlayerId(0)), Age::Industrial);
-        assert!(!age::may_advance_here(&world, PlayerId(0), building::TOWN_CENTER), "the last age");
+        assert!(
+            !age::may_advance_here(&world, PlayerId(0), building::TOWN_CENTER),
+            "the last age"
+        );
     }
 
     /// A technology is paid for when queued, takes its time, and then changes what it says: Double
@@ -1466,31 +2607,83 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let camp = own_building(&mut world, "lumber_camp", 0.0);
-        let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food);
+        let food = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food)
+        };
         let before = food(&world);
-        let research = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Research { building: camp, tech: "double_axe".into() } });
+        let research = |w: &mut World| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Research {
+                    building: camp,
+                    tech: "double_axe".into(),
+                },
+            })
+        };
         research(&mut world);
         research(&mut world); // a second time: refused, not paid twice
         step(&mut world);
-        assert_eq!(before - food(&world), u64::from(data.techs["double_axe"].cost.food), "paid once");
+        assert_eq!(
+            before - food(&world),
+            u64::from(data.techs["double_axe"].cost.food),
+            "paid once"
+        );
         let steps = (data.techs["double_axe"].time * HZ as f32) as u64;
         for _ in 0..steps - 5 {
             step(&mut world);
         }
-        assert!(!world.get_resource::<Researched>().unwrap().has(PlayerId(0), "double_axe"), "not before its time");
+        assert!(
+            !world
+                .get_resource::<Researched>()
+                .unwrap()
+                .has(PlayerId(0), "double_axe"),
+            "not before its time"
+        );
         for _ in 0..10 {
             step(&mut world);
         }
-        assert!(world.get_resource::<Researched>().unwrap().has(PlayerId(0), "double_axe"));
+        assert!(world
+            .get_resource::<Researched>()
+            .unwrap()
+            .has(PlayerId(0), "double_axe"));
         let tree = data.resources["tree"].clone();
-        let node = SimResource { id: SimId(0), kind: tree.id.clone(), resource: tree.resource, remaining: 1, rate: economy::per_step(tree.rate), radius: 1.0, blocks: true, farm: None, afloat: false };
+        let node = SimResource {
+            id: SimId(0),
+            kind: tree.id.clone(),
+            resource: tree.resource,
+            remaining: 1,
+            rate: economy::per_step(tree.rate),
+            radius: 1.0,
+            blocks: true,
+            farm: None,
+            afloat: false,
+        };
         let tags = data.units["villager"].tags.clone();
         let rate = modifiers::gather_rate(&world, PlayerId(0), &tags, &node);
         assert_eq!(rate, (node.rate as f64 * 1.15).round() as u64, "15% faster");
-        assert_eq!(modifiers::gather_rate(&world, PlayerId(1), &tags, &node), node.rate, "only for the player who researched it");
+        assert_eq!(
+            modifiers::gather_rate(&world, PlayerId(1), &tags, &node),
+            node.rate,
+            "only for the player who researched it"
+        );
         research(&mut world);
         step(&mut world);
-        assert!(world.query::<&ProductionQueue>().get(world.get_resource::<SimIndex>().unwrap().entity(camp).unwrap()).unwrap().items.is_empty(), "researched once");
+        assert!(
+            world
+                .query::<&ProductionQueue>()
+                .get(
+                    world
+                        .get_resource::<SimIndex>()
+                        .unwrap()
+                        .entity(camp)
+                        .unwrap()
+                )
+                .unwrap()
+                .items
+                .is_empty(),
+            "researched once"
+        );
     }
 
     /// A technology of a later age is refused; once the player is in it, it can be had — and
@@ -1499,19 +2692,46 @@ mod tests {
     fn a_later_age_technology_waits_for_its_age() {
         let mut world = duel();
         let (tc, _) = town_center(&world, PlayerId(0));
-        let queue_it = |w: &mut World| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Research { building: tc, tech: "wheelbarrow".into() } });
+        let queue_it = |w: &mut World| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Research {
+                    building: tc,
+                    tech: "wheelbarrow".into(),
+                },
+            })
+        };
         queue_it(&mut world);
         step(&mut world);
-        let queued = |w: &World| w.query::<&ProductionQueue>().get(w.get_resource::<SimIndex>().unwrap().entity(tc).unwrap()).unwrap().items.len();
+        let queued = |w: &World| {
+            w.query::<&ProductionQueue>()
+                .get(w.get_resource::<SimIndex>().unwrap().entity(tc).unwrap())
+                .unwrap()
+                .items
+                .len()
+        };
         assert_eq!(queued(&world), 0, "too early in the tribal age");
-        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), crate::data::Age::Kingdom);
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(PlayerId(0), crate::data::Age::Kingdom);
         queue_it(&mut world);
         step(&mut world);
         assert_eq!(queued(&world), 1);
         let (_, villager) = unit_of(&world, PlayerId(0), "villager");
-        let before = world.query::<&gizmo::ai::NavAgent>().get(villager).unwrap().max_speed;
+        let before = world
+            .query::<&gizmo::ai::NavAgent>()
+            .get(villager)
+            .unwrap()
+            .max_speed;
         tech::complete(&mut world, PlayerId(0), "wheelbarrow");
-        let after = world.query::<&gizmo::ai::NavAgent>().get(villager).unwrap().max_speed;
+        let after = world
+            .query::<&gizmo::ai::NavAgent>()
+            .get(villager)
+            .unwrap()
+            .max_speed;
         assert!((after / before - 1.10).abs() < 1e-4, "{before} → {after}");
     }
 
@@ -1524,15 +2744,27 @@ mod tests {
         };
         let ahead = Scenario::facing(Vec2::new(centre.x, centre.z));
         let at = centre + Vec3::new(ahead.x, 0.0, ahead.y) * 12.0;
-        let (farm, entity) = building::spawn(world, &data.buildings["farm"], PlayerId(0), at).expect("open ground");
+        let (farm, entity) =
+            building::spawn(world, &data.buildings["farm"], PlayerId(0), at).expect("open ground");
         farm::grow(world, entity);
         let field = {
             let index = world.get_resource::<SimIndex>().unwrap();
             let nodes = world.query::<&SimResource>();
-            let found = index.iter().find(|(_, e)| nodes.get(*e).is_some_and(|n| n.farm.is_some_and(|(f, _)| f == farm))).unwrap();
+            let found = index
+                .iter()
+                .find(|(_, e)| {
+                    nodes
+                        .get(*e)
+                        .is_some_and(|n| n.farm.is_some_and(|(f, _)| f == farm))
+                })
+                .unwrap();
             found
         };
-        world.query_mut::<&mut SimResource>().get_mut(field.1).unwrap().remaining = food * economy::MICRO;
+        world
+            .query_mut::<&mut SimResource>()
+            .get_mut(field.1)
+            .unwrap()
+            .remaining = food * economy::MICRO;
         (farm, field.0)
     }
 
@@ -1542,29 +2774,70 @@ mod tests {
     fn a_farm_feeds_its_farmer_then_runs_out() {
         let mut world = duel();
         let (farm, field) = farm_with(&mut world, 12);
-        let farm_at = world.query::<&Transform>().get(world.get_resource::<SimIndex>().unwrap().entity(farm).unwrap()).unwrap().position;
+        let farm_at = world
+            .query::<&Transform>()
+            .get(
+                world
+                    .get_resource::<SimIndex>()
+                    .unwrap()
+                    .entity(farm)
+                    .unwrap(),
+            )
+            .unwrap()
+            .position;
         {
             let nav = world.get_resource::<gizmo::ai::NavGrid>().unwrap();
-            assert!(nav.is_walkable(nav.world_to_grid(farm_at)), "a farm is walked over");
+            assert!(
+                nav.is_walkable(nav.world_to_grid(farm_at)),
+                "a farm is walked over"
+            );
         }
         let (id, entity) = unit_of(&world, PlayerId(0), "villager");
-        let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food);
+        let food = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Food)
+        };
         let before = food(&world);
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Gather { units: vec![id], node: field } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Gather {
+                    units: vec![id],
+                    node: field,
+                },
+            });
         let mut stood_in = false;
         for _ in 0..(90 * HZ) {
             step(&mut world);
-            if matches!(world.query::<&Worker>().get(entity).unwrap().task, Task::Gathering(_)) {
-                stood_in |= world.query::<&Transform>().get(entity).unwrap().position.distance(farm_at) < 2.0;
+            if matches!(
+                world.query::<&Worker>().get(entity).unwrap().task,
+                Task::Gathering(_)
+            ) {
+                stood_in |= world
+                    .query::<&Transform>()
+                    .get(entity)
+                    .unwrap()
+                    .position
+                    .distance(farm_at)
+                    < 2.0;
             }
         }
         assert!(stood_in, "the farmer works standing in the field");
-        assert!(food(&world) >= before + 10, "food {before} → {}", food(&world));
+        assert!(
+            food(&world) >= before + 10,
+            "food {before} → {}",
+            food(&world)
+        );
         let index = world.get_resource::<SimIndex>().unwrap();
         assert!(index.entity(farm).is_none(), "the spent farm is gone");
         assert!(index.entity(field).is_none());
         let grid = world.get_resource::<gizmo::rts::PlacementGrid>().unwrap();
-        assert!(grid.is_free(grid.footprint_at(farm_at, (3, 3))), "its ground is free to build on");
+        assert!(
+            grid.is_free(grid.footprint_at(farm_at, (3, 3))),
+            "its ground is free to build on"
+        );
     }
 
     /// A reseed queued at a mill is paid at once and spent when a field runs out: the farm grows a
@@ -1574,23 +2847,70 @@ mod tests {
         let mut world = duel();
         let data = world.get_resource::<GameData>().unwrap().clone();
         let (farm, field) = farm_with(&mut world, 5);
-        let mill_at = world.query::<&Transform>().get(world.get_resource::<SimIndex>().unwrap().entity(farm).unwrap()).unwrap().position + Vec3::new(10.0, 0.0, 0.0);
-        let (mill, _) = building::spawn(&mut world, &data.buildings["mill"], PlayerId(0), mill_at).expect("open ground");
-        let wood = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood);
+        let mill_at = world
+            .query::<&Transform>()
+            .get(
+                world
+                    .get_resource::<SimIndex>()
+                    .unwrap()
+                    .entity(farm)
+                    .unwrap(),
+            )
+            .unwrap()
+            .position
+            + Vec3::new(10.0, 0.0, 0.0);
+        let (mill, _) = building::spawn(&mut world, &data.buildings["mill"], PlayerId(0), mill_at)
+            .expect("open ground");
+        let wood = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Wood)
+        };
         let before = wood(&world);
         let (id, entity) = unit_of(&world, PlayerId(0), "villager");
-        let queue = |w: &mut World, kind| w.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind });
+        let queue = |w: &mut World, kind| {
+            w.get_resource_mut::<CommandQueue>().unwrap().push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind,
+            })
+        };
         queue(&mut world, CommandKind::Reseed { mill, count: 2 });
-        queue(&mut world, CommandKind::Gather { units: vec![id], node: field });
+        queue(
+            &mut world,
+            CommandKind::Gather {
+                units: vec![id],
+                node: field,
+            },
+        );
         step(&mut world);
         assert_eq!(world.get_resource::<Reseeds>().unwrap().of(PlayerId(0)), 2);
-        assert_eq!(before - wood(&world), 2 * u64::from(data.buildings["farm"].cost.wood), "paid in advance");
+        assert_eq!(
+            before - wood(&world),
+            2 * u64::from(data.buildings["farm"].cost.wood),
+            "paid in advance"
+        );
         for _ in 0..(60 * HZ) {
             step(&mut world);
         }
-        assert!(world.get_resource::<SimIndex>().unwrap().entity(farm).is_some(), "the farm still stands");
-        assert_eq!(world.get_resource::<Reseeds>().unwrap().of(PlayerId(0)), 1, "one reseed spent");
-        assert!(matches!(world.query::<&Worker>().get(entity).unwrap().task, Task::Gathering(_) | Task::ToNode(_) | Task::ToDrop { .. }), "still farming");
+        assert!(
+            world
+                .get_resource::<SimIndex>()
+                .unwrap()
+                .entity(farm)
+                .is_some(),
+            "the farm still stands"
+        );
+        assert_eq!(
+            world.get_resource::<Reseeds>().unwrap().of(PlayerId(0)),
+            1,
+            "one reseed spent"
+        );
+        assert!(
+            matches!(
+                world.query::<&Worker>().get(entity).unwrap().task,
+                Task::Gathering(_) | Task::ToNode(_) | Task::ToDrop { .. }
+            ),
+            "still farming"
+        );
     }
 
     /// Nobody farms another player's field.
@@ -1599,11 +2919,24 @@ mod tests {
         let mut world = duel();
         let (_, field) = farm_with(&mut world, 300);
         let (id, entity) = unit_of(&world, PlayerId(1), "villager");
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(1), step: 0, kind: CommandKind::Gather { units: vec![id], node: field } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(1),
+                step: 0,
+                kind: CommandKind::Gather {
+                    units: vec![id],
+                    node: field,
+                },
+            });
         for _ in 0..HZ {
             step(&mut world);
         }
-        assert_eq!(world.query::<&Worker>().get(entity).unwrap().task, Task::Idle);
+        assert_eq!(
+            world.query::<&Worker>().get(entity).unwrap().task,
+            Task::Idle
+        );
     }
 
     /// A villager sent to the start region's gold mine brings gold home: the mine is there, 2,500
@@ -1618,19 +2951,41 @@ mod tests {
             let nodes = world.query::<(&SimResource, &Transform)>();
             index
                 .iter()
-                .filter_map(|(n, e)| nodes.get(e).filter(|(r, _)| r.kind == "gold_mine").map(|(r, t)| (n, r.remaining / crate::sim::economy::MICRO, t.position)))
+                .filter_map(|(n, e)| {
+                    nodes
+                        .get(e)
+                        .filter(|(r, _)| r.kind == "gold_mine")
+                        .map(|(r, t)| (n, r.remaining / crate::sim::economy::MICRO, t.position))
+                })
                 .min_by(|a, b| a.2.distance(from).total_cmp(&b.2.distance(from)))
                 .map(|(n, left, _)| (n, left))
                 .expect("a gold mine in the start region")
         };
         assert_eq!(amount, 2500);
-        let gold = |w: &World| w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold);
+        let gold = |w: &World| {
+            w.get_resource::<Stocks>().unwrap().0[&PlayerId(0)].whole(crate::data::Resource::Gold)
+        };
         let before = gold(&world);
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Gather { units: vec![id], node: mine } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Gather {
+                    units: vec![id],
+                    node: mine,
+                },
+            });
         for _ in 0..(90 * HZ) {
             step(&mut world);
         }
-        assert!(gold(&world) >= before + 10, "gold {} → {}", before, gold(&world));
+        assert!(
+            gold(&world) >= before + 10,
+            "gold {} → {}",
+            before,
+            gold(&world)
+        );
     }
 
     /// Several units sent to one point march as one body: at the slowest one's pace, and formed up
@@ -1651,10 +3006,25 @@ mod tests {
             let kind = if k < 6 { "archer" } else { "militia" };
             let across = Vec3::new(-facing.y, 0.0, facing.x) * ((k % 6) as f32 * 1.5 - 3.75);
             let back = Vec3::new(facing.x, 0.0, facing.y) * if k < 6 { 0.0 } else { -2.0 };
-            ids.push(unit::spawn(&mut world, &data.units[kind], PlayerId(0), start + across + back));
+            ids.push(unit::spawn(
+                &mut world,
+                &data.units[kind],
+                PlayerId(0),
+                start + across + back,
+            ));
         }
         let to = start + Vec3::new(facing.x, 0.0, facing.y) * 25.0;
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Move { units: ids.clone(), to: Vec2::new(to.x, to.z) } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Move {
+                    units: ids.clone(),
+                    to: Vec2::new(to.x, to.z),
+                },
+            });
         let pace = data.units["archer"].speed.min(data.units["militia"].speed);
         let mut fastest: f32 = 0.0;
         for _ in 0..(30 * HZ) {
@@ -1665,13 +3035,26 @@ mod tests {
                 fastest = fastest.max(v.get(index.entity(*id).unwrap()).unwrap().linear.length());
             }
         }
-        assert!(fastest <= pace + 0.05, "kept to the slowest pace {pace}: {fastest}");
+        assert!(
+            fastest <= pace + 0.05,
+            "kept to the slowest pace {pace}: {fastest}"
+        );
         let index = world.get_resource::<SimIndex>().unwrap();
         let ts = world.query::<&Transform>();
-        let at: Vec<Vec3> = ids.iter().map(|id| ts.get(index.entity(*id).unwrap()).unwrap().position).collect();
+        let at: Vec<Vec3> = ids
+            .iter()
+            .map(|id| ts.get(index.entity(*id).unwrap()).unwrap().position)
+            .collect();
         let along = |p: &Vec3| (*p - to).dot(Vec3::new(facing.x, 0.0, facing.y));
-        let mean = |r: std::ops::Range<usize>| r.clone().map(|k| along(&at[k])).sum::<f32>() / r.len() as f32;
-        assert!(mean(6..12) > mean(0..6) + 1.0, "militia in front: {} vs archers {}", mean(6..12), mean(0..6));
+        let mean = |r: std::ops::Range<usize>| {
+            r.clone().map(|k| along(&at[k])).sum::<f32>() / r.len() as f32
+        };
+        assert!(
+            mean(6..12) > mean(0..6) + 1.0,
+            "militia in front: {} vs archers {}",
+            mean(6..12),
+            mean(0..6)
+        );
         assert!(at.iter().all(|p| p.distance(to) < 6.0), "all came: {at:?}");
         for (i, a) in at.iter().enumerate() {
             for b in &at[i + 1..] {
@@ -1693,18 +3076,42 @@ mod tests {
             let nodes = world.query::<(&SimResource, &Transform)>();
             index
                 .iter()
-                .filter_map(|(n, e)| nodes.get(e).filter(|(r, _)| r.kind == "berry_bush").map(|(_, t)| (n, t.position)))
+                .filter_map(|(n, e)| {
+                    nodes
+                        .get(e)
+                        .filter(|(r, _)| r.kind == "berry_bush")
+                        .map(|(_, t)| (n, t.position))
+                })
                 .min_by(|a, b| a.1.distance(from).total_cmp(&b.1.distance(from)))
                 .unwrap()
         };
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Gather { units: vec![id], node: bush } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Gather {
+                    units: vec![id],
+                    node: bush,
+                },
+            });
         for _ in 0..(20 * HZ) {
             step(&mut world);
-            if matches!(world.query::<&Worker>().get(entity).unwrap().task, Task::Gathering(_)) {
+            if matches!(
+                world.query::<&Worker>().get(entity).unwrap().task,
+                Task::Gathering(_)
+            ) {
                 break;
             }
         }
-        assert!(matches!(world.query::<&Worker>().get(entity).unwrap().task, Task::Gathering(_)), "it started picking");
+        assert!(
+            matches!(
+                world.query::<&Worker>().get(entity).unwrap().task,
+                Task::Gathering(_)
+            ),
+            "it started picking"
+        );
         // It starts as it comes near and walks the last steps picking.
         for _ in 0..(3 * HZ) {
             step(&mut world);
@@ -1727,7 +3134,15 @@ mod tests {
         let mut own: Vec<(SimId, Entity, f32)> = {
             let index = world.get_resource::<SimIndex>().unwrap();
             let nodes = world.query::<(&SimResource, &Transform)>();
-            index.iter().filter_map(|(n, e)| nodes.get(e).filter(|(r, t)| r.kind == "berry_bush" && t.position.distance(from) < 40.0).map(|(_, t)| (n, e, t.position.distance(from)))).collect()
+            index
+                .iter()
+                .filter_map(|(n, e)| {
+                    nodes
+                        .get(e)
+                        .filter(|(r, t)| r.kind == "berry_bush" && t.position.distance(from) < 40.0)
+                        .map(|(_, t)| (n, e, t.position.distance(from)))
+                })
+                .collect()
         };
         own.sort_by(|a, b| a.2.total_cmp(&b.2));
         let (bush, bush_entity, _) = own[0];
@@ -1735,18 +3150,47 @@ mod tests {
         for &(_, e, _) in &own[1..] {
             resource::remove(&mut world, e);
         }
-        world.query_mut::<&mut SimResource>().get_mut(bush_entity).unwrap().remaining = 2 * economy::MICRO;
-        let rivals = world.query::<&SimResource>().iter().filter(|r| r.kind == "berry_bush").count();
+        world
+            .query_mut::<&mut SimResource>()
+            .get_mut(bush_entity)
+            .unwrap()
+            .remaining = 2 * economy::MICRO;
+        let rivals = world
+            .query::<&SimResource>()
+            .iter()
+            .filter(|r| r.kind == "berry_bush")
+            .count();
         assert!(rivals > 1, "the rival's base keeps its bushes");
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Gather { units: vec![id], node: bush } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Gather {
+                    units: vec![id],
+                    node: bush,
+                },
+            });
         let task = |w: &World| w.query::<&Worker>().get(entity).unwrap().task.clone();
         for _ in 0..(40 * HZ) {
             step(&mut world);
         }
-        assert_eq!(task(&world), Task::Idle, "no bush in its regions: it stands idle, not off to the rival's");
+        assert_eq!(
+            task(&world),
+            Task::Idle,
+            "no bush in its regions: it stands idle, not off to the rival's"
+        );
 
         // A bush in a neutral region: gone to once its owner holds the region.
-        let (region, centre) = { let r = world.get_resource::<region::Regions>().unwrap(); r.list.iter().find(|g| g.owner.is_none()).map(|g| (g.id, g.centre)).unwrap() };
+        let (region, centre) = {
+            let r = world.get_resource::<region::Regions>().unwrap();
+            r.list
+                .iter()
+                .find(|g| g.owner.is_none())
+                .map(|g| (g.id, g.centre))
+                .unwrap()
+        };
         let data = world.get_resource::<GameData>().unwrap().clone();
         let far = Vec3::new(centre.x + 10.0, 0.0, centre.y);
         resource::spawn(&mut world, &data.resources["berry_bush"], far);
@@ -1755,9 +3199,20 @@ mod tests {
         }
         gather::next_node_for_test(&mut world, entity);
         assert_eq!(task(&world), Task::Idle, "not while no one holds it");
-        world.get_resource_mut::<region::Regions>().unwrap().list.iter_mut().find(|g| g.id == region).unwrap().owner = Some(PlayerId(0));
+        world
+            .get_resource_mut::<region::Regions>()
+            .unwrap()
+            .list
+            .iter_mut()
+            .find(|g| g.id == region)
+            .unwrap()
+            .owner = Some(PlayerId(0));
         gather::next_node_for_test(&mut world, entity);
-        assert!(matches!(task(&world), Task::ToNode(_)), "its own region's bush: {:?}", task(&world));
+        assert!(
+            matches!(task(&world), Task::ToNode(_)),
+            "its own region's bush: {:?}",
+            task(&world)
+        );
     }
 
     /// Regression (2026-11-30, playtest: "they go too far into each other"): a rider struck from a
@@ -1774,19 +3229,51 @@ mod tests {
         let away = Scenario::facing(Vec2::new(centre.x, centre.z)) * 25.0;
         let at = centre + Vec3::new(away.x, 0.0, away.y);
         let victim = unit::spawn(&mut world, &data.units["villager"], PlayerId(1), at);
-        let rider = unit::spawn(&mut world, &data.units["light_cavalry"], PlayerId(0), at + Vec3::new(10.0, 0.0, 0.0));
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Attack { units: vec![rider], target: victim } });
+        let rider = unit::spawn(
+            &mut world,
+            &data.units["light_cavalry"],
+            PlayerId(0),
+            at + Vec3::new(10.0, 0.0, 0.0),
+        );
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Attack {
+                    units: vec![rider],
+                    target: victim,
+                },
+            });
         let mut closest = f32::MAX;
         for _ in 0..(20 * HZ) {
             step(&mut world);
             let index = world.get_resource::<SimIndex>().unwrap();
-            let (Some(v), Some(r)) = (index.entity(victim), index.entity(rider)) else { break };
-            let d = world.query::<&Transform>().get(v).unwrap().position.distance(world.query::<&Transform>().get(r).unwrap().position);
+            let (Some(v), Some(r)) = (index.entity(victim), index.entity(rider)) else {
+                break;
+            };
+            let d = world
+                .query::<&Transform>()
+                .get(v)
+                .unwrap()
+                .position
+                .distance(world.query::<&Transform>().get(r).unwrap().position);
             closest = closest.min(d);
         }
-        assert!(world.get_resource::<SimIndex>().unwrap().entity(victim).is_none(), "the villager fell");
+        assert!(
+            world
+                .get_resource::<SimIndex>()
+                .unwrap()
+                .entity(victim)
+                .is_none(),
+            "the villager fell"
+        );
         // Their bodies (1 m and 0.4 m) do not meet; before, it stood a metre off the villager's centre.
-        assert!(closest > 1.4, "the rider came within {closest} m of the villager's centre");
+        assert!(
+            closest > 1.4,
+            "the rider came within {closest} m of the villager's centre"
+        );
     }
 
     /// A refused order tells its player why (playtest, 2026-11-29: "I can't train soldiers and
@@ -1795,12 +3282,46 @@ mod tests {
     fn a_refused_order_tells_the_player_why() {
         let mut world = duel();
         let (tc, _) = town_center(&world, PlayerId(0));
-        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().food = 30 * economy::MICRO;
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Train { building: tc, unit: "villager".into() } });
+        world
+            .get_resource_mut::<Stocks>()
+            .unwrap()
+            .0
+            .get_mut(&PlayerId(0))
+            .unwrap()
+            .food = 30 * economy::MICRO;
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Train {
+                    building: tc,
+                    unit: "villager".into(),
+                },
+            });
         step(&mut world);
-        let notice = world.get_resource::<Notices>().unwrap().latest(PlayerId(0)).map(|n| n.kind);
-        assert_eq!(notice, Some(NoticeKind::CannotAfford(economy::Shortfall { food: 20, wood: 0, gold: 0 })));
-        assert!(world.get_resource::<Notices>().unwrap().latest(PlayerId(1)).is_none(), "the other player is told nothing");
+        let notice = world
+            .get_resource::<Notices>()
+            .unwrap()
+            .latest(PlayerId(0))
+            .map(|n| n.kind);
+        assert_eq!(
+            notice,
+            Some(NoticeKind::CannotAfford(economy::Shortfall {
+                food: 20,
+                wood: 0,
+                gold: 0
+            }))
+        );
+        assert!(
+            world
+                .get_resource::<Notices>()
+                .unwrap()
+                .latest(PlayerId(1))
+                .is_none(),
+            "the other player is told nothing"
+        );
     }
 
     /// Regression (2026-11-29): repeat mode turned on before the first unit could be paid for had
@@ -1809,13 +3330,49 @@ mod tests {
     fn repeat_mode_trains_the_buildings_unit_even_if_none_was_queued() {
         let mut world = duel();
         let (tc, entity) = town_center(&world, PlayerId(0));
-        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().food = 0;
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Repeat { building: tc, on: true } });
+        world
+            .get_resource_mut::<Stocks>()
+            .unwrap()
+            .0
+            .get_mut(&PlayerId(0))
+            .unwrap()
+            .food = 0;
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: 0,
+                kind: CommandKind::Repeat {
+                    building: tc,
+                    on: true,
+                },
+            });
         step(&mut world);
-        assert!(world.query::<&ProductionQueue>().get(entity).unwrap().items.is_empty());
-        world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&PlayerId(0)).unwrap().add(crate::data::Resource::Food, 50 * economy::MICRO);
+        assert!(world
+            .query::<&ProductionQueue>()
+            .get(entity)
+            .unwrap()
+            .items
+            .is_empty());
+        world
+            .get_resource_mut::<Stocks>()
+            .unwrap()
+            .0
+            .get_mut(&PlayerId(0))
+            .unwrap()
+            .add(crate::data::Resource::Food, 50 * economy::MICRO);
         step(&mut world);
-        assert_eq!(world.query::<&ProductionQueue>().get(entity).unwrap().items.front().map(Job::id), Some("villager"));
+        assert_eq!(
+            world
+                .query::<&ProductionQueue>()
+                .get(entity)
+                .unwrap()
+                .items
+                .front()
+                .map(Job::id),
+            Some("villager")
+        );
     }
 
     #[test]
@@ -1823,16 +3380,30 @@ mod tests {
         let world = duel();
         let placement = world.get_resource::<gizmo::rts::PlacementGrid>().unwrap();
         let nav = world.get_resource::<gizmo::ai::NavGrid>().unwrap();
-        let (b, at) = world.query::<(&SimBuilding, &Transform)>().iter().map(|(b, t)| (b.clone(), t.position)).next().unwrap();
+        let (b, at) = world
+            .query::<(&SimBuilding, &Transform)>()
+            .iter()
+            .map(|(b, t)| (b.clone(), t.position))
+            .next()
+            .unwrap();
         let half = b.footprint * 0.5;
         // Every cell centre inside the footprint is taken and unwalkable; the ring outside is free.
-        for (dx, dz, inside) in [(0.0, 0.0, true), (half.x - 1.0, half.y - 1.0, true), (half.x + 1.0, 0.0, false), (0.0, -half.y - 1.0, false)] {
+        for (dx, dz, inside) in [
+            (0.0, 0.0, true),
+            (half.x - 1.0, half.y - 1.0, true),
+            (half.x + 1.0, 0.0, false),
+            (0.0, -half.y - 1.0, false),
+        ] {
             let p = at + Vec3::new(dx, 0.0, dz);
             let (x, z) = placement.cell_at(p);
-            let taken = !placement.is_free(gizmo::rts::CellRect { x, z, width: 1, depth: 1 });
+            let taken = !placement.is_free(gizmo::rts::CellRect {
+                x,
+                z,
+                width: 1,
+                depth: 1,
+            });
             let blocked = !nav.is_walkable(nav.world_to_grid(p));
             assert_eq!((taken, blocked), (inside, inside), "{p:?}");
         }
     }
 }
-

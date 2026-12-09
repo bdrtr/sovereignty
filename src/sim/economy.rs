@@ -34,7 +34,11 @@ pub struct Stock {
 impl Stock {
     /// A stock of whole units.
     pub fn from_cost(cost: Cost) -> Self {
-        Self { food: u64::from(cost.food) * MICRO, wood: u64::from(cost.wood) * MICRO, gold: u64::from(cost.gold) * MICRO }
+        Self {
+            food: u64::from(cost.food) * MICRO,
+            wood: u64::from(cost.wood) * MICRO,
+            gold: u64::from(cost.gold) * MICRO,
+        }
     }
 
     /// What it holds of `resource`, micro-units.
@@ -66,7 +70,11 @@ impl Stock {
     /// What this stock lacks of `price`, in whole units (rounded up).
     pub fn shortfall(&self, price: &Stock) -> Shortfall {
         let short = |have: u64, need: u64| need.saturating_sub(have).div_ceil(MICRO);
-        Shortfall { food: short(self.food, price.food), wood: short(self.wood, price.wood), gold: short(self.gold, price.gold) }
+        Shortfall {
+            food: short(self.food, price.food),
+            wood: short(self.wood, price.wood),
+            gold: short(self.gold, price.gold),
+        }
     }
 
     /// Whole units of `resource`, rounded down: what the player is shown.
@@ -98,7 +106,9 @@ pub struct Shortfall {
 /// A player's population: what their units take and what their buildings provide, the latter
 /// Takes `price` from `player`'s stock if it covers it; otherwise what it lacks.
 pub(super) fn charge(world: &mut World, player: PlayerId, price: &Stock) -> Result<(), Shortfall> {
-    let Some(mut stocks) = world.get_resource_mut::<Stocks>() else { return Err(Stock::default().shortfall(price)) };
+    let Some(mut stocks) = world.get_resource_mut::<Stocks>() else {
+        return Err(Stock::default().shortfall(price));
+    };
     let stock = stocks.0.entry(player).or_default();
     if !stock.covers(price) {
         return Err(stock.shortfall(price));
@@ -115,13 +125,18 @@ pub struct Population {
 }
 
 pub fn population(world: &World, player: PlayerId) -> Population {
-    let Some(data) = world.get_resource::<GameData>() else { return Population { used: 0, cap: 0 } };
+    let Some(data) = world.get_resource::<GameData>() else {
+        return Population { used: 0, cap: 0 };
+    };
     let modifiers = world.get_resource::<super::Modifiers>();
     let used = world
         .query::<&SimUnit>()
         .iter()
         .filter(|u| u.owner == player)
-        .filter_map(|u| data.unit(&u.kind).map(|d| super::modifiers::pop_of(modifiers.as_deref(), player, d)))
+        .filter_map(|u| {
+            data.unit(&u.kind)
+                .map(|d| super::modifiers::pop_of(modifiers.as_deref(), player, d))
+        })
         .sum::<u32>()
         + super::garrison::population(world, player, &data);
     // A building gives its room once it stands.
@@ -132,7 +147,10 @@ pub fn population(world: &World, player: PlayerId) -> Population {
         .map(|(b, _)| b)
         .filter_map(|b| data.buildings.get(&b.kind).map(|d| d.pop))
         .sum();
-    Population { used, cap: provided.min(data.rules.pop_cap) }
+    Population {
+        used,
+        cap: provided.min(data.rules.pop_cap),
+    }
 }
 
 #[cfg(test)]
@@ -141,9 +159,19 @@ mod tests {
 
     #[test]
     fn the_design_rates_are_whole_micro_units_per_step() {
-        for (rate, micro) in [(0.45, 22_500), (0.35, 17_500), (0.40, 20_000), (0.33, 16_500), (0.30, 15_000)] {
+        for (rate, micro) in [
+            (0.45, 22_500),
+            (0.35, 17_500),
+            (0.40, 20_000),
+            (0.33, 16_500),
+            (0.30, 15_000),
+        ] {
             assert_eq!(per_step(rate), micro, "{rate}");
-            assert_eq!(micro * u64::from(HZ), (f64::from(rate) * MICRO as f64).round() as u64, "{rate}/s exactly");
+            assert_eq!(
+                micro * u64::from(HZ),
+                (f64::from(rate) * MICRO as f64).round() as u64,
+                "{rate}/s exactly"
+            );
         }
     }
 }

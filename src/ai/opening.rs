@@ -31,7 +31,16 @@ pub struct Run {
 
 /// How far into the ages `age` is.
 fn ages_in(age: Age) -> usize {
-    [Age::Tribal, Age::Kingdom, Age::Empire, Age::Sovereignty, Age::Industrial].iter().position(|a| *a == age).unwrap_or(0)
+    [
+        Age::Tribal,
+        Age::Kingdom,
+        Age::Empire,
+        Age::Sovereignty,
+        Age::Industrial,
+    ]
+    .iter()
+    .position(|a| *a == age)
+    .unwrap_or(0)
 }
 
 impl Run {
@@ -41,7 +50,13 @@ impl Run {
         for b in &own.buildings {
             *had.entry(b.kind.clone()).or_default() += 1;
         }
-        Self { steps: opening.steps.clone(), until: step + (opening.until * HZ as f32).round() as u64, at: 0, had, began_in: own.age }
+        Self {
+            steps: opening.steps.clone(),
+            until: step + (opening.until * HZ as f32).round() as u64,
+            at: 0,
+            had,
+            began_in: own.age,
+        }
     }
 
     /// How many of the steps up to the one in hand are `this`: the count a building or an age is
@@ -56,10 +71,21 @@ impl Run {
         match step {
             OpeningStep::Villagers(n) => own.villagers.len() >= *n as usize,
             OpeningStep::Work { .. } => true,
-            OpeningStep::Build(kind) => own.buildings.iter().filter(|b| &b.kind == kind).count() >= self.had.get(kind).copied().unwrap_or(0) + self.so_far(step),
-            OpeningStep::Train { unit, count } => own.units.get(unit).copied().unwrap_or(0) + own.queued(&Job::Unit(unit.clone())) >= *count as usize,
-            OpeningStep::Research(tech) => researched(tech) || own.queued(&Job::Tech(tech.clone())) > 0,
-            OpeningStep::Advance => ages_in(own.age) - ages_in(self.began_in) + usize::from(own.advancing()) >= self.so_far(step),
+            OpeningStep::Build(kind) => {
+                own.buildings.iter().filter(|b| &b.kind == kind).count()
+                    >= self.had.get(kind).copied().unwrap_or(0) + self.so_far(step)
+            }
+            OpeningStep::Train { unit, count } => {
+                own.units.get(unit).copied().unwrap_or(0) + own.queued(&Job::Unit(unit.clone()))
+                    >= *count as usize
+            }
+            OpeningStep::Research(tech) => {
+                researched(tech) || own.queued(&Job::Tech(tech.clone())) > 0
+            }
+            OpeningStep::Advance => {
+                ages_in(own.age) - ages_in(self.began_in) + usize::from(own.advancing())
+                    >= self.so_far(step)
+            }
         }
     }
 
@@ -79,7 +105,10 @@ impl Run {
     pub fn acts(&self) -> Vec<Act> {
         let now = match self.steps.get(self.at) {
             Some(OpeningStep::Build(kind)) => Some(Act::Build(kind.clone())),
-            Some(OpeningStep::Train { unit, count }) => Some(Act::Train { unit: unit.clone(), count: *count }),
+            Some(OpeningStep::Train { unit, count }) => Some(Act::Train {
+                unit: unit.clone(),
+                count: *count,
+            }),
             Some(OpeningStep::Research(tech)) => Some(Act::Research(tech.clone())),
             Some(OpeningStep::Advance) => Some(Act::Advance),
             _ => None,
@@ -89,13 +118,20 @@ impl Run {
 
     /// The split its last `Work` step so far sets, as shares; `None` before the first.
     pub fn work(&self) -> Option<Shares> {
-        self.steps[..self.at.min(self.steps.len())].iter().rev().find_map(|s| match *s {
-            OpeningStep::Work { food, wood, gold } => {
-                let all = (food + wood + gold).max(1) as f32;
-                Some(Shares { food: food as f32 / all, wood: wood as f32 / all, gold: gold as f32 / all })
-            }
-            _ => None,
-        })
+        self.steps[..self.at.min(self.steps.len())]
+            .iter()
+            .rev()
+            .find_map(|s| match *s {
+                OpeningStep::Work { food, wood, gold } => {
+                    let all = (food + wood + gold).max(1) as f32;
+                    Some(Shares {
+                        food: food as f32 / all,
+                        wood: wood as f32 / all,
+                        gold: gold as f32 / all,
+                    })
+                }
+                _ => None,
+            })
     }
 
     /// The step in hand, if any is left.

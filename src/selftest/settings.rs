@@ -15,9 +15,15 @@ use crate::prefs::{self, Graphics, Prefs};
 use crate::{app, hud, lang, sim};
 
 pub(super) fn settings(dir: &Path) -> bool {
-    let Some(mut run) = headless_match(dir) else { return false };
+    let Some(mut run) = headless_match(dir) else {
+        return false;
+    };
     run.world.insert_resource(Prefs::default());
-    hud::spawn(&mut run.world, hud::Fonts::NONE, &sim::Scenario::test_duel().map);
+    hud::spawn(
+        &mut run.world,
+        hud::Fonts::NONE,
+        &sim::Scenario::test_duel().map,
+    );
     run.frame(FRAME_DT, app::frame);
     let mut ok = true;
     let mut fail = |what: String| {
@@ -34,9 +40,12 @@ pub(super) fn settings(dir: &Path) -> bool {
         return ok;
     };
     let control = |key: &str| controls.iter().find(|(k, _)| *k == key).map(|(_, b)| *b);
-    let (Some(language), Some(music), Some(graphics), Some(edge)) =
-        (control("settings.name.language"), control("settings.name.music"), control("settings.name.graphics"), control("settings.name.edge_pan"))
-    else {
+    let (Some(language), Some(music), Some(graphics), Some(edge)) = (
+        control("settings.name.language"),
+        control("settings.name.music"),
+        control("settings.name.graphics"),
+        control("settings.name.edge_pan"),
+    ) else {
         fail(format!("a control is missing: {controls:?}"));
         return ok;
     };
@@ -46,14 +55,27 @@ pub(super) fn settings(dir: &Path) -> bool {
     }
     // (the language is followed at the start of a frame, the click read at its end)
     run.frame(FRAME_DT, app::frame);
-    let speaking = run.world.get_resource::<gizmo::app::locale::Locale>().map(|l| l.language().to_string());
+    let speaking = run
+        .world
+        .get_resource::<gizmo::app::locale::Locale>()
+        .map(|l| l.language().to_string());
     let title = lang::text(&run.world, "settings.title");
-    if prefs::get(&run.world).language.as_deref() != Some("tr") || speaking.as_deref() != Some("tr") || title != "Ayarlar" {
-        fail(format!("two clicks on the language: {:?}, speaking {speaking:?}, titled {title:?}", prefs::get(&run.world).language));
+    if prefs::get(&run.world).language.as_deref() != Some("tr")
+        || speaking.as_deref() != Some("tr")
+        || title != "Ayarlar"
+    {
+        fail(format!(
+            "two clicks on the language: {:?}, speaking {speaking:?}, titled {title:?}",
+            prefs::get(&run.world).language
+        ));
     }
 
     // A fifth of the way along the slider.
-    let along = run.world.query::<&gizmo::ui::Node>().get(music).map(|n| n.position + Vec2::new(n.size.x * 0.2, n.size.y / 2.0));
+    let along = run
+        .world
+        .query::<&gizmo::ui::Node>()
+        .get(music)
+        .map(|n| n.position + Vec2::new(n.size.x * 0.2, n.size.y / 2.0));
     match along {
         Some(at) => {
             run.input.set_mouse_position(at.x, at.y);
@@ -67,7 +89,9 @@ pub(super) fn settings(dir: &Path) -> bool {
     }
     let music_level = prefs::get(&run.world).volume.music;
     if (music_level - 0.2).abs() > 0.05 {
-        fail(format!("a click a fifth of the way along the music's slider set it to {music_level}"));
+        fail(format!(
+            "a click a fifth of the way along the music's slider set it to {music_level}"
+        ));
     }
 
     // High → Low, and the edge's panning off.
@@ -75,14 +99,20 @@ pub(super) fn settings(dir: &Path) -> bool {
     click_node(&mut run, edge);
     let now = prefs::get(&run.world);
     if now.graphics != Graphics::Low || now.edge_pan {
-        fail(format!("the graphics clicked from High went to {:?}; the edge's panning clicked is {}", now.graphics, now.edge_pan));
+        fail(format!(
+            "the graphics clicked from High went to {:?}; the edge's panning clicked is {}",
+            now.graphics, now.edge_pan
+        ));
     }
 
     press(&mut run, "escape", false);
     let shut = !hud::settings::is_open(&run.world);
     click_node(&mut run, cog);
     if !shut || !hud::settings::is_open(&run.world) {
-        fail(format!("Escape shut it: {shut}; the cog opened it again: {}", hud::settings::is_open(&run.world)));
+        fail(format!(
+            "Escape shut it: {shut}; the cog opened it again: {}",
+            hud::settings::is_open(&run.world)
+        ));
     }
     // The technology page, the menu shut first.
     press(&mut run, "escape", false);
@@ -91,7 +121,10 @@ pub(super) fn settings(dir: &Path) -> bool {
     let opened = hud::techs_open(&run.world);
     press(&mut run, "escape", false);
     if !opened || hud::techs_open(&run.world) {
-        fail(format!("F2 opened the technology page: {opened}; Escape shut it: {}", !hud::techs_open(&run.world)));
+        fail(format!(
+            "F2 opened the technology page: {opened}; Escape shut it: {}",
+            !hud::techs_open(&run.world)
+        ));
     }
     let missing = lang::missing(&run.world);
     if !missing.is_empty() {

@@ -27,7 +27,11 @@ fn main() {
         eprintln!("usage: preview <model.glb> [--clip <name>]");
         std::process::exit(2);
     };
-    let clip = args.iter().position(|a| a == "--clip").and_then(|i| args.get(i + 1)).cloned();
+    let clip = args
+        .iter()
+        .position(|a| a == "--clip")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
     let data = match sovereignty::app::load_data() {
         Ok(data) => data,
         Err(e) => {
@@ -39,7 +43,20 @@ fn main() {
         .with_simple_scene(move |scene, _state| {
             let mut camera = RtsCamera::new(Vec2::ZERO, 20.0);
             camera.height = PHONE_HEIGHT;
-            sovereignty::view::spawn_scene(scene.world, &MapSpec { size: 40.0, sea: None, river: None, islands: None, regions: std::borrow::Cow::Borrowed(&[]), hills: std::borrow::Cow::Borrowed(&[]), template: None }, &data.get().palette, &camera);
+            sovereignty::view::spawn_scene(
+                scene.world,
+                &MapSpec {
+                    size: 40.0,
+                    sea: None,
+                    river: None,
+                    islands: None,
+                    regions: std::borrow::Cow::Borrowed(&[]),
+                    hills: std::borrow::Cow::Borrowed(&[]),
+                    template: None,
+                },
+                &data.get().palette,
+                &camera,
+            );
             scene.world.insert_resource(camera);
 
             scene.world.spawn_bundle((
@@ -51,7 +68,9 @@ fn main() {
                 MeshRenderer::new(),
             ));
 
-            let loaded = SpawnCommands::new(scene.world, scene.renderer).spawn_gltf(Vec3::ZERO, &model, false).map(|b| b.id());
+            let loaded = SpawnCommands::new(scene.world, scene.renderer)
+                .spawn_gltf(Vec3::ZERO, &model, false)
+                .map(|b| b.id());
             match loaded {
                 Ok(root) => match world_bounds(scene.world, root) {
                     Some((lo, hi)) => tracing::info!(
@@ -79,7 +98,9 @@ fn main() {
 }
 
 fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Input) {
-    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let window = world
+        .get_resource::<WindowInfo>()
+        .map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
         camera.update(input, window, dt, true, 1.0);
         camera.apply(world);
@@ -91,7 +112,10 @@ fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &Inpu
 /// Plays `clip`, looping, on every animation player in the scene; an error when none has it.
 fn play(world: &mut World, clip: &str) {
     let mut found = false;
-    for mut player in world.query_mut::<&mut gizmo::renderer::components::AnimationPlayer>().iter_mut() {
+    for mut player in world
+        .query_mut::<&mut gizmo::renderer::components::AnimationPlayer>()
+        .iter_mut()
+    {
         found |= player.play_animation_by_name(clip, 0.0, true);
     }
     if found {
@@ -109,10 +133,22 @@ fn world_bounds(world: &World, root: Entity) -> Option<(Vec3, Vec3)> {
     let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
     let mut stack = vec![(root, Mat4::IDENTITY)];
     while let Some((entity, parent)) = stack.pop() {
-        let matrix = parent * transforms.get(entity).map_or(Mat4::IDENTITY, |t| t.local_matrix);
+        let matrix = parent
+            * transforms
+                .get(entity)
+                .map_or(Mat4::IDENTITY, |t| t.local_matrix);
         if let Some(mesh) = meshes.get(entity) {
             let (a, b) = (Vec3::from(mesh.bounds.min), Vec3::from(mesh.bounds.max));
-            for corner in [a, b, Vec3::new(a.x, a.y, b.z), Vec3::new(a.x, b.y, a.z), Vec3::new(b.x, a.y, a.z), Vec3::new(a.x, b.y, b.z), Vec3::new(b.x, a.y, b.z), Vec3::new(b.x, b.y, a.z)] {
+            for corner in [
+                a,
+                b,
+                Vec3::new(a.x, a.y, b.z),
+                Vec3::new(a.x, b.y, a.z),
+                Vec3::new(b.x, a.y, a.z),
+                Vec3::new(a.x, b.y, b.z),
+                Vec3::new(b.x, a.y, b.z),
+                Vec3::new(b.x, b.y, a.z),
+            ] {
                 let p = matrix.transform_point3(corner);
                 lo = lo.min(p);
                 hi = hi.max(p);

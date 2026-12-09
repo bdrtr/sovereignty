@@ -89,8 +89,15 @@ pub fn fingerprint(data: &GameData) -> u64 {
 
 /// Starts recording the match just set up in `world` from `scenario`, watched by `viewer`.
 pub fn record(world: &mut World, scenario: &Scenario, viewer: PlayerId) {
-    let data = world.get_resource::<GameData>().map_or(0, |d| fingerprint(&d));
-    let header = Header { game: env!("CARGO_PKG_VERSION").to_string(), data, scenario: scenario.clone(), viewer };
+    let data = world
+        .get_resource::<GameData>()
+        .map_or(0, |d| fingerprint(&d));
+    let header = Header {
+        game: env!("CARGO_PKG_VERSION").to_string(),
+        data,
+        scenario: scenario.clone(),
+        viewer,
+    };
     world.insert_resource(Recording(Recorder::new(header, CHECK_EVERY)));
 }
 
@@ -104,7 +111,9 @@ pub fn abandon(world: &mut World, why: &str) {
 
 /// The recording so far, the recording itself left to go on.
 pub fn recorded(world: &World) -> Option<MatchReplay> {
-    world.get_resource::<Recording>().map(|r| r.0.replay().clone())
+    world
+        .get_resource::<Recording>()
+        .map(|r| r.0.replay().clone())
 }
 
 /// The recording, ended.
@@ -138,15 +147,29 @@ pub fn watch(world: &mut World, data: GameData, replay: MatchReplay) -> Result<(
     if replay.header.game != game {
         tracing::warn!(recorded = %replay.header.game, playing = game, "the replay was recorded by another version: it may play differently");
     }
-    let data = world.get_resource::<GameData>().map_or(0, |d| fingerprint(&d));
+    let data = world
+        .get_resource::<GameData>()
+        .map_or(0, |d| fingerprint(&d));
     if replay.header.data != data {
-        tracing::warn!(recorded = replay.header.data, playing = data, "the replay was recorded on other balance values: it may play differently");
+        tracing::warn!(
+            recorded = replay.header.data,
+            playing = data,
+            "the replay was recorded on other balance values: it may play differently"
+        );
     }
-    tracing::info!(steps = replay.last_step, commands = replay.commands.len(), checkpoints = replay.checkpoints.len(), "replay set up");
+    tracing::info!(
+        steps = replay.last_step,
+        commands = replay.commands.len(),
+        checkpoints = replay.checkpoints.len(),
+        "replay set up"
+    );
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
         queue.replaying = true;
     }
-    world.insert_resource(Watching { playback: gizmo::core::replay::Playback::new(replay), diverged: None });
+    world.insert_resource(Watching {
+        playback: gizmo::core::replay::Playback::new(replay),
+        diverged: None,
+    });
     Ok(())
 }
 
@@ -155,16 +178,26 @@ pub fn watch(world: &mut World, data: GameData, replay: MatchReplay) -> Result<(
 pub fn steps_left(world: &World) -> Option<u64> {
     let watching = world.get_resource::<Watching>()?;
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    Some(if watching.diverged.is_some() { 0 } else { watching.last_step().saturating_sub(step) })
+    Some(if watching.diverged.is_some() {
+        0
+    } else {
+        watching.last_step().saturating_sub(step)
+    })
 }
 
 /// Before step `step`: the replay's commands for it into the queue.
 pub(super) fn before_step(world: &mut World, step: u64) {
-    let Some(mut watching) = world.remove_resource::<Watching>() else { return };
+    let Some(mut watching) = world.remove_resource::<Watching>() else {
+        return;
+    };
     if watching.diverged.is_none() {
         if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
             for c in watching.playback.due(step) {
-                queue.push_replayed(Command { player: c.command.player, step: c.step, kind: c.command.kind.clone() });
+                queue.push_replayed(Command {
+                    player: c.command.player,
+                    step: c.step,
+                    kind: c.command.kind.clone(),
+                });
             }
         }
     }
@@ -175,7 +208,15 @@ pub(super) fn before_step(world: &mut World, step: u64) {
 pub(super) fn after_step(world: &mut World, applied: &[Command]) {
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     if let Some(mut recording) = world.remove_resource::<Recording>() {
-        let mut kept = applied.iter().try_for_each(|c| recording.0.record(c.step, Order { player: c.player, kind: c.kind.clone() }));
+        let mut kept = applied.iter().try_for_each(|c| {
+            recording.0.record(
+                c.step,
+                Order {
+                    player: c.player,
+                    kind: c.kind.clone(),
+                },
+            )
+        });
         if kept.is_ok() {
             kept = recording.0.stepped(step, || super::state_hash(world));
         }
@@ -188,7 +229,12 @@ pub(super) fn after_step(world: &mut World, applied: &[Command]) {
     if let Some(mut watching) = world.remove_resource::<Watching>() {
         if watching.diverged.is_none() {
             if let Err(wrong) = watching.playback.check(step, || super::state_hash(world)) {
-                tracing::warn!(step = wrong.step, recorded = wrong.recorded, found = wrong.found, "the replay plays differently from here on: it stops");
+                tracing::warn!(
+                    step = wrong.step,
+                    recorded = wrong.recorded,
+                    found = wrong.found,
+                    "the replay plays differently from here on: it stops"
+                );
                 watching.diverged = Some(wrong);
             }
         }

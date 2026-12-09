@@ -97,13 +97,28 @@ impl Regions {
             .players
             .iter()
             .map(|p| (p.base, RegionKind::Start(p.player), Some(p.player)))
-            .chain(scenario.map.regions.iter().map(|r| (Vec2::new(r.at.0, r.at.1), match (r.sea, r.rich) {
-                    (true, _) => RegionKind::Sea,
-                    (false, true) => RegionKind::Rich,
-                    (false, false) => RegionKind::Normal,
-                }, None)))
+            .chain(scenario.map.regions.iter().map(|r| {
+                (
+                    Vec2::new(r.at.0, r.at.1),
+                    match (r.sea, r.rich) {
+                        (true, _) => RegionKind::Sea,
+                        (false, true) => RegionKind::Rich,
+                        (false, false) => RegionKind::Normal,
+                    },
+                    None,
+                )
+            }))
             .enumerate()
-            .map(|(i, (centre, kind, owner))| Region { id: RegionId(i as u8), centre, kind, owner, claim: owner, amount: if owner.is_some() { 1.0 } else { 0.0 }, linked: false, home: false })
+            .map(|(i, (centre, kind, owner))| Region {
+                id: RegionId(i as u8),
+                centre,
+                kind,
+                owner,
+                claim: owner,
+                amount: if owner.is_some() { 1.0 } else { 0.0 },
+                linked: false,
+                home: false,
+            })
             .collect();
         list.truncate(u8::MAX as usize);
         let half = scenario.map.half_extent();
@@ -111,11 +126,19 @@ impl Regions {
         let mut of_cell = Vec::with_capacity(cells * cells);
         for row in 0..cells {
             for col in 0..cells {
-                let p = Vec2::new(-half + (col as f32 + 0.5) * CELL_SIZE, -half + (row as f32 + 0.5) * CELL_SIZE);
+                let p = Vec2::new(
+                    -half + (col as f32 + 0.5) * CELL_SIZE,
+                    -half + (row as f32 + 0.5) * CELL_SIZE,
+                );
                 of_cell.push(nearest(&list, p));
             }
         }
-        Self { list, of_cell, cells, half }
+        Self {
+            list,
+            of_cell,
+            cells,
+            half,
+        }
     }
 
     /// The region world `(x, z)` `at` is in; `None` off the map.
@@ -166,9 +189,18 @@ impl Regions {
 /// balıkçılara +%25 verim"). Fishing is working a node that lies on the water; a sea region's cells
 /// may take in some shore, whose trees it does not speed.
 pub(super) fn fishing(world: &World, owner: PlayerId, kind: &str, at: Vec3, rate: u64) -> u64 {
-    let (Some(regions), Some(data)) = (world.get_resource::<Regions>(), world.get_resource::<GameData>()) else { return rate };
+    let (Some(regions), Some(data)) = (
+        world.get_resource::<Regions>(),
+        world.get_resource::<GameData>(),
+    ) else {
+        return rate;
+    };
     let afloat = data.resources.get(kind).is_some_and(|r| r.water.is_some());
-    let held = afloat && regions.at(Vec2::new(at.x, at.z)).map(|id| regions.get(id)).is_some_and(|r| r.kind == RegionKind::Sea && r.owner == Some(owner));
+    let held = afloat
+        && regions
+            .at(Vec2::new(at.x, at.z))
+            .map(|id| regions.get(id))
+            .is_some_and(|r| r.kind == RegionKind::Sea && r.owner == Some(owner));
     if held {
         (rate as f64 * f64::from(data.rules.regions.sea_fishing)).round() as u64
     } else {
@@ -179,15 +211,25 @@ pub(super) fn fishing(world: &World, owner: PlayerId, kind: &str, at: Vec3, rate
 /// Marks the held regions linked to their holder's town center (see the module's head). After
 /// `roads::index`, which it reads.
 pub(super) fn link(world: &mut World) {
-    let Some(mut regions) = world.remove_resource::<Regions>() else { return };
+    let Some(mut regions) = world.remove_resource::<Regions>() else {
+        return;
+    };
     let mut reached: BTreeSet<(PlayerId, RegionId)> = BTreeSet::new();
     let mut homes: BTreeSet<(PlayerId, RegionId)> = BTreeSet::new();
-    if let (Some(depots), Some(grid), Some(data), Some(index)) =
-        (world.get_resource::<Depots>(), world.get_resource::<PlacementGrid>(), world.get_resource::<GameData>(), world.get_resource::<SimIndex>())
-    {
+    if let (Some(depots), Some(grid), Some(data), Some(index)) = (
+        world.get_resource::<Depots>(),
+        world.get_resource::<PlacementGrid>(),
+        world.get_resource::<GameData>(),
+        world.get_resource::<SimIndex>(),
+    ) {
         for (player, cells) in &depots.reached {
             for &(x, z) in cells {
-                let c = grid.centre_of(CellRect { x, z, width: 1, depth: 1 });
+                let c = grid.centre_of(CellRect {
+                    x,
+                    z,
+                    width: 1,
+                    depth: 1,
+                });
                 if let Some(id) = regions.at(Vec2::new(c.x, c.z)) {
                     reached.insert((*player, id));
                 }
@@ -198,8 +240,12 @@ pub(super) fn link(world: &mut World) {
         // Per player: the regions of their harbours, and whether any harbour is at home.
         let mut harbours: BTreeMap<PlayerId, (Vec<RegionId>, bool)> = BTreeMap::new();
         for (id, e) in index.iter() {
-            let Some((b, t)) = buildings.get(e) else { continue };
-            let Some(here) = regions.at(Vec2::new(t.position.x, t.position.z)) else { continue };
+            let Some((b, t)) = buildings.get(e) else {
+                continue;
+            };
+            let Some(here) = regions.at(Vec2::new(t.position.x, t.position.z)) else {
+                continue;
+            };
             if sites.get(e).is_some() {
                 continue;
             }
@@ -209,7 +255,11 @@ pub(super) fn link(world: &mut World) {
             if depots.connected.contains(&id) {
                 reached.insert((b.owner, here));
             }
-            if data.buildings.get(&b.kind).is_some_and(|d| d.shore && !d.accepts.is_empty()) {
+            if data
+                .buildings
+                .get(&b.kind)
+                .is_some_and(|d| d.shore && !d.accepts.is_empty())
+            {
                 let entry = harbours.entry(b.owner).or_default();
                 entry.0.push(here);
                 entry.1 |= depots.main.contains(&id) || depots.connected.contains(&id);
@@ -246,18 +296,29 @@ mod tests {
     use crate::data::GameData;
 
     fn rules() -> RegionRules {
-        GameData::load(&crate::data::default_dir()).expect("repository data loads").rules.regions
+        GameData::load(&crate::data::default_dir())
+            .expect("repository data loads")
+            .rules
+            .regions
     }
 
     #[test]
     fn the_duel_has_seven_regions_two_held_from_the_start() {
         let regions = Regions::of(&Scenario::test_duel());
-        assert_eq!(regions.list.len(), 7, "section 9: 2 start + 5 neutral on a 1v1 map");
+        assert_eq!(
+            regions.list.len(),
+            7,
+            "section 9: 2 start + 5 neutral on a 1v1 map"
+        );
         let held: Vec<_> = regions.list.iter().filter_map(|r| r.owner).collect();
         assert_eq!(held, vec![PlayerId(0), PlayerId(1)]);
         for p in &Scenario::test_duel().players {
             let id = regions.at(p.base).unwrap();
-            assert_eq!(regions.get(id).kind, RegionKind::Start(p.player), "a base is in its own start region");
+            assert_eq!(
+                regions.get(id).kind,
+                RegionKind::Start(p.player),
+                "a base is in its own start region"
+            );
         }
     }
 
@@ -271,7 +332,13 @@ mod tests {
             let p = Vec2::new(x, z);
             let id = regions.at(p).unwrap();
             let d = regions.get(id).centre.distance(p);
-            assert!(regions.list.iter().all(|r| r.centre.distance(p) >= d - CELL_SIZE), "{p} in {id:?}");
+            assert!(
+                regions
+                    .list
+                    .iter()
+                    .all(|r| r.centre.distance(p) >= d - CELL_SIZE),
+                "{p} in {id:?}"
+            );
         }
         assert_eq!(regions.at(Vec2::new(80.5, 0.0)), None, "off the map");
     }
@@ -279,11 +346,26 @@ mod tests {
     #[test]
     fn a_region_is_worth_what_the_rules_say_its_kind_is() {
         let (rules, regions) = (rules(), Regions::of(&Scenario::test_duel()));
-        let worth: Vec<f32> = regions.list.iter().map(|r| regions.value(r.id, &rules)).collect();
+        let worth: Vec<f32> = regions
+            .list
+            .iter()
+            .map(|r| regions.value(r.id, &rules))
+            .collect();
         assert_eq!(worth.iter().filter(|v| **v == rules.value.start).count(), 2);
-        assert_eq!(worth.iter().filter(|v| **v == rules.value.rich).count(), 1, "the centre");
-        assert_eq!(worth.iter().filter(|v| **v == rules.value.normal).count(), 4);
-        assert_eq!((rules.value.start, rules.value.normal, rules.value.rich), (0.5, 1.0, 1.5), "section 8");
+        assert_eq!(
+            worth.iter().filter(|v| **v == rules.value.rich).count(),
+            1,
+            "the centre"
+        );
+        assert_eq!(
+            worth.iter().filter(|v| **v == rules.value.normal).count(),
+            4
+        );
+        assert_eq!(
+            (rules.value.start, rules.value.normal, rules.value.rich),
+            (0.5, 1.0, 1.5),
+            "section 8"
+        );
     }
 
     #[test]
@@ -294,13 +376,27 @@ mod tests {
             let (a, b) = (scenario.players[0].base, scenario.players[1].base);
             // What each player is nearest to, by kind, is the same for both.
             let mut near: [Vec<(u32, bool)>; 2] = Default::default();
-            for r in regions.list.iter().filter(|r| !matches!(r.kind, RegionKind::Start(_))) {
-                near[0].push(((r.centre.distance(a) * 10.0).round() as u32, r.kind == RegionKind::Rich));
-                near[1].push(((r.centre.distance(b) * 10.0).round() as u32, r.kind == RegionKind::Rich));
+            for r in regions
+                .list
+                .iter()
+                .filter(|r| !matches!(r.kind, RegionKind::Start(_)))
+            {
+                near[0].push((
+                    (r.centre.distance(a) * 10.0).round() as u32,
+                    r.kind == RegionKind::Rich,
+                ));
+                near[1].push((
+                    (r.centre.distance(b) * 10.0).round() as u32,
+                    r.kind == RegionKind::Rich,
+                ));
             }
             near.iter_mut().for_each(|n| n.sort());
             assert_eq!(near[0], near[1], "{name}");
-            let land = regions.list.iter().filter(|r| r.kind != RegionKind::Sea).count();
+            let land = regions
+                .list
+                .iter()
+                .filter(|r| r.kind != RegionKind::Sea)
+                .count();
             assert_eq!(land, 7, "{name}: section 9's seven on land");
         }
     }

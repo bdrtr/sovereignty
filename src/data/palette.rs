@@ -31,7 +31,8 @@ pub struct Colour {
 impl<'de> Deserialize<'de> for Colour {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let text = String::deserialize(d)?;
-        Colour::from_hex(&text).ok_or_else(|| serde::de::Error::custom(format!("\"{text}\" is not a #RRGGBB colour")))
+        Colour::from_hex(&text)
+            .ok_or_else(|| serde::de::Error::custom(format!("\"{text}\" is not a #RRGGBB colour")))
     }
 }
 
@@ -42,7 +43,11 @@ impl Colour {
             return None;
         }
         let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
-        Some(Colour { r: byte(0)?, g: byte(2)?, b: byte(4)? })
+        Some(Colour {
+            r: byte(0)?,
+            g: byte(2)?,
+            b: byte(4)?,
+        })
     }
 
     /// Linear-light RGB, `0..=1`: what a renderer's albedo wants.
@@ -52,7 +57,10 @@ impl Colour {
 
     /// HSV saturation, `0..=1`.
     pub fn saturation(self) -> f32 {
-        let (max, min) = (self.r.max(self.g).max(self.b), self.r.min(self.g).min(self.b));
+        let (max, min) = (
+            self.r.max(self.g).max(self.b),
+            self.r.min(self.g).min(self.b),
+        );
         if max == 0 {
             0.0
         } else {
@@ -104,7 +112,10 @@ impl Palette {
     /// What is wrong with the palette, if anything.
     pub fn problem(&self) -> Option<String> {
         if self.players.len() < 8 {
-            return Some(format!("8 player colours are needed, {} are given", self.players.len()));
+            return Some(format!(
+                "8 player colours are needed, {} are given",
+                self.players.len()
+            ));
         }
         for swatch in &self.terrain {
             if swatch.colour.saturation() > MAX_TERRAIN_SATURATION {
@@ -120,10 +131,22 @@ impl Palette {
         }
         for nation in &self.nations {
             if nation.materials.len() > ATLAS_CELLS - NATION_FIRST_CELL {
-                return Some(format!("nation \"{}\" has {} materials; its atlas holds {}", nation.nation, nation.materials.len(), ATLAS_CELLS - NATION_FIRST_CELL));
+                return Some(format!(
+                    "nation \"{}\" has {} materials; its atlas holds {}",
+                    nation.nation,
+                    nation.materials.len(),
+                    ATLAS_CELLS - NATION_FIRST_CELL
+                ));
             }
-            if let Some(clash) = nation.materials.iter().find(|s| self.materials.iter().any(|m| m.name == s.name)) {
-                return Some(format!("nation \"{}\" swatch \"{}\" is also a shared one", nation.nation, clash.name));
+            if let Some(clash) = nation
+                .materials
+                .iter()
+                .find(|s| self.materials.iter().any(|m| m.name == s.name))
+            {
+                return Some(format!(
+                    "nation \"{}\" swatch \"{}\" is also a shared one",
+                    nation.nation, clash.name
+                ));
             }
         }
         let (distance, vision, a, b) = closest_players(&self.players);
@@ -140,7 +163,10 @@ impl Palette {
 pub fn closest_players(players: &[PlayerColour]) -> (f32, &'static str, String, String) {
     let mut closest = (f32::INFINITY, "normal", String::new(), String::new());
     for (vision, matrix) in VISIONS {
-        let lab: Vec<[f32; 3]> = players.iter().map(|p| to_lab(simulate(p.colour.linear(), &matrix))).collect();
+        let lab: Vec<[f32; 3]> = players
+            .iter()
+            .map(|p| to_lab(simulate(p.colour.linear(), &matrix)))
+            .collect();
         for i in 0..players.len() {
             for j in i + 1..players.len() {
                 let d = distance(lab[i], lab[j]);
@@ -157,10 +183,34 @@ type Matrix = [[f32; 3]; 3];
 
 /// Machado et al. 2009, severity 1.0, in linear RGB.
 const VISIONS: [(&str, Matrix); 4] = [
-    ("normal", [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
-    ("protanopia", [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]]),
-    ("deuteranopia", [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]]),
-    ("tritanopia", [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]]),
+    (
+        "normal",
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    ),
+    (
+        "protanopia",
+        [
+            [0.152286, 1.052583, -0.204868],
+            [0.114503, 0.786281, 0.099216],
+            [-0.003882, -0.048116, 1.051998],
+        ],
+    ),
+    (
+        "deuteranopia",
+        [
+            [0.367322, 0.860646, -0.227968],
+            [0.280085, 0.672501, 0.047413],
+            [-0.011820, 0.042940, 0.968881],
+        ],
+    ),
+    (
+        "tritanopia",
+        [
+            [1.255528, -0.076749, -0.178779],
+            [-0.078411, 0.930809, 0.147602],
+            [0.004733, 0.691367, 0.303900],
+        ],
+    ),
 ];
 
 fn srgb_to_linear(c: f32) -> f32 {
@@ -181,7 +231,13 @@ fn to_lab([r, g, b]: [f32; 3]) -> [f32; 3] {
     let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
     let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
-    let f = |t: f32| if t > 0.008856 { t.cbrt() } else { 7.787 * t + 16.0 / 116.0 };
+    let f = |t: f32| {
+        if t > 0.008856 {
+            t.cbrt()
+        } else {
+            7.787 * t + 16.0 / 116.0
+        }
+    };
     let (fx, fy, fz) = (f(x), f(y), f(z));
     [116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)]
 }
@@ -195,28 +251,56 @@ mod tests {
     use super::*;
 
     fn players(hexes: &[&str]) -> Vec<PlayerColour> {
-        hexes.iter().map(|h| PlayerColour { name: (*h).into(), colour: Colour::from_hex(h).unwrap() }).collect()
+        hexes
+            .iter()
+            .map(|h| PlayerColour {
+                name: (*h).into(),
+                colour: Colour::from_hex(h).unwrap(),
+            })
+            .collect()
     }
 
     #[test]
     fn hex_parses_and_rejects() {
-        assert_eq!(Colour::from_hex("#0443FF"), Some(Colour { r: 4, g: 0x43, b: 255 }));
+        assert_eq!(
+            Colour::from_hex("#0443FF"),
+            Some(Colour {
+                r: 4,
+                g: 0x43,
+                b: 255
+            })
+        );
         assert_eq!(Colour::from_hex("0443FF"), None);
         assert_eq!(Colour::from_hex("#04G3FF"), None);
     }
 
     #[test]
     fn a_nation_swatch_may_not_shadow_a_shared_one() {
-        let swatch = |name: &str| Swatch { name: name.into(), colour: Colour::from_hex("#808080").unwrap() };
+        let swatch = |name: &str| Swatch {
+            name: name.into(),
+            colour: Colour::from_hex("#808080").unwrap(),
+        };
         let palette = |nation: Vec<Swatch>| Palette {
-            players: players(&["#0443FF", "#B20303", "#05995A", "#F1D85F", "#51D9FF", "#B33A98", "#E16902", "#FFFFFF"]),
+            players: players(&[
+                "#0443FF", "#B20303", "#05995A", "#F1D85F", "#51D9FF", "#B33A98", "#E16902",
+                "#FFFFFF",
+            ]),
             terrain: vec![],
             materials: vec![swatch("plaster")],
-            nations: vec![NationSwatches { nation: "ottoman".into(), materials: nation }],
+            nations: vec![NationSwatches {
+                nation: "ottoman".into(),
+                materials: nation,
+            }],
         };
         assert_eq!(palette(vec![swatch("ottoman_lead")]).problem(), None);
-        assert!(palette(vec![swatch("plaster")]).problem().unwrap().contains("also a shared one"));
-        assert!(palette((0..25).map(|i| swatch(&format!("s{i}"))).collect()).problem().unwrap().contains("atlas holds 24"));
+        assert!(palette(vec![swatch("plaster")])
+            .problem()
+            .unwrap()
+            .contains("also a shared one"));
+        assert!(palette((0..25).map(|i| swatch(&format!("s{i}"))).collect())
+            .problem()
+            .unwrap()
+            .contains("atlas holds 24"));
     }
 
     #[test]

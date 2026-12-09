@@ -5,9 +5,17 @@ use std::path::PathBuf;
 #[derive(Debug)]
 pub enum DataError {
     /// The file could not be read (missing, no permission…).
-    Read { file: PathBuf, source: std::io::Error },
+    Read {
+        file: PathBuf,
+        source: std::io::Error,
+    },
     /// RON syntax, or a field the schema does not have.
-    Parse { file: PathBuf, line: usize, column: usize, message: String },
+    Parse {
+        file: PathBuf,
+        line: usize,
+        column: usize,
+        message: String,
+    },
     /// Every file parses, but they disagree with each other or a value is out of range.
     Invalid { file: PathBuf, message: String },
 }
@@ -15,8 +23,15 @@ pub enum DataError {
 impl fmt::Display for DataError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DataError::Read { file, source } => write!(f, "{}: cannot read: {source}", file.display()),
-            DataError::Parse { file, line, column, message } => write!(f, "{}:{line}:{column}: {message}", file.display()),
+            DataError::Read { file, source } => {
+                write!(f, "{}: cannot read: {source}", file.display())
+            }
+            DataError::Parse {
+                file,
+                line,
+                column,
+                message,
+            } => write!(f, "{}:{line}:{column}: {message}", file.display()),
             DataError::Invalid { file, message } => write!(f, "{}: {message}", file.display()),
         }
     }

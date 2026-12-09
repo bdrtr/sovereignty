@@ -17,31 +17,59 @@ use crate::sim::{CommandKind, CommandQueue};
 use crate::view::camera::RtsCamera;
 
 pub(super) fn touch(dir: &Path) -> bool {
-    let Some(mut run) = super::headless_match(dir) else { return false };
+    let Some(mut run) = super::headless_match(dir) else {
+        return false;
+    };
     run.frame(FRAME_DT, app::frame);
     let own = super::own_views(&run.world);
-    let screen: Vec<Vec2> = own.iter().filter_map(|&(_, at)| gizmo::pointer::world_to_screen(&run.world, at)).collect();
+    let screen: Vec<Vec2> = own
+        .iter()
+        .filter_map(|&(_, at)| gizmo::pointer::world_to_screen(&run.world, at))
+        .collect();
     if screen.len() != own.len() || own.is_empty() {
-        tracing::error!(visible = screen.len(), own = own.len(), "the player's company is not all in view at the start");
+        tracing::error!(
+            visible = screen.len(),
+            own = own.len(),
+            "the player's company is not all in view at the start"
+        );
         return false;
     }
     let mut ok = true;
 
     // Held a moment, then dragged across the company: a box.
-    let lo = screen.iter().fold(Vec2::splat(f32::INFINITY), |a, &p| a.min(p)) - Vec2::splat(30.0);
-    let hi = screen.iter().fold(Vec2::splat(f32::NEG_INFINITY), |a, &p| a.max(p)) + Vec2::splat(30.0);
+    let lo = screen
+        .iter()
+        .fold(Vec2::splat(f32::INFINITY), |a, &p| a.min(p))
+        - Vec2::splat(30.0);
+    let hi = screen
+        .iter()
+        .fold(Vec2::splat(f32::NEG_INFINITY), |a, &p| a.max(p))
+        + Vec2::splat(30.0);
     run.input.on_touch(1, TouchPhase::Started, lo.x, lo.y);
     frames(&mut run, 0.4);
     run.input.on_touch(1, TouchPhase::Moved, hi.x, hi.y);
     run.frame(FRAME_DT, app::frame);
     run.input.on_touch(1, TouchPhase::Ended, hi.x, hi.y);
     run.frame(FRAME_DT, app::frame);
-    let mut got: Vec<Entity> = run.world.get_resource::<Selection>().map(|s| s.entities().to_vec()).unwrap_or_default();
+    let mut got: Vec<Entity> = run
+        .world
+        .get_resource::<Selection>()
+        .map(|s| s.entities().to_vec())
+        .unwrap_or_default();
     let mut expected: Vec<Entity> = own.iter().map(|(e, _)| *e).collect();
     got.sort();
     expected.sort();
-    if !run.world.get_resource::<RtsTouch>().is_some_and(|t| t.active()) || got != expected {
-        tracing::error!(selected = got.len(), own = own.len(), "a held finger dragged across the company did not box it");
+    if !run
+        .world
+        .get_resource::<RtsTouch>()
+        .is_some_and(|t| t.active())
+        || got != expected
+    {
+        tracing::error!(
+            selected = got.len(),
+            own = own.len(),
+            "a held finger dragged across the company did not box it"
+        );
         ok = false;
     }
 
@@ -61,12 +89,20 @@ pub(super) fn touch(dir: &Path) -> bool {
     }
     let moves = count(&run, |k| matches!(k, CommandKind::Move { .. })) - moves_before;
     if moves != 1 {
-        tracing::error!(moves, "a tap on the ground did not become exactly one Move command");
+        tracing::error!(
+            moves,
+            "a tap on the ground did not become exactly one Move command"
+        );
         ok = false;
     }
 
     // One finger dragged left looks further east; two spreading come closer.
-    let camera = |run: &HeadlessFrames| run.world.get_resource::<RtsCamera>().map(|c| (c.focus, c.height)).unwrap_or_default();
+    let camera = |run: &HeadlessFrames| {
+        run.world
+            .get_resource::<RtsCamera>()
+            .map(|c| (c.focus, c.height))
+            .unwrap_or_default()
+    };
     let (focus, height) = camera(&run);
     run.input.on_touch(3, TouchPhase::Started, 640.0, 300.0);
     run.frame(FRAME_DT, app::frame);
@@ -89,7 +125,13 @@ pub(super) fn touch(dir: &Path) -> bool {
     let (_, closer) = camera(&run);
     let selected_after = run.world.get_resource::<Selection>().map_or(0, |s| s.len());
     if panned.x - focus.x < 5.0 || closer >= height || selected_after != own.len() {
-        tracing::error!(east = panned.x - focus.x, height, closer, selected_after, "dragging and pinching did not move the view alone");
+        tracing::error!(
+            east = panned.x - focus.x,
+            height,
+            closer,
+            selected_after,
+            "dragging and pinching did not move the view alone"
+        );
         ok = false;
     }
 
@@ -99,7 +141,13 @@ pub(super) fn touch(dir: &Path) -> bool {
         run.frame(FRAME_DT, app::frame);
         quick_actions(&mut run)
     });
-    tracing::info!(selected = got.len(), moves, east = panned.x - focus.x, height = closer, "touch controls");
+    tracing::info!(
+        selected = got.len(),
+        moves,
+        east = panned.x - focus.x,
+        height = closer,
+        "touch controls"
+    );
     ok
 }
 
@@ -112,11 +160,25 @@ fn house_by_touch(run: &mut HeadlessFrames, centre: Vec3) -> bool {
     };
     // The first spot near the company with room for it, on screen.
     let spot = {
-        let Some(grid) = run.world.get_resource::<PlacementGrid>() else { return false };
-        [(-10.0, 8.0), (10.0, 8.0), (-12.0, -8.0), (14.0, 0.0), (0.0, 14.0), (-16.0, 0.0)]
-            .into_iter()
-            .map(|(x, z)| centre + Vec3::new(x, 0.0, z))
-            .find(|&at| placing.cells(&grid, at).iter().all(|c| grid.fits(*c, placing.footing)))
+        let Some(grid) = run.world.get_resource::<PlacementGrid>() else {
+            return false;
+        };
+        [
+            (-10.0, 8.0),
+            (10.0, 8.0),
+            (-12.0, -8.0),
+            (14.0, 0.0),
+            (0.0, 14.0),
+            (-16.0, 0.0),
+        ]
+        .into_iter()
+        .map(|(x, z)| centre + Vec3::new(x, 0.0, z))
+        .find(|&at| {
+            placing
+                .cells(&grid, at)
+                .iter()
+                .all(|c| grid.fits(*c, placing.footing))
+        })
     };
     let Some(aim) = spot.and_then(|at| gizmo::pointer::world_to_screen(&run.world, at)) else {
         tracing::error!("no room in view for a house");
@@ -135,7 +197,10 @@ fn house_by_touch(run: &mut HeadlessFrames, centre: Vec3) -> bool {
     frames(run, 0.2);
     let built = count(run, |k| matches!(k, CommandKind::Build { .. })) - before;
     if built != 1 || run.world.get_resource::<Placing>().is_some() {
-        tracing::error!(built, "the confirm button did not put the house down where the finger left it");
+        tracing::error!(
+            built,
+            "the confirm button did not put the house down where the finger left it"
+        );
         return false;
     }
     true
@@ -146,7 +211,9 @@ fn house_by_touch(run: &mut HeadlessFrames, centre: Vec3) -> bool {
 fn quick_actions(run: &mut HeadlessFrames) -> bool {
     use crate::control::quick::{perform, Quick};
     let selected = |run: &HeadlessFrames| -> Vec<String> {
-        let Some(selection) = run.world.get_resource::<Selection>() else { return Vec::new() };
+        let Some(selection) = run.world.get_resource::<Selection>() else {
+            return Vec::new();
+        };
         let views = run.world.query::<&crate::view::SimView>();
         let units = run.world.query::<&crate::sim::SimUnit>();
         let buildings = run.world.query::<&crate::sim::SimBuilding>();
@@ -154,7 +221,12 @@ fn quick_actions(run: &mut HeadlessFrames) -> bool {
             .entities()
             .iter()
             .filter_map(|&e| views.get(e))
-            .filter_map(|v| units.get(v.sim).map(|u| u.kind.clone()).or_else(|| buildings.get(v.sim).map(|b| b.kind.clone())))
+            .filter_map(|v| {
+                units
+                    .get(v.sim)
+                    .map(|u| u.kind.clone())
+                    .or_else(|| buildings.get(v.sim).map(|b| b.kind.clone()))
+            })
             .collect()
     };
     perform(&mut run.world, Quick::Home);
@@ -163,7 +235,11 @@ fn quick_actions(run: &mut HeadlessFrames) -> bool {
     let idle = selected(run);
     let ok = home == ["town_center"] && idle.len() == 1 && idle[0] == "villager";
     if !ok {
-        tracing::error!(?home, ?idle, "Home and Next idle villager did not select the town center and a villager");
+        tracing::error!(
+            ?home,
+            ?idle,
+            "Home and Next idle villager did not select the town center and a villager"
+        );
     }
     ok
 }
@@ -182,5 +258,7 @@ fn frames(run: &mut HeadlessFrames, seconds: f32) {
 }
 
 fn count(run: &HeadlessFrames, kind: impl Fn(&CommandKind) -> bool) -> usize {
-    run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| kind(&c.kind)).count())
+    run.world
+        .get_resource::<CommandQueue>()
+        .map_or(0, |q| q.log.iter().filter(|c| kind(&c.kind)).count())
 }

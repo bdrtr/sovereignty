@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 
 fn main() {
     let root = sovereignty::data::root();
-    let out = std::env::args().nth(1).map_or_else(|| root.join("target/pack"), PathBuf::from);
+    let out = std::env::args()
+        .nth(1)
+        .map_or_else(|| root.join("target/pack"), PathBuf::from);
     if let Err(e) = write(&root, &out) {
         eprintln!("pack: {e}");
         std::process::exit(1);
@@ -25,14 +27,22 @@ fn main() {
 
 fn write(root: &Path, out: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(out)?;
-    let packs = [("data.pak", "data", is_data as fn(&str) -> bool), ("assets.pak", "assets", is_shipped), ("models.pak", "assets/models", is_model)];
+    let packs = [
+        ("data.pak", "data", is_data as fn(&str) -> bool),
+        ("assets.pak", "assets", is_shipped),
+        ("models.pak", "assets/models", is_model),
+    ];
     for (name, dir, keep) in packs {
         let path = out.join(name);
         let mut file = std::io::BufWriter::new(std::fs::File::create(&path)?);
         let files = gizmo::core::vfs::write_pack_where(&root.join(dir), dir, &mut file, keep)?;
         std::io::Write::flush(&mut file)?;
         let size = std::fs::metadata(&path)?.len();
-        println!("{}: {files} files, {:.1} MB", path.display(), size as f64 / 1_048_576.0);
+        println!(
+            "{}: {files} files, {:.1} MB",
+            path.display(),
+            size as f64 / 1_048_576.0
+        );
     }
     Ok(())
 }
@@ -67,10 +77,27 @@ mod tests {
 
     #[test]
     fn only_what_the_game_loads_is_packed() {
-        for kept in ["ui/icons/farm@64.png", "ui/frame/settings@64.png", "ui/motifs/ottoman@64.png", "fonts/NotoSans-Bold.ttf", "fonts/OFL.txt", "textures/road_rail.png", "audio/sfx/clash_1.ogg"] {
+        for kept in [
+            "ui/icons/farm@64.png",
+            "ui/frame/settings@64.png",
+            "ui/motifs/ottoman@64.png",
+            "fonts/NotoSans-Bold.ttf",
+            "fonts/OFL.txt",
+            "textures/road_rail.png",
+            "audio/sfx/clash_1.ogg",
+        ] {
             assert!(is_shipped(kept), "{kept} is packed");
         }
-        for left in ["source/house.blend", "reference/castle.jpg", "ui/icons/farm.png", "ui/frame/settings.svg", "ui/motifs/knot.png", "audio/horn.ogg", "audio/music/ottoman/start.ogg", "models/blockout/tree_2.glb"] {
+        for left in [
+            "source/house.blend",
+            "reference/castle.jpg",
+            "ui/icons/farm.png",
+            "ui/frame/settings.svg",
+            "ui/motifs/knot.png",
+            "audio/horn.ogg",
+            "audio/music/ottoman/start.ogg",
+            "models/blockout/tree_2.glb",
+        ] {
             assert!(!is_shipped(left), "{left} is left out of assets.pak");
         }
         // The models' pack, by their paths in `assets/models/`.

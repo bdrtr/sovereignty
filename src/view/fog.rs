@@ -56,7 +56,9 @@ fn viewer(world: &World) -> Option<PlayerId> {
 
 /// What the viewer knows of the ground from `min` to `max`; everything without a sight grid.
 fn known(world: &World, min: Vec2, max: Vec2) -> SightState {
-    let (Some(p), Some(sight)) = (viewer(world), world.get_resource::<Sight>()) else { return SightState::Visible };
+    let (Some(p), Some(sight)) = (viewer(world), world.get_resource::<Sight>()) else {
+        return SightState::Visible;
+    };
     if usize::from(p.0) >= sight.0.players() {
         return SightState::Visible;
     }
@@ -76,7 +78,13 @@ fn footprint(b: &SimBuilding, t: &Transform) -> (Vec2, Vec2) {
 /// Whether a building's view should be brought up to date this frame: the viewer's own, or one in
 /// sight. A ghost stays as it was last seen.
 pub(super) fn current(world: &World, sim: Entity) -> bool {
-    let Some((b, t)) = world.query::<(&SimBuilding, &Transform)>().get(sim).map(|(b, t)| (b.clone(), *t)) else { return true };
+    let Some((b, t)) = world
+        .query::<(&SimBuilding, &Transform)>()
+        .get(sim)
+        .map(|(b, t)| (b.clone(), *t))
+    else {
+        return true;
+    };
     if Some(b.owner) == viewer(world) {
         return true;
     }
@@ -87,10 +95,23 @@ pub(super) fn current(world: &World, sim: Entity) -> bool {
 /// Whether the view of a building that is gone (`view`, another player's) stays as a ghost: its
 /// place is out of sight and the viewer had seen it.
 pub(super) fn keep_ghost(world: &mut World, id: SimId, view: Entity) -> bool {
-    let remembered = world.get_resource::<Remembered>().is_some_and(|r| r.0.contains(&id));
-    let Some(t) = world.query::<&Transform>().get(view).copied() else { return false };
-    let Some(kind) = world.query::<&super::ruin::BuildingKind>().get(view).map(|k| k.0.clone()) else { return false };
-    let size = world.get_resource::<crate::data::GameData>().and_then(|d| d.buildings.get(&kind).and_then(|b| b.footprint)).map_or(Vec2::splat(2.0), |(w, d)| Vec2::new(w, d));
+    let remembered = world
+        .get_resource::<Remembered>()
+        .is_some_and(|r| r.0.contains(&id));
+    let Some(t) = world.query::<&Transform>().get(view).copied() else {
+        return false;
+    };
+    let Some(kind) = world
+        .query::<&super::ruin::BuildingKind>()
+        .get(view)
+        .map(|k| k.0.clone())
+    else {
+        return false;
+    };
+    let size = world
+        .get_resource::<crate::data::GameData>()
+        .and_then(|d| d.buildings.get(&kind).and_then(|b| b.footprint))
+        .map_or(Vec2::splat(2.0), |(w, d)| Vec2::new(w, d));
     let at = Vec2::new(t.position.x, t.position.z);
     let (min, max) = (at - size * 0.5, at + size * 0.5);
     if !remembered || known(world, min, max) == SightState::Visible {
@@ -131,7 +152,9 @@ fn soften(fog: &mut FogOfWar) {
 /// Brings the fog and what it hides up to date with the viewer's sight.
 pub fn update(world: &mut World) {
     let Some(me) = viewer(world) else { return };
-    let Some(players) = world.get_resource::<Sight>().map(|s| s.0.players()) else { return };
+    let Some(players) = world.get_resource::<Sight>().map(|s| s.0.players()) else {
+        return;
+    };
     // The fog's texture; eyes with no sight grid of their own (an onlooker's) see the whole map,
     // with no fog over it.
     let sighted = usize::from(me.0) < players;
@@ -167,7 +190,9 @@ pub fn update(world: &mut World) {
         for (view, v) in world.query::<(Entity, &SimView)>().iter() {
             let flat = |t: &Transform| Vec2::new(t.position.x, t.position.z);
             let show = if let Some((u, t)) = units.get(v.sim) {
-                u.owner == me || (known(world, flat(t), flat(t)) == SightState::Visible && !crate::sim::cover::hides(world, me, u.id))
+                u.owner == me
+                    || (known(world, flat(t), flat(t)) == SightState::Visible
+                        && !crate::sim::cover::hides(world, me, u.id))
             } else if let Some((p, t)) = arrows.get(v.sim) {
                 p.owner == me || known(world, flat(t), flat(t)) == SightState::Visible
             } else if let Some((b, t)) = buildings.get(v.sim) {
@@ -204,7 +229,12 @@ pub fn update(world: &mut World) {
         }
     }
     // Ghosts of what is gone, once their place is seen.
-    let gone: Vec<Entity> = world.query::<(Entity, &Ghost)>().iter().filter(|(_, g)| known(world, g.min, g.max) == SightState::Visible).map(|(e, _)| e).collect();
+    let gone: Vec<Entity> = world
+        .query::<(Entity, &Ghost)>()
+        .iter()
+        .filter(|(_, g)| known(world, g.min, g.max) == SightState::Visible)
+        .map(|(e, _)| e)
+        .collect();
     for e in gone {
         world.despawn_recursive(e);
     }
@@ -230,12 +260,21 @@ mod tests {
 
     /// `owner`'s first unit of `kind` that setup gave them: its id and entity.
     fn first(world: &World, owner: PlayerId, kind: &str) -> (SimId, Entity) {
-        world.query::<(Entity, &SimUnit)>().iter().find(|(_, u)| u.owner == owner && u.kind == kind).map(|(e, u)| (u.id, e)).expect("setup gives one")
+        world
+            .query::<(Entity, &SimUnit)>()
+            .iter()
+            .find(|(_, u)| u.owner == owner && u.kind == kind)
+            .map(|(e, u)| (u.id, e))
+            .expect("setup gives one")
     }
 
     /// Stands `e` at `at` (a test's hand on the simulation).
     fn stand(world: &mut World, e: Entity, at: Vec2) {
-        world.query_mut::<&mut Transform>().get_mut(e).unwrap().position = Vec3::new(at.x, 0.0, at.y);
+        world
+            .query_mut::<&mut Transform>()
+            .get_mut(e)
+            .unwrap()
+            .position = Vec3::new(at.x, 0.0, at.y);
         if let Some(mut a) = world.query_mut::<&mut gizmo::ai::NavAgent>().get_mut(e) {
             a.target = None;
         }
@@ -263,7 +302,10 @@ mod tests {
         stand(&mut world, e, Vec2::new(-40.0, 0.0));
         frame(&mut world);
         assert!(!hidden(&world, enemy), "in no one's sight, and drawn");
-        assert!(world.get_resource::<FogOfWar>().is_none(), "nothing drawn over the map");
+        assert!(
+            world.get_resource::<FogOfWar>().is_none(),
+            "nothing drawn over the map"
+        );
     }
 
     #[test]
@@ -282,7 +324,9 @@ mod tests {
         stand(&mut world, e, Vec2::new(-40.0, 0.0));
         frame(&mut world);
         assert!(hidden(&world, enemy), "out of sight again");
-        assert!(world.get_resource::<FogOfWar>().is_some_and(|f| f.width == 80 && f.texels.len() == 80 * 80));
+        assert!(world
+            .get_resource::<FogOfWar>()
+            .is_some_and(|f| f.width == 80 && f.texels.len() == 80 * 80));
     }
 
     #[test]
@@ -294,7 +338,11 @@ mod tests {
             .find(|(_, b)| b.owner == THEM && b.kind == "town_center")
             .map(|(e, b)| (b.id, e))
             .unwrap();
-        let at = world.query::<&Transform>().get(town).map(|t| Vec2::new(t.position.x, t.position.z)).unwrap();
+        let at = world
+            .query::<&Transform>()
+            .get(town)
+            .map(|t| Vec2::new(t.position.x, t.position.z))
+            .unwrap();
         frame(&mut world);
         assert!(hidden(&world, id), "never seen");
         let (_, scout) = first(&world, ME, "scout");

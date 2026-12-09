@@ -12,7 +12,11 @@ pub struct Part {
 }
 
 fn part(at: Vec3, half: Vec3, mesh: &'static str, colour: Vec4) -> Part {
-    Part { transform: Transform::new(at).with_scale(half), mesh, colour }
+    Part {
+        transform: Transform::new(at).with_scale(half),
+        mesh,
+        colour,
+    }
 }
 
 /// Half extents of a foot soldier's box: about 2.3 m tall (design document, section 10: units at
@@ -57,7 +61,12 @@ pub fn building_body(footprint: Vec2, timber: Vec4, owner: Vec4) -> Vec<Part> {
     let half = Vec3::new(footprint.x * 0.45, h * 0.5, footprint.y * 0.45);
     vec![
         part(Vec3::Y * half.y, half, "standard_cube", timber),
-        part(Vec3::Y * (h + 0.15), Vec3::new(half.x * 0.6, 0.15, half.z * 0.6), "standard_cube", owner),
+        part(
+            Vec3::Y * (h + 0.15),
+            Vec3::new(half.x * 0.6, 0.15, half.z * 0.6),
+            "standard_cube",
+            owner,
+        ),
     ]
 }
 
@@ -68,16 +77,41 @@ pub const DECK_HEIGHT: f32 = 0.7;
 /// low rail along each long side, and its owner's colour on the rails' four ends.
 pub fn deck_body(footprint: Vec2, timber: Vec4, owner: Vec4) -> Vec<Part> {
     let along_x = footprint.x >= footprint.y;
-    let (length, width) = if along_x { (footprint.x, footprint.y) } else { (footprint.y, footprint.x) };
+    let (length, width) = if along_x {
+        (footprint.x, footprint.y)
+    } else {
+        (footprint.y, footprint.x)
+    };
     // Lengthwise, up and crosswise, back into x, y and z: for a place and for a half extent alike.
-    let at = |l: f32, y: f32, w: f32| if along_x { Vec3::new(l, y, w) } else { Vec3::new(w, y, l) };
+    let at = |l: f32, y: f32, w: f32| {
+        if along_x {
+            Vec3::new(l, y, w)
+        } else {
+            Vec3::new(w, y, l)
+        }
+    };
     let (deck, rail) = (0.15, 0.3);
     let side = width * 0.45 - 0.1;
-    let mut parts = vec![part(at(0.0, DECK_HEIGHT - deck, 0.0), at(length * 0.5, deck, width * 0.45), "standard_cube", timber)];
+    let mut parts = vec![part(
+        at(0.0, DECK_HEIGHT - deck, 0.0),
+        at(length * 0.5, deck, width * 0.45),
+        "standard_cube",
+        timber,
+    )];
     for w in [-side, side] {
-        parts.push(part(at(0.0, DECK_HEIGHT + rail, w), at(length * 0.5, rail, 0.1), "standard_cube", timber));
+        parts.push(part(
+            at(0.0, DECK_HEIGHT + rail, w),
+            at(length * 0.5, rail, 0.1),
+            "standard_cube",
+            timber,
+        ));
         for l in [-1.0, 1.0] {
-            parts.push(part(at(l * (length * 0.5 - 0.2), DECK_HEIGHT + 2.0 * rail + 0.1, w), Vec3::splat(0.2), "standard_cube", owner));
+            parts.push(part(
+                at(l * (length * 0.5 - 0.2), DECK_HEIGHT + 2.0 * rail + 0.1, w),
+                Vec3::splat(0.2),
+                "standard_cube",
+                owner,
+            ));
         }
     }
     parts
@@ -95,7 +129,12 @@ pub struct NodeColours {
 /// An arrow: a thin shaft along +Z.
 pub fn arrow_body(wood: Vec4) -> Vec<Part> {
     // Thicker than a real shaft, so it can be seen from the game camera's 30 m.
-    vec![part(Vec3::ZERO, Vec3::new(0.06, 0.06, 0.55), "standard_cube", wood)]
+    vec![part(
+        Vec3::ZERO,
+        Vec3::new(0.06, 0.06, 0.55),
+        "standard_cube",
+        wood,
+    )]
 }
 
 /// A ball in flight, or a stone: `radius` metres, larger than a real one so it is seen.
@@ -115,17 +154,62 @@ pub fn node_body(kind: &str, c: &NodeColours) -> Vec<Part> {
             part(Vec3::Y * 0.7, Vec3::splat(0.75), "sphere", c.leaf),
             // Berries sit on the bush's surface (0.74 m from its centre), on the top half, so they
             // are what tells a bush from a tree top from the game camera.
-            part(Vec3::new(0.37, 1.2, 0.37), Vec3::splat(0.16), "sphere", c.berry),
-            part(Vec3::new(-0.49, 1.2, 0.25), Vec3::splat(0.16), "sphere", c.berry),
-            part(Vec3::new(0.074, 1.3, -0.44), Vec3::splat(0.16), "sphere", c.berry),
-            part(Vec3::new(0.6, 1.0, -0.26), Vec3::splat(0.16), "sphere", c.berry),
-            part(Vec3::new(-0.29, 1.3, -0.22), Vec3::splat(0.16), "sphere", c.berry),
-            part(Vec3::new(-0.075, 1.1, 0.63), Vec3::splat(0.16), "sphere", c.berry),
+            part(
+                Vec3::new(0.37, 1.2, 0.37),
+                Vec3::splat(0.16),
+                "sphere",
+                c.berry,
+            ),
+            part(
+                Vec3::new(-0.49, 1.2, 0.25),
+                Vec3::splat(0.16),
+                "sphere",
+                c.berry,
+            ),
+            part(
+                Vec3::new(0.074, 1.3, -0.44),
+                Vec3::splat(0.16),
+                "sphere",
+                c.berry,
+            ),
+            part(
+                Vec3::new(0.6, 1.0, -0.26),
+                Vec3::splat(0.16),
+                "sphere",
+                c.berry,
+            ),
+            part(
+                Vec3::new(-0.29, 1.3, -0.22),
+                Vec3::splat(0.16),
+                "sphere",
+                c.berry,
+            ),
+            part(
+                Vec3::new(-0.075, 1.1, 0.63),
+                Vec3::splat(0.16),
+                "sphere",
+                c.berry,
+            ),
         ],
         "deer" => vec![
-            part(Vec3::Y * 1.25, Vec3::new(0.2, 0.28, 0.65), "standard_cube", c.coat),
-            part(Vec3::new(0.0, 1.8, -0.7), Vec3::new(0.12, 0.25, 0.15), "standard_cube", c.coat),
+            part(
+                Vec3::Y * 1.25,
+                Vec3::new(0.2, 0.28, 0.65),
+                "standard_cube",
+                c.coat,
+            ),
+            part(
+                Vec3::new(0.0, 1.8, -0.7),
+                Vec3::new(0.12, 0.25, 0.15),
+                "standard_cube",
+                c.coat,
+            ),
         ],
-        _ => vec![part(Vec3::Y * 0.5, Vec3::splat(0.5), "standard_cube", Vec4::new(0.5, 0.5, 0.5, 1.0))],
+        _ => vec![part(
+            Vec3::Y * 0.5,
+            Vec3::splat(0.5),
+            "standard_cube",
+            Vec4::new(0.5, 0.5, 0.5, 1.0),
+        )],
     }
 }

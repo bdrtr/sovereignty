@@ -22,7 +22,14 @@ fn record(world: &World, player: PlayerId) -> stats::Record {
 
 fn order(world: &mut World, kind: CommandKind) {
     let step = world.get_resource::<SimClock>().unwrap().step;
-    world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: ME, step, kind });
+    world
+        .get_resource_mut::<CommandQueue>()
+        .unwrap()
+        .push(Command {
+            player: ME,
+            step,
+            kind,
+        });
 }
 
 #[test]
@@ -38,36 +45,95 @@ fn a_kill_is_the_killers_and_a_loss_the_dead_ones() {
     let mut world = duel();
     let killer = spawn_for_test(&mut world, "militia", ME, Vec2::new(0.0, 0.0));
     let victim = spawn_for_test(&mut world, "villager", THEM, Vec2::new(1.5, 0.0));
-    let victim_entity = world.get_resource::<SimIndex>().unwrap().entity(victim).unwrap();
-    world.query_mut::<&mut Health>().get_mut(victim_entity).unwrap().hp = 1.0;
-    order(&mut world, CommandKind::Attack { units: vec![killer], target: victim });
+    let victim_entity = world
+        .get_resource::<SimIndex>()
+        .unwrap()
+        .entity(victim)
+        .unwrap();
+    world
+        .query_mut::<&mut Health>()
+        .get_mut(victim_entity)
+        .unwrap()
+        .hp = 1.0;
+    order(
+        &mut world,
+        CommandKind::Attack {
+            units: vec![killer],
+            target: victim,
+        },
+    );
     for _ in 0..(10 * HZ) {
         step(&mut world);
-        if world.get_resource::<SimIndex>().unwrap().entity(victim).is_none() {
+        if world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(victim)
+            .is_none()
+        {
             break;
         }
     }
-    assert!(world.get_resource::<SimIndex>().unwrap().entity(victim).is_none(), "the villager fell");
+    assert!(
+        world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(victim)
+            .is_none(),
+        "the villager fell"
+    );
     assert_eq!((record(&world, ME).killed, record(&world, ME).lost), (1, 0));
-    assert_eq!((record(&world, THEM).killed, record(&world, THEM).lost), (0, 1));
+    assert_eq!(
+        (record(&world, THEM).killed, record(&world, THEM).lost),
+        (0, 1)
+    );
 }
 
 #[test]
 fn a_unit_trained_and_food_gathered_are_counted() {
     let mut world = duel();
-    let centre = world.query::<&SimBuilding>().iter().find(|b| b.owner == ME && b.kind == TOWN_CENTER).map(|b| b.id).unwrap();
-    order(&mut world, CommandKind::Train { building: centre, unit: "villager".into() });
-    let bush = world.query::<&SimResource>().iter().find(|r| r.resource == crate::data::Resource::Food).map(|r| r.id);
-    let workers: Vec<SimId> = world.query::<&SimUnit>().iter().filter(|u| u.owner == ME && u.kind == "villager").map(|u| u.id).collect();
+    let centre = world
+        .query::<&SimBuilding>()
+        .iter()
+        .find(|b| b.owner == ME && b.kind == TOWN_CENTER)
+        .map(|b| b.id)
+        .unwrap();
+    order(
+        &mut world,
+        CommandKind::Train {
+            building: centre,
+            unit: "villager".into(),
+        },
+    );
+    let bush = world
+        .query::<&SimResource>()
+        .iter()
+        .find(|r| r.resource == crate::data::Resource::Food)
+        .map(|r| r.id);
+    let workers: Vec<SimId> = world
+        .query::<&SimUnit>()
+        .iter()
+        .filter(|u| u.owner == ME && u.kind == "villager")
+        .map(|u| u.id)
+        .collect();
     if let Some(node) = bush {
-        order(&mut world, CommandKind::Gather { units: workers, node });
+        order(
+            &mut world,
+            CommandKind::Gather {
+                units: workers,
+                node,
+            },
+        );
     }
     for _ in 0..(60 * HZ) {
         step(&mut world);
     }
     let mine = record(&world, ME);
     assert_eq!(mine.trained, 1, "the villager queued came out");
-    assert!(mine.gathered.food > 0, "food brought in: {:?}", mine.gathered);
+    assert!(
+        mine.gathered.food > 0,
+        "food brought in: {:?}",
+        mine.gathered
+    );
     assert_eq!(record(&world, THEM).trained, 0);
 }
 
@@ -77,22 +143,46 @@ fn a_unit_trained_and_food_gathered_are_counted() {
 fn soldiers_raze_wood_fast_and_stone_hardly_siege_alike() {
     let lost = |attacker: &str, age: crate::data::Age| {
         let mut world = duel();
-        world.get_resource_mut::<Ages>().unwrap().0.insert(THEM, age);
+        world
+            .get_resource_mut::<Ages>()
+            .unwrap()
+            .0
+            .insert(THEM, age);
         let house = raise_for_test(&mut world, "house", THEM, Vec2::new(10.0, 10.0));
         let unit = spawn_for_test(&mut world, attacker, ME, Vec2::new(10.0, 14.0));
-        order(&mut world, CommandKind::Attack { units: vec![unit], target: house });
-        let e = world.get_resource::<SimIndex>().unwrap().entity(house).unwrap();
+        order(
+            &mut world,
+            CommandKind::Attack {
+                units: vec![unit],
+                target: house,
+            },
+        );
+        let e = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(house)
+            .unwrap();
         let full = world.query::<&Health>().get(e).unwrap().hp;
         for _ in 0..(20 * HZ) {
             step(&mut world);
         }
-        let left = world.get_resource::<SimIndex>().unwrap().entity(house).and_then(|e| world.query::<&Health>().get(e).map(|h| h.hp)).unwrap_or(0.0);
+        let left = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(house)
+            .and_then(|e| world.query::<&Health>().get(e).map(|h| h.hp))
+            .unwrap_or(0.0);
         full - left
     };
     use crate::data::Age;
     let (tribal, empire) = (lost("militia", Age::Tribal), lost("militia", Age::Empire));
-    assert!(tribal > 4.0 * empire, "the wood ages' house falls far faster: {tribal} against {empire}");
+    assert!(
+        tribal > 4.0 * empire,
+        "the wood ages' house falls far faster: {tribal} against {empire}"
+    );
     let (ram_tribal, ram_empire) = (lost("ram", Age::Tribal), lost("ram", Age::Empire));
-    assert!((ram_tribal - ram_empire).abs() < 1.0, "siege is not slowed: {ram_tribal} and {ram_empire}");
+    assert!(
+        (ram_tribal - ram_empire).abs() < 1.0,
+        "siege is not slowed: {ram_tribal} and {ram_empire}"
+    );
 }
-

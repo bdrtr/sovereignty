@@ -21,11 +21,18 @@ fn step(world: &World) -> u64 {
 }
 
 fn clock_rate(world: &World) -> f32 {
-    world.get_resource::<gizmo::core::time::Time>().map_or(-1.0, |t| t.time_scale())
+    world
+        .get_resource::<gizmo::core::time::Time>()
+        .map_or(-1.0, |t| t.time_scale())
 }
 
 fn moves(world: &World) -> usize {
-    world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Move { .. })).count())
+    world.get_resource::<CommandQueue>().map_or(0, |q| {
+        q.log
+            .iter()
+            .filter(|c| matches!(c.kind, CommandKind::Move { .. }))
+            .count()
+    })
 }
 
 fn frames(run: &mut gizmo::simple::HeadlessFrames, n: u32) {
@@ -35,15 +42,23 @@ fn frames(run: &mut gizmo::simple::HeadlessFrames, n: u32) {
 }
 
 pub(super) fn pause(dir: &Path) -> bool {
-    let Some(mut run) = headless_match(dir) else { return false };
-    hud::spawn(&mut run.world, hud::Fonts::NONE, &sim::Scenario::test_duel().map);
+    let Some(mut run) = headless_match(dir) else {
+        return false;
+    };
+    hud::spawn(
+        &mut run.world,
+        hud::Fonts::NONE,
+        &sim::Scenario::test_duel().map,
+    );
     run.frame(FRAME_DT, app::frame);
     let mut ok = true;
     let mut fail = |what: String| {
         tracing::error!("pause: {what}");
         ok = false;
     };
-    let Some(own) = select_company(&mut run) else { return false };
+    let Some(own) = select_company(&mut run) else {
+        return false;
+    };
 
     // Space: stopped, and an order given while it is.
     press(&mut run, "space", false);
@@ -64,7 +79,10 @@ pub(super) fn pause(dir: &Path) -> bool {
     if !still || rate != 0.0 || !waited {
         fail(format!("Space stopped it: steps {from} → {}, the engine's clock at ×{rate}; the right click waited: {waited}", step(&run.world)));
     }
-    let held = stood.iter().zip(&own).all(|((_, now), (_, was))| now.distance(*was) < 0.01);
+    let held = stood
+        .iter()
+        .zip(&own)
+        .all(|((_, now), (_, was))| now.distance(*was) < 0.01);
     if !held {
         fail("the company moved while the match was stopped".into());
     }
@@ -72,10 +90,24 @@ pub(super) fn pause(dir: &Path) -> bool {
     // Space again: it goes on, and the order is carried out.
     press(&mut run, "space", false);
     frames(&mut run, 3 * 60);
-    let mean = |at: &[(Entity, Vec3)]| at.iter().map(|(_, p)| Vec3::new(p.x, 0.0, p.z).distance(target)).sum::<f32>() / at.len().max(1) as f32;
+    let mean = |at: &[(Entity, Vec3)]| {
+        at.iter()
+            .map(|(_, p)| Vec3::new(p.x, 0.0, p.z).distance(target))
+            .sum::<f32>()
+            / at.len().max(1) as f32
+    };
     let closer = mean(&own) - mean(&own_views(&run.world));
-    if step(&run.world) <= from || clock_rate(&run.world) != 1.0 || moves(&run.world) != 1 || closer < 2.0 {
-        fail(format!("Space went on: step {}, the clock at ×{}, moves {}, the company {closer:.1} m closer", step(&run.world), clock_rate(&run.world), moves(&run.world)));
+    if step(&run.world) <= from
+        || clock_rate(&run.world) != 1.0
+        || moves(&run.world) != 1
+        || closer < 2.0
+    {
+        fail(format!(
+            "Space went on: step {}, the clock at ×{}, moves {}, the company {closer:.1} m closer",
+            step(&run.world),
+            clock_rate(&run.world),
+            moves(&run.world)
+        ));
     }
 
     // The button, as Space.
@@ -90,7 +122,10 @@ pub(super) fn pause(dir: &Path) -> bool {
     click_node(&mut run, button);
     frames(&mut run, 30);
     if !stopped || step(&run.world) == at {
-        fail(format!("the button stopped it: {stopped}; and went on: {}", step(&run.world) != at));
+        fail(format!(
+            "the button stopped it: {stopped}; and went on: {}",
+            step(&run.world) != at
+        ));
     }
 
     // The settings menu, while it is open.
@@ -101,7 +136,10 @@ pub(super) fn pause(dir: &Path) -> bool {
     press(&mut run, "escape", false);
     frames(&mut run, 30);
     if !under_menu || step(&run.world) == at {
-        fail(format!("the settings menu stopped it: {under_menu}; shut, it went on: {}", step(&run.world) != at));
+        fail(format!(
+            "the settings menu stopped it: {under_menu}; shut, it went on: {}",
+            step(&run.world) != at
+        ));
     }
     if ok {
         println!("pause: stopped by Space for {STOPPED} frames at step {from}, the order given then carried out after ({closer:.1} m closer); the button and the settings menu stop it too");

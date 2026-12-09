@@ -20,7 +20,11 @@ fn duel() -> World {
 fn put(world: &mut World, kind: &str, owner: PlayerId, at: Vec2) -> Entity {
     let def = world.get_resource::<GameData>().unwrap().units[kind].clone();
     let id = unit::spawn(world, &def, owner, Vec3::new(at.x, 0.0, at.y));
-    world.get_resource::<SimIndex>().unwrap().entity(id).unwrap()
+    world
+        .get_resource::<SimIndex>()
+        .unwrap()
+        .entity(id)
+        .unwrap()
 }
 
 fn steps(world: &mut World, n: u32) {
@@ -42,7 +46,12 @@ fn region(world: &World, id: RegionId) -> region::Region {
 
 fn start_of(world: &World, player: PlayerId) -> RegionId {
     let regions = world.get_resource::<Regions>().unwrap();
-    regions.list.iter().find(|r| r.kind == region::RegionKind::Start(player)).unwrap().id
+    regions
+        .list
+        .iter()
+        .find(|r| r.kind == region::RegionKind::Start(player))
+        .unwrap()
+        .id
 }
 
 #[test]
@@ -54,21 +63,41 @@ fn one_soldier_takes_a_neutral_point_in_thirty_seconds() {
     assert_eq!(region(&world, id).owner, None, "not before 30 s");
     steps(&mut world, 3);
     assert_eq!(region(&world, id).owner, Some(ME));
-    assert_eq!(world.get_resource::<Notices>().unwrap().latest(THEM).map(|n| n.kind), Some(NoticeKind::RegionTaken { who: ME }), "everyone is told");
+    assert_eq!(
+        world
+            .get_resource::<Notices>()
+            .unwrap()
+            .latest(THEM)
+            .map(|n| n.kind),
+        Some(NoticeKind::RegionTaken { who: ME }),
+        "everyone is told"
+    );
 }
 
 #[test]
 fn more_soldiers_are_faster_up_to_three_times_and_a_standard_bearer_counts_two() {
-    for (army, seconds) in [(&["militia", "militia"][..], 15), (&["militia"; 5][..], 10), (&["standard_bearer"][..], 15)] {
+    for (army, seconds) in [
+        (&["militia", "militia"][..], 15),
+        (&["militia"; 5][..], 10),
+        (&["standard_bearer"][..], 15),
+    ] {
         let mut world = duel();
         let (id, at) = middle(&world);
         for (i, kind) in army.iter().enumerate() {
             put(&mut world, kind, ME, at + Vec2::new(i as f32 - 2.0, 0.0));
         }
         steps(&mut world, seconds * HZ - 2);
-        assert_eq!(region(&world, id).owner, None, "{army:?}: not before {seconds} s");
+        assert_eq!(
+            region(&world, id).owner,
+            None,
+            "{army:?}: not before {seconds} s"
+        );
         steps(&mut world, 3);
-        assert_eq!(region(&world, id).owner, Some(ME), "{army:?}: by {seconds} s");
+        assert_eq!(
+            region(&world, id).owner,
+            Some(ME),
+            "{army:?}: by {seconds} s"
+        );
     }
 }
 
@@ -77,7 +106,15 @@ fn villagers_and_siege_engines_take_nothing() {
     let mut world = duel();
     let (id, at) = middle(&world);
     put(&mut world, "villager", ME, at);
-    let siege = world.get_resource::<GameData>().unwrap().units.values().find(|u| u.tags.iter().any(|t| t == "siege")).unwrap().id.clone();
+    let siege = world
+        .get_resource::<GameData>()
+        .unwrap()
+        .units
+        .values()
+        .find(|u| u.tags.iter().any(|t| t == "siege"))
+        .unwrap()
+        .id
+        .clone();
     put(&mut world, &siege, ME, at + Vec2::new(2.0, 0.0));
     steps(&mut world, 40 * HZ);
     let r = region(&world, id);
@@ -95,7 +132,14 @@ fn a_held_point_is_neutralised_then_taken_each_in_thirty_seconds() {
     put(&mut world, "militia", THEM, at);
     steps(&mut world, 30 * HZ + 1);
     assert_eq!(region(&world, id).owner, None, "neutralised");
-    assert_eq!(world.get_resource::<Notices>().unwrap().latest(ME).map(|n| n.kind), Some(NoticeKind::RegionLost));
+    assert_eq!(
+        world
+            .get_resource::<Notices>()
+            .unwrap()
+            .latest(ME)
+            .map(|n| n.kind),
+        Some(NoticeKind::RegionLost)
+    );
     steps(&mut world, 30 * HZ - 2);
     assert_eq!(region(&world, id).owner, None);
     steps(&mut world, 3);
@@ -110,7 +154,12 @@ fn two_sides_on_a_point_stop_it_and_an_empty_point_fills_back_in_ten_seconds() {
     let mine = put(&mut world, "standard_bearer", ME, at);
     steps(&mut world, 16 * HZ);
     assert_eq!(region(&world, id).owner, Some(ME));
-    let theirs = put(&mut world, "standard_bearer", THEM, at + Vec2::new(1.5, 0.0));
+    let theirs = put(
+        &mut world,
+        "standard_bearer",
+        THEM,
+        at + Vec2::new(1.5, 0.0),
+    );
     steps(&mut world, 20 * HZ);
     assert_eq!(region(&world, id).amount, 1.0, "contested: nothing moves");
     world.despawn(mine);
@@ -120,7 +169,11 @@ fn two_sides_on_a_point_stop_it_and_an_empty_point_fills_back_in_ten_seconds() {
     world.despawn(theirs);
     steps(&mut world, 10 * HZ);
     let r = region(&world, id);
-    assert_eq!((r.owner, r.claim, r.amount), (Some(ME), Some(ME), 1.0), "filled back to its holder");
+    assert_eq!(
+        (r.owner, r.claim, r.amount),
+        (Some(ME), Some(ME), 1.0),
+        "filled back to its holder"
+    );
 }
 
 #[test]
@@ -133,10 +186,19 @@ fn a_start_region_cannot_be_worn_while_its_town_center_stands() {
     put(&mut world, "militia", THEM, at);
     steps(&mut world, 5 * HZ);
     assert_eq!(region(&world, id).amount, 1.0);
-    let centre = world.query::<(Entity, &building::SimBuilding)>().iter().find(|(_, b)| b.kind == "town_center" && b.owner == ME).map(|(e, _)| e).unwrap();
+    let centre = world
+        .query::<(Entity, &building::SimBuilding)>()
+        .iter()
+        .find(|(_, b)| b.kind == "town_center" && b.owner == ME)
+        .map(|(e, _)| e)
+        .unwrap();
     world.despawn(centre);
     steps(&mut world, 30 * HZ + 1);
-    assert_eq!(region(&world, id).owner, None, "worn once the town center is gone");
+    assert_eq!(
+        region(&world, id).owner,
+        None,
+        "worn once the town center is gone"
+    );
 }
 
 #[test]

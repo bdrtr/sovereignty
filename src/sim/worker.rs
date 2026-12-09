@@ -26,7 +26,9 @@ pub enum Task {
     /// Working a node.
     Gathering(SimId),
     /// Carrying a load to a drop-off; then back to `node`, if it still stands.
-    ToDrop { node: Option<SimId> },
+    ToDrop {
+        node: Option<SimId>,
+    },
     /// Raising a building: walking to it, then working on it.
     Build(SimId),
 }
@@ -47,7 +49,12 @@ gizmo::core::impl_component!(Worker);
 impl Worker {
     /// A worker that carries `carry` whole units.
     pub fn new(carry: u32) -> Self {
-        Self { capacity: u64::from(carry) * MICRO, carrying: None, task: Task::Idle, last_node: None }
+        Self {
+            capacity: u64::from(carry) * MICRO,
+            carrying: None,
+            task: Task::Idle,
+            last_node: None,
+        }
     }
 
     /// Whether it has nothing to do.
@@ -59,12 +66,20 @@ impl Worker {
 /// One step of every worker's task.
 pub(super) fn step(world: &mut World) {
     let workers: Vec<Entity> = {
-        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let Some(index) = world.get_resource::<SimIndex>() else {
+            return;
+        };
         let workers = world.query::<&Worker>();
-        index.iter().filter(|(_, e)| workers.get(*e).is_some()).map(|(_, e)| e).collect()
+        index
+            .iter()
+            .filter(|(_, e)| workers.get(*e).is_some())
+            .map(|(_, e)| e)
+            .collect()
     };
     for unit in workers {
-        let Some(task) = world.query::<&Worker>().get(unit).map(|w| w.task.clone()) else { continue };
+        let Some(task) = world.query::<&Worker>().get(unit).map(|w| w.task.clone()) else {
+            continue;
+        };
         match task {
             Task::Idle => {}
             Task::ToNode(node) => gather::to_node(world, unit, node),
@@ -82,7 +97,9 @@ pub(super) fn drop_task(world: &mut World, unit: Entity) {
 
 /// `player`'s workers with nothing to do — no task and not walking anywhere — in id order.
 pub fn idle(world: &World, player: PlayerId) -> Vec<SimId> {
-    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let Some(index) = world.get_resource::<SimIndex>() else {
+        return Vec::new();
+    };
     let units = world.query::<&SimUnit>();
     let workers = world.query::<&Worker>();
     let agents = world.query::<&NavAgent>();
@@ -103,14 +120,19 @@ pub fn idle_count(world: &World, player: PlayerId) -> usize {
 }
 
 pub(super) fn position(world: &World, unit: Entity) -> Vec3 {
-    world.query::<&Transform>().get(unit).map_or(Vec3::ZERO, |t| t.position)
+    world
+        .query::<&Transform>()
+        .get(unit)
+        .map_or(Vec3::ZERO, |t| t.position)
 }
 
 /// Changes a worker's task, noting the change at `debug`.
 pub(super) fn set_task(world: &mut World, unit: Entity, task: Task) {
     let id = world.query::<&SimUnit>().get(unit).map(|u| u.id.0);
     let at = position(world, unit);
-    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    let step = world
+        .get_resource::<super::SimClock>()
+        .map_or(0, |c| c.step);
     if let Some(mut w) = world.query_mut::<&mut Worker>().get_mut(unit) {
         if w.task != task {
             tracing::debug!(step, unit = ?id, from = ?w.task, to = ?task, x = at.x, z = at.z, "worker");
@@ -121,8 +143,14 @@ pub(super) fn set_task(world: &mut World, unit: Entity, task: Task) {
 
 /// Sends the worker to `to` — a boat to the open water nearest it.
 pub(super) fn walk(world: &mut World, unit: Entity, to: Vec3) {
-    let Some(who) = world.query::<&NavAgent>().get(unit).map(|a| a.mover()) else { return };
-    let to = if who.travel == gizmo::ai::Travel::Land { to } else { super::march::nearest_open(world, who, to) };
+    let Some(who) = world.query::<&NavAgent>().get(unit).map(|a| a.mover()) else {
+        return;
+    };
+    let to = if who.travel == gizmo::ai::Travel::Land {
+        to
+    } else {
+        super::march::nearest_open(world, who, to)
+    };
     if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(unit) {
         agent.set_target(to);
     }
@@ -136,5 +164,8 @@ pub(super) fn stop(world: &mut World, unit: Entity) {
 
 /// Whether the unit has stopped walking (it arrived, or was never sent).
 pub(super) fn standing(world: &World, unit: Entity) -> bool {
-    world.query::<&NavAgent>().get(unit).is_none_or(|a| a.target.is_none())
+    world
+        .query::<&NavAgent>()
+        .get(unit)
+        .is_none_or(|a| a.target.is_none())
 }

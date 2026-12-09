@@ -37,12 +37,23 @@ pub(super) fn update(world: &mut World) {
         let buildings = world.query::<(&SimBuilding, &Transform)>();
         index
             .iter()
-            .filter_map(|(id, e)| buildings.get(e).map(|(b, t)| (id, e, b.footprint, t.position)))
-            .filter(|&(_, e, _, _)| super::models::damage_of(world, e) == 2 && super::fog::current(world, e))
+            .filter_map(|(id, e)| {
+                buildings
+                    .get(e)
+                    .map(|(b, t)| (id, e, b.footprint, t.position))
+            })
+            .filter(|&(_, e, _, _)| {
+                super::models::damage_of(world, e) == 2 && super::fog::current(world, e)
+            })
             .map(|(id, _, footprint, at)| (id, (at, footprint)))
             .collect()
     };
-    let out: Vec<SimId> = burning.0.keys().filter(|id| !now.contains_key(id)).copied().collect();
+    let out: Vec<SimId> = burning
+        .0
+        .keys()
+        .filter(|id| !now.contains_key(id))
+        .copied()
+        .collect();
     for id in out {
         for e in burning.0.remove(&id).unwrap_or_default() {
             if let Some(e) = world.live(e) {
@@ -61,7 +72,9 @@ pub(super) fn update(world: &mut World) {
                 let base = Vec3::new(at.x + p.x, at.y + height * FLAME_AT, at.z + p.y);
                 [(base, flames()), (base + Vec3::Y * 0.8, smoke())]
             })
-            .map(|(where_, emitter)| world.spawn_bundle((Transform::new(where_), GlobalTransform::default(), emitter)))
+            .map(|(where_, emitter)| {
+                world.spawn_bundle((Transform::new(where_), GlobalTransform::default(), emitter))
+            })
             .collect();
         tracing::trace!(id = id.0, fires = fires.len() / 2, "building on fire");
         burning.0.insert(id, fires);
@@ -73,7 +86,8 @@ pub(super) fn update(world: &mut World) {
 /// few spread over a large one, each building's own (by its id).
 fn places(id: SimId, footprint: Vec2) -> Vec<Vec2> {
     let longer = footprint.max_element();
-    let n = (1 + ((longer - ONE_FIRE_UP_TO).max(0.0) / ONE_FIRE_UP_TO).ceil() as usize).min(MOST_FIRES);
+    let n =
+        (1 + ((longer - ONE_FIRE_UP_TO).max(0.0) / ONE_FIRE_UP_TO).ceil() as usize).min(MOST_FIRES);
     if n == 1 {
         return vec![Vec2::ZERO];
     }
@@ -133,18 +147,28 @@ mod tests {
         data.rules.waves.clear();
         let mut world = World::new();
         setup(&mut world, data, &Scenario::test_duel()).expect("the duel sets up");
-        world.insert_resource(Viewer { player: crate::sim::PlayerId(0) });
+        world.insert_resource(Viewer {
+            player: crate::sim::PlayerId(0),
+        });
         world
     }
 
     fn fires(world: &World) -> usize {
-        world.get_resource::<Burning>().map_or(0, |b| b.0.values().map(Vec::len).sum())
+        world
+            .get_resource::<Burning>()
+            .map_or(0, |b| b.0.values().map(Vec::len).sum())
     }
 
     #[test]
-    fn a_building_below_a_third_of_its_hit_points_burns_until_it_is_repaired_and_only_where_the_viewer_sees() {
+    fn a_building_below_a_third_of_its_hit_points_burns_until_it_is_repaired_and_only_where_the_viewer_sees(
+    ) {
         let mut world = duel();
-        let (mine, theirs): (Vec<_>, Vec<_>) = world.query::<(Entity, &SimBuilding)>().iter().filter(|(_, b)| b.kind == TOWN_CENTER).map(|(e, b)| (e, b.owner)).partition(|(_, o)| o.0 == 0);
+        let (mine, theirs): (Vec<_>, Vec<_>) = world
+            .query::<(Entity, &SimBuilding)>()
+            .iter()
+            .filter(|(_, b)| b.kind == TOWN_CENTER)
+            .map(|(e, b)| (e, b.owner))
+            .partition(|(_, o)| o.0 == 0);
         let (mine, theirs) = (mine[0].0, theirs[0].0);
         let set = |world: &mut World, e: Entity, share: f32| {
             let mut q = world.query_mut::<&mut Health>();
@@ -156,20 +180,34 @@ mod tests {
 
         set(&mut world, mine, 0.5);
         update(&mut world);
-        assert_eq!(fires(&world), 0, "at half, it smokes in its model but does not burn");
+        assert_eq!(
+            fires(&world),
+            0,
+            "at half, it smokes in its model but does not burn"
+        );
 
         set(&mut world, mine, 0.3);
         set(&mut world, theirs, 0.3);
         update(&mut world);
         let burning = world.get_resource::<Burning>().unwrap().0.keys().count();
-        assert_eq!(burning, 1, "the viewer's own burns; the rival's, out of sight, does not show");
+        assert_eq!(
+            burning, 1,
+            "the viewer's own burns; the rival's, out of sight, does not show"
+        );
         let n = fires(&world);
-        assert!(n > 2 && n.is_multiple_of(2), "flames and smoke in each place, a town center burning in more than one: {n} emitters");
+        assert!(
+            n > 2 && n.is_multiple_of(2),
+            "flames and smoke in each place, a town center burning in more than one: {n} emitters"
+        );
 
         set(&mut world, mine, 0.8);
         update(&mut world);
         assert_eq!(fires(&world), 0, "repaired, the fire is out");
-        assert_eq!(world.query::<&ParticleEmitter>().iter().count(), 0, "and its emitters gone");
+        assert_eq!(
+            world.query::<&ParticleEmitter>().iter().count(),
+            0,
+            "and its emitters gone"
+        );
     }
 
     #[test]

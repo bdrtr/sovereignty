@@ -38,33 +38,61 @@ impl Hill {
     pub fn at(&self, p: Vec2) -> f32 {
         let d = p - Vec2::new(self.at.0, self.at.1);
         let t = 1.0 - (d.x * d.x + d.y * d.y) / (self.radius * self.radius);
-        if t <= 0.0 { 0.0 } else { self.height * t * t }
+        if t <= 0.0 {
+            0.0
+        } else {
+            self.height * t * t
+        }
     }
 }
 
 /// The map's ground: its hills on a field of the grid's cells, centred on the origin.
 pub fn field(map: &MapSpec) -> HeightField {
-    let grid = TerrainGrid::spanning(map.size, map.size, CELL_SIZE).expect("a map is a whole number of cells");
-    HeightField::from_fn(grid, |p| map.hills.iter().map(|h| h.at(p)).sum()).expect("the field has its grid's samples")
+    let grid = TerrainGrid::spanning(map.size, map.size, CELL_SIZE)
+        .expect("a map is a whole number of cells");
+    HeightField::from_fn(grid, |p| map.hills.iter().map(|h| h.at(p)).sum())
+        .expect("the field has its grid's samples")
 }
 
 /// The ground's height at `at`, `(x, z)`; 0 without a field.
 pub fn height(world: &World, at: Vec2) -> f32 {
-    world.get_resource::<HeightField>().map_or(0.0, |f| f.height_at(at.x, at.y))
+    world
+        .get_resource::<HeightField>()
+        .map_or(0.0, |f| f.height_at(at.x, at.y))
 }
 
 /// The factor on a blow or an arrow from `from` at `to`, `(x, z)`: the rules' when `from` stands
 /// at least the rules' height above `to`, 1 otherwise.
 pub fn high_ground(world: &World, from: Vec2, to: Vec2) -> f32 {
-    let Some(rules) = world.get_resource::<crate::data::GameData>().map(|d| d.rules.high_ground) else { return 1.0 };
-    if height(world, from) - height(world, to) >= rules.above { rules.attack } else { 1.0 }
+    let Some(rules) = world
+        .get_resource::<crate::data::GameData>()
+        .map(|d| d.rules.high_ground)
+    else {
+        return 1.0;
+    };
+    if height(world, from) - height(world, to) >= rules.above {
+        rules.attack
+    } else {
+        1.0
+    }
 }
 
 /// Levels a building's footprint, `size` metres about `centre`, to the mean of the ground under it.
 pub(super) fn level(world: &mut World, centre: Vec2, size: Vec2) {
-    let Some(mut field) = world.get_resource_mut::<HeightField>() else { return };
-    if let Some(done) = field.flatten(&Flatten::footprint(centre, size).to(Level::Mean).falloff(FALLOFF)) {
-        tracing::trace!(x = centre.x, z = centre.y, level = done.level, "footprint levelled");
+    let Some(mut field) = world.get_resource_mut::<HeightField>() else {
+        return;
+    };
+    if let Some(done) = field.flatten(
+        &Flatten::footprint(centre, size)
+            .to(Level::Mean)
+            .falloff(FALLOFF),
+    ) {
+        tracing::trace!(
+            x = centre.x,
+            z = centre.y,
+            level = done.level,
+            "footprint levelled"
+        );
     }
 }
 
@@ -85,8 +113,16 @@ mod tests {
     #[test]
     fn the_duels_hills_are_mirrored_and_its_bases_flat() {
         let field = field(&MapSpec::DUEL);
-        for p in [Vec2::new(20.0, 24.0), Vec2::new(14.0, 30.0), Vec2::new(26.0, 18.0)] {
-            assert_eq!(field.height_at(p.x, p.y), field.height_at(-p.x, -p.y), "{p}");
+        for p in [
+            Vec2::new(20.0, 24.0),
+            Vec2::new(14.0, 30.0),
+            Vec2::new(26.0, 18.0),
+        ] {
+            assert_eq!(
+                field.height_at(p.x, p.y),
+                field.height_at(-p.x, -p.y),
+                "{p}"
+            );
         }
         assert!((field.height_at(20.0, 24.0) - 5.0).abs() < 1e-4);
         for base in Scenario::test_duel().players.iter().map(|p| p.base) {
@@ -102,15 +138,25 @@ mod tests {
         let before = crate::sim::state_hash(&world);
         let def = world.get_resource::<GameData>().unwrap().buildings["house"].clone();
         let at = Vec2::new(16.0, 24.0);
-        let sloped = height(&world, at + Vec2::new(-1.5, 0.0)) - height(&world, at + Vec2::new(1.5, 0.0));
+        let sloped =
+            height(&world, at + Vec2::new(-1.5, 0.0)) - height(&world, at + Vec2::new(1.5, 0.0));
         assert!(sloped.abs() > 0.3, "on the hill's side: {sloped}");
-        let (_, house) = building::spawn(&mut world, &def, crate::sim::PlayerId(0), Vec3::new(at.x, 0.0, at.y)).expect("open ground");
+        let (_, house) = building::spawn(
+            &mut world,
+            &def,
+            crate::sim::PlayerId(0),
+            Vec3::new(at.x, 0.0, at.y),
+        )
+        .expect("open ground");
         let centre = world.query::<&Transform>().get(house).unwrap().position;
         let level = height(&world, Vec2::new(centre.x, centre.z));
         let size = def.footprint.unwrap();
         for (dx, dz) in [(-0.45, -0.45), (0.45, -0.45), (0.45, 0.45), (-0.45, 0.45)] {
             let p = Vec2::new(centre.x + dx * size.0, centre.z + dz * size.1);
-            assert!((height(&world, p) - level).abs() < 1e-4, "level under the house at {p}");
+            assert!(
+                (height(&world, p) - level).abs() < 1e-4,
+                "level under the house at {p}"
+            );
         }
         assert_ne!(crate::sim::state_hash(&world), before);
     }
@@ -139,9 +185,23 @@ mod tests {
             let d = world.get_resource::<GameData>().unwrap();
             (d.units["archer"].clone(), d.units["villager"].clone())
         };
-        unit::spawn(&mut world, &archer, PlayerId(0), Vec3::new(from.x, 0.0, from.y));
-        let id = unit::spawn(&mut world, &villager, PlayerId(1), Vec3::new(to.x, 0.0, to.y));
-        let target = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+        unit::spawn(
+            &mut world,
+            &archer,
+            PlayerId(0),
+            Vec3::new(from.x, 0.0, from.y),
+        );
+        let id = unit::spawn(
+            &mut world,
+            &villager,
+            PlayerId(1),
+            Vec3::new(to.x, 0.0, to.y),
+        );
+        let target = world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(id)
+            .unwrap();
         world.add_component(target, gizmo::prelude::Velocity::default());
         for _ in 0..200 {
             step(&mut world);

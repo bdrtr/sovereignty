@@ -21,18 +21,37 @@ fn duel(scenario: &Scenario) -> World {
 
 /// `(position, remaining whole units)` of every node of `kind`.
 fn nodes(world: &World, kind: &str) -> Vec<(Vec3, u64, SimId)> {
-    world.query::<(&SimResource, &Transform)>().iter().filter(|(n, _)| n.kind == kind).map(|(n, t)| (t.position, n.remaining / economy::MICRO, n.id)).collect()
+    world
+        .query::<(&SimResource, &Transform)>()
+        .iter()
+        .filter(|(n, _)| n.kind == kind)
+        .map(|(n, t)| (t.position, n.remaining / economy::MICRO, n.id))
+        .collect()
 }
 
 fn put(world: &mut World, kind: &str, x: f32, z: f32) -> (SimId, Entity) {
     let def = world.get_resource::<GameData>().unwrap().units[kind].clone();
     let id = unit::spawn(world, &def, ME, Vec3::new(x, 0.0, z));
-    (id, world.get_resource::<SimIndex>().unwrap().entity(id).unwrap())
+    (
+        id,
+        world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(id)
+            .unwrap(),
+    )
 }
 
 fn order(world: &mut World, kind: CommandKind) {
     let step = world.get_resource::<SimClock>().unwrap().step;
-    world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: ME, step, kind });
+    world
+        .get_resource_mut::<CommandQueue>()
+        .unwrap()
+        .push(Command {
+            player: ME,
+            step,
+            kind,
+        });
 }
 
 #[test]
@@ -45,7 +64,10 @@ fn a_coast_map_has_two_shallows_before_each_base_and_four_shoals_at_sea() {
     assert_eq!(shallows.len(), 4, "two for each of two players");
     assert_eq!(shoals.len(), 4);
     for start in &scenario.players {
-        let near = shallows.iter().filter(|(p, _, _)| (p.z - start.base.y).abs() <= 6.0).count();
+        let near = shallows
+            .iter()
+            .filter(|(p, _, _)| (p.z - start.base.y).abs() <= 6.0)
+            .count();
         assert_eq!(near, 2, "two before the base at {}", start.base);
     }
     for (p, amount, _) in &shallows {
@@ -57,7 +79,10 @@ fn a_coast_map_has_two_shallows_before_each_base_and_four_shoals_at_sea() {
         assert_eq!(*amount, 1200);
     }
     let duel = duel(&Scenario::test_duel());
-    assert!(nodes(&duel, "fish_shallows").is_empty() && nodes(&duel, "fish_shoal").is_empty(), "no sea, no fish");
+    assert!(
+        nodes(&duel, "fish_shallows").is_empty() && nodes(&duel, "fish_shoal").is_empty(),
+        "no sea, no fish"
+    );
 }
 
 #[test]
@@ -74,22 +99,50 @@ fn a_fishing_boat_brings_its_catch_to_the_harbour() {
     let def = world.get_resource::<GameData>().unwrap().buildings["harbour"].clone();
     // Where the shore slants a harbour stands a little out from it to have half its ground wet.
     let harbour = (0..6)
-        .find_map(|k| building::spawn(&mut world, &def, ME, Vec3::new(sea.shore_at(48.0) + k as f32, 0.0, 48.0)).ok())
+        .find_map(|k| {
+            building::spawn(
+                &mut world,
+                &def,
+                ME,
+                Vec3::new(sea.shore_at(48.0) + k as f32, 0.0, 48.0),
+            )
+            .ok()
+        })
         .expect("the shore between the shallows")
         .1;
     let (boat, boat_e) = put(&mut world, "fishing_boat", fish_at.x + 3.0, fish_at.z);
-    let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&ME].food + w.query::<&Store>().get(harbour).map_or(0, |s| s.held.food);
+    let food = |w: &World| {
+        w.get_resource::<Stocks>().unwrap().0[&ME].food
+            + w.query::<&Store>().get(harbour).map_or(0, |s| s.held.food)
+    };
     let before = food(&world);
-    order(&mut world, CommandKind::Gather { units: vec![boat], node: fish });
+    order(
+        &mut world,
+        CommandKind::Gather {
+            units: vec![boat],
+            node: fish,
+        },
+    );
     // 10 at 0.5 a second, the way to the harbour and back: three loads in a minute or so.
     for _ in 0..70 * HZ {
         step(&mut world);
         let p = world.query::<&Transform>().get(boat_e).unwrap().position;
-        assert_ne!(MapSpec::COAST.surface_at(p.x, p.z), Surface::Land, "the boat stays afloat: {p}");
+        assert_ne!(
+            MapSpec::COAST.surface_at(p.x, p.z),
+            Surface::Land,
+            "the boat stays afloat: {p}"
+        );
     }
     let caught = (food(&world) - before) / economy::MICRO;
-    assert!(caught >= 20, "at least two loads landed at the harbour: {caught}");
-    let left = nodes(&world, "fish_shallows").into_iter().find(|(_, _, id)| *id == fish).map(|(_, a, _)| a).unwrap();
+    assert!(
+        caught >= 20,
+        "at least two loads landed at the harbour: {caught}"
+    );
+    let left = nodes(&world, "fish_shallows")
+        .into_iter()
+        .find(|(_, _, id)| *id == fish)
+        .map(|(_, a, _)| a)
+        .unwrap();
     assert!(left <= 800 - caught, "taken from the shallows: {left} left");
 }
 
@@ -97,17 +150,42 @@ fn a_fishing_boat_brings_its_catch_to_the_harbour() {
 fn a_villager_sent_to_fish_stops_at_the_shore_and_takes_no_work() {
     let mut world = duel(&Scenario::coast_duel());
     let sea = MapSpec::COAST.sea.unwrap();
-    let (fish_at, fish) = nodes(&world, "fish_shallows").into_iter().find(|(p, _, _)| p.z > 0.0).map(|(p, _, id)| (p, id)).unwrap();
-    let (villager, e) = put(&mut world, "villager", sea.shore_at(fish_at.z) - 8.0, fish_at.z);
-    order(&mut world, CommandKind::Gather { units: vec![villager], node: fish });
+    let (fish_at, fish) = nodes(&world, "fish_shallows")
+        .into_iter()
+        .find(|(p, _, _)| p.z > 0.0)
+        .map(|(p, _, id)| (p, id))
+        .unwrap();
+    let (villager, e) = put(
+        &mut world,
+        "villager",
+        sea.shore_at(fish_at.z) - 8.0,
+        fish_at.z,
+    );
+    order(
+        &mut world,
+        CommandKind::Gather {
+            units: vec![villager],
+            node: fish,
+        },
+    );
     for _ in 0..10 * HZ {
         step(&mut world);
     }
     let p = world.query::<&Transform>().get(e).unwrap().position;
     assert_eq!(MapSpec::COAST.surface_at(p.x, p.z), Surface::Land, "{p}");
-    assert!(sea.shore_at(p.z) - p.x < 3.0, "it went to the water's edge: {p}");
-    assert_eq!(world.query::<&Worker>().get(e).unwrap().task, Task::Idle, "no fishing from the shore");
-    assert!(world.query::<&NavAgent>().get(e).unwrap().target.is_none(), "and stands there");
+    assert!(
+        sea.shore_at(p.z) - p.x < 3.0,
+        "it went to the water's edge: {p}"
+    );
+    assert_eq!(
+        world.query::<&Worker>().get(e).unwrap().task,
+        Task::Idle,
+        "no fishing from the shore"
+    );
+    assert!(
+        world.query::<&NavAgent>().get(e).unwrap().target.is_none(),
+        "and stands there"
+    );
 }
 
 /// A river's fish (the owner's wish, 2026-12-09): a harbour on its bank and a fishing boat land
@@ -119,7 +197,13 @@ fn a_fishing_boat_fishes_a_river_from_a_harbour_on_its_bank() {
     let river = scenario.map.river.clone().unwrap();
     let mut world = duel(&scenario);
     let base = scenario.players[0].base;
-    let (fish_at, _, fish) = nodes(&world, "fish_shallows").into_iter().min_by(|a, b| a.0.distance(Vec3::new(base.x, 0.0, base.y)).total_cmp(&b.0.distance(Vec3::new(base.x, 0.0, base.y)))).unwrap();
+    let (fish_at, _, fish) = nodes(&world, "fish_shallows")
+        .into_iter()
+        .min_by(|a, b| {
+            a.0.distance(Vec3::new(base.x, 0.0, base.y))
+                .total_cmp(&b.0.distance(Vec3::new(base.x, 0.0, base.y)))
+        })
+        .unwrap();
     let def = world.get_resource::<GameData>().unwrap().buildings["harbour"].clone();
     // On the bank on the base's side, half its ground in the river, along it from the fish (a
     // ford's rich region beside it has its mines and flag on the banks).
@@ -136,13 +220,24 @@ fn a_fishing_boat_fishes_a_river_from_a_harbour_on_its_bank() {
         .expect("a harbour stands on the bank")
         .1;
     let (boat, _) = put(&mut world, "fishing_boat", fish_at.x, fish_at.z + 3.0);
-    let food = |w: &World| w.get_resource::<Stocks>().unwrap().0[&ME].food + w.query::<&Store>().get(harbour).map_or(0, |s| s.held.food);
+    let food = |w: &World| {
+        w.get_resource::<Stocks>().unwrap().0[&ME].food
+            + w.query::<&Store>().get(harbour).map_or(0, |s| s.held.food)
+    };
     let before = food(&world);
-    order(&mut world, CommandKind::Gather { units: vec![boat], node: fish });
+    order(
+        &mut world,
+        CommandKind::Gather {
+            units: vec![boat],
+            node: fish,
+        },
+    );
     for _ in 0..70 * HZ {
         step(&mut world);
     }
     let caught = (food(&world) - before) / economy::MICRO;
-    assert!(caught >= 20, "at least two loads landed at the harbour: {caught}");
+    assert!(
+        caught >= 20,
+        "at least two loads landed at the harbour: {caught}"
+    );
 }
-

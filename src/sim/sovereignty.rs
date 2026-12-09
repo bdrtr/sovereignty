@@ -42,24 +42,56 @@ impl Sovereignty {
 
 /// What `player` earns a second now.
 pub fn rate(world: &World, player: PlayerId) -> f64 {
-    let (Some(data), Some(regions)) = (world.get_resource::<GameData>(), world.get_resource::<Regions>()) else { return 0.0 };
+    let (Some(data), Some(regions)) = (
+        world.get_resource::<GameData>(),
+        world.get_resource::<Regions>(),
+    ) else {
+        return 0.0;
+    };
     let rules = &data.rules;
-    let multiplier = rules.sovereignty.age.get(&age::of(world, player)).copied().unwrap_or(1.0) as f64
-        * world.get_resource::<Modifiers>().map_or(1.0, |m| m.regions(player, Stat::RegionPoints)) as f64;
-    let held: f64 = regions.list.iter().filter(|r| r.owner == Some(player)).map(|r| regions.value(r.id, &rules.regions) as f64).sum();
+    let multiplier = rules
+        .sovereignty
+        .age
+        .get(&age::of(world, player))
+        .copied()
+        .unwrap_or(1.0) as f64
+        * world
+            .get_resource::<Modifiers>()
+            .map_or(1.0, |m| m.regions(player, Stat::RegionPoints)) as f64;
+    let held: f64 = regions
+        .list
+        .iter()
+        .filter(|r| r.owner == Some(player))
+        .map(|r| regions.value(r.id, &rules.regions) as f64)
+        .sum();
     let sites = world.query::<&Construction>();
     let wonders = world
         .query::<(Entity, &SimBuilding)>()
         .iter()
-        .filter(|(e, b)| b.owner == player && sites.get(*e).is_none() && data.buildings.get(&b.kind).is_some_and(|d| d.tags.iter().any(|t| t == "wonder")))
+        .filter(|(e, b)| {
+            b.owner == player
+                && sites.get(*e).is_none()
+                && data
+                    .buildings
+                    .get(&b.kind)
+                    .is_some_and(|d| d.tags.iter().any(|t| t == "wonder"))
+        })
         .count();
     held * multiplier + rules.sovereignty.wonder as f64 * wonders as f64
 }
 
 pub(super) fn step(world: &mut World) {
-    let players: Vec<PlayerId> = world.get_resource::<Stocks>().map(|s| s.0.keys().copied().collect()).unwrap_or_default();
-    let earned: Vec<(PlayerId, f64)> = players.into_iter().map(|p| (p, rate(world, p) * DT as f64)).collect();
-    let Some(mut points) = world.get_resource_mut::<Sovereignty>() else { return };
+    let players: Vec<PlayerId> = world
+        .get_resource::<Stocks>()
+        .map(|s| s.0.keys().copied().collect())
+        .unwrap_or_default();
+    let earned: Vec<(PlayerId, f64)> = players
+        .into_iter()
+        .map(|p| (p, rate(world, p) * DT as f64))
+        .collect();
+    let Some(mut points) = world.get_resource_mut::<Sovereignty>() else {
+        return;
+    };
     for (player, gain) in earned {
         *points.0.entry(player).or_default() += gain;
     }

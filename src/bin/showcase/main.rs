@@ -19,13 +19,24 @@ use std::path::PathBuf;
 fn main() {
     gizmo::core::logger::install_console_subscriber();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let names: Vec<&str> = args.iter().take_while(|a| !a.starts_with("--")).map(String::as_str).collect();
+    let names: Vec<&str> = args
+        .iter()
+        .take_while(|a| !a.starts_with("--"))
+        .map(String::as_str)
+        .collect();
     let after = |flag: &str, n: usize| -> Option<Vec<u32>> {
         let i = args.iter().position(|a| a == flag)?;
-        args.get(i + 1..i + 1 + n)?.iter().map(|v| v.parse().ok()).collect()
+        args.get(i + 1..i + 1 + n)?
+            .iter()
+            .map(|v| v.parse().ok())
+            .collect()
     };
     let all = scenes::all();
-    let chosen: Vec<&scenes::Scene> = if names == ["all"] { all.iter().collect() } else { all.iter().filter(|s| names.contains(&s.name)).collect() };
+    let chosen: Vec<&scenes::Scene> = if names == ["all"] {
+        all.iter().collect()
+    } else {
+        all.iter().filter(|s| names.contains(&s.name)).collect()
+    };
     if chosen.is_empty() || chosen.len() != names.len() && names != ["all"] {
         eprintln!("usage: showcase <scene>… | all [--out DIR] [--frame W H] [--fps N] [--stills-only] [--hud]");
         for scene in &all {
@@ -33,10 +44,20 @@ fn main() {
         }
         std::process::exit(2);
     }
-    let out = args.iter().position(|a| a == "--out").and_then(|i| args.get(i + 1)).map_or_else(|| PathBuf::from("target/showcase"), PathBuf::from);
+    let out = args
+        .iter()
+        .position(|a| a == "--out")
+        .and_then(|i| args.get(i + 1))
+        .map_or_else(|| PathBuf::from("target/showcase"), PathBuf::from);
     let frame = after("--frame", 2).unwrap_or(vec![1920, 1080]);
     let flag = |f: &str| args.iter().any(|a| a == f);
-    let take = film::Take { width: frame[0], height: frame[1], fps: after("--fps", 1).map_or(30, |f| f[0]), film: !flag("--stills-only"), hud: flag("--hud") };
+    let take = film::Take {
+        width: frame[0],
+        height: frame[1],
+        fps: after("--fps", 1).map_or(30, |f| f[0]),
+        film: !flag("--stills-only"),
+        hud: flag("--hud"),
+    };
     if let Err(e) = std::fs::create_dir_all(&out) {
         eprintln!("showcase: cannot make {}: {e}", out.display());
         std::process::exit(1);

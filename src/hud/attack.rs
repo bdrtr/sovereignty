@@ -17,9 +17,9 @@ use gizmo::ui::{ButtonBundle, PositionType, Style};
 
 use super::{clicked, label, panel, place, raise, set_icon, set_text, Room, OVER};
 use crate::control::quick::{self, Quick};
+use crate::sim::{SimClock, HZ};
 use crate::view::alerts::{Alert, Alerts};
 use crate::view::camera::RtsCamera;
-use crate::sim::{SimClock, HZ};
 
 /// How long a new attack is said, seconds.
 const SAID_S: u64 = 4;
@@ -62,7 +62,10 @@ impl AttackWarning {
             t.color = ALARM_TEXT;
         }
         let arrow = world.spawn_bundle(ButtonBundle {
-            style: Style { position_type: PositionType::Absolute, ..Default::default() },
+            style: Style {
+                position_type: PositionType::Absolute,
+                ..Default::default()
+            },
             background_color: gizmo::ui::BackgroundColor(Vec4::ZERO),
             ..Default::default()
         });
@@ -73,7 +76,13 @@ impl AttackWarning {
             s.anchor = Vec2::splat(0.5);
         }
         raise(world, &[panel, text, arrow], OVER);
-        Self { panel, text, arrow, seen: 0, said: None }
+        Self {
+            panel,
+            text,
+            arrow,
+            seen: 0,
+            said: None,
+        }
     }
 
     /// `top`: the bottom of what stands at the top of the screen (the sovereignty bar): the words
@@ -82,32 +91,57 @@ impl AttackWarning {
     pub(super) fn update(&mut self, world: &mut World, room: Room, top: f32) {
         let window = room.size;
         let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-        let (count, latest) = world.get_resource::<Alerts>().map_or((0, None), |a| (a.count(), a.latest()));
+        let (count, latest) = world
+            .get_resource::<Alerts>()
+            .map_or((0, None), |a| (a.count(), a.latest()));
         let away = latest.and_then(|a| off_screen(world, room, a).map(|toward| (a, toward)));
         if count != self.seen {
             self.seen = count;
             if let Some((a, _)) = away {
-                tracing::debug!(step = now, base = a.base, "the viewer is told of an attack off the screen");
+                tracing::debug!(
+                    step = now,
+                    base = a.base,
+                    "the viewer is told of an attack off the screen"
+                );
                 self.said = Some((now, a.base));
                 crate::sound::cue(world, crate::sound::Cue::Horn);
             }
         }
 
         // The words.
-        let said = self.said.filter(|(at, _)| now < at + SAID_S * u64::from(HZ));
+        let said = self
+            .said
+            .filter(|(at, _)| now < at + SAID_S * u64::from(HZ));
         let at = Vec2::new((window.x - WIDTH) / 2.0, top + GAP);
         let size = Vec2::new(WIDTH, HEIGHT);
         place(world, self.panel, at, size, said.is_some());
         place(world, self.text, at, size, said.is_some());
-        let words = crate::lang::text(world, if said.is_some_and(|(_, base)| base) { "attack.base" } else { "attack.elsewhere" });
+        let words = crate::lang::text(
+            world,
+            if said.is_some_and(|(_, base)| base) {
+                "attack.base"
+            } else {
+                "attack.elsewhere"
+            },
+        );
         set_text(world, self.text, &words);
 
         // The arrow.
-        let side = if super::touch_first(world) { TOUCH_ARROW } else { ARROW };
+        let side = if super::touch_first(world) {
+            TOUCH_ARROW
+        } else {
+            ARROW
+        };
         let live = away.filter(|(a, _)| now.saturating_sub(a.last) <= LIVE_S * u64::from(HZ));
         let shown = live.and_then(|(_, toward)| edge(window, at.y + HEIGHT, side, toward));
         let (centre, turn) = shown.unwrap_or_default();
-        place(world, self.arrow, centre - Vec2::splat(side / 2.0), Vec2::splat(side), shown.is_some());
+        place(
+            world,
+            self.arrow,
+            centre - Vec2::splat(side / 2.0),
+            Vec2::splat(side),
+            shown.is_some(),
+        );
         if let Some(mut s) = world.query_mut::<&mut Sprite>().get_mut(self.arrow) {
             if s.rotation != turn {
                 s.rotation = turn;
@@ -122,12 +156,23 @@ impl AttackWarning {
     /// The words said of an attack off the screen, while they are; for `--test`.
     pub(super) fn saying(&self, world: &World) -> Option<String> {
         let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-        self.said.filter(|(at, _)| now < at + SAID_S * u64::from(HZ)).and_then(|_| world.query::<&Text>().get(self.text).map(|t| t.content.clone()))
+        self.said
+            .filter(|(at, _)| now < at + SAID_S * u64::from(HZ))
+            .and_then(|_| {
+                world
+                    .query::<&Text>()
+                    .get(self.text)
+                    .map(|t| t.content.clone())
+            })
     }
 
     /// The edge arrow, while it shows; for `--test`.
     pub(super) fn arrow(&self, world: &World) -> Option<Entity> {
-        world.query::<&gizmo::ui::Node>().get(self.arrow).is_some_and(|n| n.visible && n.size.min_element() > 0.0).then_some(self.arrow)
+        world
+            .query::<&gizmo::ui::Node>()
+            .get(self.arrow)
+            .is_some_and(|n| n.visible && n.size.min_element() > 0.0)
+            .then_some(self.arrow)
     }
 }
 
@@ -152,7 +197,10 @@ fn off_screen(world: &World, room: Room, alert: Alert) -> Option<Vec2> {
 /// the rest to it crosses a box `side / 2 + INSET` inside its edges.
 pub(super) fn edge(window: Vec2, top: f32, side: f32, toward: Vec2) -> Option<(Vec2, f32)> {
     let half = side / 2.0 + INSET;
-    let (low, high) = (Vec2::new(half, top + half), Vec2::new(window.x - half, window.y - half));
+    let (low, high) = (
+        Vec2::new(half, top + half),
+        Vec2::new(window.x - half, window.y - half),
+    );
     if low.x >= high.x || low.y >= high.y {
         return None;
     }
@@ -182,13 +230,29 @@ mod tests {
         // Straight right of the middle: on the right edge, pointing right.
         let middle = Vec2::new(500.0, (top + half + 600.0 - half) / 2.0);
         let (at, turn) = edge(window, top, side, middle + Vec2::new(900.0, 0.0)).unwrap();
-        assert!((at - Vec2::new(1000.0 - half, middle.y)).length() < 0.01 && turn.abs() < 1e-6, "{at} {turn}");
+        assert!(
+            (at - Vec2::new(1000.0 - half, middle.y)).length() < 0.01 && turn.abs() < 1e-6,
+            "{at} {turn}"
+        );
         // Far below: on the bottom edge, pointing down (a quarter turn clockwise).
         let (at, turn) = edge(window, top, side, middle + Vec2::new(0.0, 2000.0)).unwrap();
-        assert!((at.y - (600.0 - half)).abs() < 0.01 && (turn - std::f32::consts::FRAC_PI_2).abs() < 1e-6, "{at} {turn}");
+        assert!(
+            (at.y - (600.0 - half)).abs() < 0.01
+                && (turn - std::f32::consts::FRAC_PI_2).abs() < 1e-6,
+            "{at} {turn}"
+        );
         // Up and to the left, steeply: on the top edge under the strip.
         let (at, turn) = edge(window, top, side, Vec2::new(300.0, -900.0)).unwrap();
-        assert!((at.y - (top + half)).abs() < 0.01 && at.x < 500.0 && turn < -std::f32::consts::FRAC_PI_2, "{at} {turn}");
-        assert_eq!(edge(Vec2::new(60.0, 60.0), top, side, Vec2::new(900.0, 0.0)), None, "no room for it");
+        assert!(
+            (at.y - (top + half)).abs() < 0.01
+                && at.x < 500.0
+                && turn < -std::f32::consts::FRAC_PI_2,
+            "{at} {turn}"
+        );
+        assert_eq!(
+            edge(Vec2::new(60.0, 60.0), top, side, Vec2::new(900.0, 0.0)),
+            None,
+            "no room for it"
+        );
     }
 }

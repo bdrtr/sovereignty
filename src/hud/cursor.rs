@@ -25,7 +25,9 @@ pub(super) struct Cursor {
 
 impl Cursor {
     pub(super) fn spawn(world: &mut World) -> Self {
-        Self { icon: node(world, Vec4::ZERO, 0.0) }
+        Self {
+            icon: node(world, Vec4::ZERO, 0.0),
+        }
     }
 
     pub(super) fn update(&self, world: &mut World, room: super::Room) {
@@ -35,7 +37,13 @@ impl Cursor {
             let (x, y) = i.mouse_position();
             Vec2::new(x, y)
         });
-        place(world, self.icon, room.from_window(pointer) + OFFSET, Vec2::splat(SIZE), shown.is_some());
+        place(
+            world,
+            self.icon,
+            room.from_window(pointer) + OFFSET,
+            Vec2::splat(SIZE),
+            shown.is_some(),
+        );
         set_icon(world, self.icon, shown);
     }
 }
@@ -53,7 +61,10 @@ fn action(world: &World) -> Option<&'static str> {
         if workers == 0 {
             return None;
         }
-        let hunted = world.get_resource::<GameData>().and_then(|d| d.resources.get(&node.kind).map(|r| r.hunted)).unwrap_or(false);
+        let hunted = world
+            .get_resource::<GameData>()
+            .and_then(|d| d.resources.get(&node.kind).map(|r| r.hunted))
+            .unwrap_or(false);
         return Some(match node.resource {
             Resource::Wood => "chop",
             Resource::Gold => "mine",
@@ -61,7 +72,11 @@ fn action(world: &World) -> Option<&'static str> {
             Resource::Food => "gather",
         });
     }
-    let owner = world.query::<&SimUnit>().get(sim).map(|u| u.owner).or_else(|| world.query::<&SimBuilding>().get(sim).map(|b| b.owner))?;
+    let owner = world
+        .query::<&SimUnit>()
+        .get(sim)
+        .map(|u| u.owner)
+        .or_else(|| world.query::<&SimBuilding>().get(sim).map(|b| b.owner))?;
     if owner != viewer {
         return Some("attack");
     }
@@ -74,22 +89,39 @@ fn action(world: &World) -> Option<&'static str> {
 /// Whether the building `sim` takes one of the viewer's selected units in, or the ship `sim` takes
 /// one aboard.
 fn shelters(world: &World, viewer: crate::sim::PlayerId, sim: gizmo::prelude::Entity) -> bool {
-    let (Some(data), Some(selection)) = (world.get_resource::<GameData>(), world.get_resource::<Selection>()) else { return false };
+    let (Some(data), Some(selection)) = (
+        world.get_resource::<GameData>(),
+        world.get_resource::<Selection>(),
+    ) else {
+        return false;
+    };
     let views = world.query::<&SimView>();
     let units = world.query::<&SimUnit>();
-    let building = world.query::<&SimBuilding>().get(sim).map(|b| b.kind.clone());
-    let ship = units.get(sim).filter(|s| s.owner == viewer).map(|s| s.kind.clone());
+    let building = world
+        .query::<&SimBuilding>()
+        .get(sim)
+        .map(|b| b.kind.clone());
+    let ship = units
+        .get(sim)
+        .filter(|s| s.owner == viewer)
+        .map(|s| s.kind.clone());
     let takes = |kind: &str| match (&building, &ship) {
         (Some(b), _) => crate::sim::garrison::takes(&data, b, kind),
         (None, Some(s)) => crate::sim::transport::holds(&data, s, kind),
         (None, None) => false,
     };
-    selection.entities().iter().filter_map(|&e| views.get(e).and_then(|v| units.get(v.sim))).any(|u| u.owner == viewer && takes(&u.kind))
+    selection
+        .entities()
+        .iter()
+        .filter_map(|&e| views.get(e).and_then(|v| units.get(v.sim)))
+        .any(|u| u.owner == viewer && takes(&u.kind))
 }
 
 /// How many of the viewer's units are selected, and how many of them are workers.
 fn selected_units(world: &World, viewer: crate::sim::PlayerId) -> (usize, usize) {
-    let Some(selection) = world.get_resource::<Selection>() else { return (0, 0) };
+    let Some(selection) = world.get_resource::<Selection>() else {
+        return (0, 0);
+    };
     let views = world.query::<&SimView>();
     let units = world.query::<&SimUnit>();
     let workers = world.query::<&Worker>();
@@ -98,5 +130,7 @@ fn selected_units(world: &World, viewer: crate::sim::PlayerId) -> (usize, usize)
         .iter()
         .filter_map(|&e| views.get(e).map(|v| v.sim))
         .filter(|&sim| units.get(sim).is_some_and(|u| u.owner == viewer))
-        .fold((0, 0), |(n, w), sim| (n + 1, w + usize::from(workers.get(sim).is_some())))
+        .fold((0, 0), |(n, w), sim| {
+            (n + 1, w + usize::from(workers.get(sim).is_some()))
+        })
 }

@@ -86,16 +86,28 @@ gizmo::core::impl_component!(Stump);
 
 /// Marks a new node's view (its root) to show what is taken from it.
 pub(super) fn attach(world: &mut World, root: Entity, r: &SimResource) {
-    let amount = world.get_resource::<crate::data::GameData>().and_then(|d| d.resources.get(&r.kind).map(|def| def.amount)).unwrap_or(0);
+    let amount = world
+        .get_resource::<crate::data::GameData>()
+        .and_then(|d| d.resources.get(&r.kind).map(|def| def.amount))
+        .unwrap_or(0);
     let full = (u64::from(amount) * MICRO).max(r.remaining).max(1);
     if let Some(root) = world.live(root) {
-        world.add_component(root, Node { wears: wears(&r.kind), full, down: 0.0 });
+        world.add_component(
+            root,
+            Node {
+                wears: wears(&r.kind),
+                full,
+                down: 0.0,
+            },
+        );
     }
 }
 
 /// Node view `view`, standing on the ground at `at`, as `r` stands now. `dt` in seconds.
 pub(super) fn show(world: &mut World, view: Entity, r: &SimResource, at: Vec3, dt: f32) {
-    let Some(mut node) = world.query::<&Node>().get(view).copied() else { return };
+    let Some(mut node) = world.query::<&Node>().get(view).copied() else {
+        return;
+    };
     node.full = node.full.max(r.remaining);
     let left = r.remaining as f32 / node.full as f32;
     if node.wears == Wears::LiesDown && left < 1.0 {
@@ -116,12 +128,24 @@ pub(super) fn show(world: &mut World, view: Entity, r: &SimResource, at: Vec3, d
 fn look(wears: Wears, left: f32, down: f32) -> (Vec3, Quat, f32) {
     let left = left.clamp(0.0, 1.0);
     match wears {
-        Wears::Shrinks { least } => (Vec3::splat(least + (1.0 - least) * left.sqrt()), Quat::IDENTITY, 0.0),
-        Wears::Lowers { least } => (Vec3::new(1.0, least + (1.0 - least) * left, 1.0), Quat::IDENTITY, 0.0),
+        Wears::Shrinks { least } => (
+            Vec3::splat(least + (1.0 - least) * left.sqrt()),
+            Quat::IDENTITY,
+            0.0,
+        ),
+        Wears::Lowers { least } => (
+            Vec3::new(1.0, least + (1.0 - least) * left, 1.0),
+            Quat::IDENTITY,
+            0.0,
+        ),
         Wears::LiesDown => {
             // Over on its side, its back raised off the ground it would otherwise sink into.
             let eased = 1.0 - (1.0 - down) * (1.0 - down);
-            (Vec3::splat(0.5 + 0.5 * left), Quat::from_rotation_z(eased * std::f32::consts::FRAC_PI_2), 0.25 * eased)
+            (
+                Vec3::splat(0.5 + 0.5 * left),
+                Quat::from_rotation_z(eased * std::f32::consts::FRAC_PI_2),
+                0.25 * eased,
+            )
         }
         Wears::Stands => (Vec3::ONE, Quat::IDENTITY, 0.0),
     }
@@ -129,19 +153,31 @@ fn look(wears: Wears, left: f32, down: f32) -> (Vec3, Quat, f32) {
 
 /// Whether node view `view` falls when it goes (a tree), rather than just going.
 pub(super) fn falls(world: &World, view: Entity) -> bool {
-    world.query::<&super::models::ModelKind>().get(view).is_some_and(|k| k.name().starts_with("tree"))
+    world
+        .query::<&super::models::ModelKind>()
+        .get(view)
+        .is_some_and(|k| k.name().starts_with("tree"))
 }
 
 /// Tree view `view` (its simulation object gone) begins to fall, sideways across the screen, and
 /// a stump is left where it stood. `id` spreads which way.
 pub(super) fn fell(world: &mut World, view: Entity, id: u32) {
     let side = if id.is_multiple_of(2) { 1.0 } else { -1.0 };
-    let spread = ((id.wrapping_mul(0x9E37_79B9) >> 8) as f32 / (1u32 << 24) as f32 - 0.5) * 2.0 * FALL_SPREAD;
+    let spread = ((id.wrapping_mul(0x9E37_79B9) >> 8) as f32 / (1u32 << 24) as f32 - 0.5)
+        * 2.0
+        * FALL_SPREAD;
     // Falling toward +x turns it about -z; the spread swings that axis about the vertical.
     let axis = Quat::from_rotation_y(spread) * Vec3::new(0.0, 0.0, -side);
     world.remove_component::<gizmo::rts::Selectable>(view);
     world.remove_component::<super::SimView>(view);
-    world.add_component(view, Falling { since: 0.0, axis, landed: false });
+    world.add_component(
+        view,
+        Falling {
+            since: 0.0,
+            axis,
+            landed: false,
+        },
+    );
     let at = world.query::<&Transform>().get(view).map(|t| t.position);
     if let Some(at) = at {
         stump(world, at);
@@ -152,22 +188,38 @@ pub(super) fn fell(world: &mut World, view: Entity, id: u32) {
 fn stump(world: &mut World, at: Vec3) {
     let colour = world
         .get_resource::<crate::data::GameData>()
-        .and_then(|d| d.palette.materials.iter().find(|s| s.name == "dark_timber").map(|s| super::albedo(s.colour)))
+        .and_then(|d| {
+            d.palette
+                .materials
+                .iter()
+                .find(|s| s.name == "dark_timber")
+                .map(|s| super::albedo(s.colour))
+        })
         .unwrap_or(Vec4::new(0.1, 0.05, 0.02, 1.0));
     let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     world.spawn_bundle((
-        Transform::new(at + Vec3::Y * STUMP_HEIGHT * 0.5).with_scale(Vec3::new(STUMP_RADIUS, STUMP_HEIGHT * 0.5, STUMP_RADIUS)),
+        Transform::new(at + Vec3::Y * STUMP_HEIGHT * 0.5).with_scale(Vec3::new(
+            STUMP_RADIUS,
+            STUMP_HEIGHT * 0.5,
+            STUMP_RADIUS,
+        )),
         GlobalTransform::default(),
         MeshSource("cylinder".into()),
         MaterialDesc::new().with_pbr(colour, 0.9, 0.0),
         MeshRenderer::new(),
-        Stump { until: now + STUMP_SECONDS * u64::from(HZ) },
+        Stump {
+            until: now + STUMP_SECONDS * u64::from(HZ),
+        },
     ));
 }
 
 /// Falling trees fall on, lie and sink, and are taken away; old stumps go. `dt` in seconds.
 pub(super) fn update(world: &mut World, dt: f32) {
-    let falling: Vec<(Entity, Falling)> = world.query::<(Entity, &Falling)>().iter().map(|(e, f)| (e, *f)).collect();
+    let falling: Vec<(Entity, Falling)> = world
+        .query::<(Entity, &Falling)>()
+        .iter()
+        .map(|(e, f)| (e, *f))
+        .collect();
     for (e, mut f) in falling {
         f.since += dt;
         let (angle, sink) = fall(f.since);
@@ -181,7 +233,11 @@ pub(super) fn update(world: &mut World, dt: f32) {
             if let Some(at) = at {
                 // Where the crown came down: the foot, a tree's length along the way it fell.
                 let toward = f.axis.cross(Vec3::Y).normalize_or_zero();
-                super::effects::burst(world, at.with_y(at.y.max(0.0)) + toward * CROWN, super::effects::Burst::Fell);
+                super::effects::burst(
+                    world,
+                    at.with_y(at.y.max(0.0)) + toward * CROWN,
+                    super::effects::Burst::Fell,
+                );
             }
         }
         if f.since >= FALL_SECONDS + LIE_SECONDS + SINK_SECONDS {
@@ -191,7 +247,12 @@ pub(super) fn update(world: &mut World, dt: f32) {
         }
     }
     let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    let old: Vec<Entity> = world.query::<(Entity, &Stump)>().iter().filter(|(_, s)| s.until <= now).map(|(e, _)| e).collect();
+    let old: Vec<Entity> = world
+        .query::<(Entity, &Stump)>()
+        .iter()
+        .filter(|(_, s)| s.until <= now)
+        .map(|(e, _)| e)
+        .collect();
     for e in old {
         world.despawn(e);
     }
@@ -210,7 +271,11 @@ fn fall(since: f32) -> (f32, f32) {
     // A bounce as it lands, then lying, then sinking.
     let bounce = (after / 0.3).min(1.0);
     let angle = right - 0.07 * (std::f32::consts::PI * bounce).sin();
-    let sink = if after > LIE_SECONDS { SINK_DEPTH / SINK_SECONDS } else { 0.0 };
+    let sink = if after > LIE_SECONDS {
+        SINK_DEPTH / SINK_SECONDS
+    } else {
+        0.0
+    };
     (angle, sink)
 }
 
@@ -225,12 +290,25 @@ mod tests {
         let (half, _, _) = look(mine, 0.5, 0.0);
         let (out, _, _) = look(mine, 0.0, 0.0);
         assert_eq!(whole, Vec3::ONE);
-        assert!(half.x < 1.0 && half.x > out.x && (out.x - 0.4).abs() < 1e-5, "{half} {out}");
+        assert!(
+            half.x < 1.0 && half.x > out.x && (out.x - 0.4).abs() < 1e-5,
+            "{half} {out}"
+        );
         let (crop, _, _) = look(wears("farm_field"), 0.5, 0.0);
-        assert!(crop.y < 1.0 && crop.x == 1.0, "a field stands lower, as wide: {crop}");
+        assert!(
+            crop.y < 1.0 && crop.x == 1.0,
+            "a field stands lower, as wide: {crop}"
+        );
         let (deer, turned, lift) = look(Wears::LiesDown, 0.9, 1.0);
-        assert!(deer.x < 1.0 && turned.angle_between(Quat::IDENTITY) > 1.5 && lift > 0.0, "a deer cut up lies on its side");
-        assert_eq!(look(wears("tree"), 0.1, 0.0).0, Vec3::ONE, "a tree stands until it falls");
+        assert!(
+            deer.x < 1.0 && turned.angle_between(Quat::IDENTITY) > 1.5 && lift > 0.0,
+            "a deer cut up lies on its side"
+        );
+        assert_eq!(
+            look(wears("tree"), 0.1, 0.0).0,
+            Vec3::ONE,
+            "a tree stands until it falls"
+        );
     }
 
     #[test]

@@ -34,25 +34,45 @@ fn main() {
     }
     let args: Vec<String> = std::env::args().collect();
     if let Some(i) = args.iter().position(|a| a == "--night") {
-        let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1));
-        let threads = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).max(1);
+        let value = |flag: &str| {
+            args.iter()
+                .position(|a| a == flag)
+                .and_then(|i| args.get(i + 1))
+        };
+        let threads = std::thread::available_parallelism()
+            .map_or(2, |n| n.get() / 2)
+            .max(1);
         let night = sovereignty::night::Night {
             matches: args.get(i + 1).and_then(|n| n.parse().ok()).unwrap_or(100),
-            minutes: value("--minutes").and_then(|m| m.parse().ok()).unwrap_or(sovereignty::night::MINUTES),
+            minutes: value("--minutes")
+                .and_then(|m| m.parse().ok())
+                .unwrap_or(sovereignty::night::MINUTES),
             out: value("--out").map_or_else(|| "target/night".into(), Into::into),
-            threads: value("--threads").and_then(|n| n.parse().ok()).unwrap_or(threads),
+            threads: value("--threads")
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(threads),
             difficulty: value("--difficulty").cloned(),
             replays: args.iter().any(|a| a == "--replays"),
         };
         gizmo::simple::run_self_test(|| sovereignty::night::run(&night));
     }
     gizmo::core::logger::install_console_subscriber();
-    let replay = args.iter().position(|a| a == "--replay").and_then(|i| args.get(i + 1));
+    let replay = args
+        .iter()
+        .position(|a| a == "--replay")
+        .and_then(|i| args.get(i + 1));
     let run = match args.iter().position(|a| a == "--bench") {
-        _ if replay.is_some() => replay.map_or(Ok(()), |path| sovereignty::app::run_replay(std::path::Path::new(path))),
+        _ if replay.is_some() => replay.map_or(Ok(()), |path| {
+            sovereignty::app::run_replay(std::path::Path::new(path))
+        }),
         // `--bench 600`: about that many units instead of 150.
         Some(i) => {
-            let ships = args.iter().position(|a| a == "--ships").and_then(|i| args.get(i + 1)).and_then(|n| n.parse().ok()).unwrap_or(0);
+            let ships = args
+                .iter()
+                .position(|a| a == "--ships")
+                .and_then(|i| args.get(i + 1))
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0);
             let units = args.get(i + 1).and_then(|n| n.parse().ok());
             if args.iter().any(|a| a == "--sim") {
                 sovereignty::bench::run_sim(units, ships)
@@ -61,10 +81,22 @@ fn main() {
             }
         }
         None => {
-            let nations = args.iter().position(|a| a == "--nations").and_then(|i| args.get(i + 1)).map(|n| n.split(',').map(str::to_string).collect());
-            let language = args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)).cloned();
+            let nations = args
+                .iter()
+                .position(|a| a == "--nations")
+                .and_then(|i| args.get(i + 1))
+                .map(|n| n.split(',').map(str::to_string).collect());
+            let language = args
+                .iter()
+                .position(|a| a == "--lang")
+                .and_then(|i| args.get(i + 1))
+                .cloned();
             let tutorial = args.iter().any(|a| a == "--tutorial");
-            let host = sovereignty::app::Host { language, tutorial, ..Default::default() };
+            let host = sovereignty::app::Host {
+                language,
+                tutorial,
+                ..Default::default()
+            };
             map_choice(&args).and_then(|map| sovereignty::app::run_windowed_on(map, nations, host))
         }
     };
@@ -78,10 +110,19 @@ fn main() {
 /// The map `--map`, `--size` and `--seed` ask for: a test map by its name, or a map made from a
 /// template; `None` without `--map`. A template's name the test maps share (`coast`) is the test
 /// map unless a size or a seed is given.
-fn map_choice(args: &[String]) -> Result<Option<sovereignty::sim::MapChoice>, Box<dyn std::error::Error>> {
+fn map_choice(
+    args: &[String],
+) -> Result<Option<sovereignty::sim::MapChoice>, Box<dyn std::error::Error>> {
     use sovereignty::sim::{MapChoice, Scenario};
-    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).map(String::as_str);
-    let Some(map) = value("--map") else { return Ok(None) };
+    let value = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .map(String::as_str)
+    };
+    let Some(map) = value("--map") else {
+        return Ok(None);
+    };
     let (size, seed) = (value("--size"), value("--seed"));
     if size.is_none() && seed.is_none() && Scenario::named(map).is_some() {
         return Ok(Some(MapChoice::Test(map.to_string())));
@@ -90,8 +131,21 @@ fn map_choice(args: &[String]) -> Result<Option<sovereignty::sim::MapChoice>, Bo
     if !data.maps.templates.contains_key(map) {
         let tests: Vec<&str> = Scenario::MAPS.iter().map(|(n, _)| *n).collect();
         let templates: Vec<&str> = data.maps.templates.keys().map(String::as_str).collect();
-        return Err(format!("no map \"{map}\"; the test maps are {}, the templates {}", tests.join(", "), templates.join(", ")).into());
+        return Err(format!(
+            "no map \"{map}\"; the test maps are {}, the templates {}",
+            tests.join(", "),
+            templates.join(", ")
+        )
+        .into());
     }
-    let seed = seed.map(str::parse::<u64>).transpose().map_err(|_| "--seed takes a whole number")?.unwrap_or(1);
-    Ok(Some(MapChoice::Made { template: map.to_string(), size: size.unwrap_or("1v1").to_string(), seed }))
+    let seed = seed
+        .map(str::parse::<u64>)
+        .transpose()
+        .map_err(|_| "--seed takes a whole number")?
+        .unwrap_or(1);
+    Ok(Some(MapChoice::Made {
+        template: map.to_string(),
+        size: size.unwrap_or("1v1").to_string(),
+        seed,
+    }))
 }

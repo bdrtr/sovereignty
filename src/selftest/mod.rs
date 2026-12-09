@@ -52,16 +52,16 @@ mod attack;
 mod autopilot;
 mod coast;
 mod computer;
+mod economist;
 mod main_menu;
 mod pause;
 mod rails;
 mod regions;
-mod settings;
 mod replay;
 mod river;
+mod settings;
 mod touch;
 mod tutorial;
-mod economist;
 
 use std::path::{Path, PathBuf};
 
@@ -73,7 +73,7 @@ use gizmo::simple::HeadlessFrames;
 use gizmo::ui::UiPlugin;
 
 use crate::app;
-use crate::sim::{self, Command, CommandKind, CommandQueue, PlayerId, Scenario, SimIndex, SimId};
+use crate::sim::{self, Command, CommandKind, CommandQueue, PlayerId, Scenario, SimId, SimIndex};
 use crate::view::{SimView, ViewIndex, Viewer};
 
 /// Frames are a 60th of a second, as in a window at 60 Hz.
@@ -110,7 +110,30 @@ pub fn run() -> bool {
     let main = main_menu::main_menu(&dir);
     let taught = tutorial::tutorial(&dir);
     let worded = words();
-    let passed = empty && deterministic && hand && fingers && balance && economy && construction && production && combat && ten_minutes && fifteen && settings && coast && river && rail && regions && opponent && replayed && alerted && menu && paused && main && taught && worded;
+    let passed = empty
+        && deterministic
+        && hand
+        && fingers
+        && balance
+        && economy
+        && construction
+        && production
+        && combat
+        && ten_minutes
+        && fifteen
+        && settings
+        && coast
+        && river
+        && rail
+        && regions
+        && opponent
+        && replayed
+        && alerted
+        && menu
+        && paused
+        && main
+        && taught
+        && worded;
     println!(
         "sovereignty --test: empty match {}, determinism {}, player control {}, touch controls {}, balance reload {}, economy {}, construction {}, production {}, combat {}, 10-minute match {}, 15-minute economy {}, match settings {}, coast map {}, river map {}, rail line {}, regions {}, computer opponent {}, replay {}, attack alert {}, settings menu {}, pause {}, main menu {}, tutorial {}, words {} → {}",
         verdict(empty),
@@ -152,7 +175,11 @@ fn words() -> bool {
 }
 
 fn verdict(ok: bool) -> &'static str {
-    if ok { "ok" } else { "FAILED" }
+    if ok {
+        "ok"
+    } else {
+        "FAILED"
+    }
 }
 
 /// A started test duel in a headless runner, its data loaded (and watched) from `dir`, the opponent
@@ -166,8 +193,16 @@ fn headless_match(dir: &Path) -> Option<HeadlessFrames> {
         }
     };
     let mut world = World::new();
-    world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    if let Err(e) = app::start_match_against(&mut world, files, &Scenario::test_duel(), app::Opponents::Nobody) {
+    world.insert_resource(WindowInfo {
+        width: 1280.0,
+        height: 720.0,
+    });
+    if let Err(e) = app::start_match_against(
+        &mut world,
+        files,
+        &Scenario::test_duel(),
+        app::Opponents::Nobody,
+    ) {
         tracing::error!("{e}");
         return None;
     }
@@ -176,13 +211,20 @@ fn headless_match(dir: &Path) -> Option<HeadlessFrames> {
 
 /// Every unit's position, in id order.
 fn positions(world: &World) -> Vec<(SimId, Vec3)> {
-    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let Some(index) = world.get_resource::<SimIndex>() else {
+        return Vec::new();
+    };
     let units = world.query::<(&sim::SimUnit, &Transform)>();
-    index.iter().filter_map(|(id, e)| units.get(e).map(|(_, t)| (id, t.position))).collect()
+    index
+        .iter()
+        .filter_map(|(id, e)| units.get(e).map(|(_, t)| (id, t.position)))
+        .collect()
 }
 
 fn empty_match(dir: &Path) -> bool {
-    let Some(mut run) = headless_match(dir) else { return false };
+    let Some(mut run) = headless_match(dir) else {
+        return false;
+    };
     let start = positions(&run.world);
     let frames = (EMPTY_MATCH_S / FRAME_DT).round() as u32;
     for _ in 0..frames {
@@ -194,7 +236,11 @@ fn empty_match(dir: &Path) -> bool {
     let end = positions(world);
     let views = world.get_resource::<ViewIndex>().map_or(0, |v| v.len());
     let objects = world.get_resource::<SimIndex>().map_or(0, |i| i.len());
-    let drift = start.iter().zip(&end).map(|((_, a), (_, b))| a.distance(*b)).fold(0.0f32, f32::max);
+    let drift = start
+        .iter()
+        .zip(&end)
+        .map(|((_, a), (_, b))| a.distance(*b))
+        .fold(0.0f32, f32::max);
 
     let mut ok = true;
     // Steps land within one of the expected count: the frame time is not a multiple of the step.
@@ -203,7 +249,11 @@ fn empty_match(dir: &Path) -> bool {
         ok = false;
     }
     if end.len() != start.len() || start.is_empty() {
-        tracing::error!(start = start.len(), end = end.len(), "units appeared or vanished without orders");
+        tracing::error!(
+            start = start.len(),
+            end = end.len(),
+            "units appeared or vanished without orders"
+        );
         ok = false;
     }
     if drift > 1e-4 {
@@ -226,21 +276,80 @@ fn scripted_orders(world: &World) -> Vec<Command> {
     let index = world.get_resource::<SimIndex>().expect("match started");
     let units = world.query::<&sim::SimUnit>();
     let of = |player: u8| -> Vec<SimId> {
-        index.iter().filter(|&(_, e)| units.get(e).is_some_and(|u| u.owner == PlayerId(player))).map(|(id, _)| id).collect()
+        index
+            .iter()
+            .filter(|&(_, e)| units.get(e).is_some_and(|u| u.owner == PlayerId(player)))
+            .map(|(id, _)| id)
+            .collect()
     };
     let (p0, p1) = (of(0), of(1));
     let home = positions(world).first().map_or(Vec3::ZERO, |(_, p)| *p);
     let tree = nearest_node(world, "tree", home).expect("a forest by every base");
     let buildings = world.query::<&sim::SimBuilding>();
-    let tc1 = index.iter().find(|&(_, e)| buildings.get(e).is_some_and(|b| b.owner == PlayerId(1) && b.kind == "town_center")).map(|(id, _)| id).expect("every base has a town center");
+    let tc1 = index
+        .iter()
+        .find(|&(_, e)| {
+            buildings
+                .get(e)
+                .is_some_and(|b| b.owner == PlayerId(1) && b.kind == "town_center")
+        })
+        .map(|(id, _)| id)
+        .expect("every base has a town center");
     vec![
-        Command { player: PlayerId(0), step: 20, kind: CommandKind::Move { units: p0[..3].to_vec(), to: Vec2::ZERO } },
-        Command { player: PlayerId(0), step: 25, kind: CommandKind::Gather { units: vec![p0[3]], node: tree } },
-        Command { player: PlayerId(1), step: 40, kind: CommandKind::Move { units: p1.clone(), to: Vec2::new(20.0, -20.0) } },
-        Command { player: PlayerId(0), step: 200, kind: CommandKind::Stop { units: vec![p0[2]] } },
-        Command { player: PlayerId(1), step: 300, kind: CommandKind::Build { units: p1.clone(), building: "house".into(), at: Vec2::new(26.0, -20.0) } },
-        Command { player: PlayerId(1), step: 10, kind: CommandKind::Train { building: tc1, unit: "villager".into() } },
-        Command { player: PlayerId(1), step: 10, kind: CommandKind::Repeat { building: tc1, on: true } },
+        Command {
+            player: PlayerId(0),
+            step: 20,
+            kind: CommandKind::Move {
+                units: p0[..3].to_vec(),
+                to: Vec2::ZERO,
+            },
+        },
+        Command {
+            player: PlayerId(0),
+            step: 25,
+            kind: CommandKind::Gather {
+                units: vec![p0[3]],
+                node: tree,
+            },
+        },
+        Command {
+            player: PlayerId(1),
+            step: 40,
+            kind: CommandKind::Move {
+                units: p1.clone(),
+                to: Vec2::new(20.0, -20.0),
+            },
+        },
+        Command {
+            player: PlayerId(0),
+            step: 200,
+            kind: CommandKind::Stop { units: vec![p0[2]] },
+        },
+        Command {
+            player: PlayerId(1),
+            step: 300,
+            kind: CommandKind::Build {
+                units: p1.clone(),
+                building: "house".into(),
+                at: Vec2::new(26.0, -20.0),
+            },
+        },
+        Command {
+            player: PlayerId(1),
+            step: 10,
+            kind: CommandKind::Train {
+                building: tc1,
+                unit: "villager".into(),
+            },
+        },
+        Command {
+            player: PlayerId(1),
+            step: 10,
+            kind: CommandKind::Repeat {
+                building: tc1,
+                on: true,
+            },
+        },
     ]
 }
 
@@ -255,7 +364,10 @@ struct RunEnd {
 fn scripted_run(dir: &Path, seconds: f32) -> Option<RunEnd> {
     let mut run = headless_match(dir)?;
     let orders = scripted_orders(&run.world);
-    let mut queue = run.world.get_resource_mut::<CommandQueue>().expect("match started");
+    let mut queue = run
+        .world
+        .get_resource_mut::<CommandQueue>()
+        .expect("match started");
     for order in orders {
         queue.push(order);
     }
@@ -263,24 +375,45 @@ fn scripted_run(dir: &Path, seconds: f32) -> Option<RunEnd> {
     for _ in 0..(seconds / FRAME_DT).round() as u32 {
         run.frame(FRAME_DT, app::frame);
     }
-    let applied = run.world.get_resource::<CommandQueue>().map(|q| q.log.clone()).unwrap_or_default();
-    Some(RunEnd { hash: sim::state_hash(&run.world), positions: positions(&run.world), applied })
+    let applied = run
+        .world
+        .get_resource::<CommandQueue>()
+        .map(|q| q.log.clone())
+        .unwrap_or_default();
+    Some(RunEnd {
+        hash: sim::state_hash(&run.world),
+        positions: positions(&run.world),
+        applied,
+    })
 }
 
 fn determinism(dir: &Path) -> bool {
     const SECONDS: f32 = 40.0;
-    let (Some(a), Some(b)) = (scripted_run(dir, SECONDS), scripted_run(dir, SECONDS)) else { return false };
+    let (Some(a), Some(b)) = (scripted_run(dir, SECONDS), scripted_run(dir, SECONDS)) else {
+        return false;
+    };
     let mut ok = true;
     if a.hash != b.hash {
-        tracing::error!(first = a.hash, second = b.hash, "two runs of the same orders diverged");
+        tracing::error!(
+            first = a.hash,
+            second = b.hash,
+            "two runs of the same orders diverged"
+        );
         ok = false;
     }
     if a.applied.len() != 7 {
-        tracing::error!(applied = a.applied.len(), "not every scripted order was applied");
+        tracing::error!(
+            applied = a.applied.len(),
+            "not every scripted order was applied"
+        );
         ok = false;
     }
     // Player 0's first two walkers reach the centre; the stopped one does not.
-    let near_centre = a.positions.iter().take(2).all(|(_, p)| Vec2::new(p.x, p.z).length() < 3.0);
+    let near_centre = a
+        .positions
+        .iter()
+        .take(2)
+        .all(|(_, p)| Vec2::new(p.x, p.z).length() < 3.0);
     if !near_centre {
         tracing::error!(positions = ?&a.positions[..3], "ordered units did not reach their target");
         ok = false;
@@ -291,7 +424,9 @@ fn determinism(dir: &Path) -> bool {
 
 /// The views of the viewer's own units and where they stand.
 fn own_views(world: &World) -> Vec<(Entity, Vec3)> {
-    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else { return Vec::new() };
+    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else {
+        return Vec::new();
+    };
     let sims = world.query::<&sim::SimUnit>();
     let transforms = world.query::<&Transform>();
     world
@@ -305,13 +440,26 @@ fn own_views(world: &World) -> Vec<(Entity, Vec3)> {
 /// Drags a box with the mouse over every unit of the viewer's: `None` if some are not in view.
 fn select_company(run: &mut HeadlessFrames) -> Option<Vec<(Entity, Vec3)>> {
     let own = own_views(&run.world);
-    let screen: Vec<Vec2> = own.iter().filter_map(|&(_, at)| gizmo::pointer::world_to_screen(&run.world, at)).collect();
+    let screen: Vec<Vec2> = own
+        .iter()
+        .filter_map(|&(_, at)| gizmo::pointer::world_to_screen(&run.world, at))
+        .collect();
     if screen.len() != own.len() || own.is_empty() {
-        tracing::error!(visible = screen.len(), own = own.len(), "the player's company is not all in view at the start");
+        tracing::error!(
+            visible = screen.len(),
+            own = own.len(),
+            "the player's company is not all in view at the start"
+        );
         return None;
     }
-    let lo = screen.iter().fold(Vec2::splat(f32::INFINITY), |a, &p| a.min(p)) - Vec2::splat(30.0);
-    let hi = screen.iter().fold(Vec2::splat(f32::NEG_INFINITY), |a, &p| a.max(p)) + Vec2::splat(30.0);
+    let lo = screen
+        .iter()
+        .fold(Vec2::splat(f32::INFINITY), |a, &p| a.min(p))
+        - Vec2::splat(30.0);
+    let hi = screen
+        .iter()
+        .fold(Vec2::splat(f32::NEG_INFINITY), |a, &p| a.max(p))
+        + Vec2::splat(30.0);
     run.input.set_mouse_position(lo.x, lo.y);
     run.input.on_mouse_button_pressed(mouse::LEFT);
     run.frame(FRAME_DT, app::frame);
@@ -323,18 +471,30 @@ fn select_company(run: &mut HeadlessFrames) -> Option<Vec<(Entity, Vec3)>> {
 }
 
 fn player_control(dir: &Path) -> bool {
-    let Some(mut run) = headless_match(dir) else { return false };
+    let Some(mut run) = headless_match(dir) else {
+        return false;
+    };
     run.frame(FRAME_DT, app::frame);
-    let Some(own) = select_company(&mut run) else { return false };
+    let Some(own) = select_company(&mut run) else {
+        return false;
+    };
 
     let mut ok = true;
-    let selected: Vec<Entity> = run.world.get_resource::<Selection>().map(|s| s.entities().to_vec()).unwrap_or_default();
+    let selected: Vec<Entity> = run
+        .world
+        .get_resource::<Selection>()
+        .map(|s| s.entities().to_vec())
+        .unwrap_or_default();
     let mut expected: Vec<Entity> = own.iter().map(|(e, _)| *e).collect();
     let mut got = selected.clone();
     expected.sort();
     got.sort();
     if got != expected {
-        tracing::error!(selected = selected.len(), own = own.len(), "the box did not select exactly the player's units");
+        tracing::error!(
+            selected = selected.len(),
+            own = own.len(),
+            "the box did not select exactly the player's units"
+        );
         ok = false;
     }
 
@@ -343,7 +503,10 @@ fn player_control(dir: &Path) -> bool {
     let target = centre + Vec3::new(8.0, 0.0, -6.0);
     let mean = |world: &World| {
         let at = own_views(world);
-        at.iter().map(|(_, p)| Vec3::new(p.x, 0.0, p.z).distance(target)).sum::<f32>() / at.len().max(1) as f32
+        at.iter()
+            .map(|(_, p)| Vec3::new(p.x, 0.0, p.z).distance(target))
+            .sum::<f32>()
+            / at.len().max(1) as f32
     };
     let before = mean(&run.world);
     let Some(aim) = gizmo::pointer::world_to_screen(&run.world, target) else {
@@ -357,13 +520,18 @@ fn player_control(dir: &Path) -> bool {
     for _ in 0..(6.0 / FRAME_DT) as u32 {
         run.frame(FRAME_DT, app::frame);
     }
-    let moves = run
-        .world
-        .get_resource::<CommandQueue>()
-        .map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Move { .. })).count());
+    let moves = run.world.get_resource::<CommandQueue>().map_or(0, |q| {
+        q.log
+            .iter()
+            .filter(|c| matches!(c.kind, CommandKind::Move { .. }))
+            .count()
+    });
     let closer = before - mean(&run.world);
     if moves != 1 {
-        tracing::error!(moves, "the right click did not become exactly one Move command");
+        tracing::error!(
+            moves,
+            "the right click did not become exactly one Move command"
+        );
         ok = false;
     }
     if closer < 3.0 {
@@ -378,18 +546,28 @@ fn player_control(dir: &Path) -> bool {
 /// With the company still selected, a right click on the player's town center: one Garrison
 /// command, and every villager among them inside a few seconds later.
 fn shelter_by_right_click(run: &mut HeadlessFrames) -> bool {
-    let Some(viewer) = run.world.get_resource::<Viewer>().map(|v| v.player) else { return false };
+    let Some(viewer) = run.world.get_resource::<Viewer>().map(|v| v.player) else {
+        return false;
+    };
     let found = {
         let world = &run.world;
         let buildings = world.query::<(Entity, &sim::SimBuilding, &Transform)>();
-        let tc = buildings.iter().find(|(_, b, _)| b.owner == viewer && b.kind == "town_center").map(|(e, _, t)| (e, t.position));
+        let tc = buildings
+            .iter()
+            .find(|(_, b, _)| b.owner == viewer && b.kind == "town_center")
+            .map(|(e, _, t)| (e, t.position));
         tc
     };
     let Some((tc, at)) = found else {
         tracing::error!("the player has no town center");
         return false;
     };
-    let villagers = run.world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == viewer && u.kind == "villager").count() as u32;
+    let villagers = run
+        .world
+        .query::<&sim::SimUnit>()
+        .iter()
+        .filter(|u| u.owner == viewer && u.kind == "villager")
+        .count() as u32;
     let Some(aim) = gizmo::pointer::world_to_screen(&run.world, at) else {
         tracing::error!("the town center is not in view");
         return false;
@@ -401,15 +579,27 @@ fn shelter_by_right_click(run: &mut HeadlessFrames) -> bool {
     for _ in 0..(12.0 / FRAME_DT) as u32 {
         run.frame(FRAME_DT, app::frame);
     }
-    let orders = run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Garrison { .. })).count());
+    let orders = run.world.get_resource::<CommandQueue>().map_or(0, |q| {
+        q.log
+            .iter()
+            .filter(|c| matches!(c.kind, CommandKind::Garrison { .. }))
+            .count()
+    });
     let inside = sim::garrison::filled(&run.world, tc).map_or(0, |(n, _)| n);
     let mut ok = true;
     if orders != 1 {
-        tracing::error!(orders, "the right click on the town center did not become exactly one Garrison command");
+        tracing::error!(
+            orders,
+            "the right click on the town center did not become exactly one Garrison command"
+        );
         ok = false;
     }
     if inside != villagers || villagers == 0 {
-        tracing::error!(inside, villagers, "the villagers did not shelter in the town center");
+        tracing::error!(
+            inside,
+            villagers,
+            "the villagers did not shelter in the town center"
+        );
         ok = false;
     }
     tracing::info!(inside, "sheltered by a right click");
@@ -446,12 +636,19 @@ fn rewrite(path: &Path, text: &str, tick: u64) -> std::io::Result<()> {
     std::fs::File::options()
         .write(true)
         .open(path)?
-        .set_modified(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(3_000_000 + tick))
+        .set_modified(
+            std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(3_000_000 + tick),
+        )
 }
 
 /// The top speed of every villager in the simulation.
 fn villager_speeds(world: &World) -> Vec<f32> {
-    world.query::<(&sim::SimUnit, &NavAgent)>().iter().filter(|(u, _)| u.kind == "villager").map(|(_, a)| a.max_speed).collect()
+    world
+        .query::<(&sim::SimUnit, &NavAgent)>()
+        .iter()
+        .filter(|(u, _)| u.kind == "villager")
+        .map(|(_, a)| a.max_speed)
+        .collect()
 }
 
 fn balance_reload(dir: &Path) -> bool {
@@ -476,11 +673,19 @@ fn balance_reload(dir: &Path) -> bool {
         }
         let after = villager_speeds(&run.world);
 
-        rewrite(&units, &faster.replacen("speed: 4.4,", "speed: 4.4,,", 1), 2).ok()?;
+        rewrite(
+            &units,
+            &faster.replacen("speed: 4.4,", "speed: 4.4,,", 1),
+            2,
+        )
+        .ok()?;
         for _ in 0..(1.0 / FRAME_DT) as u32 {
             run.frame(FRAME_DT, app::frame);
         }
-        let refused = run.world.get_resource::<app::DataFiles>().and_then(|f| f.error().map(str::to_owned));
+        let refused = run
+            .world
+            .get_resource::<app::DataFiles>()
+            .and_then(|f| f.error().map(str::to_owned));
         let kept = villager_speeds(&run.world);
         Some((before, after, refused, kept))
     })();
@@ -492,17 +697,32 @@ fn balance_reload(dir: &Path) -> bool {
     };
     // (the speeds walked are the data's times the match rules' scale)
     let scale = crate::data::GameData::load(dir).map_or(1.0, |d| d.rules.speed_scale);
-    let all = |speeds: &[f32], v: f32| !speeds.is_empty() && speeds.iter().all(|s| (s - v * scale).abs() < 1e-3);
+    let all = |speeds: &[f32], v: f32| {
+        !speeds.is_empty() && speeds.iter().all(|s| (s - v * scale).abs() < 1e-3)
+    };
     let mut ok = true;
     if !all(&before, 2.2) || !all(&after, 4.4) {
-        tracing::error!(?before, ?after, scale, "the villagers did not take the new speed while the match ran");
+        tracing::error!(
+            ?before,
+            ?after,
+            scale,
+            "the villagers did not take the new speed while the match ran"
+        );
         ok = false;
     }
     if refused.is_none() || !all(&kept, 4.4) {
-        tracing::error!(?refused, ?kept, "a broken file was not refused with the last good data kept");
+        tracing::error!(
+            ?refused,
+            ?kept,
+            "a broken file was not refused with the last good data kept"
+        );
         ok = false;
     }
-    tracing::info!(villagers = after.len(), refused = refused.is_some(), "balance reload");
+    tracing::info!(
+        villagers = after.len(),
+        refused = refused.is_some(),
+        "balance reload"
+    );
     ok
 }
 
@@ -512,13 +732,22 @@ fn nearest_node(world: &World, kind: &str, from: Vec3) -> Option<SimId> {
     let nodes = world.query::<(&sim::SimResource, &Transform)>();
     index
         .iter()
-        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.kind == kind).map(|(_, t)| (id, t.position.distance(from))))
+        .filter_map(|(id, e)| {
+            nodes
+                .get(e)
+                .filter(|(n, _)| n.kind == kind)
+                .map(|(_, t)| (id, t.position.distance(from)))
+        })
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
         .map(|(id, _)| id)
 }
 
 fn count_nodes(world: &World, kind: &str) -> usize {
-    world.query::<&sim::SimResource>().iter().filter(|n| n.kind == kind).count()
+    world
+        .query::<&sim::SimResource>()
+        .iter()
+        .filter(|n| n.kind == kind)
+        .count()
 }
 
 fn economy(dir: &Path) -> bool {
@@ -540,22 +769,54 @@ fn economy(dir: &Path) -> bool {
         let villagers: Vec<SimId> = {
             let index = run.world.get_resource::<SimIndex>()?;
             let units = run.world.query::<&sim::SimUnit>();
-            index.iter().filter(|(_, e)| units.get(*e).is_some_and(|u| u.owner == PlayerId(0) && u.kind == "villager")).map(|(id, _)| id).collect()
+            index
+                .iter()
+                .filter(|(_, e)| {
+                    units
+                        .get(*e)
+                        .is_some_and(|u| u.owner == PlayerId(0) && u.kind == "villager")
+                })
+                .map(|(id, _)| id)
+                .collect()
         };
         let home = positions(&run.world).first()?.1;
         let bush = nearest_node(&run.world, "berry_bush", home)?;
         let tree = nearest_node(&run.world, "tree", home)?;
-        let start_stock = run.world.get_resource::<sim::Stocks>()?.0.get(&PlayerId(0)).copied()?;
+        let start_stock = run
+            .world
+            .get_resource::<sim::Stocks>()?
+            .0
+            .get(&PlayerId(0))
+            .copied()?;
         let bushes_before = count_nodes(&run.world, "berry_bush");
         {
             let mut queue = run.world.get_resource_mut::<CommandQueue>()?;
-            queue.push(Command { player: PlayerId(0), step: 2, kind: CommandKind::Gather { units: villagers[..2].to_vec(), node: bush } });
-            queue.push(Command { player: PlayerId(0), step: 2, kind: CommandKind::Gather { units: villagers[2..4].to_vec(), node: tree } });
+            queue.push(Command {
+                player: PlayerId(0),
+                step: 2,
+                kind: CommandKind::Gather {
+                    units: villagers[..2].to_vec(),
+                    node: bush,
+                },
+            });
+            queue.push(Command {
+                player: PlayerId(0),
+                step: 2,
+                kind: CommandKind::Gather {
+                    units: villagers[2..4].to_vec(),
+                    node: tree,
+                },
+            });
         }
         for _ in 0..(90.0 / FRAME_DT) as u32 {
             run.frame(FRAME_DT, app::frame);
         }
-        let stock = run.world.get_resource::<sim::Stocks>()?.0.get(&PlayerId(0)).copied()?;
+        let stock = run
+            .world
+            .get_resource::<sim::Stocks>()?
+            .0
+            .get(&PlayerId(0))
+            .copied()?;
         let bushes_after = count_nodes(&run.world, "berry_bush");
         let idle = sim::worker::idle_count(&run.world, PlayerId(0));
         // The bushes left in the player's own regions: once there are none, the berry gatherers
@@ -565,11 +826,23 @@ fn economy(dir: &Path) -> bool {
             let nodes = run.world.query::<(&sim::SimResource, &Transform)>();
             let held = nodes
                 .iter()
-                .filter(|(n, t)| n.kind == "berry_bush" && regions.at(Vec2::new(t.position.x, t.position.z)).is_some_and(|r| regions.get(r).owner == Some(PlayerId(0))))
+                .filter(|(n, t)| {
+                    n.kind == "berry_bush"
+                        && regions
+                            .at(Vec2::new(t.position.x, t.position.z))
+                            .is_some_and(|r| regions.get(r).owner == Some(PlayerId(0)))
+                })
                 .count();
             held
         };
-        Some((start_stock, stock, bushes_before, bushes_after, idle, own_bushes))
+        Some((
+            start_stock,
+            stock,
+            bushes_before,
+            bushes_after,
+            idle,
+            own_bushes,
+        ))
     })();
     let _ = std::fs::remove_dir_all(&copy);
 
@@ -588,18 +861,36 @@ fn economy(dir: &Path) -> bool {
         ok = false;
     }
     if bushes_after + 2 > bushes_before {
-        tracing::error!(bushes_before, bushes_after, "the berry gatherers did not empty bushes and move on");
+        tracing::error!(
+            bushes_before,
+            bushes_after,
+            "the berry gatherers did not empty bushes and move on"
+        );
         ok = false;
     }
     if own_bushes > 0 && idle != 0 {
-        tracing::error!(idle, own_bushes, "gatherers went idle with nodes of their kind still standing in their regions");
+        tracing::error!(
+            idle,
+            own_bushes,
+            "gatherers went idle with nodes of their kind still standing in their regions"
+        );
         ok = false;
     }
     if own_bushes == 0 && idle > 2 {
-        tracing::error!(idle, "more stood idle than the two whose bushes ran out: the woodcutters too");
+        tracing::error!(
+            idle,
+            "more stood idle than the two whose bushes ran out: the woodcutters too"
+        );
         ok = false;
     }
-    tracing::info!(food, wood, bushes_emptied = bushes_before - bushes_after, idle, own_bushes, "economy");
+    tracing::info!(
+        food,
+        wood,
+        bushes_emptied = bushes_before - bushes_after,
+        idle,
+        own_bushes,
+        "economy"
+    );
     ok
 }
 
@@ -613,21 +904,40 @@ fn house_of(world: &World) -> Option<(f32, bool)> {
 }
 
 fn construction(dir: &Path) -> bool {
-    let Some(mut run) = headless_match(dir) else { return false };
+    let Some(mut run) = headless_match(dir) else {
+        return false;
+    };
     run.frame(FRAME_DT, app::frame);
     let (house_cost, house_hp, house_pop, foundation_hp) = {
-        let Some(data) = run.world.get_resource::<crate::data::GameData>() else { return false };
+        let Some(data) = run.world.get_resource::<crate::data::GameData>() else {
+            return false;
+        };
         let Some(house) = data.buildings.get("house") else {
             tracing::error!("no house in buildings.ron");
             return false;
         };
-        (house.cost.wood, house.hp, house.pop, data.rules.foundation_hp)
+        (
+            house.cost.wood,
+            house.hp,
+            house.pop,
+            data.rules.foundation_hp,
+        )
     };
-    let wood = |world: &World| world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&PlayerId(0)).map(|s| s.whole(crate::data::Resource::Wood))).unwrap_or(0);
+    let wood = |world: &World| {
+        world
+            .get_resource::<sim::Stocks>()
+            .and_then(|s| {
+                s.0.get(&PlayerId(0))
+                    .map(|s| s.whole(crate::data::Resource::Wood))
+            })
+            .unwrap_or(0)
+    };
     let cap = |world: &World| sim::population(world, PlayerId(0)).cap;
     let (wood_before, cap_before) = (wood(&run.world), cap(&run.world));
 
-    let Some(own) = select_company(&mut run) else { return false };
+    let Some(own) = select_company(&mut run) else {
+        return false;
+    };
     // Open ground 16 m from the base toward the map's centre, past where the company lines up.
     let centre = own.iter().map(|(_, p)| *p).sum::<Vec3>() / own.len() as f32;
     let base = Vec2::new(centre.x, centre.z);
@@ -656,10 +966,19 @@ fn construction(dir: &Path) -> bool {
     }
 
     let mut ok = true;
-    let builds = run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Build { .. })).count());
+    let builds = run.world.get_resource::<CommandQueue>().map_or(0, |q| {
+        q.log
+            .iter()
+            .filter(|c| matches!(c.kind, CommandKind::Build { .. }))
+            .count()
+    });
     let laid = house_of(&run.world);
     if builds != 1 || laid.is_none() {
-        tracing::error!(builds, laid = laid.is_some(), "R, R and a click did not lay exactly one house");
+        tracing::error!(
+            builds,
+            laid = laid.is_some(),
+            "R, R and a click did not lay exactly one house"
+        );
         return false;
     }
     let paid = wood_before.saturating_sub(wood(&run.world));
@@ -669,7 +988,11 @@ fn construction(dir: &Path) -> bool {
     }
     let start_hp = laid.map_or(0.0, |(hp, _)| hp);
     if (start_hp - house_hp * foundation_hp).abs() > house_hp * 0.02 {
-        tracing::error!(start_hp, expected = house_hp * foundation_hp, "the foundation did not start at the rules' share of its hit points");
+        tracing::error!(
+            start_hp,
+            expected = house_hp * foundation_hp,
+            "the foundation did not start at the rules' share of its hit points"
+        );
         ok = false;
     }
     let mut finished_at = None;
@@ -686,27 +1009,57 @@ fn construction(dir: &Path) -> bool {
     };
     let end_hp = house_of(&run.world).map_or(0.0, |(hp, _)| hp);
     if (end_hp - house_hp).abs() > 0.5 {
-        tracing::error!(end_hp, house_hp, "the finished house is not at full hit points");
+        tracing::error!(
+            end_hp,
+            house_hp,
+            "the finished house is not at full hit points"
+        );
         ok = false;
     }
-    if cap(&run.world) != (cap_before + house_pop).min(run.world.get_resource::<crate::data::GameData>().map_or(0, |d| d.rules.pop_cap)) {
-        tracing::error!(before = cap_before, after = cap(&run.world), "the finished house did not give its room");
+    if cap(&run.world)
+        != (cap_before + house_pop).min(
+            run.world
+                .get_resource::<crate::data::GameData>()
+                .map_or(0, |d| d.rules.pop_cap),
+        )
+    {
+        tracing::error!(
+            before = cap_before,
+            after = cap(&run.world),
+            "the finished house did not give its room"
+        );
         ok = false;
     }
     // The builders go back to work by themselves (to the nearest resource); stop them, and `.`
     // selects one idle villager, and again the next.
-    let working = run.world.query::<(&sim::SimUnit, &sim::Worker)>().iter().filter(|(u, w)| u.owner == PlayerId(0) && !w.is_idle()).count();
+    let working = run
+        .world
+        .query::<(&sim::SimUnit, &sim::Worker)>()
+        .iter()
+        .filter(|(u, w)| u.owner == PlayerId(0) && !w.is_idle())
+        .count();
     if working < 4 {
-        tracing::error!(working, "the builders did not go back to work when the house was finished");
+        tracing::error!(
+            working,
+            "the builders did not go back to work when the house was finished"
+        );
         ok = false;
     }
     let ids: Vec<SimId> = {
         let index = run.world.get_resource::<SimIndex>().expect("match started");
         let workers = run.world.query::<(&sim::SimUnit, &sim::Worker)>();
-        index.iter().filter(|(_, e)| workers.get(*e).is_some_and(|(u, _)| u.owner == PlayerId(0))).map(|(id, _)| id).collect()
+        index
+            .iter()
+            .filter(|(_, e)| workers.get(*e).is_some_and(|(u, _)| u.owner == PlayerId(0)))
+            .map(|(id, _)| id)
+            .collect()
     };
     if let Some(mut queue) = run.world.get_resource_mut::<CommandQueue>() {
-        queue.push(Command { player: PlayerId(0), step: 0, kind: CommandKind::Stop { units: ids } });
+        queue.push(Command {
+            player: PlayerId(0),
+            step: 0,
+            kind: CommandKind::Stop { units: ids },
+        });
     }
     for _ in 0..6 {
         run.frame(FRAME_DT, app::frame);
@@ -718,7 +1071,11 @@ fn construction(dir: &Path) -> bool {
         run.frame(FRAME_DT, app::frame);
         run.input.on_key_released(period);
         run.frame(FRAME_DT, app::frame);
-        let selected = run.world.get_resource::<Selection>().map(|s| s.entities().to_vec()).unwrap_or_default();
+        let selected = run
+            .world
+            .get_resource::<Selection>()
+            .map(|s| s.entities().to_vec())
+            .unwrap_or_default();
         let idle_view = {
             let views = run.world.query::<&SimView>();
             selected.first().and_then(|&e| views.get(e).map(|v| v.id))
@@ -727,7 +1084,11 @@ fn construction(dir: &Path) -> bool {
         match (selected.len(), idle_view) {
             (1, Some(id)) if idle.contains(&id) => picked.push(id),
             _ => {
-                tracing::error!(selected = selected.len(), idle = idle.len(), "`.` did not select one idle villager");
+                tracing::error!(
+                    selected = selected.len(),
+                    idle = idle.len(),
+                    "`.` did not select one idle villager"
+                );
                 ok = false;
             }
         }
@@ -736,13 +1097,23 @@ fn construction(dir: &Path) -> bool {
         tracing::error!(?picked, "`.` pressed twice picked the same villager");
         ok = false;
     }
-    tracing::info!(seconds, paid, start_hp, end_hp, cap = cap(&run.world), picked = picked.len(), "construction");
+    tracing::info!(
+        seconds,
+        paid,
+        start_hp,
+        end_hp,
+        cap = cap(&run.world),
+        picked = picked.len(),
+        "construction"
+    );
     ok
 }
 
 /// Clicks (presses and releases) `button` at world point `at`; `false` if it is not in view.
 fn click_at(run: &mut HeadlessFrames, at: Vec3, button: u32) -> bool {
-    let Some(p) = gizmo::pointer::world_to_screen(&run.world, at) else { return false };
+    let Some(p) = gizmo::pointer::world_to_screen(&run.world, at) else {
+        return false;
+    };
     run.input.set_mouse_position(p.x, p.y);
     run.frame(FRAME_DT, app::frame);
     run.input.on_mouse_button_pressed(button);
@@ -770,7 +1141,11 @@ fn press(run: &mut HeadlessFrames, key: &str, shift: bool) {
 
 /// Player 0's town center: its simulation entity and where it stands.
 fn town_center(world: &World) -> Option<(Entity, Vec3)> {
-    world.query::<(Entity, &sim::SimBuilding, &Transform)>().iter().find(|(_, b, _)| b.owner == PlayerId(0) && b.kind == "town_center").map(|(e, _, t)| (e, t.position))
+    world
+        .query::<(Entity, &sim::SimBuilding, &Transform)>()
+        .iter()
+        .find(|(_, b, _)| b.owner == PlayerId(0) && b.kind == "town_center")
+        .map(|(e, _, t)| (e, t.position))
 }
 
 fn production(dir: &Path) -> bool {
@@ -784,7 +1159,15 @@ fn production(dir: &Path) -> bool {
     let result = (|| {
         let rules = copy.join("match.ron");
         let text = std::fs::read_to_string(&rules).ok()?;
-        std::fs::write(&rules, text.replacen("starting_stock: (food: 200,", "starting_stock: (food: 1000,", 1)).ok()?;
+        std::fs::write(
+            &rules,
+            text.replacen(
+                "starting_stock: (food: 200,",
+                "starting_stock: (food: 1000,",
+                1,
+            ),
+        )
+        .ok()?;
         let mut run = headless_match(&copy)?;
         run.frame(FRAME_DT, app::frame);
         Some(production_run(&mut run))
@@ -797,9 +1180,25 @@ fn production(dir: &Path) -> bool {
 }
 
 fn production_run(run: &mut HeadlessFrames) -> bool {
-    let food = |world: &World| world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&PlayerId(0)).map(|s| s.whole(crate::data::Resource::Food))).unwrap_or(0);
-    let villagers = |world: &World| world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == PlayerId(0) && u.kind == "villager").count();
-    let queue = |world: &World| town_center(world).and_then(|(e, _)| world.query::<&sim::ProductionQueue>().get(e).cloned());
+    let food = |world: &World| {
+        world
+            .get_resource::<sim::Stocks>()
+            .and_then(|s| {
+                s.0.get(&PlayerId(0))
+                    .map(|s| s.whole(crate::data::Resource::Food))
+            })
+            .unwrap_or(0)
+    };
+    let villagers = |world: &World| {
+        world
+            .query::<&sim::SimUnit>()
+            .iter()
+            .filter(|u| u.owner == PlayerId(0) && u.kind == "villager")
+            .count()
+    };
+    let queue = |world: &World| {
+        town_center(world).and_then(|(e, _)| world.query::<&sim::ProductionQueue>().get(e).cloned())
+    };
     let Some((_, tc_at)) = town_center(&run.world) else {
         tracing::error!("player 0 has no town center");
         return false;
@@ -811,13 +1210,27 @@ fn production_run(run: &mut HeadlessFrames) -> bool {
         tracing::error!("the town center is not in view");
         return false;
     }
-    let selected = run.world.get_resource::<Selection>().map(|s| s.entities().to_vec()).unwrap_or_default();
-    let tc_selected = selected.len() == 1 && run.world.query::<&SimView>().get(selected[0]).is_some_and(|v| Some(v.sim) == town_center(&run.world).map(|(e, _)| e));
+    let selected = run
+        .world
+        .get_resource::<Selection>()
+        .map(|s| s.entities().to_vec())
+        .unwrap_or_default();
+    let tc_selected = selected.len() == 1
+        && run
+            .world
+            .query::<&SimView>()
+            .get(selected[0])
+            .is_some_and(|v| Some(v.sim) == town_center(&run.world).map(|(e, _)| e));
     if !tc_selected {
-        tracing::error!(selected = selected.len(), "a click on the town center did not select it alone");
+        tracing::error!(
+            selected = selected.len(),
+            "a click on the town center did not select it alone"
+        );
         return false;
     }
-    let Some(bush) = nearest_node(&run.world, "berry_bush", tc_at) else { return false };
+    let Some(bush) = nearest_node(&run.world, "berry_bush", tc_at) else {
+        return false;
+    };
     let bush_at = {
         let index = run.world.get_resource::<SimIndex>();
         let e = index.and_then(|i| i.entity(bush));
@@ -848,10 +1261,20 @@ fn production_run(run: &mut HeadlessFrames) -> bool {
         .world
         .query::<(&sim::SimUnit, &sim::Worker)>()
         .iter()
-        .filter(|(u, w)| u.owner == PlayerId(0) && matches!(w.task, sim::Task::ToNode(_) | sim::Task::Gathering(_) | sim::Task::ToDrop { .. }))
+        .filter(|(u, w)| {
+            u.owner == PlayerId(0)
+                && matches!(
+                    w.task,
+                    sim::Task::ToNode(_) | sim::Task::Gathering(_) | sim::Task::ToDrop { .. }
+                )
+        })
         .count();
     if trained != 5 || gathering < 5 {
-        tracing::error!(trained, gathering, "the five villagers did not come out and gather at the rally point");
+        tracing::error!(
+            trained,
+            gathering,
+            "the five villagers did not come out and gather at the rally point"
+        );
         ok = false;
     }
 
@@ -864,10 +1287,24 @@ fn production_run(run: &mut HeadlessFrames) -> bool {
     let q = queue(&run.world).unwrap_or_default();
     let after = sim::population(&run.world, PlayerId(0));
     if pop.used != pop.cap || !q.housed || q.items.len() != 1 || after.used != pop.used {
-        tracing::error!(used = pop.used, cap = pop.cap, housed = q.housed, queued = q.items.len(), "at the population cap a trained villager did not wait");
+        tracing::error!(
+            used = pop.used,
+            cap = pop.cap,
+            housed = q.housed,
+            queued = q.items.len(),
+            "at the population cap a trained villager did not wait"
+        );
         ok = false;
     }
-    tracing::info!(paid, trained, gathering, pop = after.used, cap = after.cap, housed = q.housed, "production");
+    tracing::info!(
+        paid,
+        trained,
+        gathering,
+        pop = after.used,
+        cap = after.cap,
+        housed = q.housed,
+        "production"
+    );
     ok
 }
 
@@ -881,19 +1318,43 @@ fn combat_run(dir: &Path) -> Option<Fight> {
     let mut run = headless_match(dir)?;
     let mut arrows = false;
     let count = |world: &World, player: u8, kind: Option<&str>| {
-        world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == PlayerId(player) && kind.is_none_or(|k| u.kind == k)).count()
+        world
+            .query::<&sim::SimUnit>()
+            .iter()
+            .filter(|u| u.owner == PlayerId(player) && kind.is_none_or(|k| u.kind == k))
+            .count()
     };
     for _ in 0..(90.0 / FRAME_DT) as u32 {
         run.frame(FRAME_DT, app::frame);
-        arrows |= run.world.query::<&sim::SimProjectile>().iter().next().is_some();
+        arrows |= run
+            .world
+            .query::<&sim::SimProjectile>()
+            .iter()
+            .next()
+            .is_some();
     }
     let wave = count(&run.world, 1, Some("light_cavalry")) + count(&run.world, 1, Some("archer"));
-    let latest = run.world.get_resource::<crate::view::alerts::Alerts>().map(|a| (a.count(), a.latest()));
+    let latest = run
+        .world
+        .get_resource::<crate::view::alerts::Alerts>()
+        .map(|a| (a.count(), a.latest()));
     let (alerts, latest) = latest.unwrap_or((0, None));
     crate::control::quick::perform(&mut run.world, crate::control::quick::Quick::Alert);
-    let focus = run.world.get_resource::<crate::view::camera::RtsCamera>().map(|c| c.focus);
-    let looked = latest.zip(focus).is_some_and(|(a, f)| a.at.distance(f) < 0.5);
-    Some((sim::state_hash(&run.world), wave, count(&run.world, 0, Some("militia")), arrows, alerts, looked))
+    let focus = run
+        .world
+        .get_resource::<crate::view::camera::RtsCamera>()
+        .map(|c| c.focus);
+    let looked = latest
+        .zip(focus)
+        .is_some_and(|(a, f)| a.at.distance(f) < 0.5);
+    Some((
+        sim::state_hash(&run.world),
+        wave,
+        count(&run.world, 0, Some("militia")),
+        arrows,
+        alerts,
+        looked,
+    ))
 }
 
 fn combat(dir: &Path) -> bool {
@@ -921,13 +1382,18 @@ fn combat(dir: &Path) -> bool {
         Some((combat_run(&copy)?, combat_run(&copy)?))
     })();
     let _ = std::fs::remove_dir_all(&copy);
-    let Some(((hash, wave_left, militia_left, arrows, alerts, looked), (again, ..))) = result else {
+    let Some(((hash, wave_left, militia_left, arrows, alerts, looked), (again, ..))) = result
+    else {
         tracing::error!("the combat check could not run");
         return false;
     };
     let mut ok = true;
     if wave_left != 0 || militia_left == 0 {
-        tracing::error!(wave_left, militia_left, "the spearmen did not beat the cavalry wave");
+        tracing::error!(
+            wave_left,
+            militia_left,
+            "the spearmen did not beat the cavalry wave"
+        );
         ok = false;
     }
     if !arrows {
@@ -935,12 +1401,20 @@ fn combat(dir: &Path) -> bool {
         ok = false;
     }
     if hash != again {
-        tracing::error!(first = hash, second = again, "two runs of the same fight diverged");
+        tracing::error!(
+            first = hash,
+            second = again,
+            "two runs of the same fight diverged"
+        );
         ok = false;
     }
     // The wave attacked the viewer's base: one alert at least, and Last alert looks at it.
     if alerts == 0 || !looked {
-        tracing::error!(alerts, looked, "the attack raised no alert, or Last alert did not bring the camera to it");
+        tracing::error!(
+            alerts,
+            looked,
+            "the attack raised no alert, or Last alert did not bring the camera to it"
+        );
         ok = false;
     }
     tracing::info!(wave_left, militia_left, arrows, hash, alerts, "combat");
@@ -951,24 +1425,45 @@ fn combat(dir: &Path) -> bool {
 const MATCH_S: f32 = 600.0;
 
 fn ten_minutes(dir: &Path) -> bool {
-    let Some(mut run) = headless_match(dir) else { return false };
+    let Some(mut run) = headless_match(dir) else {
+        return false;
+    };
     let started = std::time::Instant::now();
     for _ in 0..(MATCH_S / FRAME_DT) as u32 {
         autopilot::think(&mut run.world);
         run.frame(FRAME_DT, app::frame);
     }
     let world = &run.world;
-    let units = |player: u8, kinds: &[&str]| world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == PlayerId(player) && kinds.contains(&u.kind.as_str())).count();
-    let finished = |kind: &str| {
-        world.query::<(&sim::SimBuilding, Option<&sim::Construction>)>().iter().filter(|(b, c)| b.owner == PlayerId(0) && b.kind == kind && c.is_none()).count()
+    let units = |player: u8, kinds: &[&str]| {
+        world
+            .query::<&sim::SimUnit>()
+            .iter()
+            .filter(|u| u.owner == PlayerId(player) && kinds.contains(&u.kind.as_str()))
+            .count()
     };
-    let outcome = world.get_resource::<sim::Outcome>().map(|o| o.clone()).unwrap_or_default();
+    let finished = |kind: &str| {
+        world
+            .query::<(&sim::SimBuilding, Option<&sim::Construction>)>()
+            .iter()
+            .filter(|(b, c)| b.owner == PlayerId(0) && b.kind == kind && c.is_none())
+            .count()
+    };
+    let outcome = world
+        .get_resource::<sim::Outcome>()
+        .map(|o| o.clone())
+        .unwrap_or_default();
     let defeated = outcome.defeated.contains(&PlayerId(0));
     let (villagers, militia) = (units(0, &["villager"]), units(0, &["militia"]));
     let (houses, barracks) = (finished("house"), finished("barracks"));
     let attackers = units(1, &["militia", "archer", "light_cavalry"]);
-    let stock = world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&PlayerId(0)).copied()).unwrap_or_default();
-    let (food, wood) = (stock.whole(crate::data::Resource::Food), stock.whole(crate::data::Resource::Wood));
+    let stock = world
+        .get_resource::<sim::Stocks>()
+        .and_then(|s| s.0.get(&PlayerId(0)).copied())
+        .unwrap_or_default();
+    let (food, wood) = (
+        stock.whole(crate::data::Resource::Food),
+        stock.whole(crate::data::Resource::Wood),
+    );
     println!(
         "10-minute match: {} — {villagers} villagers, {militia} militia, {houses} houses, {barracks} barracks; {attackers} attackers left; food {food}, wood {wood}",
         if defeated { "defeated" } else { "standing" }
@@ -982,14 +1477,28 @@ fn ten_minutes(dir: &Path) -> bool {
     // small changes to how units walk and work (7 to 11 seen on 2026-11-30), so the line sits below
     // that swing, not at the top of it, where it first was (10).
     if villagers < 8 || houses < 1 || barracks < 1 {
-        tracing::error!(villagers, houses, barracks, "the scripted player's base did not grow");
+        tracing::error!(
+            villagers,
+            houses,
+            barracks,
+            "the scripted player's base did not grow"
+        );
         ok = false;
     }
     if attackers > 9 {
         tracing::error!(attackers, "the first two waves were not beaten");
         ok = false;
     }
-    tracing::info!(villagers, militia, houses, barracks, attackers, defeated, seconds = started.elapsed().as_secs_f32(), "10-minute match");
+    tracing::info!(
+        villagers,
+        militia,
+        houses,
+        barracks,
+        attackers,
+        defeated,
+        seconds = started.elapsed().as_secs_f32(),
+        "10-minute match"
+    );
     ok
 }
 
@@ -1006,7 +1515,10 @@ struct EconomyRun {
 
 impl EconomyRun {
     fn at(&self, age: crate::data::Age) -> Option<u32> {
-        self.reached.iter().find(|(a, _)| *a == age).map(|(_, s)| *s)
+        self.reached
+            .iter()
+            .find(|(a, _)| *a == age)
+            .map(|(_, s)| *s)
     }
 }
 
@@ -1017,7 +1529,10 @@ fn clock(seconds: Option<u32>) -> String {
 /// [`economist`] alone on the test duel's map for [`ECONOMY_S`] with `data` — no raids, no rival —
 /// and, at `swap.0` seconds, the data replaced by `swap.1` the way a saved file reaches a running
 /// match (`sim::replace_data`).
-fn economy_run(mut data: crate::data::GameData, swap: Option<(u32, crate::data::GameData)>) -> Result<EconomyRun, sim::SetupError> {
+fn economy_run(
+    mut data: crate::data::GameData,
+    swap: Option<(u32, crate::data::GameData)>,
+) -> Result<EconomyRun, sim::SetupError> {
     use crate::data::Age;
     data.rules.waves.clear();
     let mut scenario = Scenario::test_duel();
@@ -1038,20 +1553,37 @@ fn economy_run(mut data: crate::data::GameData, swap: Option<(u32, crate::data::
         economist::think(&mut world);
         sim::step(&mut world);
         let now = sim::age::of(&world, economist::ME);
-        if reached.last().map_or(now != Age::Tribal, |(a, _)| *a != now) {
+        if reached
+            .last()
+            .map_or(now != Age::Tribal, |(a, _)| *a != now)
+        {
             reached.push((now, step / sim::HZ));
         }
     }
-    let villagers = world.query::<&sim::SimUnit>().iter().filter(|u| u.owner == economist::ME && u.kind == "villager").count();
-    let stock = world.get_resource::<sim::Stocks>().and_then(|s| s.0.get(&economist::ME).copied()).unwrap_or_default();
-    Ok(EconomyRun { reached, villagers, stock })
+    let villagers = world
+        .query::<&sim::SimUnit>()
+        .iter()
+        .filter(|u| u.owner == economist::ME && u.kind == "villager")
+        .count();
+    let stock = world
+        .get_resource::<sim::Stocks>()
+        .and_then(|s| s.0.get(&economist::ME).copied())
+        .unwrap_or_default();
+    Ok(EconomyRun {
+        reached,
+        villagers,
+        stock,
+    })
 }
 
 /// The tenth check: [`economist`] reaches the empire age within [`ECONOMY_S`].
 fn economy_match(dir: &Path) -> bool {
     use crate::data::{Age, GameData, Resource};
     let started = std::time::Instant::now();
-    let run = match GameData::load(dir).map_err(|e| e.to_string()).and_then(|d| economy_run(d, None).map_err(|e| e.to_string())) {
+    let run = match GameData::load(dir)
+        .map_err(|e| e.to_string())
+        .and_then(|d| economy_run(d, None).map_err(|e| e.to_string()))
+    {
         Ok(r) => r,
         Err(e) => {
             tracing::error!("{e}");
@@ -1059,7 +1591,11 @@ fn economy_match(dir: &Path) -> bool {
         }
     };
     let villagers = run.villagers;
-    let (food, wood, gold) = (run.stock.whole(Resource::Food), run.stock.whole(Resource::Wood), run.stock.whole(Resource::Gold));
+    let (food, wood, gold) = (
+        run.stock.whole(Resource::Food),
+        run.stock.whole(Resource::Wood),
+        run.stock.whole(Resource::Gold),
+    );
     println!(
         "15-minute economy: kingdom age at {}, empire age at {}; {villagers} villagers; food {food}, wood {wood}, gold {gold}",
         clock(run.at(Age::Kingdom)),
@@ -1067,16 +1603,33 @@ fn economy_match(dir: &Path) -> bool {
     );
     let empire = run.at(Age::Empire).is_some();
     if !empire {
-        tracing::error!(villagers, food, wood, gold, "the scripted economy did not reach the empire age in 15 minutes");
+        tracing::error!(
+            villagers,
+            food,
+            wood,
+            gold,
+            "the scripted economy did not reach the empire age in 15 minutes"
+        );
     }
-    tracing::info!(villagers, empire, seconds = started.elapsed().as_secs_f32(), "15-minute economy");
+    tracing::info!(
+        villagers,
+        empire,
+        seconds = started.elapsed().as_secs_f32(),
+        "15-minute economy"
+    );
     empire
 }
 
 /// Clicks UI node `e` at its centre, the way the window's mouse would; `false` if it is not laid
 /// out on screen.
 fn click_node(run: &mut HeadlessFrames, e: Entity) -> bool {
-    let Some(at) = run.world.query::<&gizmo::ui::Node>().get(e).filter(|n| n.visible && n.size.min_element() > 0.0).map(|n| n.position + n.size / 2.0) else {
+    let Some(at) = run
+        .world
+        .query::<&gizmo::ui::Node>()
+        .get(e)
+        .filter(|n| n.visible && n.size.min_element() > 0.0)
+        .map(|n| n.position + n.size / 2.0)
+    else {
         return false;
     };
     run.input.set_mouse_position(at.x, at.y);
@@ -1101,21 +1654,44 @@ fn nation_sheet_on_a_phone(dir: &Path) -> bool {
         }
     };
     let mut world = World::new();
-    world.insert_resource(WindowInfo { width: 1164.0, height: 393.0 });
+    world.insert_resource(WindowInfo {
+        width: 1164.0,
+        height: 393.0,
+    });
     world.insert_resource(crate::hud::TouchScreen);
-    app::set_up_match(&mut world, files, crate::hud::Fonts::NONE, &sim::MapChoice::Test("duel".into()));
+    app::set_up_match(
+        &mut world,
+        files,
+        crate::hud::Fonts::NONE,
+        &sim::MapChoice::Test("duel".into()),
+    );
     let mut run = HeadlessFrames::new(world).add_plugin(UiPlugin);
     run.frame(FRAME_DT, app::frame);
     run.frame(FRAME_DT, app::frame);
     let words = |run: &HeadlessFrames| {
-        let about = run.world.get_resource::<MatchSetup>().map(|s| s.sheet().1)?;
-        run.world.query::<&gizmo::renderer::components::Text>().get(about).map(|t| t.content.clone())
+        let about = run
+            .world
+            .get_resource::<MatchSetup>()
+            .map(|s| s.sheet().1)?;
+        run.world
+            .query::<&gizmo::renderer::components::Text>()
+            .get(about)
+            .map(|t| t.content.clone())
     };
     for _ in 0..8 {
-        if run.world.get_resource::<MatchSetup>().is_some_and(|s| s.nation(0) == Some("ottoman")) {
+        if run
+            .world
+            .get_resource::<MatchSetup>()
+            .is_some_and(|s| s.nation(0) == Some("ottoman"))
+        {
             break;
         }
-        if !run.world.get_resource::<MatchSetup>().and_then(|s| s.player(0)).is_some_and(|b| click_node(&mut run, b)) {
+        if !run
+            .world
+            .get_resource::<MatchSetup>()
+            .and_then(|s| s.player(0))
+            .is_some_and(|b| click_node(&mut run, b))
+        {
             tracing::error!("the player's nation button is not on a phone's screen");
             return false;
         }
@@ -1126,7 +1702,10 @@ fn nation_sheet_on_a_phone(dir: &Path) -> bool {
         return false;
     };
     if !first.lines().last().is_some_and(|l| l.starts_with('›')) {
-        tracing::error!(sheet = first, "the Ottomans' sheet on a phone does not say there is more");
+        tracing::error!(
+            sheet = first,
+            "the Ottomans' sheet on a phone does not say there is more"
+        );
         return false;
     }
     // Tap by tap through its pages, each a page on, to the last and round to the first.
@@ -1146,7 +1725,10 @@ fn nation_sheet_on_a_phone(dir: &Path) -> bool {
         }
         page = next;
     }
-    tracing::error!(page, "the nation's sheet did not come round to its first page in eight taps");
+    tracing::error!(
+        page,
+        "the nation's sheet did not come round to its first page in eight taps"
+    );
     false
 }
 
@@ -1161,8 +1743,16 @@ fn match_settings(dir: &Path) -> bool {
         }
     };
     let mut world = World::new();
-    world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    app::set_up_match(&mut world, files, crate::hud::Fonts::NONE, &sim::MapChoice::Test("duel".into()));
+    world.insert_resource(WindowInfo {
+        width: 1280.0,
+        height: 720.0,
+    });
+    app::set_up_match(
+        &mut world,
+        files,
+        crate::hud::Fonts::NONE,
+        &sim::MapChoice::Test("duel".into()),
+    );
     let mut run = HeadlessFrames::new(world).add_plugin(UiPlugin);
     // Laid out first, so the buttons have their places.
     run.frame(FRAME_DT, app::frame);
@@ -1171,11 +1761,17 @@ fn match_settings(dir: &Path) -> bool {
         tracing::error!("a match started before its settings were chosen");
         return false;
     }
-    let setup = |run: &HeadlessFrames, f: &dyn Fn(&MatchSetup) -> Option<Entity>| run.world.get_resource::<MatchSetup>().and_then(|s| f(&s));
+    let setup = |run: &HeadlessFrames, f: &dyn Fn(&MatchSetup) -> Option<Entity>| {
+        run.world.get_resource::<MatchSetup>().and_then(|s| f(&s))
+    };
     // Each player onto their nation, a click at a time.
     for (i, pick) in PICKS.iter().enumerate() {
         for _ in 0..8 {
-            if run.world.get_resource::<MatchSetup>().is_some_and(|s| s.nation(i) == Some(pick)) {
+            if run
+                .world
+                .get_resource::<MatchSetup>()
+                .is_some_and(|s| s.nation(i) == Some(pick))
+            {
                 break;
             }
             if !setup(&run, &|s| s.player(i)).is_some_and(|b| click_node(&mut run, b)) {
@@ -1204,31 +1800,56 @@ fn match_settings(dir: &Path) -> bool {
         run.frame(FRAME_DT, app::frame);
     }
     let mut ok = true;
-    let nations = run.world.get_resource::<sim::Nations>().map(|n| n.0.clone()).unwrap_or_default();
+    let nations = run
+        .world
+        .get_resource::<sim::Nations>()
+        .map(|n| n.0.clone())
+        .unwrap_or_default();
     let played: Vec<&str> = nations.values().map(String::as_str).collect();
     if played != PICKS {
         tracing::error!(?played, expected = ?PICKS, "the match did not start with the nations clicked");
         ok = false;
     }
-    let rules = run.world.get_resource::<crate::data::GameData>().map(|d| (d.rules.sovereignty.target, d.rules.pop_cap));
-    if !run.world.get_resource::<crate::data::GameData>().is_some_and(|d| d.ages.contains_key(&crate::data::Age::Industrial)) {
-        tracing::error!("the match started without the Industrial age, which is on unless turned off");
+    let rules = run
+        .world
+        .get_resource::<crate::data::GameData>()
+        .map(|d| (d.rules.sovereignty.target, d.rules.pop_cap));
+    if !run
+        .world
+        .get_resource::<crate::data::GameData>()
+        .is_some_and(|d| d.ages.contains_key(&crate::data::Age::Industrial))
+    {
+        tracing::error!(
+            "the match started without the Industrial age, which is on unless turned off"
+        );
         ok = false;
     }
     if rules != Some((9000, 200)) {
-        tracing::error!(?rules, "the match did not start with the target and cap clicked (9,000 and 200)");
+        tracing::error!(
+            ?rules,
+            "the match did not start with the target and cap clicked (9,000 and 200)"
+        );
         ok = false;
     }
-    let difficulty = run.world.get_resource::<sim::settings::MatchSettings>().and_then(|s| s.difficulty.clone());
+    let difficulty = run
+        .world
+        .get_resource::<sim::settings::MatchSettings>()
+        .and_then(|s| s.difficulty.clone());
     if difficulty.as_deref() != Some("hard") {
-        tracing::error!(?difficulty, "the match did not start at the difficulty clicked (hard)");
+        tracing::error!(
+            ?difficulty,
+            "the match did not start at the difficulty clicked (hard)"
+        );
         ok = false;
     }
     if run.world.get_resource::<MatchSetup>().is_some() {
         tracing::error!("the match settings stayed on screen after Start");
         ok = false;
     }
-    let steps = run.world.get_resource::<sim::SimClock>().map_or(0, |c| c.step);
+    let steps = run
+        .world
+        .get_resource::<sim::SimClock>()
+        .map_or(0, |c| c.step);
     if steps == 0 {
         tracing::error!("the match did not run after Start");
         ok = false;
@@ -1252,19 +1873,44 @@ mod balance_probe {
         let base = GameData::load(&crate::data::default_dir()).expect("repository data loads");
         type Tweak = (&'static str, fn(&mut GameData));
         let tweaks: [Tweak; 10] = [
-            ("villager speed 2.2 → 2.6", |d| d.units.get_mut("villager").unwrap().speed = 2.6),
-            ("villager carries 10 → 15", |d| d.units.get_mut("villager").unwrap().carry = Some(15)),
-            ("villager costs 50 → 40 food", |d| d.units.get_mut("villager").unwrap().cost.food = 40),
-            ("berry bush 0.35 → 0.45 a second", |d| d.resources.get_mut("berry_bush").unwrap().rate = 0.45),
-            ("deer 100 → 150 food", |d| d.resources.get_mut("deer").unwrap().amount = 150),
-            ("farm 0.33 → 0.40 a second", |d| d.resources.get_mut("farm_field").unwrap().rate = 0.40),
-            ("farm costs 60 → 40 wood", |d| d.buildings.get_mut("farm").unwrap().cost.wood = 40),
-            ("tree 0.40 → 0.30 a second", |d| d.resources.get_mut("tree").unwrap().rate = 0.30),
-            ("kingdom age 500 → 400 food", |d| d.ages.get_mut(&Age::Kingdom).unwrap().cost.food = 400),
-            ("empire age 800 → 650 food", |d| d.ages.get_mut(&Age::Empire).unwrap().cost.food = 650),
+            ("villager speed 2.2 → 2.6", |d| {
+                d.units.get_mut("villager").unwrap().speed = 2.6
+            }),
+            ("villager carries 10 → 15", |d| {
+                d.units.get_mut("villager").unwrap().carry = Some(15)
+            }),
+            ("villager costs 50 → 40 food", |d| {
+                d.units.get_mut("villager").unwrap().cost.food = 40
+            }),
+            ("berry bush 0.35 → 0.45 a second", |d| {
+                d.resources.get_mut("berry_bush").unwrap().rate = 0.45
+            }),
+            ("deer 100 → 150 food", |d| {
+                d.resources.get_mut("deer").unwrap().amount = 150
+            }),
+            ("farm 0.33 → 0.40 a second", |d| {
+                d.resources.get_mut("farm_field").unwrap().rate = 0.40
+            }),
+            ("farm costs 60 → 40 wood", |d| {
+                d.buildings.get_mut("farm").unwrap().cost.wood = 40
+            }),
+            ("tree 0.40 → 0.30 a second", |d| {
+                d.resources.get_mut("tree").unwrap().rate = 0.30
+            }),
+            ("kingdom age 500 → 400 food", |d| {
+                d.ages.get_mut(&Age::Kingdom).unwrap().cost.food = 400
+            }),
+            ("empire age 800 → 650 food", |d| {
+                d.ages.get_mut(&Age::Empire).unwrap().cost.food = 650
+            }),
         ];
         let row = |name: &str, r: &EconomyRun| {
-            println!("| {name} | {} | {} | {} |", clock(r.at(Age::Kingdom)), clock(r.at(Age::Empire)), r.villagers);
+            println!(
+                "| {name} | {} | {} | {} |",
+                clock(r.at(Age::Kingdom)),
+                clock(r.at(Age::Empire)),
+                r.villagers
+            );
         };
         println!("| change, at 2:00 | kingdom age | empire age | villagers at 15:00 |\n|---|---|---|---|");
         row("none", &economy_run(base.clone(), None).unwrap());

@@ -28,7 +28,9 @@ pub fn drawn(quality: Graphics) -> (bool, f32) {
 pub fn follow() -> impl FnMut(&World, &mut Renderer) + Send + 'static {
     let mut set: Option<Graphics> = None;
     move |world, renderer| {
-        let quality = world.get_resource::<Prefs>().map_or_else(Graphics::default, |p| p.graphics);
+        let quality = world
+            .get_resource::<Prefs>()
+            .map_or_else(Graphics::default, |p| p.graphics);
         if set == Some(quality) {
             return;
         }
@@ -52,6 +54,10 @@ mod tests {
             assert!(shadows >= last.0 && scale > last.1, "{quality:?}");
             last = (shadows, scale);
         }
-        assert_eq!(drawn(Graphics::High), (true, 1.0), "the highest is the game as it was");
+        assert_eq!(
+            drawn(Graphics::High),
+            (true, 1.0),
+            "the highest is the game as it was"
+        );
     }
 }

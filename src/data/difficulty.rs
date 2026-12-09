@@ -44,9 +44,14 @@ impl Difficulties {
     /// What is wrong with the levels, if anything.
     pub fn problem(&self) -> Option<String> {
         if !self.levels.contains_key(&self.default) {
-            return Some(format!("the default level \"{}\" is not among the levels", self.default));
+            return Some(format!(
+                "the default level \"{}\" is not among the levels",
+                self.default
+            ));
         }
-        if let Some((id, _)) = self.levels.iter().find(|(_, l)| l.reaction <= 0.0 || l.gather <= 0.0 || l.holds_off < 0.0 || l.fronts == 0) {
+        if let Some((id, _)) = self.levels.iter().find(|(_, l)| {
+            l.reaction <= 0.0 || l.gather <= 0.0 || l.holds_off < 0.0 || l.fronts == 0
+        }) {
             return Some(format!("level \"{id}\": reaction and gather above zero, holds_off not below, a front at least"));
         }
         None

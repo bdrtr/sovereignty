@@ -133,7 +133,9 @@ pub enum Button {
 impl TutorialDef {
     /// The steps in order, each with its chapter.
     pub fn steps(&self) -> impl Iterator<Item = (&Chapter, &Step)> {
-        self.chapters.iter().flat_map(|c| c.steps.iter().map(move |s| (c, s)))
+        self.chapters
+            .iter()
+            .flat_map(|c| c.steps.iter().map(move |s| (c, s)))
     }
 
     /// What is wrong with it against the rest of the data, if anything.
@@ -143,11 +145,25 @@ impl TutorialDef {
                 return Some(format!("its nation \"{nation}\" is not in data/nations"));
             }
         }
-        if let Some(u) = self.units.iter().find(|u| !data.units.contains_key(&u.kind)) {
-            return Some(format!("it puts a unit \"{}\" on the map, which is not in units.ron", u.kind));
+        if let Some(u) = self
+            .units
+            .iter()
+            .find(|u| !data.units.contains_key(&u.kind))
+        {
+            return Some(format!(
+                "it puts a unit \"{}\" on the map, which is not in units.ron",
+                u.kind
+            ));
         }
-        if let Some(n) = self.nodes.iter().find(|n| !data.resources.contains_key(&n.kind)) {
-            return Some(format!("it puts a node \"{}\" on the map, which is not in resources.ron", n.kind));
+        if let Some(n) = self
+            .nodes
+            .iter()
+            .find(|n| !data.resources.contains_key(&n.kind))
+        {
+            return Some(format!(
+                "it puts a node \"{}\" on the map, which is not in resources.ron",
+                n.kind
+            ));
         }
         if self.chapters.is_empty() || self.chapters.iter().any(|c| c.steps.is_empty()) {
             return Some("it has no chapter, or a chapter with no step".into());
@@ -159,16 +175,21 @@ impl TutorialDef {
                 return Some(format!("step \"{at}\" is given twice"));
             }
             if step.id == "title" {
-                return Some(format!("step \"{at}\": \"title\" names the chapter's title in the language tables"));
+                return Some(format!(
+                    "step \"{at}\": \"title\" names the chapter's title in the language tables"
+                ));
             }
-            let thing = |kind: &str| data.units.contains_key(kind) || data.buildings.contains_key(kind);
+            let thing =
+                |kind: &str| data.units.contains_key(kind) || data.buildings.contains_key(kind);
             let named = match &step.goal {
                 Goal::Select(u) => data.units.contains_key(u).then_some(()).ok_or(u),
                 Goal::Have(k, _) => thing(k).then_some(()).ok_or(k),
                 _ => Ok(()),
             };
             if let Err(kind) = named {
-                return Some(format!("step \"{at}\" counts \"{kind}\", which is neither a unit nor a building"));
+                return Some(format!(
+                    "step \"{at}\" counts \"{kind}\", which is neither a unit nor a building"
+                ));
             }
             for point in &step.point {
                 let known = match point {
@@ -179,7 +200,9 @@ impl TutorialDef {
                     _ => true,
                 };
                 if !known {
-                    return Some(format!("step \"{at}\" points at {point:?}, which the data does not have"));
+                    return Some(format!(
+                        "step \"{at}\" points at {point:?}, which the data does not have"
+                    ));
                 }
             }
         }

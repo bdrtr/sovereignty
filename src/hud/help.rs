@@ -26,7 +26,12 @@ impl Help {
         let panel = panel(world);
         let text = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
         raise(world, &[panel, text], OVER);
-        Self { hint, panel, text, open: false }
+        Self {
+            hint,
+            panel,
+            text,
+            open: false,
+        }
     }
 
     /// Opens the panel, as F1 would: the settings menu's "Controls".
@@ -35,14 +40,22 @@ impl Help {
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
-        let pressed = world.get_resource::<Input>().is_some_and(|i| code_from_name(KEY).is_some_and(|k| i.is_key_just_pressed(k)));
+        let pressed = world
+            .get_resource::<Input>()
+            .is_some_and(|i| code_from_name(KEY).is_some_and(|k| i.is_key_just_pressed(k)));
         if pressed {
             self.open = !self.open;
             tracing::debug!(open = self.open, "controls panel");
         }
         let (hint_at, hint_size) = super::strip::hint_box(window);
         // (a key's hint, so not on a touch screen)
-        place(world, self.hint, hint_at, hint_size, !super::touch_first(world));
+        place(
+            world,
+            self.hint,
+            hint_at,
+            hint_size,
+            !super::touch_first(world),
+        );
         let hint = crate::lang::text(world, "help.hint");
         set_text(world, self.hint, &hint);
         // What the panel says: the bindings of `view::camera`, `gizmo::rts` and `control`; as tall
@@ -52,6 +65,12 @@ impl Help {
         let size = Vec2::new(WIDTH, controls.lines().count() as f32 * LINE + 2.0 * PAD);
         let at = ((window - size) / 2.0).max(Vec2::ZERO);
         place(world, self.panel, at, size, self.open);
-        place(world, self.text, at + Vec2::new(20.0, PAD), size - Vec2::new(40.0, 2.0 * PAD), self.open);
+        place(
+            world,
+            self.text,
+            at + Vec2::new(20.0, PAD),
+            size - Vec2::new(40.0, 2.0 * PAD),
+            self.open,
+        );
     }
 }

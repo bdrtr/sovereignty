@@ -5,9 +5,9 @@ use gizmo::prelude::*;
 use gizmo::rts::{CellRect, PlacementGrid};
 
 use super::building::take_ground;
-use super::PlayerId;
 use super::economy::{per_step, MICRO};
 use super::ids::{SimId, SimIndex};
+use super::PlayerId;
 use crate::data::{Resource, ResourceDef};
 
 /// A resource node in the simulation.
@@ -47,14 +47,22 @@ gizmo::core::impl_component!(SimResource);
 /// The grid cell a node at `at` stands on.
 fn cell(world: &World, at: Vec3) -> Option<CellRect> {
     let (x, z) = world.get_resource::<PlacementGrid>()?.cell_at(at);
-    Some(CellRect { x, z, width: 1, depth: 1 })
+    Some(CellRect {
+        x,
+        z,
+        width: 1,
+        depth: 1,
+    })
 }
 
 /// Puts a node of `def` on the ground at `at`; a blocking one takes its cell, for building and for
 /// pathfinding.
 pub(super) fn spawn(world: &mut World, def: &ResourceDef, at: Vec3) -> SimId {
     let at = Vec3::new(at.x, 0.0, at.z);
-    let id = world.get_resource::<SimIndex>().expect("sim::setup inserts the SimIndex").peek();
+    let id = world
+        .get_resource::<SimIndex>()
+        .expect("sim::setup inserts the SimIndex")
+        .peek();
     let entity = world.spawn_bundle((
         Transform::new(at),
         GlobalTransform::default(),
@@ -73,13 +81,25 @@ pub(super) fn spawn(world: &mut World, def: &ResourceDef, at: Vec3) -> SimId {
     if let Some(cell) = cell(world, at) {
         take_ground(world, cell, def.blocks, true);
     }
-    world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
+    world
+        .get_resource_mut::<SimIndex>()
+        .expect("checked above")
+        .insert(entity)
 }
 
 /// Grows a field of `def` on `farm` (owned by `owner`), at its centre `at`. It takes no ground:
 /// the farm holds it.
-pub(super) fn spawn_field(world: &mut World, def: &ResourceDef, farm: SimId, owner: PlayerId, at: Vec3) -> SimId {
-    let id = world.get_resource::<SimIndex>().expect("sim::setup inserts the SimIndex").peek();
+pub(super) fn spawn_field(
+    world: &mut World,
+    def: &ResourceDef,
+    farm: SimId,
+    owner: PlayerId,
+    at: Vec3,
+) -> SimId {
+    let id = world
+        .get_resource::<SimIndex>()
+        .expect("sim::setup inserts the SimIndex")
+        .peek();
     let entity = world.spawn_bundle((
         Transform::new(Vec3::new(at.x, 0.0, at.z)),
         GlobalTransform::default(),
@@ -95,19 +115,31 @@ pub(super) fn spawn_field(world: &mut World, def: &ResourceDef, farm: SimId, own
             afloat: false,
         },
     ));
-    world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
+    world
+        .get_resource_mut::<SimIndex>()
+        .expect("checked above")
+        .insert(entity)
 }
 
 /// Takes `entity`, a node, off the map: its id retired, its cell (if it holds one) freed.
 pub(super) fn remove(world: &mut World, entity: Entity) {
-    let Some((id, blocks, farm)) = world.query::<&SimResource>().get(entity).map(|n| (n.id, n.blocks, n.farm)) else { return };
+    let Some((id, blocks, farm)) = world
+        .query::<&SimResource>()
+        .get(entity)
+        .map(|n| (n.id, n.blocks, n.farm))
+    else {
+        return;
+    };
     if farm.is_none() {
         let at = world.query::<&Transform>().get(entity).map(|t| t.position);
         if let Some(cell) = at.and_then(|at| cell(world, at)) {
             take_ground(world, cell, blocks, false);
         }
     }
-    world.get_resource_mut::<SimIndex>().expect("sim::setup").remove(id);
+    world
+        .get_resource_mut::<SimIndex>()
+        .expect("sim::setup")
+        .remove(id);
     if let Some(e) = world.live(entity) {
         world.despawn(e);
     }
@@ -118,7 +150,9 @@ pub(super) fn remove(world: &mut World, entity: Entity) {
 pub(super) fn take(world: &mut World, entity: Entity, want: u64) -> u64 {
     let (taken, emptied) = {
         let mut nodes = world.query_mut::<&mut SimResource>();
-        let Some(mut node) = nodes.get_mut(entity) else { return 0 };
+        let Some(mut node) = nodes.get_mut(entity) else {
+            return 0;
+        };
         let taken = want.min(node.remaining);
         node.remaining -= taken;
         (taken, (node.remaining == 0).then(|| (node.id, node.farm)))

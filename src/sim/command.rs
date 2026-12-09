@@ -4,27 +4,27 @@
 use gizmo::ai::NavAgent;
 use gizmo::prelude::*;
 
+use super::age;
 use super::combat::{self, Combat, Stance};
 use super::construction;
-use super::production::{self, Rally};
-use super::age;
 use super::factory;
 use super::farm;
-use super::gather;
-use super::market;
-use super::trade;
 use super::garrison;
-use super::packing;
+use super::gather;
 use super::haul;
-use super::march;
-use super::rails;
-use super::notice::{self, NoticeKind};
-use super::worker::{self, Worker};
 use super::ids::{SimId, SimIndex};
+use super::march;
+use super::market;
+use super::notice::{self, NoticeKind};
+use super::packing;
+use super::production::{self, Rally};
+use super::rails;
 use super::resource::SimResource;
+use super::trade;
 use super::unit::SimUnit;
-use crate::data::Resource;
+use super::worker::{self, Worker};
 use super::PlayerId;
+use crate::data::Resource;
 
 /// What a command does.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -37,15 +37,28 @@ pub enum CommandKind {
     Gather { units: Vec<SimId>, node: SimId },
     /// Lay a foundation of `building` (id in `data/buildings.ron`) as near world `(x, z)` `at` as
     /// the grid allows, paying for it, and set the workers among `units` to build it.
-    Build { units: Vec<SimId>, building: String, at: Vec2 },
+    Build {
+        units: Vec<SimId>,
+        building: String,
+        at: Vec2,
+    },
     /// Lay a foundation of `building` (a piece laid as a line) on each of world `(x, z)` `at`, in
     /// order, paying for each — stopping where the stock runs out — and set the workers among
     /// `units` to build them, the first first.
-    BuildLine { units: Vec<SimId>, building: String, at: Vec<Vec2> },
+    BuildLine {
+        units: Vec<SimId>,
+        building: String,
+        at: Vec<Vec2>,
+    },
     /// Lay a foundation of `building` (a bridge) `size` `(x, z)` metres, as long as its crossing,
     /// as near world `(x, z)` `at` as the grid allows, paying for it, and set the workers among
     /// `units` to build it.
-    BuildSpan { units: Vec<SimId>, building: String, at: Vec2, size: Vec2 },
+    BuildSpan {
+        units: Vec<SimId>,
+        building: String,
+        at: Vec2,
+        size: Vec2,
+    },
     /// Set the workers among `units` to build `site`, one of the player's foundations.
     Construct { units: Vec<SimId>, site: SimId },
     /// Queue a `unit` (id in `data/units.ron`) at `building`, paying for it.
@@ -68,7 +81,11 @@ pub enum CommandKind {
     /// Upgrade `building` into what its data upgrades it to (a watch tower into an arrow tower).
     Upgrade { building: SimId },
     /// Buy (or sell) a lot of `resource` at `market` for gold.
-    Barter { market: SimId, resource: Resource, buy: bool },
+    Barter {
+        market: SimId,
+        resource: Resource,
+        buy: bool,
+    },
     /// `building` (a factory) makes `resource` from now on.
     SetOutput { building: SimId, resource: Resource },
     /// The traders among `units` trade between their nearest building of the kind they trade at
@@ -76,7 +93,11 @@ pub enum CommandKind {
     Trade { units: Vec<SimId>, market: SimId },
     /// The carriers among `units` haul from the store `from` to `to` (or the nearest drop-off
     /// writing to the main stock), back and forth; the others walk to `from`.
-    Haul { units: Vec<SimId>, from: SimId, to: Option<SimId> },
+    Haul {
+        units: Vec<SimId>,
+        from: SimId,
+        to: Option<SimId>,
+    },
     /// The units `building` (one of the player's, with shelter) takes walk into it; the others are
     /// left as they were.
     Garrison { units: Vec<SimId>, building: SimId },
@@ -137,17 +158,24 @@ impl CommandQueue {
 
     /// Queues `command`, a replay's or not.
     pub(super) fn push_replayed(&mut self, command: Command) {
-        self.pending.push(Pending { arrival: self.arrivals, command });
+        self.pending.push(Pending {
+            arrival: self.arrivals,
+            command,
+        });
         self.arrivals += 1;
     }
 
     /// Takes out, in order, the commands due at `step` (or overdue), stamped with `step`.
     pub fn take_due(&mut self, step: u64) -> Vec<Command> {
-        let (mut due, rest): (Vec<Pending>, Vec<Pending>) =
-            std::mem::take(&mut self.pending).into_iter().partition(|p| p.command.step <= step);
+        let (mut due, rest): (Vec<Pending>, Vec<Pending>) = std::mem::take(&mut self.pending)
+            .into_iter()
+            .partition(|p| p.command.step <= step);
         self.pending = rest;
         due.sort_by_key(|p| (p.command.player, p.arrival));
-        let due: Vec<Command> = due.into_iter().map(|p| Command { step, ..p.command }).collect();
+        let due: Vec<Command> = due
+            .into_iter()
+            .map(|p| Command { step, ..p.command })
+            .collect();
         self.log.extend(due.iter().cloned());
         due
     }
@@ -169,16 +197,25 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         }
         CommandKind::Train { building, unit } => {
             match production::train(world, command.player, *building, unit) {
-                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, "unit queued"),
+                Ok(()) => {
+                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, "unit queued")
+                }
                 // The player's screen showed it possible; under latency it may no longer be.
                 Err(refused) => {
                     tracing::debug!(step = command.step, player = command.player.0, building = building.0, unit = %unit, ?refused, "unit not queued");
                     let kind = match refused {
-                        production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        production::Refused::CannotAfford(short) => {
+                            Some(NoticeKind::CannotAfford(short))
+                        }
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
                         production::Refused::AtLimit(limit) => Some(NoticeKind::AtLimit { limit }),
-                        production::Refused::NotABuilding | production::Refused::DoesNotTrain | production::Refused::TooEarly | production::Refused::NeedsTech | production::Refused::Research(_) | production::Refused::Advance(_) => None,
+                        production::Refused::NotABuilding
+                        | production::Refused::DoesNotTrain
+                        | production::Refused::TooEarly
+                        | production::Refused::NeedsTech
+                        | production::Refused::Research(_)
+                        | production::Refused::Advance(_) => None,
                     };
                     if let Some(kind) = kind {
                         notice::tell(world, command.player, kind);
@@ -188,20 +225,36 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             return;
         }
         CommandKind::SetRally { buildings, rally } => {
-            tracing::debug!(step = command.step, player = command.player.0, buildings = buildings.len(), ?rally, "rally point");
+            tracing::debug!(
+                step = command.step,
+                player = command.player.0,
+                buildings = buildings.len(),
+                ?rally,
+                "rally point"
+            );
             return production::set_rally(world, command.player, buildings, *rally);
         }
         CommandKind::Repeat { building, on } => {
-            tracing::debug!(step = command.step, player = command.player.0, building = building.0, on, "repeat mode");
+            tracing::debug!(
+                step = command.step,
+                player = command.player.0,
+                building = building.0,
+                on,
+                "repeat mode"
+            );
             return production::set_repeat(world, command.player, *building, *on);
         }
         CommandKind::Research { building, tech } => {
             match production::research(world, command.player, *building, tech) {
-                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, tech = %tech, "technology queued"),
+                Ok(()) => {
+                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, tech = %tech, "technology queued")
+                }
                 Err(refused) => {
                     tracing::debug!(step = command.step, player = command.player.0, building = building.0, tech = %tech, ?refused, "technology not queued");
                     let kind = match refused {
-                        production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        production::Refused::CannotAfford(short) => {
+                            Some(NoticeKind::CannotAfford(short))
+                        }
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
                         _ => None,
@@ -215,15 +268,33 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         }
         CommandKind::Advance { building } => {
             match production::advance(world, command.player, *building) {
-                Ok(age) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?age, "advancing"),
+                Ok(age) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    building = building.0,
+                    ?age,
+                    "advancing"
+                ),
                 Err(refused) => {
-                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?refused, "not advancing");
+                    tracing::debug!(
+                        step = command.step,
+                        player = command.player.0,
+                        building = building.0,
+                        ?refused,
+                        "not advancing"
+                    );
                     let kind = match refused {
-                        production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        production::Refused::CannotAfford(short) => {
+                            Some(NoticeKind::CannotAfford(short))
+                        }
                         production::Refused::Full => Some(NoticeKind::QueueFull),
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
-                        production::Refused::Advance(age::Refused::Requires(age::Unmet::KindsOf { age, count })) => Some(NoticeKind::NeedsKindsOf { age, count }),
-                        production::Refused::Advance(age::Refused::Requires(age::Unmet::Named { age })) => Some(NoticeKind::NeedsNamed { age }),
+                        production::Refused::Advance(age::Refused::Requires(
+                            age::Unmet::KindsOf { age, count },
+                        )) => Some(NoticeKind::NeedsKindsOf { age, count }),
+                        production::Refused::Advance(age::Refused::Requires(
+                            age::Unmet::Named { age },
+                        )) => Some(NoticeKind::NeedsNamed { age }),
                         _ => None,
                     };
                     if let Some(kind) = kind {
@@ -235,11 +306,21 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         }
         CommandKind::Upgrade { building } => {
             match production::upgrade(world, command.player, *building) {
-                Ok(to) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, to = %to, "upgrade queued"),
+                Ok(to) => {
+                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, to = %to, "upgrade queued")
+                }
                 Err(refused) => {
-                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?refused, "upgrade not queued");
+                    tracing::debug!(
+                        step = command.step,
+                        player = command.player.0,
+                        building = building.0,
+                        ?refused,
+                        "upgrade not queued"
+                    );
                     let kind = match refused {
-                        production::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
+                        production::Refused::CannotAfford(short) => {
+                            Some(NoticeKind::CannotAfford(short))
+                        }
                         production::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
                         _ => None,
                     };
@@ -252,52 +333,148 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         }
         CommandKind::SetOutput { building, resource } => {
             match factory::set(world, command.player, *building, *resource) {
-                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?resource, "factory output set"),
-                Err(refused) => tracing::warn!(step = command.step, player = command.player.0, building = building.0, ?refused, "factory output not set"),
+                Ok(()) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    building = building.0,
+                    ?resource,
+                    "factory output set"
+                ),
+                Err(refused) => tracing::warn!(
+                    step = command.step,
+                    player = command.player.0,
+                    building = building.0,
+                    ?refused,
+                    "factory output not set"
+                ),
             }
             return;
         }
-        CommandKind::Barter { market, resource, buy } => {
+        CommandKind::Barter {
+            market,
+            resource,
+            buy,
+        } => {
             match market::barter(world, command.player, *market, *resource, *buy) {
-                Ok(gold) => tracing::debug!(step = command.step, player = command.player.0, ?resource, buy, gold, "barter"),
-                Err(market::Refused::CannotAfford(short)) => notice::tell(world, command.player, NoticeKind::CannotAfford(short)),
-                Err(refused) => tracing::debug!(step = command.step, player = command.player.0, ?refused, "barter refused"),
+                Ok(gold) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    ?resource,
+                    buy,
+                    gold,
+                    "barter"
+                ),
+                Err(market::Refused::CannotAfford(short)) => {
+                    notice::tell(world, command.player, NoticeKind::CannotAfford(short))
+                }
+                Err(refused) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    ?refused,
+                    "barter refused"
+                ),
             }
             return;
         }
         CommandKind::Pack { building } => {
             match packing::pack(world, command.player, *building) {
-                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, "packing up"),
-                Err(packing::Refused::NotBuilt) => notice::tell(world, command.player, NoticeKind::NotBuilt),
-                Err(packing::Refused::NotPackable) => tracing::warn!(step = command.step, player = command.player.0, building = building.0, "packing ordered at a building the player does not pack; skipped"),
-                Err(refused) => tracing::debug!(step = command.step, player = command.player.0, building = building.0, ?refused, "not packed"),
+                Ok(()) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    building = building.0,
+                    "packing up"
+                ),
+                Err(packing::Refused::NotBuilt) => {
+                    notice::tell(world, command.player, NoticeKind::NotBuilt)
+                }
+                Err(packing::Refused::NotPackable) => tracing::warn!(
+                    step = command.step,
+                    player = command.player.0,
+                    building = building.0,
+                    "packing ordered at a building the player does not pack; skipped"
+                ),
+                Err(refused) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    building = building.0,
+                    ?refused,
+                    "not packed"
+                ),
             }
             return;
         }
         CommandKind::SetUp { unit, at } => {
             match packing::send(world, command.player, *unit, *at) {
-                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, unit = unit.0, x = at.x, z = at.y, "packed building sent"),
-                Err(refused) => tracing::debug!(step = command.step, player = command.player.0, unit = unit.0, ?refused, "packed building not sent"),
+                Ok(()) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    unit = unit.0,
+                    x = at.x,
+                    z = at.y,
+                    "packed building sent"
+                ),
+                Err(refused) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    unit = unit.0,
+                    ?refused,
+                    "packed building not sent"
+                ),
             }
             return;
         }
         CommandKind::Ungarrison { building } => {
-            let target = world.get_resource::<SimIndex>().and_then(|i| i.entity(*building));
-            match target.filter(|&e| world.query::<&super::building::SimBuilding>().get(e).is_some_and(|b| b.owner == command.player)) {
+            let target = world
+                .get_resource::<SimIndex>()
+                .and_then(|i| i.entity(*building));
+            match target.filter(|&e| {
+                world
+                    .query::<&super::building::SimBuilding>()
+                    .get(e)
+                    .is_some_and(|b| b.owner == command.player)
+            }) {
                 Some(e) => {
-                    tracing::debug!(step = command.step, player = command.player.0, building = building.0, "garrison released");
+                    tracing::debug!(
+                        step = command.step,
+                        player = command.player.0,
+                        building = building.0,
+                        "garrison released"
+                    );
                     garrison::release(world, e);
                 }
-                None if target.is_some() => tracing::warn!(step = command.step, player = command.player.0, building = building.0, "release ordered at another player's building; skipped"),
-                None => tracing::debug!(step = command.step, player = command.player.0, building = building.0, "release ordered at a building no longer standing"),
+                None if target.is_some() => tracing::warn!(
+                    step = command.step,
+                    player = command.player.0,
+                    building = building.0,
+                    "release ordered at another player's building; skipped"
+                ),
+                None => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    building = building.0,
+                    "release ordered at a building no longer standing"
+                ),
             }
             return;
         }
         CommandKind::Reseed { mill, count } => {
             match farm::queue(world, command.player, *mill, *count) {
-                Ok(()) => tracing::debug!(step = command.step, player = command.player.0, mill = mill.0, count, "reseeds queued"),
+                Ok(()) => tracing::debug!(
+                    step = command.step,
+                    player = command.player.0,
+                    mill = mill.0,
+                    count,
+                    "reseeds queued"
+                ),
                 Err(refused) => {
-                    tracing::debug!(step = command.step, player = command.player.0, mill = mill.0, count, ?refused, "reseeds not queued");
+                    tracing::debug!(
+                        step = command.step,
+                        player = command.player.0,
+                        mill = mill.0,
+                        count,
+                        ?refused,
+                        "reseeds not queued"
+                    );
                     let kind = match refused {
                         farm::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
                         farm::Refused::NotBuilt => Some(NoticeKind::NotBuilt),
@@ -338,7 +515,10 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         };
         let sim_units = world.query::<&SimUnit>();
         for &id in units {
-            match index.entity(id).and_then(|e| sim_units.get(e).map(|u| (e, u.owner))) {
+            match index
+                .entity(id)
+                .and_then(|e| sim_units.get(e).map(|u| (e, u.owner)))
+            {
                 Some((e, owner)) if owner == command.player => own.push(e),
                 Some(_) => foreign += 1,
                 None => gone += 1,
@@ -346,10 +526,20 @@ pub(super) fn apply(world: &mut World, command: &Command) {
         }
     }
     if foreign > 0 {
-        tracing::warn!(step = command.step, player = command.player.0, foreign, "order for units the player does not own; skipped");
+        tracing::warn!(
+            step = command.step,
+            player = command.player.0,
+            foreign,
+            "order for units the player does not own; skipped"
+        );
     }
     if gone > 0 {
-        tracing::debug!(step = command.step, player = command.player.0, gone, "order for units no longer alive");
+        tracing::debug!(
+            step = command.step,
+            player = command.player.0,
+            gone,
+            "order for units no longer alive"
+        );
     }
     tracing::debug!(step = command.step, player = command.player.0, units = own.len(), kind = ?command.kind, "command");
 
@@ -366,23 +556,33 @@ pub(super) fn apply(world: &mut World, command: &Command) {
     }
     match &command.kind {
         CommandKind::Trade { market, .. } => {
-            let market_at = world.get_resource::<SimIndex>().and_then(|i| i.entity(*market)).and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
+            let market_at = world
+                .get_resource::<SimIndex>()
+                .and_then(|i| i.entity(*market))
+                .and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
             for &e in &own {
                 combat::disengage(world, e);
                 if trade::trades_at(world, e).is_some() {
                     trade::start(world, command.player, e, *market);
-                } else if let (Some(to), Some(mut agent)) = (market_at, world.query_mut::<&mut NavAgent>().get_mut(e)) {
+                } else if let (Some(to), Some(mut agent)) =
+                    (market_at, world.query_mut::<&mut NavAgent>().get_mut(e))
+                {
                     agent.set_target(to);
                 }
             }
         }
         CommandKind::Haul { from, to, .. } => {
-            let from_at = world.get_resource::<SimIndex>().and_then(|i| i.entity(*from)).and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
+            let from_at = world
+                .get_resource::<SimIndex>()
+                .and_then(|i| i.entity(*from))
+                .and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
             for &e in &own {
                 combat::disengage(world, e);
                 if world.query::<&haul::Hauler>().get(e).is_some() {
                     haul::route(world, command.player, e, *from, *to);
-                } else if let (Some(at), Some(mut agent)) = (from_at, world.query_mut::<&mut NavAgent>().get_mut(e)) {
+                } else if let (Some(at), Some(mut agent)) =
+                    (from_at, world.query_mut::<&mut NavAgent>().get_mut(e))
+                {
                     agent.set_target(at);
                 }
             }
@@ -393,7 +593,8 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 combat::disengage(world, e);
             }
             // A wagon goes along its rails, to the rail nearest where it was sent.
-            let (wagons, walkers): (Vec<Entity>, Vec<Entity>) = own.iter().partition(|&&e| rails::on_rails(world, e));
+            let (wagons, walkers): (Vec<Entity>, Vec<Entity>) =
+                own.iter().partition(|&&e| rails::on_rails(world, e));
             for e in wagons {
                 rails::send_toward(world, e, *to);
             }
@@ -412,17 +613,37 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             let node_at = world
                 .get_resource::<SimIndex>()
                 .and_then(|i| i.entity(*node))
-                .and_then(|e| world.query::<(&SimResource, &Transform)>().get(e).map(|(n, t)| (n.open_to(command.player), t.position)));
+                .and_then(|e| {
+                    world
+                        .query::<(&SimResource, &Transform)>()
+                        .get(e)
+                        .map(|(n, t)| (n.open_to(command.player), t.position))
+                });
             let Some((open, node_at)) = node_at else {
-                tracing::debug!(step = command.step, node = node.0, "gather order for a node that is gone");
+                tracing::debug!(
+                    step = command.step,
+                    node = node.0,
+                    "gather order for a node that is gone"
+                );
                 return;
             };
             if !open {
-                tracing::warn!(step = command.step, player = command.player.0, node = node.0, "gather order for another player's farm; skipped");
+                tracing::warn!(
+                    step = command.step,
+                    player = command.player.0,
+                    node = node.0,
+                    "gather order for another player's farm; skipped"
+                );
                 return;
             }
             // The workers spread over the clump (`gather::spread`); the rest walk to it.
-            let workers: Vec<Entity> = own.iter().copied().filter(|&e| world.query::<&Worker>().get(e).is_some() && gather::can_work(world, e, *node)).collect();
+            let workers: Vec<Entity> = own
+                .iter()
+                .copied()
+                .filter(|&e| {
+                    world.query::<&Worker>().get(e).is_some() && gather::can_work(world, e, *node)
+                })
+                .collect();
             for &e in &own {
                 combat::disengage(world, e);
             }
@@ -441,7 +662,9 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
         }
         CommandKind::Build { building, at, .. } => lay(world, command, &own, building, *at, None),
-        CommandKind::BuildSpan { building, at, size, .. } => lay(world, command, &own, building, *at, Some(*size)),
+        CommandKind::BuildSpan {
+            building, at, size, ..
+        } => lay(world, command, &own, building, *at, Some(*size)),
         CommandKind::BuildLine { building, at, .. } => {
             let (mut first, mut laid) = (None, 0usize);
             for spot in at {
@@ -470,7 +693,11 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 .and_then(|i| i.entity(*target))
                 .and_then(|e| world.query::<&Transform>().get(e).map(|t| t.position));
             let Some(target_at) = target_at else {
-                tracing::debug!(step = command.step, target = target.0, "attack order on something already gone");
+                tracing::debug!(
+                    step = command.step,
+                    target = target.0,
+                    "attack order on something already gone"
+                );
                 return;
             };
             for e in own {
@@ -487,8 +714,12 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 combat::set_stance(world, e, *stance);
             }
         }
-        CommandKind::Garrison { building, .. } => garrison::order(world, command.player, &own, *building),
-        CommandKind::Board { transport, .. } => super::transport::board(world, command.player, &own, *transport),
+        CommandKind::Garrison { building, .. } => {
+            garrison::order(world, command.player, &own, *building)
+        }
+        CommandKind::Board { transport, .. } => {
+            super::transport::board(world, command.player, &own, *transport)
+        }
         CommandKind::Unload { at, .. } => {
             let rest = super::transport::land(world, &own, *at);
             for &e in &rest {
@@ -497,14 +728,33 @@ pub(super) fn apply(world: &mut World, command: &Command) {
             }
             march::order(world, &rest, *at);
         }
-        CommandKind::Train { .. } | CommandKind::SetRally { .. } | CommandKind::Repeat { .. } | CommandKind::Reseed { .. } | CommandKind::Research { .. } | CommandKind::Advance { .. } | CommandKind::Upgrade { .. } | CommandKind::Barter { .. } | CommandKind::SetOutput { .. } | CommandKind::Ungarrison { .. } | CommandKind::Pack { .. } | CommandKind::SetUp { .. } | CommandKind::Surrender => {}
+        CommandKind::Train { .. }
+        | CommandKind::SetRally { .. }
+        | CommandKind::Repeat { .. }
+        | CommandKind::Reseed { .. }
+        | CommandKind::Research { .. }
+        | CommandKind::Advance { .. }
+        | CommandKind::Upgrade { .. }
+        | CommandKind::Barter { .. }
+        | CommandKind::SetOutput { .. }
+        | CommandKind::Ungarrison { .. }
+        | CommandKind::Pack { .. }
+        | CommandKind::SetUp { .. }
+        | CommandKind::Surrender => {}
     }
 }
 
 /// Lays a foundation of `building` at `at` (`size` metres where given: a bridge) for the command's
 /// player, and sets the workers among `own` to build it; a refusal the player should hear of is
 /// told.
-fn lay(world: &mut World, command: &Command, own: &[Entity], building: &str, at: Vec2, size: Option<Vec2>) {
+fn lay(
+    world: &mut World,
+    command: &Command,
+    own: &[Entity],
+    building: &str,
+    at: Vec2,
+    size: Option<Vec2>,
+) {
     match construction::place_sized(world, command.player, building, at, size) {
         Ok((site, _)) => {
             tracing::debug!(step = command.step, player = command.player.0, building = %building, site = site.0, "foundation laid");
@@ -517,7 +767,9 @@ fn lay(world: &mut World, command: &Command, own: &[Entity], building: &str, at:
                 construction::Refused::CannotAfford(short) => Some(NoticeKind::CannotAfford(short)),
                 construction::Refused::Taken => Some(NoticeKind::PlaceTaken),
                 construction::Refused::AtLimit(limit) => Some(NoticeKind::AtLimit { limit }),
-                construction::Refused::Unknown | construction::Refused::NoFootprint | construction::Refused::TooEarly => None,
+                construction::Refused::Unknown
+                | construction::Refused::NoFootprint
+                | construction::Refused::TooEarly => None,
             };
             if let Some(kind) = kind {
                 notice::tell(world, command.player, kind);
@@ -541,7 +793,13 @@ mod tests {
     use super::*;
 
     fn stop(player: u8, step: u64) -> Command {
-        Command { player: PlayerId(player), step, kind: CommandKind::Stop { units: vec![SimId(player.into())] } }
+        Command {
+            player: PlayerId(player),
+            step,
+            kind: CommandKind::Stop {
+                units: vec![SimId(player.into())],
+            },
+        }
     }
 
     #[test]
@@ -556,7 +814,10 @@ mod tests {
         let due = q.take_due(3);
         let players: Vec<u8> = due.iter().map(|c| c.player.0).collect();
         assert_eq!(players, [0, 0, 1]);
-        assert!(due.iter().all(|c| c.step == 3), "stamped with the step that applied them");
+        assert!(
+            due.iter().all(|c| c.step == 3),
+            "stamped with the step that applied them"
+        );
         assert_eq!(q.pending_len(), 1);
         assert_eq!(q.log, due);
     }

@@ -23,9 +23,17 @@ use crate::sim::{nation, Job, PlayerId};
 /// The share of the army each counter's tag should have, from the rivals' soldiers known: the
 /// rules' counter share times the share of the seen that its row answers. Soldiers of the rules'
 /// not-army tags (scouts) are not answered, nor counted.
-pub fn wanted(data: &GameData, rules: &PlanRules, seen: &BTreeMap<String, u32>) -> BTreeMap<String, f32> {
+pub fn wanted(
+    data: &GameData,
+    rules: &PlanRules,
+    seen: &BTreeMap<String, u32>,
+) -> BTreeMap<String, f32> {
     let tags = |kind: &str| data.unit(kind).map(|u| u.tags.clone()).unwrap_or_default();
-    let counted: Vec<(Vec<String>, u32)> = seen.iter().map(|(k, n)| (tags(k), *n)).filter(|(t, _)| !t.iter().any(|t| rules.not_army.contains(t))).collect();
+    let counted: Vec<(Vec<String>, u32)> = seen
+        .iter()
+        .map(|(k, n)| (tags(k), *n))
+        .filter(|(t, _)| !t.iter().any(|t| rules.not_army.contains(t)))
+        .collect();
     let total: u32 = counted.iter().map(|(_, n)| n).sum();
     let mut out = BTreeMap::new();
     if total == 0 {
@@ -33,7 +41,8 @@ pub fn wanted(data: &GameData, rules: &PlanRules, seen: &BTreeMap<String, u32>) 
     }
     for (tags, n) in counted {
         if let Some(row) = rules.mix.counters.iter().find(|c| tags.contains(&c.seen)) {
-            *out.entry(row.train.clone()).or_insert(0.0) += rules.mix.counter * n as f32 / total as f32;
+            *out.entry(row.train.clone()).or_insert(0.0) +=
+                rules.mix.counter * n as f32 / total as f32;
         }
     }
     out
@@ -41,7 +50,8 @@ pub fn wanted(data: &GameData, rules: &PlanRules, seen: &BTreeMap<String, u32>) 
 
 /// Whether a unit of `kind` carries `tag`.
 fn tagged(data: &GameData, kind: &str, tag: &str) -> bool {
-    data.unit(kind).is_some_and(|u| u.tags.iter().any(|t| t == tag))
+    data.unit(kind)
+        .is_some_and(|u| u.tags.iter().any(|t| t == tag))
 }
 
 /// Its soldiers and those in training, by kind.
@@ -64,13 +74,22 @@ fn army_now(data: &GameData, rules: &PlanRules, own: &Own) -> BTreeMap<String, u
 
 /// The counters, most wanted first: each one's shortfall against its share of the army (with one
 /// more soldier in it), those short only.
-fn shortfalls(data: &GameData, rules: &PlanRules, own: &Own, known: &Perception) -> Vec<(String, f32)> {
+fn shortfalls(
+    data: &GameData,
+    rules: &PlanRules,
+    own: &Own,
+    known: &Perception,
+) -> Vec<(String, f32)> {
     let now = army_now(data, rules, own);
     let size = now.values().sum::<u32>() as f32 + 1.0;
     let mut out: Vec<(String, f32)> = wanted(data, rules, &known.enemy_units)
         .into_iter()
         .map(|(tag, share)| {
-            let have: u32 = now.iter().filter(|(k, _)| tagged(data, k, &tag)).map(|(_, n)| n).sum();
+            let have: u32 = now
+                .iter()
+                .filter(|(k, _)| tagged(data, k, &tag))
+                .map(|(_, n)| n)
+                .sum();
             let short = share * size - have as f32;
             (tag, short)
         })
@@ -83,26 +102,57 @@ fn shortfalls(data: &GameData, rules: &PlanRules, own: &Own, known: &Perception)
 /// The latest of `units`, then the cheapest, then by id.
 fn best<'a>(data: &GameData, units: impl Iterator<Item = &'a String>) -> Option<String> {
     units
-        .filter_map(|u| data.unit(u).map(|d| (d.age, d.cost.food + d.cost.wood + d.cost.gold, u.clone())))
+        .filter_map(|u| {
+            data.unit(u)
+                .map(|d| (d.age, d.cost.food + d.cost.wood + d.cost.gold, u.clone()))
+        })
         .max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)).then(b.2.cmp(&a.2)))
         .map(|(.., u)| u)
 }
 
 /// The soldiers `player` may train at a building of `kind` now.
-fn trainable(world: &World, data: &GameData, rules: &PlanRules, player: PlayerId, kind: &str) -> Vec<String> {
-    let Some(def) = data.buildings.get(kind) else { return Vec::new() };
-    def.trains.iter().filter(|u| super::act::army_unit(data, rules, u) && nation::open_now(world, player, u)).cloned().collect()
+fn trainable(
+    world: &World,
+    data: &GameData,
+    rules: &PlanRules,
+    player: PlayerId,
+    kind: &str,
+) -> Vec<String> {
+    let Some(def) = data.buildings.get(kind) else {
+        return Vec::new();
+    };
+    def.trains
+        .iter()
+        .filter(|u| super::act::army_unit(data, rules, u) && nation::open_now(world, player, u))
+        .cloned()
+        .collect()
 }
 
 /// The soldier to train at a building of `kind`: answering the rivals (`counters`), the counter
 /// most wanted that it trains, else the latest it trains; else, for a mixed army, the one of those
 /// it trains that the army has fewest of (in training counted), the latest of those, the cheapest.
-pub fn pick(world: &World, data: &GameData, rules: &PlanRules, own: &Own, known: &Perception, kind: &str, counters: bool) -> Option<String> {
+pub fn pick(
+    world: &World,
+    data: &GameData,
+    rules: &PlanRules,
+    own: &Own,
+    known: &Perception,
+    kind: &str,
+    counters: bool,
+) -> Option<String> {
     let units = trainable(world, data, rules, own.player, kind);
     if !counters {
         let now = army_now(data, rules, own);
-        let fewest = units.iter().map(|u| now.get(u).copied().unwrap_or(0)).min()?;
-        return best(data, units.iter().filter(|u| now.get(*u).copied().unwrap_or(0) == fewest));
+        let fewest = units
+            .iter()
+            .map(|u| now.get(u).copied().unwrap_or(0))
+            .min()?;
+        return best(
+            data,
+            units
+                .iter()
+                .filter(|u| now.get(*u).copied().unwrap_or(0) == fewest),
+        );
     }
     for (tag, _) in shortfalls(data, rules, own, known) {
         if let Some(u) = best(data, units.iter().filter(|u| tagged(data, u, &tag))) {
@@ -121,7 +171,11 @@ pub fn riders_first(ctx: &super::act::Ctx, kind: &str) -> Option<String> {
     if wanted == 0 {
         return None;
     }
-    let riders: u32 = army_now(ctx.data, ctx.rules, ctx.own).iter().filter(|(k, _)| tagged(ctx.data, k, tag)).map(|(_, n)| n).sum();
+    let riders: u32 = army_now(ctx.data, ctx.rules, ctx.own)
+        .iter()
+        .filter(|(k, _)| tagged(ctx.data, k, tag))
+        .map(|(_, n)| n)
+        .sum();
     if riders >= wanted {
         return None;
     }
@@ -132,7 +186,12 @@ pub fn riders_first(ctx: &super::act::Ctx, kind: &str) -> Option<String> {
 /// The buildings it trains its army at: every kind of its finished buildings that trains a
 /// soldier it may train now, by kind.
 pub fn trained_at(world: &World, data: &GameData, rules: &PlanRules, own: &Own) -> Vec<String> {
-    let mut kinds: Vec<String> = own.buildings.iter().filter(|b| b.finished).map(|b| b.kind.clone()).collect();
+    let mut kinds: Vec<String> = own
+        .buildings
+        .iter()
+        .filter(|b| b.finished)
+        .map(|b| b.kind.clone())
+        .collect();
     kinds.sort();
     kinds.dedup();
     kinds.retain(|k| !trainable(world, data, rules, own.player, k).is_empty());
@@ -141,15 +200,27 @@ pub fn trained_at(world: &World, data: &GameData, rules: &PlanRules, own: &Own) 
 
 /// The building to raise for the counter wanted most, if none of its buildings (standing or going
 /// up) trains it: the cheapest that does and may be raised now.
-pub fn missing(world: &World, data: &GameData, rules: &PlanRules, own: &Own, known: &Perception) -> Option<String> {
+pub fn missing(
+    world: &World,
+    data: &GameData,
+    rules: &PlanRules,
+    own: &Own,
+    known: &Perception,
+) -> Option<String> {
     let (tag, _) = shortfalls(data, rules, own, known).into_iter().next()?;
-    let trains_it = |kind: &str| trainable(world, data, rules, own.player, kind).iter().any(|u| tagged(data, u, &tag));
+    let trains_it = |kind: &str| {
+        trainable(world, data, rules, own.player, kind)
+            .iter()
+            .any(|u| tagged(data, u, &tag))
+    };
     if own.buildings.iter().any(|b| trains_it(&b.kind)) {
         return None;
     }
     data.buildings
         .values()
-        .filter(|d| super::plan::raised(d) && nation::open_now(world, own.player, &d.id) && trains_it(&d.id))
+        .filter(|d| {
+            super::plan::raised(d) && nation::open_now(world, own.player, &d.id) && trains_it(&d.id)
+        })
         .min_by_key(|d| (d.cost.food + d.cost.wood + d.cost.gold, d.id.clone()))
         .map(|d| d.id.clone())
 }

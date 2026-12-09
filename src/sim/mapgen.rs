@@ -58,7 +58,10 @@ pub enum MapError {
     UnknownTemplate(String),
     UnknownSize(String),
     /// The template is mirrored and the size has no mirrored bases.
-    NotAtThisSize { template: String, size: String },
+    NotAtThisSize {
+        template: String,
+        size: String,
+    },
     /// The size's bases are copied neither twice nor four times.
     Symmetry(String),
     /// A coast for four, and the template does not say where its two shores run.
@@ -74,10 +77,21 @@ impl std::fmt::Display for MapError {
         match self {
             MapError::UnknownTemplate(t) => write!(f, "no map template \"{t}\" in maps.ron"),
             MapError::UnknownSize(s) => write!(f, "no map size \"{s}\" in maps.ron"),
-            MapError::NotAtThisSize { template, size } => write!(f, "the \"{template}\" template has no map for \"{size}\""),
-            MapError::Symmetry(s) => write!(f, "size \"{s}\": its bases must be copied two or four times"),
-            MapError::TwoSeas(t) => write!(f, "template \"{t}\": a coast for four needs its sea's shore_with_two"),
-            MapError::Regions(s) => write!(f, "size \"{s}\": its neutral regions do not share out evenly"),
+            MapError::NotAtThisSize { template, size } => {
+                write!(f, "the \"{template}\" template has no map for \"{size}\"")
+            }
+            MapError::Symmetry(s) => write!(
+                f,
+                "size \"{s}\": its bases must be copied two or four times"
+            ),
+            MapError::TwoSeas(t) => write!(
+                f,
+                "template \"{t}\": a coast for four needs its sea's shore_with_two"
+            ),
+            MapError::Regions(s) => write!(
+                f,
+                "size \"{s}\": its neutral regions do not share out evenly"
+            ),
             MapError::NoRoom(what) => write!(f, "no room on the map for {what}"),
         }
     }
@@ -160,18 +174,35 @@ fn cell_middle(p: Vec2) -> Vec2 {
 /// the same cells.
 fn stretches(shares: &[f32], length: f32, half: f32) -> Vec<(f32, f32)> {
     let edge = |at: f32| (at / CELL_SIZE).round() * CELL_SIZE;
-    RiverRules::places(shares, half).into_iter().map(|a| (edge(a - length * 0.5), edge(a + length * 0.5))).collect()
+    RiverRules::places(shares, half)
+        .into_iter()
+        .map(|a| (edge(a - length * 0.5), edge(a + length * 0.5)))
+        .collect()
 }
 
 /// Makes the map of `template` at `size` for `seed`, its players playing the test duel's nation
 /// until told others ([`Scenario::with_nations`]).
-pub fn generate(data: &GameData, template: &str, size: &str, seed: u64) -> Result<Scenario, MapError> {
+pub fn generate(
+    data: &GameData,
+    template: &str,
+    size: &str,
+    seed: u64,
+) -> Result<Scenario, MapError> {
     let rules = &data.maps;
-    let t = rules.templates.get(template).ok_or_else(|| MapError::UnknownTemplate(template.into()))?;
-    let s = rules.sizes.get(size).ok_or_else(|| MapError::UnknownSize(size.into()))?;
+    let t = rules
+        .templates
+        .get(template)
+        .ok_or_else(|| MapError::UnknownTemplate(template.into()))?;
+    let s = rules
+        .sizes
+        .get(size)
+        .ok_or_else(|| MapError::UnknownSize(size.into()))?;
     let bases = if t.mirrored { &s.mirrored } else { &s.turned };
     if !rules.makes(template, size) {
-        return Err(MapError::NotAtThisSize { template: template.into(), size: size.into() });
+        return Err(MapError::NotAtThisSize {
+            template: template.into(),
+            size: size.into(),
+        });
     }
     let symmetry = match (s.players / bases.len() as u32, t.mirrored) {
         (n @ (2 | 4), false) => Symmetry::Turned(n),
@@ -190,7 +221,15 @@ pub fn generate(data: &GameData, template: &str, size: &str, seed: u64) -> Resul
     maker.forests();
     maker.game_and_mines();
     maker.fish();
-    tracing::debug!(template, size, seed, regions = maker.regions.len(), hills = maker.hills.len(), nodes = maker.nodes.len(), "map generated");
+    tracing::debug!(
+        template,
+        size,
+        seed,
+        regions = maker.regions.len(),
+        hills = maker.hills.len(),
+        nodes = maker.nodes.len(),
+        "map generated"
+    );
     let mut scenario = maker.finish();
     scenario.map.template = Some(Cow::Owned(template.to_string()));
     Ok(scenario)
@@ -217,10 +256,26 @@ struct Maker<'a> {
 }
 
 impl<'a> Maker<'a> {
-    fn new(data: &'a GameData, template: &'a MapTemplate, size: &'a MapSize, symmetry: Symmetry, seed: u64) -> Self {
+    fn new(
+        data: &'a GameData,
+        template: &'a MapTemplate,
+        size: &'a MapSize,
+        symmetry: Symmetry,
+        seed: u64,
+    ) -> Self {
         let half = size.size * 0.5;
         let two = symmetry == Symmetry::Mirrored(4);
-        let sea = template.sea.map(|s| Sea { shore: if two { s.shore_with_two.unwrap_or(s.shore) } else { s.shore } * half, shallows: s.shallows, wander: s.wander, bay: s.bay, west: two });
+        let sea = template.sea.map(|s| Sea {
+            shore: if two {
+                s.shore_with_two.unwrap_or(s.shore)
+            } else {
+                s.shore
+            } * half,
+            shallows: s.shallows,
+            wander: s.wander,
+            bay: s.bay,
+            west: two,
+        });
         let mut dice = Dice(seed);
         let river = template.river.as_ref().map(|r| {
             let (wander, bend) = (dice.range(r.wander), dice.range(r.bend));
@@ -237,7 +292,22 @@ impl<'a> Maker<'a> {
                 narrows: Cow::Owned(stretches(&r.narrows, r.narrow_length, half)),
             }
         });
-        Self { data, template, size, symmetry, dice, half, sea, river, islands: None, bases: Vec::new(), regions: Vec::new(), hills: Vec::new(), forests: Vec::new(), nodes: Vec::new() }
+        Self {
+            data,
+            template,
+            size,
+            symmetry,
+            dice,
+            half,
+            sea,
+            river,
+            islands: None,
+            bases: Vec::new(),
+            regions: Vec::new(),
+            hills: Vec::new(),
+            forests: Vec::new(),
+            nodes: Vec::new(),
+        }
     }
 
     fn layout(&self) -> crate::data::maps::MapLayout {
@@ -261,20 +331,36 @@ impl<'a> Maker<'a> {
     /// its middle and its four sides — and wholly clear of a river, wholly on an island.
     fn on_land(&self, p: Vec2, radius: f32) -> bool {
         p.abs().max_element() + radius <= self.half - CELL_SIZE
-            && [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().all(|d| self.surface(p + *d * radius) == Surface::Land)
-            && self.river.as_ref().is_none_or(|r| r.clear_of(p.x, p.y, radius))
-            && self.islands.as_ref().is_none_or(|i| i.out_at(p.x, p.y) <= -radius)
+            && [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y]
+                .iter()
+                .all(|d| self.surface(p + *d * radius) == Surface::Land)
+            && self
+                .river
+                .as_ref()
+                .is_none_or(|r| r.clear_of(p.x, p.y, radius))
+            && self
+                .islands
+                .as_ref()
+                .is_none_or(|i| i.out_at(p.x, p.y) <= -radius)
     }
 
     /// A river's fords' flag points, on the ford, in the middle of the river: the one at the
     /// centre alone, then each with its half turn.
     fn fords(&self) -> Vec<Vec<Vec2>> {
-        let (Some(river), Some(rules)) = (&self.river, &self.template.river) else { return Vec::new() };
-        let ahead = RiverRules::places(&rules.fords, self.half).into_iter().filter(|a| *a >= 0.0);
+        let (Some(river), Some(rules)) = (&self.river, &self.template.river) else {
+            return Vec::new();
+        };
+        let ahead = RiverRules::places(&rules.fords, self.half)
+            .into_iter()
+            .filter(|a| *a >= 0.0);
         ahead
             .map(|a| {
                 let (x, z) = river.world(a, river.middle_at(a));
-                if a == 0.0 { vec![Vec2::new(x, z)] } else { self.symmetry.images(Vec2::new(x, z)) }
+                if a == 0.0 {
+                    vec![Vec2::new(x, z)]
+                } else {
+                    self.symmetry.images(Vec2::new(x, z))
+                }
             })
             .collect()
     }
@@ -282,16 +368,27 @@ impl<'a> Maker<'a> {
     /// A random place on the map, its edge's margin kept.
     fn somewhere(&mut self) -> Vec2 {
         let reach = self.half - self.layout().edge;
-        Vec2::new(self.dice.range((-reach, reach)), self.dice.range((-reach, reach)))
+        Vec2::new(
+            self.dice.range((-reach, reach)),
+            self.dice.range((-reach, reach)),
+        )
     }
 
     /// The first random place whose copies all pass `fits` and are `apart` from one another: its
     /// copies, or none after [`TRIES`].
-    fn place(&mut self, apart: f32, fits: impl Fn(&Self, Vec2) -> bool, mut at: impl FnMut(&mut Self) -> Vec2) -> Option<Vec<Vec2>> {
+    fn place(
+        &mut self,
+        apart: f32,
+        fits: impl Fn(&Self, Vec2) -> bool,
+        mut at: impl FnMut(&mut Self) -> Vec2,
+    ) -> Option<Vec<Vec2>> {
         for _ in 0..TRIES {
             let p = at(self);
             let images = self.symmetry.images(p);
-            let separate = images.iter().enumerate().all(|(i, a)| images[i + 1..].iter().all(|b| a.distance(*b) >= apart));
+            let separate = images
+                .iter()
+                .enumerate()
+                .all(|(i, a)| images[i + 1..].iter().all(|b| a.distance(*b) >= apart));
             if separate && images.iter().all(|q| fits(self, *q)) {
                 return Some(images);
             }
@@ -301,7 +398,8 @@ impl<'a> Maker<'a> {
 
     fn bases(&mut self, shares: &[(f32, f32)]) {
         for &(x, z) in shares {
-            self.bases.extend(self.symmetry.images(Vec2::new(x, z) * self.half));
+            self.bases
+                .extend(self.symmetry.images(Vec2::new(x, z) * self.half));
         }
     }
 
@@ -315,9 +413,12 @@ impl<'a> Maker<'a> {
             return Err(MapError::Regions(size.into()));
         }
         let fords = self.fords();
-        let (ford_middle, ford_sets): (Vec<Vec<Vec2>>, Vec<Vec<Vec2>>) = fords.into_iter().partition(|f| f.len() == 1);
+        let (ford_middle, ford_sets): (Vec<Vec<Vec2>>, Vec<Vec<Vec2>>) =
+            fords.into_iter().partition(|f| f.len() == 1);
         let river = self.river.is_some();
-        if river && (ford_middle.len() as u32 != middle || ford_sets.len() as u32 > (n - middle) / parts) {
+        if river
+            && (ford_middle.len() as u32 != middle || ford_sets.len() as u32 > (n - middle) / parts)
+        {
             return Err(MapError::Regions(size.into()));
         }
         let radius = self.flag_radius();
@@ -339,7 +440,12 @@ impl<'a> Maker<'a> {
                     let mut found = None;
                     for _ in 0..TRIES {
                         let p = Vec2::new(self.dice.range((-reach, reach)), 0.0);
-                        if self.on_land(p, radius) && self.bases.iter().all(|b| b.distance(p) >= gap.max(isles.unwrap_or(0.0))) {
+                        if self.on_land(p, radius)
+                            && self
+                                .bases
+                                .iter()
+                                .all(|b| b.distance(p) >= gap.max(isles.unwrap_or(0.0)))
+                        {
                             found = Some(p);
                             break;
                         }
@@ -358,7 +464,11 @@ impl<'a> Maker<'a> {
                 let from_bases = gap.max(isles.unwrap_or(0.0));
                 found = self.place(
                     gap,
-                    |m, q| m.on_land(q, radius) && bases.iter().all(|b| b.distance(q) >= from_bases) && taken.iter().all(|o| o.distance(q) >= gap),
+                    |m, q| {
+                        m.on_land(q, radius)
+                            && bases.iter().all(|b| b.distance(q) >= from_bases)
+                            && taken.iter().all(|o| o.distance(q) >= gap)
+                    },
                     |m| m.somewhere(),
                 );
                 if found.is_some() {
@@ -366,16 +476,36 @@ impl<'a> Maker<'a> {
                 }
                 gap *= 0.9;
             }
-            let set = found.ok_or_else(|| MapError::NoRoom(format!("neutral flag point {}", i + 1)))?;
+            let set =
+                found.ok_or_else(|| MapError::NoRoom(format!("neutral flag point {}", i + 1)))?;
             points.extend(&set);
             sets.push(set);
         }
-        let rich = |i: usize| if river { i < ford_sets.len() } else { Some(i) == sets.iter().enumerate().min_by(|a, b| a.1[0].length().total_cmp(&b.1[0].length())).map(|(i, _)| i) };
+        let rich = |i: usize| {
+            if river {
+                i < ford_sets.len()
+            } else {
+                Some(i)
+                    == sets
+                        .iter()
+                        .enumerate()
+                        .min_by(|a, b| a.1[0].length().total_cmp(&b.1[0].length()))
+                        .map(|(i, _)| i)
+            }
+        };
         if middle == 1 {
-            self.regions.push(NeutralRegion { at: (points[0].x, points[0].y), rich: river, sea: false });
+            self.regions.push(NeutralRegion {
+                at: (points[0].x, points[0].y),
+                rich: river,
+                sea: false,
+            });
         }
         for (i, set) in sets.iter().enumerate() {
-            self.regions.extend(set.iter().map(|p| NeutralRegion { at: (p.x, p.y), rich: rich(i), sea: false }));
+            self.regions.extend(set.iter().map(|p| NeutralRegion {
+                at: (p.x, p.y),
+                rich: rich(i),
+                sea: false,
+            }));
         }
         Ok(())
     }
@@ -383,19 +513,61 @@ impl<'a> Maker<'a> {
     /// An archipelago's islands: one about each base, an islet about each neutral flag point.
     /// Each run of copies shares its shore's phases, each copy turned as it is.
     fn islands(&mut self) {
-        let Some(rules) = self.template.islands else { return };
+        let Some(rules) = self.template.islands else {
+            return;
+        };
         let parts = self.symmetry.parts() as usize;
         // The quarter turns of the n-th copy in a run ([`Symmetry::images`]).
-        let turn = |i: usize| if parts == 2 { 2 * (i % 2) as u8 } else { (i % 4) as u8 };
+        let turn = |i: usize| {
+            if parts == 2 {
+                2 * (i % 2) as u8
+            } else {
+                (i % 4) as u8
+            }
+        };
         let mut list: Vec<Island> = Vec::new();
-        let points: Vec<Vec2> = self.regions.iter().map(|r| Vec2::new(r.at.0, r.at.1)).collect();
+        let points: Vec<Vec2> = self
+            .regions
+            .iter()
+            .map(|r| Vec2::new(r.at.0, r.at.1))
+            .collect();
         let middle = points.len() % parts;
-        for (radius, run) in self.bases.clone().chunks(parts).map(|r| (rules.home, r.to_vec())).chain(points[middle..].chunks(parts).map(|r| (rules.islet, r.to_vec()))) {
-            let phase = (self.dice.range((0.0, rules.bay)), self.dice.range((0.0, rules.bay)));
-            list.extend(run.iter().enumerate().map(|(i, p)| Island { at: (p.x, p.y), radius, turn: turn(i), phase, middle: false }));
+        for (radius, run) in self
+            .bases
+            .clone()
+            .chunks(parts)
+            .map(|r| (rules.home, r.to_vec()))
+            .chain(
+                points[middle..]
+                    .chunks(parts)
+                    .map(|r| (rules.islet, r.to_vec())),
+            )
+        {
+            let phase = (
+                self.dice.range((0.0, rules.bay)),
+                self.dice.range((0.0, rules.bay)),
+            );
+            list.extend(run.iter().enumerate().map(|(i, p)| Island {
+                at: (p.x, p.y),
+                radius,
+                turn: turn(i),
+                phase,
+                middle: false,
+            }));
         }
-        list.extend(points[..middle].iter().map(|p| Island { at: (p.x, p.y), radius: rules.islet, turn: 0, phase: (0.0, 0.0), middle: true }));
-        self.islands = Some(Islands { list: Cow::Owned(list), shallows: rules.shallows, wander: rules.wander, bay: rules.bay });
+        list.extend(points[..middle].iter().map(|p| Island {
+            at: (p.x, p.y),
+            radius: rules.islet,
+            turn: 0,
+            phase: (0.0, 0.0),
+            middle: true,
+        }));
+        self.islands = Some(Islands {
+            list: Cow::Owned(list),
+            shallows: rules.shallows,
+            wander: rules.wander,
+            bay: rules.bay,
+        });
     }
 
     /// The sea's regions, on its deep water, their rings on it: off a coast's shore, or anywhere
@@ -409,24 +581,44 @@ impl<'a> Maker<'a> {
         let radius = self.flag_radius();
         let gap = self.layout().region_gap;
         for _ in 0..count.div_ceil(self.symmetry.parts()) {
-            let taken: Vec<Vec2> = self.regions.iter().map(|r| Vec2::new(r.at.0, r.at.1)).chain(self.bases.iter().copied()).collect();
+            let taken: Vec<Vec2> = self
+                .regions
+                .iter()
+                .map(|r| Vec2::new(r.at.0, r.at.1))
+                .chain(self.bases.iter().copied())
+                .collect();
             let reach = self.half - self.layout().edge;
             let fits = |m: &Self, q: Vec2| {
-                [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().all(|d| m.surface(q + *d * radius) == Surface::Deep) && taken.iter().all(|o| o.distance(q) >= gap)
+                [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y]
+                    .iter()
+                    .all(|d| m.surface(q + *d * radius) == Surface::Deep)
+                    && taken.iter().all(|o| o.distance(q) >= gap)
             };
             let at = |m: &mut Self| match m.sea {
-                Some(sea) => Vec2::new(m.dice.range((sea.shore + sea.wander + sea.shallows, reach)), m.dice.range((-reach, reach))),
+                Some(sea) => Vec2::new(
+                    m.dice.range((sea.shore + sea.wander + sea.shallows, reach)),
+                    m.dice.range((-reach, reach)),
+                ),
                 None => m.somewhere(),
             };
             match self.place(gap, fits, at) {
-                Some(set) => self.regions.extend(set.iter().map(|p| NeutralRegion { at: (p.x, p.y), rich: false, sea: true })),
-                None => tracing::warn!(template = %self.template.name, "no room for a sea region; left out"),
+                Some(set) => self.regions.extend(set.iter().map(|p| NeutralRegion {
+                    at: (p.x, p.y),
+                    rich: false,
+                    sea: true,
+                })),
+                None => {
+                    tracing::warn!(template = %self.template.name, "no room for a sea region; left out")
+                }
             }
         }
     }
 
     fn points(&self) -> Vec<Vec2> {
-        self.regions.iter().map(|r| Vec2::new(r.at.0, r.at.1)).collect()
+        self.regions
+            .iter()
+            .map(|r| Vec2::new(r.at.0, r.at.1))
+            .collect()
     }
 
     /// Hills on land, clear of the bases (by the base's room and the hill's radius) and of the flag
@@ -439,12 +631,22 @@ impl<'a> Maker<'a> {
             let (bases, points, hills) = (self.bases.clone(), self.points(), self.hills.clone());
             let fits = |m: &Self, q: Vec2| {
                 m.on_land(q, radius)
-                    && bases.iter().all(|b| b.distance(q) >= layout.base_clear + radius)
-                    && points.iter().all(|p| p.distance(q) >= ring + layout.point_clear)
-                    && hills.iter().all(|h| Vec2::new(h.at.0, h.at.1).distance(q) >= (h.radius + radius) * 0.8)
+                    && bases
+                        .iter()
+                        .all(|b| b.distance(q) >= layout.base_clear + radius)
+                    && points
+                        .iter()
+                        .all(|p| p.distance(q) >= ring + layout.point_clear)
+                    && hills
+                        .iter()
+                        .all(|h| Vec2::new(h.at.0, h.at.1).distance(q) >= (h.radius + radius) * 0.8)
             };
             match self.place(radius * 1.6, fits, |m| m.somewhere()) {
-                Some(set) => self.hills.extend(set.iter().map(|p| Hill { at: (p.x, p.y), radius, height })),
+                Some(set) => self.hills.extend(set.iter().map(|p| Hill {
+                    at: (p.x, p.y),
+                    radius,
+                    height,
+                })),
                 None => tracing::debug!(radius, "no room for a hill; left out"),
             }
         }
@@ -458,11 +660,16 @@ impl<'a> Maker<'a> {
         let tree = self.data.maps.neutral.tree.clone();
         for _ in 0..rules.count.div_ceil(self.symmetry.parts()) {
             let (radius, trees) = (self.dice.range(rules.radius), self.dice.count(rules.trees));
-            let (bases, points, forests) = (self.bases.clone(), self.points(), self.forests.clone());
+            let (bases, points, forests) =
+                (self.bases.clone(), self.points(), self.forests.clone());
             let fits = |m: &Self, q: Vec2| {
                 m.on_land(q, radius)
-                    && bases.iter().all(|b| b.distance(q) >= layout.base_clear + radius)
-                    && points.iter().all(|p| p.distance(q) >= ring + layout.point_clear + radius)
+                    && bases
+                        .iter()
+                        .all(|b| b.distance(q) >= layout.base_clear + radius)
+                    && points
+                        .iter()
+                        .all(|p| p.distance(q) >= ring + layout.point_clear + radius)
                     && forests.iter().all(|(c, r)| c.distance(q) >= r + radius)
             };
             let Some(set) = self.place(radius * 2.0, fits, |m| m.somewhere()) else {
@@ -483,7 +690,12 @@ impl<'a> Maker<'a> {
                 }
             }
             for at in cells {
-                self.nodes.extend(self.symmetry.images(at).into_iter().map(|p| MapNode { kind: tree.clone(), at: p, amount: None }));
+                self.nodes
+                    .extend(self.symmetry.images(at).into_iter().map(|p| MapNode {
+                        kind: tree.clone(),
+                        at: p,
+                        amount: None,
+                    }));
             }
         }
     }
@@ -499,18 +711,33 @@ impl<'a> Maker<'a> {
         let firsts: Vec<(NeutralRegion, u32)> = land[..middle]
             .iter()
             .map(|r| (*r, self.template.game.div_ceil(parts as u32)))
-            .chain(land[middle..].iter().step_by(parts).map(|r| (*r, self.template.game)))
+            .chain(
+                land[middle..]
+                    .iter()
+                    .step_by(parts)
+                    .map(|r| (*r, self.template.game)),
+            )
             .collect();
         for (region, game) in firsts {
             let centre = Vec2::new(region.at.0, region.at.1);
             for _ in 0..game {
                 if let Some(at) = self.near(centre, neutral.game_distance) {
-                    self.nodes.extend(self.symmetry.images(at).into_iter().map(|p| MapNode { kind: neutral.game.clone(), at: p, amount: None }));
+                    self.nodes
+                        .extend(self.symmetry.images(at).into_iter().map(|p| MapNode {
+                            kind: neutral.game.clone(),
+                            at: p,
+                            amount: None,
+                        }));
                 }
             }
             if region.rich {
                 if let Some(at) = self.near(centre, neutral.rich_mine.distance) {
-                    self.nodes.extend(self.symmetry.images(at).into_iter().map(|p| MapNode { kind: neutral.rich_mine.kind.clone(), at: p, amount: Some(neutral.rich_mine.amount) }));
+                    self.nodes
+                        .extend(self.symmetry.images(at).into_iter().map(|p| MapNode {
+                            kind: neutral.rich_mine.kind.clone(),
+                            at: p,
+                            amount: Some(neutral.rich_mine.amount),
+                        }));
                 }
             }
         }
@@ -520,25 +747,43 @@ impl<'a> Maker<'a> {
     /// base's on the water `per_player` asks, about its island; the rest over the water, apart.
     /// Laid about the first base of each run of copies and copied, as the rest of the map is.
     fn fish(&mut self) {
-        let (Some(rules), Some(islands)) = (self.template.islands, self.islands.clone()) else { return };
+        let (Some(rules), Some(islands)) = (self.template.islands, self.islands.clone()) else {
+            return;
+        };
         let parts = self.symmetry.parts();
         let mut laid: Vec<Vec2> = Vec::new();
         for nodes in self.data.rules.sea_nodes.clone() {
-            let Some(water) = self.data.resources.get(&nodes.kind).and_then(|r| r.water) else { continue };
+            let Some(water) = self.data.resources.get(&nodes.kind).and_then(|r| r.water) else {
+                continue;
+            };
             let wants = match water {
                 crate::data::Draught::Shallow => Surface::Shallow,
                 crate::data::Draught::Deep => Surface::Deep,
             };
-            let clear = |m: &Self, q: Vec2, laid: &[Vec2]| m.surface(q) == wants && q.abs().max_element() <= m.half - CELL_SIZE && laid.iter().all(|o| o.distance(q) >= FISH_APART);
-            let reach = (rules.home - rules.wander, rules.home + rules.wander + rules.shallows + FISH_APART);
+            let clear = |m: &Self, q: Vec2, laid: &[Vec2]| {
+                m.surface(q) == wants
+                    && q.abs().max_element() <= m.half - CELL_SIZE
+                    && laid.iter().all(|o| o.distance(q) >= FISH_APART)
+            };
+            let reach = (
+                rules.home - rules.wander,
+                rules.home + rules.wander + rules.shallows + FISH_APART,
+            );
             let firsts: Vec<Vec2> = self.bases.iter().step_by(parts as usize).copied().collect();
-            for first in firsts.into_iter().flat_map(|b| std::iter::repeat_n(b, nodes.per_player as usize)) {
+            for first in firsts
+                .into_iter()
+                .flat_map(|b| std::iter::repeat_n(b, nodes.per_player as usize))
+            {
                 for _ in 0..TRIES {
                     let p = cell_middle(first + self.dice.around(reach));
                     let images = self.symmetry.images(p);
                     if images.iter().all(|q| clear(self, *q, &laid)) {
                         laid.extend(&images);
-                        self.nodes.extend(images.into_iter().map(|at| MapNode { kind: nodes.kind.clone(), at, amount: None }));
+                        self.nodes.extend(images.into_iter().map(|at| MapNode {
+                            kind: nodes.kind.clone(),
+                            at,
+                            amount: None,
+                        }));
                         break;
                     }
                 }
@@ -547,10 +792,22 @@ impl<'a> Maker<'a> {
                 for _ in 0..TRIES {
                     let p = cell_middle(self.somewhere());
                     let images = self.symmetry.images(p);
-                    let far = images.iter().enumerate().all(|(i, a)| images[i + 1..].iter().all(|b| a.distance(*b) >= FISH_APART));
-                    if far && images.iter().all(|q| clear(self, *q, &laid) && islands.out_at(q.x, q.y) >= rules.shallows + FISH_APART) {
+                    let far = images
+                        .iter()
+                        .enumerate()
+                        .all(|(i, a)| images[i + 1..].iter().all(|b| a.distance(*b) >= FISH_APART));
+                    if far
+                        && images.iter().all(|q| {
+                            clear(self, *q, &laid)
+                                && islands.out_at(q.x, q.y) >= rules.shallows + FISH_APART
+                        })
+                    {
                         laid.extend(&images);
-                        self.nodes.extend(images.into_iter().map(|at| MapNode { kind: nodes.kind.clone(), at, amount: None }));
+                        self.nodes.extend(images.into_iter().map(|at| MapNode {
+                            kind: nodes.kind.clone(),
+                            at,
+                            amount: None,
+                        }));
                         break;
                     }
                 }
@@ -564,7 +821,9 @@ impl<'a> Maker<'a> {
         for _ in 0..20 {
             let p = cell_middle(centre + self.dice.around(distance));
             let clear = self.layout().base_clear;
-            if self.symmetry.images(p).iter().all(|q| self.on_land(*q, 0.0) && self.bases.iter().all(|b| b.distance(*q) >= clear)) {
+            if self.symmetry.images(p).iter().all(|q| {
+                self.on_land(*q, 0.0) && self.bases.iter().all(|b| b.distance(*q) >= clear)
+            }) {
                 return Some(p);
             }
         }
@@ -576,9 +835,28 @@ impl<'a> Maker<'a> {
             .bases
             .iter()
             .enumerate()
-            .map(|(i, base)| PlayerStart { player: PlayerId(i as u8), base: *base, nation: Scenario::NATION.into() })
+            .map(|(i, base)| PlayerStart {
+                player: PlayerId(i as u8),
+                base: *base,
+                nation: Scenario::NATION.into(),
+            })
             .collect();
-        let map = MapSpec { size: self.size.size, sea: self.sea, river: self.river, islands: self.islands, regions: Cow::Owned(self.regions), hills: Cow::Owned(self.hills), template: None };
-        Scenario { map, players, nodes: self.nodes, settings: None, units: Vec::new(), buildings: Vec::new() }
+        let map = MapSpec {
+            size: self.size.size,
+            sea: self.sea,
+            river: self.river,
+            islands: self.islands,
+            regions: Cow::Owned(self.regions),
+            hills: Cow::Owned(self.hills),
+            template: None,
+        };
+        Scenario {
+            map,
+            players,
+            nodes: self.nodes,
+            settings: None,
+            units: Vec::new(),
+            buildings: Vec::new(),
+        }
     }
 }

@@ -61,7 +61,9 @@ enum Standing {
 }
 
 pub(super) fn update(world: &mut World) {
-    let pressed = world.get_resource::<Input>().is_some_and(|i| code_from_name(KEY).is_some_and(|k| i.is_key_just_pressed(k)));
+    let pressed = world
+        .get_resource::<Input>()
+        .is_some_and(|i| code_from_name(KEY).is_some_and(|k| i.is_key_just_pressed(k)));
     let mut view = world.remove_resource::<LogisticsView>().unwrap_or_default();
     if pressed {
         view.on = !view.on;
@@ -89,25 +91,36 @@ fn gather(world: &World) -> Option<Shown> {
     let units = world.query::<&SimUnit>();
     let held = world.query::<&Store>();
     let sites = world.query::<&Construction>();
-    let flat = |e: Entity| buildings.get(e).map(|(b, t)| (b.id, Vec2::new(t.position.x, t.position.z)));
+    let flat = |e: Entity| {
+        buildings
+            .get(e)
+            .map(|(b, t)| (b.id, Vec2::new(t.position.x, t.position.z)))
+    };
     let mut shown = Shown::default();
     for (_, e) in index.iter() {
         if units.get(e).is_some_and(|u| u.owner == viewer) {
-            if let Some(((from, a), (to, b))) = route_ends(world, e).and_then(|(f, t)| Some((flat(f)?, flat(t)?))) {
+            if let Some(((from, a), (to, b))) =
+                route_ends(world, e).and_then(|(f, t)| Some((flat(f)?, flat(t)?)))
+            {
                 if !shown.routes.iter().any(|r| r.0 == from && r.1 == to) {
                     shown.routes.push((from, to, a, b));
                 }
             }
         }
-        let Some((b, t)) = buildings.get(e) else { continue };
+        let Some((b, t)) = buildings.get(e) else {
+            continue;
+        };
         if b.owner != viewer || b.accepts.is_empty() || sites.get(e).is_some() {
             continue;
         }
         let main = depot::is_main(world, e);
-        let fill = (!main).then(|| depot::capacity(world, e)).flatten().map(|of| {
-            let total = held.get(e).map_or(0, |s| s.total());
-            ((total * 20) / u64::from(of).max(1)).min(20) as u32
-        });
+        let fill = (!main)
+            .then(|| depot::capacity(world, e))
+            .flatten()
+            .map(|of| {
+                let total = held.get(e).map_or(0, |s| s.total());
+                ((total * 20) / u64::from(of).max(1)).min(20) as u32
+            });
         let standing = if main {
             Standing::Main
         } else if depot::is_connected(world, e) {
@@ -115,14 +128,24 @@ fn gather(world: &World) -> Option<Shown> {
         } else {
             Standing::Local
         };
-        shown.depots.push((b.id, Vec2::new(t.position.x, t.position.z), b.footprint, standing, fill));
+        shown.depots.push((
+            b.id,
+            Vec2::new(t.position.x, t.position.z),
+            b.footprint,
+            standing,
+            fill,
+        ));
     }
     Some(shown)
 }
 
 fn draw(world: &mut World, shown: &Shown) -> Vec<Entity> {
     let flat = super::ground::heights(world);
-    let line = |width: f32| Ribbon { lift: LIFT, skirt: 0.0, ..Ribbon::new(width) };
+    let line = |width: f32| Ribbon {
+        lift: LIFT,
+        skirt: 0.0,
+        ..Ribbon::new(width)
+    };
     let mut parts: Vec<(Vec4, Vec<gizmo::renderer::renderer::Vertex>)> = Vec::new();
     // Routes, and arrows along them.
     let mut route = Vec::new();
@@ -135,18 +158,29 @@ fn draw(world: &mut World, shown: &Shown) -> Vec<Entity> {
             // A head tapering forward: three short strips, each narrower.
             for (k, width) in [1.6f32, 1.1, 0.6].into_iter().enumerate() {
                 let start = a + dir * (at + k as f32 * 0.3);
-                route.extend(ribbon_data(&[start, start + dir * 0.3], &line(width), &flat));
+                route.extend(ribbon_data(
+                    &[start, start + dir * 0.3],
+                    &line(width),
+                    &flat,
+                ));
             }
             at += ARROW_EVERY;
         }
     }
     parts.push((ROUTE, route));
     // Outlines, and fill bars.
-    let (mut main, mut connected, mut local, mut empty) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut main, mut connected, mut local, mut empty) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut fills: Vec<(Vec4, Vec<_>)> = Vec::new();
     for &(_, c, size, standing, fill) in &shown.depots {
         let h = size * 0.5 + Vec2::splat(0.6);
-        let corners = [c + Vec2::new(-h.x, -h.y), c + Vec2::new(h.x, -h.y), c + Vec2::new(h.x, h.y), c + Vec2::new(-h.x, h.y), c + Vec2::new(-h.x, -h.y)];
+        let corners = [
+            c + Vec2::new(-h.x, -h.y),
+            c + Vec2::new(h.x, -h.y),
+            c + Vec2::new(h.x, h.y),
+            c + Vec2::new(-h.x, h.y),
+            c + Vec2::new(-h.x, -h.y),
+        ];
         let outline = match standing {
             Standing::Main => &mut main,
             Standing::Connected => &mut connected,
@@ -158,16 +192,35 @@ fn draw(world: &mut World, shown: &Shown) -> Vec<Entity> {
         if let Some(twentieths) = fill {
             let z = c.y + h.y + 0.9;
             let (left, right) = (c.x - size.x * 0.5, c.x + size.x * 0.5);
-            empty.extend(ribbon_data(&[Vec2::new(left, z), Vec2::new(right, z)], &line(0.7), &flat));
+            empty.extend(ribbon_data(
+                &[Vec2::new(left, z), Vec2::new(right, z)],
+                &line(0.7),
+                &flat,
+            ));
             if twentieths > 0 {
                 let f = twentieths as f32 / 20.0;
                 let colour = MAIN.lerp(FULL, f);
-                let bar = Ribbon { lift: LIFT + 0.01, ..line(0.5) };
-                fills.push((colour, ribbon_data(&[Vec2::new(left, z), Vec2::new(left + size.x * f, z)], &bar, &flat)));
+                let bar = Ribbon {
+                    lift: LIFT + 0.01,
+                    ..line(0.5)
+                };
+                fills.push((
+                    colour,
+                    ribbon_data(
+                        &[Vec2::new(left, z), Vec2::new(left + size.x * f, z)],
+                        &bar,
+                        &flat,
+                    ),
+                ));
             }
         }
     }
-    parts.extend([(MAIN, main), (CONNECTED, connected), (LOCAL, local), (EMPTY, empty)]);
+    parts.extend([
+        (MAIN, main),
+        (CONNECTED, connected),
+        (LOCAL, local),
+        (EMPTY, empty),
+    ]);
     parts.extend(fills);
     parts
         .into_iter()

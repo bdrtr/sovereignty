@@ -75,7 +75,10 @@ fn key(world: &World, fact: &Fact, own: &Own, data: &GameData) -> String {
         Fact::Attacked => "attacked".into(),
         Fact::Region => "region".into(),
         Fact::Defended => "defended".into(),
-        Fact::NextAge => age::next(data, own.age).map_or_else(|| format!("in:{:?}", own.age), |a| format!("in:{:?}", a.age)),
+        Fact::NextAge => age::next(data, own.age).map_or_else(
+            || format!("in:{:?}", own.age),
+            |a| format!("in:{:?}", a.age),
+        ),
         Fact::Has(kind) => format!("has:{}", kind_for(world, own.player, kind)),
         Fact::Tech(t) => format!("tech:{t}"),
         Fact::In(a) => format!("in:{a:?}"),
@@ -93,7 +96,11 @@ pub fn facts(world: &World, own: &Own, measures: &Measures) -> GoapState {
     if own.army() >= measures.army {
         set("army".into());
     }
-    for (on, name) in [(measures.attacked, "attacked"), (measures.region, "region"), (measures.defended, "defended")] {
+    for (on, name) in [
+        (measures.attacked, "attacked"),
+        (measures.region, "region"),
+        (measures.defended, "defended"),
+    ] {
         if on {
             set(name.into());
         }
@@ -101,12 +108,24 @@ pub fn facts(world: &World, own: &Own, measures: &Measures) -> GoapState {
     for b in own.buildings.iter().filter(|b| b.finished) {
         set(format!("has:{}", b.kind));
     }
-    if let Some(done) = world.get_resource::<Researched>().and_then(|r| r.0.get(&own.player).cloned()) {
+    if let Some(done) = world
+        .get_resource::<Researched>()
+        .and_then(|r| r.0.get(&own.player).cloned())
+    {
         for t in done {
             set(format!("tech:{t}"));
         }
     }
-    for a in [Age::Tribal, Age::Kingdom, Age::Empire, Age::Sovereignty, Age::Industrial].into_iter().filter(|a| *a <= own.age) {
+    for a in [
+        Age::Tribal,
+        Age::Kingdom,
+        Age::Empire,
+        Age::Sovereignty,
+        Age::Industrial,
+    ]
+    .into_iter()
+    .filter(|a| *a <= own.age)
+    {
         set(format!("in:{a:?}"));
     }
     state
@@ -121,47 +140,103 @@ fn cost(price: Cost) -> f32 {
 /// a road, a gate, a field or a shore building (those wait for the logistics and naval layers),
 /// nor a town center.
 pub(super) fn raised(def: &crate::data::BuildingDef) -> bool {
-    def.menu.is_some() && !def.line && !def.walkable && !def.gate && !def.shore && def.id != TOWN_CENTER
+    def.menu.is_some()
+        && !def.line
+        && !def.walkable
+        && !def.gate
+        && !def.shore
+        && def.id != TOWN_CENTER
 }
 
 /// Every step `own`'s player could take, as the planner's actions, each with its [`Act`].
-pub fn actions(world: &World, own: &Own, data: &GameData, rules: &PlanRules) -> Vec<(GoapAction, Act)> {
+pub fn actions(
+    world: &World,
+    own: &Own,
+    data: &GameData,
+    rules: &PlanRules,
+) -> Vec<(GoapAction, Act)> {
     let player = own.player;
     let opens = |id: &str| nation::opens(world, player, id);
     let mut out = Vec::new();
     let mut add = |act: Act, cost: f32, needs: Vec<String>, makes: String| {
-        let action = needs.iter().fold(GoapAction::new(&format!("{act:?}"), cost), |a, n| a.add_precondition(n, true)).add_effect(&makes, true);
+        let action = needs
+            .iter()
+            .fold(GoapAction::new(&format!("{act:?}"), cost), |a, n| {
+                a.add_precondition(n, true)
+            })
+            .add_effect(&makes, true);
         out.push((action, act));
     };
-    add(Act::TrainVillagers, 1.0, vec![format!("has:{TOWN_CENTER}")], "villagers".into());
+    add(
+        Act::TrainVillagers,
+        1.0,
+        vec![format!("has:{TOWN_CENTER}")],
+        "villagers".into(),
+    );
     for def in data.buildings.values().filter(|d| raised(d)) {
         if let Some(a) = opens(&def.id) {
-            add(Act::Build(def.id.clone()), cost(def.cost), vec![format!("in:{a:?}")], format!("has:{}", def.id));
+            add(
+                Act::Build(def.id.clone()),
+                cost(def.cost),
+                vec![format!("in:{a:?}")],
+                format!("has:{}", def.id),
+            );
         }
     }
     for t in data.techs.values() {
         if let Some(a) = opens(&t.id) {
             let at = kind_for(world, player, &t.building);
-            let needs = [format!("has:{at}"), format!("in:{a:?}")].into_iter().chain(t.requires.iter().map(|r| format!("tech:{r}"))).collect();
-            add(Act::Research(t.id.clone()), cost(t.cost), needs, format!("tech:{}", t.id));
+            let needs = [format!("has:{at}"), format!("in:{a:?}")]
+                .into_iter()
+                .chain(t.requires.iter().map(|r| format!("tech:{r}")))
+                .collect();
+            add(
+                Act::Research(t.id.clone()),
+                cost(t.cost),
+                needs,
+                format!("tech:{}", t.id),
+            );
         }
     }
     if let Some(next) = age::next(data, own.age) {
         let mut needs = vec![format!("in:{:?}", own.age)];
         for r in &next.requires {
             match r {
-                AgeRequirement::Buildings(kinds) => needs.extend(kinds.iter().map(|k| format!("has:{}", kind_for(world, player, k)))),
+                AgeRequirement::Buildings(kinds) => needs.extend(
+                    kinds
+                        .iter()
+                        .map(|k| format!("has:{}", kind_for(world, player, k))),
+                ),
                 AgeRequirement::Tech(t) => needs.push(format!("tech:{t}")),
-                AgeRequirement::KindsOf { age: of, count } => needs.extend(kinds_of(world, own, data, rules, *of, *count).into_iter().map(|k| format!("has:{k}"))),
+                AgeRequirement::KindsOf { age: of, count } => needs.extend(
+                    kinds_of(world, own, data, rules, *of, *count)
+                        .into_iter()
+                        .map(|k| format!("has:{k}")),
+                ),
             }
         }
-        add(Act::Advance, cost(next.cost), needs, format!("in:{:?}", next.age));
+        add(
+            Act::Advance,
+            cost(next.cost),
+            needs,
+            format!("in:{:?}", next.age),
+        );
     }
     for def in data.buildings.values().filter(|d| !d.shore) {
         // The earliest age it trains a soldier in for this player.
-        let soldier_age = def.trains.iter().filter(|u| super::act::army_unit(data, rules, u)).filter_map(|u| opens(u)).min();
+        let soldier_age = def
+            .trains
+            .iter()
+            .filter(|u| super::act::army_unit(data, rules, u))
+            .filter_map(|u| opens(u))
+            .min();
         if let (Some(at), Some(built)) = (soldier_age, opens(&def.id)) {
-            add(Act::TrainArmy(def.id.clone()), 2.0, vec![format!("has:{}", def.id), format!("in:{:?}", at.max(built))], "army".into());
+            add(
+                Act::TrainArmy(def.id.clone()),
+                2.0,
+                vec![format!("has:{}", def.id), format!("in:{:?}", at.max(built))],
+                "army".into(),
+            );
         }
     }
     add(Act::Attack, 1.0, vec!["army".into()], "attacked".into());
@@ -172,9 +247,23 @@ pub fn actions(world: &World, own: &Own, data: &GameData, rules: &PlanRules) -> 
 
 /// The `count` kinds of `of`'s age that meet a "kinds of an age" requirement: those it has
 /// (finished), then the rules' preferred ones it may have, in order.
-fn kinds_of(world: &World, own: &Own, data: &GameData, rules: &PlanRules, of: Age, count: u32) -> Vec<String> {
+fn kinds_of(
+    world: &World,
+    own: &Own,
+    data: &GameData,
+    rules: &PlanRules,
+    of: Age,
+    count: u32,
+) -> Vec<String> {
     let of_age = |k: &str| k != TOWN_CENTER && data.buildings.get(k).is_some_and(|b| b.age == of);
-    let mut chosen: Vec<String> = own.buildings.iter().filter(|b| b.finished && of_age(&b.kind)).map(|b| b.kind.clone()).collect::<BTreeSet<_>>().into_iter().collect();
+    let mut chosen: Vec<String> = own
+        .buildings
+        .iter()
+        .filter(|b| b.finished && of_age(&b.kind))
+        .map(|b| b.kind.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
     for k in rules.age_kinds.get(&of).into_iter().flatten() {
         let k = kind_for(world, own.player, k);
         if !chosen.contains(&k) && of_age(&k) && nation::opens(world, own.player, &k).is_some() {
@@ -203,7 +292,12 @@ fn relevant(goal: &BTreeSet<String>, actions: &[(GoapAction, Act)]) -> Vec<(Goap
             break;
         }
     }
-    actions.iter().zip(taken).filter(|(_, t)| *t).map(|(a, _)| a.clone()).collect()
+    actions
+        .iter()
+        .zip(taken)
+        .filter(|(_, t)| *t)
+        .map(|(a, _)| a.clone())
+        .collect()
 }
 
 /// The plan for `goal` from `state`: its steps in order; empty when the goal already holds; `None`
@@ -212,30 +306,64 @@ fn relevant(goal: &BTreeSet<String>, actions: &[(GoapAction, Act)]) -> Vec<(Goap
 /// The planner leaves steps of equal cost in no particular order; they are put in the goal's: a
 /// step goes with the first of the goal's facts it leads to, and the steps keep their order
 /// within that (a step a later one needs leads to every fact that one does, so it stays before).
-pub fn plan(world: &World, state: &GoapState, goal: &[Fact], own: &Own, data: &GameData, actions: &[(GoapAction, Act)]) -> Option<Vec<Act>> {
+pub fn plan(
+    world: &World,
+    state: &GoapState,
+    goal: &[Fact],
+    own: &Own,
+    data: &GameData,
+    actions: &[(GoapAction, Act)],
+) -> Option<Vec<Act>> {
     let keys: Vec<String> = goal.iter().map(|f| key(world, f, own, data)).collect();
     let wanted: BTreeSet<String> = keys.iter().cloned().collect();
     if wanted.iter().all(|k| state.get(k) == Some(true)) {
         return Some(Vec::new());
     }
     let useful = relevant(&wanted, actions);
-    let goal = wanted.iter().fold(GoapGoal::new("goal", 1.0), |g, k| g.add_desired_state(k, true));
+    let goal = wanted.iter().fold(GoapGoal::new("goal", 1.0), |g, k| {
+        g.add_desired_state(k, true)
+    });
     let only: Vec<GoapAction> = useful.iter().map(|(a, _)| a.clone()).collect();
     let steps = GoapPlanner::plan(state, &only, &[goal])?;
     // The first goal fact each step leads to, from the last step back.
     let mut first = vec![usize::MAX; steps.len()];
     for i in (0..steps.len()).rev() {
         let made: Vec<&String> = steps[i].effects.keys().collect();
-        let direct = keys.iter().position(|k| made.contains(&k)).unwrap_or(usize::MAX);
-        let through = (i + 1..steps.len()).filter(|&j| steps[j].preconditions.keys().any(|k| made.contains(&k))).map(|j| first[j]).min().unwrap_or(usize::MAX);
+        let direct = keys
+            .iter()
+            .position(|k| made.contains(&k))
+            .unwrap_or(usize::MAX);
+        let through = (i + 1..steps.len())
+            .filter(|&j| steps[j].preconditions.keys().any(|k| made.contains(&k)))
+            .map(|j| first[j])
+            .min()
+            .unwrap_or(usize::MAX);
         first[i] = direct.min(through);
     }
     let mut order: Vec<usize> = (0..steps.len()).collect();
     order.sort_by_key(|&i| first[i]);
-    Some(order.into_iter().filter_map(|i| useful.iter().find(|(a, _)| a.name == steps[i].name).map(|(_, act)| act.clone())).collect())
+    Some(
+        order
+            .into_iter()
+            .filter_map(|i| {
+                useful
+                    .iter()
+                    .find(|(a, _)| a.name == steps[i].name)
+                    .map(|(_, act)| act.clone())
+            })
+            .collect(),
+    )
 }
 
 /// The steps of `plan` that can be taken now: their preconditions hold in `state`.
 pub fn ready(plan: &[Act], state: &GoapState, actions: &[(GoapAction, Act)]) -> Vec<Act> {
-    plan.iter().filter(|act| actions.iter().find(|(_, a)| a == *act).is_some_and(|(g, _)| state.meets_conditions(&g.preconditions))).cloned().collect()
+    plan.iter()
+        .filter(|act| {
+            actions
+                .iter()
+                .find(|(_, a)| a == *act)
+                .is_some_and(|(g, _)| state.meets_conditions(&g.preconditions))
+        })
+        .cloned()
+        .collect()
 }

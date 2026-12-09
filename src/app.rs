@@ -21,10 +21,10 @@ use gizmo::prelude::*;
 use gizmo::simple::{sync_transforms, SimpleAppExt, SimpleSceneState};
 use gizmo::ui::UiPlugin;
 
-use crate::{control, hud};
 use crate::data::{DataError, GameData};
 use crate::sim::{self, MapChoice, Scenario, SetupError};
 use crate::view::{self, camera::RtsCamera, Viewer};
+use crate::{control, hud};
 
 /// Why a match could not start.
 #[derive(Debug)]
@@ -78,7 +78,10 @@ pub fn load_data_from(dir: &Path) -> Result<DataFiles, DataError> {
 
 /// Loads `dir` as [`load_data_from`] does, every load (a reload too) then changed by `change` —
 /// the bench's rules, on any platform, the data's own files untouched.
-pub fn load_data_changed(dir: &Path, change: impl Fn(&mut GameData) + Send + Sync + 'static) -> Result<DataFiles, DataError> {
+pub fn load_data_changed(
+    dir: &Path,
+    change: impl Fn(&mut GameData) + Send + Sync + 'static,
+) -> Result<DataFiles, DataError> {
     let owned = dir.to_path_buf();
     let files = HotData::load(crate::data::files(dir), move |_| {
         GameData::load(&owned).map(|mut data| {
@@ -111,19 +114,37 @@ pub enum Opponents {
 /// Builds a match and its scene in `world`, seen and played by the scenario's first player, the
 /// others computer players (and so no scripted raids), and keeps the data files watched. Needs no
 /// window or GPU.
-pub fn start_match(world: &mut World, files: DataFiles, scenario: &Scenario) -> Result<(), StartError> {
+pub fn start_match(
+    world: &mut World,
+    files: DataFiles,
+    scenario: &Scenario,
+) -> Result<(), StartError> {
     start_match_against(world, files, scenario, Opponents::Computers)
 }
 
 /// [`start_match`], the other players played by `opponents`.
-pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scenario, opponents: Opponents) -> Result<(), StartError> {
+pub fn start_match_against(
+    world: &mut World,
+    files: DataFiles,
+    scenario: &Scenario,
+    opponents: Opponents,
+) -> Result<(), StartError> {
     let data = files.get().clone();
     let palette = data.palette.clone();
     // Computer players take the scripted raids' place: every player but the first.
     let scenario = &match opponents {
         Opponents::Computers => {
             let computers = scenario.players.iter().skip(1).map(|p| p.player).collect();
-            scenario.clone().with_settings(sim::settings::MatchSettings { raids: false, computers, ..scenario.settings.clone().unwrap_or_else(|| sim::settings::MatchSettings::of(&data)) })
+            scenario
+                .clone()
+                .with_settings(sim::settings::MatchSettings {
+                    raids: false,
+                    computers,
+                    ..scenario
+                        .settings
+                        .clone()
+                        .unwrap_or_else(|| sim::settings::MatchSettings::of(&data))
+                })
         }
         Opponents::Nobody => scenario.clone(),
     };
@@ -132,7 +153,12 @@ pub fn start_match_against(world: &mut World, files: DataFiles, scenario: &Scena
     let first = scenario.players.first();
     let viewer = first.map_or(sim::PlayerId(0), |p| p.player);
     world.insert_resource(Viewer { player: viewer });
-    if let Some(computers) = scenario.settings.as_ref().map(|s| s.computers.clone()).filter(|c| !c.is_empty()) {
+    if let Some(computers) = scenario
+        .settings
+        .as_ref()
+        .map(|s| s.computers.clone())
+        .filter(|c| !c.is_empty())
+    {
         let seed = sim::state_hash(world);
         crate::ai::start(world, &computers, seed);
     }
@@ -160,7 +186,11 @@ pub fn start_tutorial(world: &mut World, files: DataFiles) -> Result<Scenario, S
 
 /// Sets up `replay`'s match in `world` to be watched, as its player saw it, and its scene. Needs no
 /// window or GPU.
-pub fn watch_replay(world: &mut World, files: DataFiles, replay: sim::replay::MatchReplay) -> Result<(), StartError> {
+pub fn watch_replay(
+    world: &mut World,
+    files: DataFiles,
+    replay: sim::replay::MatchReplay,
+) -> Result<(), StartError> {
     let data = files.get().clone();
     let palette = data.palette.clone();
     let scenario = replay.header.scenario.clone();
@@ -169,15 +199,28 @@ pub fn watch_replay(world: &mut World, files: DataFiles, replay: sim::replay::Ma
     world.insert_resource(files);
     world.insert_resource(Viewer { player: viewer });
     show(world, &scenario, viewer, &palette);
-    tracing::info!(players = scenario.players.len(), viewer = viewer.0, "replay started");
+    tracing::info!(
+        players = scenario.players.len(),
+        viewer = viewer.0,
+        "replay started"
+    );
     Ok(())
 }
 
 /// The match's scene, seen from `viewer`'s base: the views, the camera, the selection's overlays.
-fn show(world: &mut World, scenario: &Scenario, viewer: sim::PlayerId, palette: &crate::data::Palette) {
+fn show(
+    world: &mut World,
+    scenario: &Scenario,
+    viewer: sim::PlayerId,
+    palette: &crate::data::Palette,
+) {
     // (a match begins going, whatever the last one or the last replay was left at)
     world.insert_resource(view::Pace::default());
-    let base = scenario.players.iter().find(|p| p.player == viewer).map_or(Vec2::ZERO, |p| p.base);
+    let base = scenario
+        .players
+        .iter()
+        .find(|p| p.player == viewer)
+        .map_or(Vec2::ZERO, |p| p.base);
     let camera = RtsCamera::new(base, scenario.map.half_extent());
     view::spawn_scene(world, &scenario.map, palette, &camera);
     world.insert_resource(camera);
@@ -192,13 +235,19 @@ fn show(world: &mut World, scenario: &Scenario, viewer: sim::PlayerId, palette: 
 
 /// The models there are for `data`'s nations: on disk, or in the mounted pack.
 fn models(data: &GameData) -> view::Models {
-    view::Models::load(&crate::data::root().join("assets/models"), data.nations.keys().map(String::as_str))
+    view::Models::load(
+        &crate::data::root().join("assets/models"),
+        data.nations.keys().map(String::as_str),
+    )
 }
 
 /// Once the packs the host was still fetching are all in ([`view::PacksComing`]), the models are
 /// looked for again: the first look found none of what they brought.
 fn packs_arrived(world: &mut World) {
-    if !world.get_resource::<view::PacksComing>().is_some_and(|c| !c.waiting()) {
+    if !world
+        .get_resource::<view::PacksComing>()
+        .is_some_and(|c| !c.waiting())
+    {
         return;
     }
     world.remove_resource::<view::PacksComing>();
@@ -223,11 +272,21 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         hud::settings::update(world);
         return;
     }
-    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
-    let touching = world.get_resource::<gizmo::rts::RtsTouch>().is_some_and(|t| t.active());
+    let window = world
+        .get_resource::<WindowInfo>()
+        .map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let touching = world
+        .get_resource::<gizmo::rts::RtsTouch>()
+        .is_some_and(|t| t.active());
     let prefs = crate::prefs::get(world);
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
-        camera.update(input, window, dt, !touching && prefs.edge_pan, prefs.camera_speed);
+        camera.update(
+            input,
+            window,
+            dt,
+            !touching && prefs.edge_pan,
+            prefs.camera_speed,
+        );
         camera.apply(world);
         world.insert_resource(camera);
     }
@@ -245,7 +304,9 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
             None => {}
         }
     }
-    let error = world.get_resource::<DataFiles>().and_then(|f| f.error().map(str::to_owned));
+    let error = world
+        .get_resource::<DataFiles>()
+        .and_then(|f| f.error().map(str::to_owned));
     hud::show_data_error(world, error.as_deref());
 
     let mut parts = Parts::default();
@@ -271,19 +332,27 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
             world.insert_resource(camera);
         }
     }
-    let queued = input.is_key_pressed(KeyCode::ShiftLeft as u32) || input.is_key_pressed(KeyCode::ShiftRight as u32);
-    orders.orders.extend(hud::minimap::order(world, &minimap, queued));
+    let queued = input.is_key_pressed(KeyCode::ShiftLeft as u32)
+        || input.is_key_pressed(KeyCode::ShiftRight as u32);
+    orders
+        .orders
+        .extend(hud::minimap::order(world, &minimap, queued));
     // (a recorded match takes no orders: the selection is only to look)
     if watching.is_none() {
         control::apply(world, &orders);
     }
     lap(&mut parts, 0);
     // The match's time this frame, and the engine's clock (the clips, the particles) with it.
-    let pace = world.get_resource::<view::Pace>().map(|p| *p).unwrap_or_default();
+    let pace = world
+        .get_resource::<view::Pace>()
+        .map(|p| *p)
+        .unwrap_or_default();
     let rate = match_rate(pace, watching.is_some(), hud::settings::is_open(world));
     set_clock_rate(world, rate);
     let match_dt = dt * rate;
-    let steps = world.get_resource_mut::<sim::SimClock>().map_or(0, |mut clock| clock.take_steps(match_dt));
+    let steps = world
+        .get_resource_mut::<sim::SimClock>()
+        .map_or(0, |mut clock| clock.take_steps(match_dt));
     let steps = watching.map_or(u64::from(steps), |left| u64::from(steps).min(left));
     // Each step, the computer players think first: their orders are due as a player's are. A
     // replay's orders are in it.
@@ -337,10 +406,18 @@ fn set_clock_rate(world: &mut World, rate: f32) {
 
 /// The match (or the replay) taken off the world, and the main menu on it again.
 fn back_to_menu(world: &mut World) {
-    tracing::info!(step = world.get_resource::<sim::SimClock>().map_or(0, |c| c.step), "back to the main menu");
+    tracing::info!(
+        step = world.get_resource::<sim::SimClock>().map_or(0, |c| c.step),
+        "back to the main menu"
+    );
     let files = world.remove_resource::<DataFiles>();
     session::end_match(world);
-    let Some((fonts, map)) = world.get_resource::<session::Run>().map(|r| (r.fonts, r.map.clone())) else { return };
+    let Some((fonts, map)) = world
+        .get_resource::<session::Run>()
+        .map(|r| (r.fonts, r.map.clone()))
+    else {
+        return;
+    };
     match files {
         Some(files) => open_menu(world, files, fonts, &map),
         None => tracing::error!("the match had no data files: there is no menu to go back to"),
@@ -352,7 +429,14 @@ fn back_to_menu(world: &mut World) {
 struct Parts([std::time::Duration; 6]);
 
 impl Parts {
-    const NAMES: [&'static str; 6] = ["selection and orders", "simulation", "views", "transforms", "overlays", "HUD"];
+    const NAMES: [&'static str; 6] = [
+        "selection and orders",
+        "simulation",
+        "views",
+        "transforms",
+        "overlays",
+        "HUD",
+    ];
 }
 
 /// Takes the frame's time into the [`FrameStats`], if any, and closes the app when they are done.
@@ -361,7 +445,12 @@ fn measure(world: &mut World, dt: f32, parts: Parts) {
         return;
     }
     let units = world.query::<&sim::SimUnit>().iter().count();
-    let Some(report) = world.get_resource_mut::<FrameStats>().and_then(|mut s| s.record(dt, units, parts)) else { return };
+    let Some(report) = world
+        .get_resource_mut::<FrameStats>()
+        .and_then(|mut s| s.record(dt, units, parts))
+    else {
+        return;
+    };
     println!("sovereignty --bench: {report}");
     tracing::info!("{report}");
     world.insert_resource(gizmo::core::window::AppExit);
@@ -385,12 +474,23 @@ pub struct FrameStats {
 
 impl FrameStats {
     pub fn new(warmup: f32, length: f32) -> Self {
-        Self { warmup, length, elapsed: 0.0, frames: Vec::new(), units: Vec::new(), parts: Parts::default(), headless: None }
+        Self {
+            warmup,
+            length,
+            elapsed: 0.0,
+            frames: Vec::new(),
+            units: Vec::new(),
+            parts: Parts::default(),
+            headless: None,
+        }
     }
 
     /// The same, for frames run without a window: each frame timed by the wall clock.
     pub fn headless(warmup: f32, length: f32) -> Self {
-        Self { headless: Some(gizmo::core::time::Instant::now()), ..Self::new(warmup, length) }
+        Self {
+            headless: Some(gizmo::core::time::Instant::now()),
+            ..Self::new(warmup, length)
+        }
     }
 
     /// Takes one frame's `dt` and how many units there were; `Some(report)` once the window is over.
@@ -418,12 +518,29 @@ impl FrameStats {
         let mean = sorted.iter().sum::<f32>() / sorted.len() as f32;
         let p95 = sorted[(sorted.len() as f32 * 0.95) as usize - 1];
         let worst = *sorted.last().expect("not empty");
-        let (most, least) = (self.units.iter().max().copied().unwrap_or(0), self.units.iter().min().copied().unwrap_or(0));
+        let (most, least) = (
+            self.units.iter().max().copied().unwrap_or(0),
+            self.units.iter().min().copied().unwrap_or(0),
+        );
         let average = self.units.iter().sum::<usize>() as f32 / self.units.len().max(1) as f32;
-        let per_frame: Vec<f32> = self.parts.0.iter().map(|d| d.as_secs_f32() * 1000.0 / sorted.len() as f32).collect();
+        let per_frame: Vec<f32> = self
+            .parts
+            .0
+            .iter()
+            .map(|d| d.as_secs_f32() * 1000.0 / sorted.len() as f32)
+            .collect();
         let game: f32 = per_frame.iter().sum();
-        let parts = Parts::NAMES.iter().zip(&per_frame).map(|(n, ms)| format!("{n} {ms:.1}")).collect::<Vec<_>>().join(", ");
-        let headless = if self.headless.is_some() { "no window; " } else { "" };
+        let parts = Parts::NAMES
+            .iter()
+            .zip(&per_frame)
+            .map(|(n, ms)| format!("{n} {ms:.1}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let headless = if self.headless.is_some() {
+            "no window; "
+        } else {
+            ""
+        };
         Some(format!(
             "{headless}units {most} at most, {average:.0} on average, {least} at least; {} frames in {:.0} s: {:.0} fps on average, frame {:.1} ms mean, {:.1} ms at the 95th percentile, {:.1} ms at worst; of a mean frame, ms: {parts}; the engine {:.1}",
             sorted.len(),
@@ -482,27 +599,53 @@ const WEB_RENDER_PIXELS: u32 = 1920 * 1080;
 /// Builds the match's scene on a renderer: the models, the HUD's faces and icons, `stats` if the
 /// frames are to be measured, and the match as `start` says: at once, or once its settings are
 /// chosen ([`frame`]). The window's setup, and the windowless bench's.
-pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, start: &Start, stats: Option<FrameStats>) {
+pub fn build_scene(
+    scene: &mut gizmo::simple::SceneBuilder,
+    files: DataFiles,
+    start: &Start,
+    stats: Option<FrameStats>,
+) {
     // Before the match starts, so its first views are drawn as models and its water as water.
     scene.world.insert_resource(models(files.get()));
-    match scene.renderer.add_surface_material("water", view::WATER_WGSL) {
+    match scene
+        .renderer
+        .add_surface_material("water", view::WATER_WGSL)
+    {
         Ok(surface) => scene.world.insert_resource(view::WaterSurface(surface)),
-        Err(error) => tracing::error!(%error, "the water's surface was refused: the water is drawn still"),
+        Err(error) => {
+            tracing::error!(%error, "the water's surface was refused: the water is drawn still")
+        }
     }
-    match scene.renderer.add_ground_surface("ground", &view::ground::surface()) {
+    match scene
+        .renderer
+        .add_ground_surface("ground", &view::ground::surface())
+    {
         Ok(surface) => scene.world.insert_resource(view::GroundLook(surface)),
-        Err(error) => tracing::error!(%error, "the ground's surface was refused: the ground is drawn plain"),
+        Err(error) => {
+            tracing::error!(%error, "the ground's surface was refused: the ground is drawn plain")
+        }
     }
     let root = crate::data::root();
     let fonts = hud::Fonts::load(scene.renderer, &root.join("assets/fonts"));
-    let icons = hud::Icons::load(scene.renderer, &[&root.join("assets/ui/icons"), &root.join("assets/ui/frame"), &root.join("assets/ui/motifs")]);
+    let icons = hud::Icons::load(
+        scene.renderer,
+        &[
+            &root.join("assets/ui/icons"),
+            &root.join("assets/ui/frame"),
+            &root.join("assets/ui/motifs"),
+        ],
+    );
     match hud::minimap::MinimapImage::load(scene.renderer) {
         Ok(image) => scene.world.insert_resource(image),
-        Err(error) => tracing::error!(%error, "the minimap's image was refused: there is no minimap"),
+        Err(error) => {
+            tracing::error!(%error, "the minimap's image was refused: there is no minimap")
+        }
     }
     match hud::map_preview::PreviewImage::load(scene.renderer) {
         Ok(image) => scene.world.insert_resource(image),
-        Err(error) => tracing::error!(%error, "the map preview's image was refused: the match settings show no map"),
+        Err(error) => {
+            tracing::error!(%error, "the map preview's image was refused: the match settings show no map")
+        }
     }
     scene.world.insert_resource(icons);
     if cfg!(target_os = "android") {
@@ -520,16 +663,22 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
         scene.world.insert_resource(crate::prefs::Prefs::load());
         scene.world.insert_resource(crate::prefs::Kept);
     }
-    scene.world.insert_resource(crate::lang::locale(crate::lang::system()));
+    scene
+        .world
+        .insert_resource(crate::lang::locale(crate::lang::system()));
     crate::lang::follow(scene.world);
     crate::sound::want(scene.world);
     // A match started with the scene: what the world holds now is the run's (`session`).
-    if matches!(start, Start::Now(..) | Start::Replay(_) | Start::Tutorial | Start::Showcase(_)) {
+    if matches!(
+        start,
+        Start::Now(..) | Start::Replay(_) | Start::Tutorial | Start::Showcase(_)
+    ) {
         session::begin(scene.world, fonts, &default_map());
     }
     match start {
         Start::Now(scenario, opponents) => {
-            start_match_against(scene.world, files, scenario, *opponents).expect("the scenario was validated against this data");
+            start_match_against(scene.world, files, scenario, *opponents)
+                .expect("the scenario was validated against this data");
             hud::spawn(scene.world, fonts, &scenario.map);
         }
         Start::Menu(map) => open_menu(scene.world, files, fonts, map),
@@ -543,7 +692,8 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
             }
         }
         Start::Showcase(scenario) => {
-            start_match_against(scene.world, files, scenario, Opponents::Nobody).expect("the scenario was validated against this data");
+            start_match_against(scene.world, files, scenario, Opponents::Nobody)
+                .expect("the scenario was validated against this data");
             sim::replay::finish(scene.world);
             scene.world.insert_resource(Viewer::ONLOOKER);
             scene.world.insert_resource(view::Clean);
@@ -560,10 +710,16 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
 /// Puts the main menu on screen; the match settings' map is first picked as `map`, and the
 /// match is played on `files`, its HUD in `fonts`.
 pub fn open_menu(world: &mut World, files: DataFiles, fonts: hud::Fonts, map: &MapChoice) {
-    let kept = world.get_resource::<replays::ReplayFolder>().map(|f| replays::list(&f.0, hud::main_menu::MOST_REPLAYS));
+    let kept = world
+        .get_resource::<replays::ReplayFolder>()
+        .map(|f| replays::list(&f.0, hud::main_menu::MOST_REPLAYS));
     hud::main_menu::spawn(world, fonts, files.get(), kept);
     hud::settings::spawn(world, fonts);
-    world.insert_resource(Setting { files, fonts, map: map.clone() });
+    world.insert_resource(Setting {
+        files,
+        fonts,
+        map: map.clone(),
+    });
 }
 
 /// Puts the match settings on screen, the map first picked as `map`; the match is played on
@@ -571,7 +727,11 @@ pub fn open_menu(world: &mut World, files: DataFiles, fonts: hud::Fonts, map: &M
 pub fn set_up_match(world: &mut World, files: DataFiles, fonts: hud::Fonts, map: &MapChoice) {
     hud::match_setup::spawn(world, fonts, files.get(), map);
     hud::settings::spawn(world, fonts);
-    world.insert_resource(Setting { files, fonts, map: map.clone() });
+    world.insert_resource(Setting {
+        files,
+        fonts,
+        map: map.clone(),
+    });
 }
 
 /// A frame of the main menu or the match settings: Play shows the settings, Back the menu again;
@@ -581,7 +741,9 @@ fn set_up(world: &mut World) {
     use hud::main_menu::{self, Choice};
     use hud::match_setup::{self, Chosen};
     let window = hud::room(world).size;
-    let Some(setting) = world.remove_resource::<Setting>() else { return };
+    let Some(setting) = world.remove_resource::<Setting>() else {
+        return;
+    };
     if world.get_resource::<main_menu::MainMenu>().is_some() {
         match main_menu::update(world, window, setting.files.get()) {
             Some(Choice::Play) => {
@@ -609,7 +771,9 @@ fn set_up(world: &mut World) {
     let scenario = match match_setup::update(world, window, setting.files.get()) {
         Some(Chosen::Start(scenario)) => scenario,
         Some(Chosen::Back) => {
-            let kept = world.get_resource::<replays::ReplayFolder>().map(|f| replays::list(&f.0, main_menu::MOST_REPLAYS));
+            let kept = world
+                .get_resource::<replays::ReplayFolder>()
+                .map(|f| replays::list(&f.0, main_menu::MOST_REPLAYS));
             main_menu::spawn(world, setting.fonts, setting.files.get(), kept);
             world.insert_resource(setting);
             return;
@@ -631,7 +795,14 @@ fn set_up(world: &mut World) {
 /// The kept replay at `path` watched, from the main menu; one that cannot be read, or whose match
 /// this data cannot set up, is said on the menu, which stays.
 fn watch_kept(world: &mut World, setting: Setting, path: &Path) {
-    let checked = replays::load(path).and_then(|replay| replay.header.scenario.validate(setting.files.get()).map(|()| replay).map_err(|e| e.to_string()));
+    let checked = replays::load(path).and_then(|replay| {
+        replay
+            .header
+            .scenario
+            .validate(setting.files.get())
+            .map(|()| replay)
+            .map_err(|e| e.to_string())
+    });
     let replay = match checked {
         Ok(replay) => replay,
         Err(why) => {
@@ -654,7 +825,11 @@ fn watch_kept(world: &mut World, setting: Setting, path: &Path) {
 
 /// The match settings' first map when nothing else says: a plateau for two, from the clock's seed.
 fn default_map() -> MapChoice {
-    MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: first_seed() }
+    MapChoice::Made {
+        template: "plateau".into(),
+        size: "1v1".into(),
+        seed: first_seed(),
+    }
 }
 
 /// Opens the window on the main menu, the match settings' map first picked as `map` (a plateau for two
@@ -662,7 +837,10 @@ fn default_map() -> MapChoice {
 /// `map` (the test duel without), the players playing them. The data (and the scenario) are
 /// checked before the window opens, so a bad file ends the program with its message, not a blank
 /// window.
-pub fn run_windowed(map: Option<MapChoice>, nations: Option<Vec<String>>) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run_windowed(
+    map: Option<MapChoice>,
+    nations: Option<Vec<String>>,
+) -> Result<(), Box<dyn std::error::Error>> {
     run_windowed_on(map, nations, Host::default())
 }
 
@@ -681,7 +859,11 @@ pub struct Host {
 }
 
 /// [`run_windowed`], in the host `host` describes.
-pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, host: Host) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run_windowed_on(
+    map: Option<MapChoice>,
+    nations: Option<Vec<String>>,
+    host: Host,
+) -> Result<(), Box<dyn std::error::Error>> {
     let files = load_data()?;
     if host.tutorial {
         crate::tutorial::scenario(files.get())?.validate(files.get())?;
@@ -700,7 +882,10 @@ pub fn run_windowed_on(map: Option<MapChoice>, nations: Option<Vec<String>>, hos
     run_window_then(files, start, None, move |world| {
         if let Some(folder) = replays::folder() {
             // (the main menu, already up, lists what it keeps)
-            hud::main_menu::offer_replays(world, replays::list(&folder, hud::main_menu::MOST_REPLAYS));
+            hud::main_menu::offer_replays(
+                world,
+                replays::list(&folder, hud::main_menu::MOST_REPLAYS),
+            );
             world.insert_resource(replays::ReplayFolder(folder));
         }
         if host.touch_screen {
@@ -741,13 +926,22 @@ fn first_seed() -> u64 {
 
 /// The window, on `files`: the match as `start` says; with `stats`, the frame times are measured
 /// and the app closes when they are.
-pub fn run_window(files: DataFiles, start: Start, stats: Option<FrameStats>) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run_window(
+    files: DataFiles,
+    start: Start,
+    stats: Option<FrameStats>,
+) -> Result<(), Box<dyn std::error::Error>> {
     run_window_then(files, start, stats, |_| {})
 }
 
 /// [`run_window`], and `then` on the world once the scene is built: a bench's orders, through
 /// the command queue.
-pub fn run_window_then(files: DataFiles, start: Start, stats: Option<FrameStats>, then: impl FnOnce(&mut World) + 'static) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run_window_then(
+    files: DataFiles,
+    start: Start,
+    stats: Option<FrameStats>,
+    then: impl FnOnce(&mut World) + 'static,
+) -> Result<(), Box<dyn std::error::Error>> {
     if let Start::Now(scenario, _) = &start {
         scenario.validate(files.get())?;
     }
@@ -766,7 +960,9 @@ pub fn run_window_then(files: DataFiles, start: Start, stats: Option<FrameStats>
         })
         .replace_update(frame)
         // (the simple scene's own stage, with the player's graphics quality set on the renderer)
-        .set_render_stage(gizmo::systems::render::RenderWorld::new().with_settings(view::graphics::follow()))
+        .set_render_stage(
+            gizmo::systems::render::RenderWorld::new().with_settings(view::graphics::follow()),
+        )
         .run()?;
     Ok(())
 }
@@ -779,13 +975,27 @@ mod tests {
     /// settings menu.
     #[test]
     fn the_match_stops_at_its_pause_and_under_the_menu() {
-        let going = view::Pace { speed: 4, paused: false };
-        let paused = view::Pace { speed: 4, paused: true };
-        assert_eq!(match_rate(going, false, false), 1.0, "a match played keeps its own time");
+        let going = view::Pace {
+            speed: 4,
+            paused: false,
+        };
+        let paused = view::Pace {
+            speed: 4,
+            paused: true,
+        };
+        assert_eq!(
+            match_rate(going, false, false),
+            1.0,
+            "a match played keeps its own time"
+        );
         assert_eq!(match_rate(going, true, false), 4.0, "a replay at ×4");
         assert_eq!(match_rate(paused, false, false), 0.0);
         assert_eq!(match_rate(paused, true, false), 0.0);
-        assert_eq!(match_rate(going, false, true), 0.0, "under the settings menu");
+        assert_eq!(
+            match_rate(going, false, true),
+            0.0,
+            "under the settings menu"
+        );
         assert_eq!(match_rate(going, true, true), 0.0);
     }
 }

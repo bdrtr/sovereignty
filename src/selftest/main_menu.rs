@@ -32,8 +32,16 @@ pub(super) fn main_menu(dir: &Path) -> bool {
         }
     };
     let mut world = World::new();
-    world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
-    app::open_menu(&mut world, files, hud::Fonts::NONE, &sim::MapChoice::Test("duel".into()));
+    world.insert_resource(WindowInfo {
+        width: 1280.0,
+        height: 720.0,
+    });
+    app::open_menu(
+        &mut world,
+        files,
+        hud::Fonts::NONE,
+        &sim::MapChoice::Test("duel".into()),
+    );
     let mut run = HeadlessFrames::new(world).add_plugin(UiPlugin);
     for _ in 0..2 {
         run.frame(FRAME_DT, app::frame);
@@ -45,22 +53,40 @@ pub(super) fn main_menu(dir: &Path) -> bool {
         ok = false;
     };
     let play = |run: &mut HeadlessFrames| {
-        let clicked = run.world.get_resource::<MainMenu>().and_then(|m| m.button(Item::Play)).is_some_and(|b| click_node(run, b));
+        let clicked = run
+            .world
+            .get_resource::<MainMenu>()
+            .and_then(|m| m.button(Item::Play))
+            .is_some_and(|b| click_node(run, b));
         shown(run);
         clicked
     };
 
     // Play, Back, Play.
-    if !play(&mut run) || run.world.get_resource::<MatchSetup>().is_none() || run.world.get_resource::<MainMenu>().is_some() {
+    if !play(&mut run)
+        || run.world.get_resource::<MatchSetup>().is_none()
+        || run.world.get_resource::<MainMenu>().is_some()
+    {
         fail("Play did not show the match settings in the menu's place".into());
         return ok;
     }
     let back = run.world.get_resource::<MatchSetup>().map(|s| s.back());
     let went_back = back.is_some_and(|b| click_node(&mut run, b));
     shown(&mut run);
-    if !went_back || run.world.get_resource::<MainMenu>().is_none() || run.world.get_resource::<MatchSetup>().is_some() {
-        let (menu, setup) = (run.world.get_resource::<MainMenu>().is_some(), run.world.get_resource::<MatchSetup>().is_some());
-        let placed = back.and_then(|b| run.world.query::<&gizmo::ui::Node>().get(b).map(|n| (n.position, n.size, n.visible)));
+    if !went_back
+        || run.world.get_resource::<MainMenu>().is_none()
+        || run.world.get_resource::<MatchSetup>().is_some()
+    {
+        let (menu, setup) = (
+            run.world.get_resource::<MainMenu>().is_some(),
+            run.world.get_resource::<MatchSetup>().is_some(),
+        );
+        let placed = back.and_then(|b| {
+            run.world
+                .query::<&gizmo::ui::Node>()
+                .get(b)
+                .map(|n| (n.position, n.size, n.visible))
+        });
         fail(format!("Back on the match settings did not show the main menu: clicked {went_back} ({placed:?}), menu {menu}, settings {setup}"));
         return ok;
     }
@@ -82,7 +108,9 @@ pub(super) fn main_menu(dir: &Path) -> bool {
         fail("there is no HUD".into());
         return ok;
     };
-    if !run.world.get_resource::<sim::Outcome>().is_some_and(|o| o.surrendered.contains(&sim::PlayerId(0)) && o.winner == Some(sim::PlayerId(1))) {
+    if !run.world.get_resource::<sim::Outcome>().is_some_and(|o| {
+        o.surrendered.contains(&sim::PlayerId(0)) && o.winner == Some(sim::PlayerId(1))
+    }) {
         fail("F10 and Enter did not give the match up to the computer".into());
         return ok;
     }
@@ -90,21 +118,43 @@ pub(super) fn main_menu(dir: &Path) -> bool {
         fail("the match's end offers no Statistics".into());
         return ok;
     }
-    let lines = hud::match_end(&run.world).map(|(_, l)| l).unwrap_or_default();
+    let lines = hud::match_end(&run.world)
+        .map(|(_, l)| l)
+        .unwrap_or_default();
     let row = |key: &str| {
         let name = lang::text(&run.world, key);
-        lines.iter().find(|l| l.starts_with(&format!("{name} |"))).map(|l| l.split(" | ").skip(1).map(str::to_string).collect::<Vec<_>>())
+        lines
+            .iter()
+            .find(|l| l.starts_with(&format!("{name} |")))
+            .map(|l| {
+                l.split(" | ")
+                    .skip(1)
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            })
     };
     let (result, trained, food) = (row("stats.result"), row("stats.trained"), row("stats.food"));
-    let (surrendered, won) = (lang::text(&run.world, "stats.surrendered"), lang::text(&run.world, "stats.won"));
+    let (surrendered, won) = (
+        lang::text(&run.world, "stats.surrendered"),
+        lang::text(&run.world, "stats.won"),
+    );
     let number = |v: &str| v.replace([',', '.'], "").parse::<u64>().unwrap_or(0);
     if result.as_deref() != Some(&[surrendered, won][..]) {
         fail(format!("the statistics' result row: {result:?}"));
     }
-    if !trained.as_ref().is_some_and(|t| t.get(1).is_some_and(|v| number(v) >= 1)) || !food.as_ref().is_some_and(|f| f.get(1).is_some_and(|v| number(v) > 0)) {
+    if !trained
+        .as_ref()
+        .is_some_and(|t| t.get(1).is_some_and(|v| number(v) >= 1))
+        || !food
+            .as_ref()
+            .is_some_and(|f| f.get(1).is_some_and(|v| number(v) > 0))
+    {
         fail(format!("in {PLAYED_S} s the computer trained nobody or gathered no food, as the statistics say: {lines:?}"));
     }
-    println!("sovereignty --test: the match's statistics after {PLAYED_S} s, given up:\n  {}", lines.join("\n  "));
+    println!(
+        "sovereignty --test: the match's statistics after {PLAYED_S} s, given up:\n  {}",
+        lines.join("\n  ")
+    );
     press(&mut run, "escape", false);
     shown(&mut run);
     if !hud::match_end(&run.world).is_some_and(|(_, l)| l.is_empty()) {
@@ -117,7 +167,9 @@ pub(super) fn main_menu(dir: &Path) -> bool {
         return ok;
     }
     shown(&mut run);
-    let left = run.world.get_resource::<sim::SimClock>().is_none() && run.world.get_resource::<sim::SimIndex>().is_none() && hud::match_end(&run.world).is_none();
+    let left = run.world.get_resource::<sim::SimClock>().is_none()
+        && run.world.get_resource::<sim::SimIndex>().is_none()
+        && hud::match_end(&run.world).is_none();
     if !left || run.world.get_resource::<MainMenu>().is_none() {
         fail("Main menu did not take the match off the world and show the menu".into());
         return ok;
@@ -132,14 +184,28 @@ pub(super) fn main_menu(dir: &Path) -> bool {
         fail("a second match did not start from the menu".into());
         return ok;
     }
-    let step = run.world.get_resource::<sim::SimClock>().map_or(0, |c| c.step);
-    let given_up = run.world.get_resource::<sim::Outcome>().is_none_or(|o| !o.surrendered.is_empty() || o.winner.is_some());
-    let records = run.world.get_resource::<sim::stats::Records>().map(|r| r.0.len());
+    let step = run
+        .world
+        .get_resource::<sim::SimClock>()
+        .map_or(0, |c| c.step);
+    let given_up = run
+        .world
+        .get_resource::<sim::Outcome>()
+        .is_none_or(|o| !o.surrendered.is_empty() || o.winner.is_some());
+    let records = run
+        .world
+        .get_resource::<sim::stats::Records>()
+        .map(|r| r.0.len());
     if step == 0 || step > u64::from(sim::HZ) * 3 || given_up || records != Some(2) {
-        fail(format!("the second match is at step {step}, given up {given_up}, with {records:?} records"));
+        fail(format!(
+            "the second match is at step {step}, given up {given_up}, with {records:?} records"
+        ));
     }
     if !lang::missing(&run.world).is_empty() {
-        fail(format!("words missing from the tables: {:?}", lang::missing(&run.world)));
+        fail(format!(
+            "words missing from the tables: {:?}",
+            lang::missing(&run.world)
+        ));
     }
 
     // Left from the settings menu: asked again, then given up and gone.
@@ -151,12 +217,17 @@ pub(super) fn main_menu(dir: &Path) -> bool {
     };
     let once = click_node(&mut run, leave);
     shown(&mut run);
-    let still = run.world.get_resource::<sim::Outcome>().is_some_and(|o| o.surrendered.is_empty()) && hud::settings::is_open(&run.world);
+    let still = run
+        .world
+        .get_resource::<sim::Outcome>()
+        .is_some_and(|o| o.surrendered.is_empty())
+        && hud::settings::is_open(&run.world);
     let twice = click_node(&mut run, leave);
     for _ in 0..(1.0 / FRAME_DT) as u32 {
         run.frame(FRAME_DT, app::frame);
     }
-    let gone = run.world.get_resource::<sim::SimClock>().is_none() && run.world.get_resource::<MainMenu>().is_some();
+    let gone = run.world.get_resource::<sim::SimClock>().is_none()
+        && run.world.get_resource::<MainMenu>().is_some();
     if !once || !still || !twice || !gone {
         fail(format!("Leave the match: the first click asked again {once} {still}, the second gave it up and went to the main menu {twice} {gone}"));
     }
@@ -173,17 +244,28 @@ fn shown(run: &mut HeadlessFrames) {
 
 /// Play on the main menu, then Start on the match settings, and two seconds of the match.
 fn start(run: &mut HeadlessFrames) -> bool {
-    let Some(play) = run.world.get_resource::<MainMenu>().and_then(|m| m.button(Item::Play)) else { return false };
+    let Some(play) = run
+        .world
+        .get_resource::<MainMenu>()
+        .and_then(|m| m.button(Item::Play))
+    else {
+        return false;
+    };
     if !click_node(run, play) {
         return false;
     }
     shown(run);
-    let Some(start) = run.world.get_resource::<MatchSetup>().map(|s| s.start()) else { return false };
+    let Some(start) = run.world.get_resource::<MatchSetup>().map(|s| s.start()) else {
+        return false;
+    };
     if !click_node(run, start) {
         return false;
     }
     for _ in 0..(2.0 / FRAME_DT) as u32 {
         run.frame(FRAME_DT, app::frame);
     }
-    run.world.get_resource::<sim::SimClock>().is_some_and(|c| c.step > 0) && run.world.get_resource::<hud::Hud>().is_some()
+    run.world
+        .get_resource::<sim::SimClock>()
+        .is_some_and(|c| c.step > 0)
+        && run.world.get_resource::<hud::Hud>().is_some()
 }

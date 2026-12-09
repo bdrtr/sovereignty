@@ -5,7 +5,10 @@
 use gizmo::prelude::*;
 use sovereignty::data::{Age, GameData};
 use sovereignty::sim::settings::MatchSettings;
-use sovereignty::sim::{Combat, Command, CommandKind, CommandQueue, MapChoice, MapNode, PlacedBuilding, PlacedUnit, PlayerId, Scenario, SimBuilding, SimClock, SimId, SimResource, SimUnit};
+use sovereignty::sim::{
+    Combat, Command, CommandKind, CommandQueue, MapChoice, MapNode, PlacedBuilding, PlacedUnit,
+    PlayerId, Scenario, SimBuilding, SimClock, SimId, SimResource, SimUnit,
+};
 
 /// A scene of the showcase.
 pub struct Scene {
@@ -59,20 +62,52 @@ pub struct Key {
 }
 
 const fn key(t: f32, focus: (f32, f32), height: f32, tilt: f32, yaw: f32) -> Key {
-    Key { t, focus, height, tilt, yaw }
+    Key {
+        t,
+        focus,
+        height,
+        tilt,
+        yaw,
+    }
 }
 
 impl Key {
     /// The camera at film second `t` along `keys`: a Catmull-Rom curve through them, so it flies
     /// on through each rather than stopping there.
     pub fn at(keys: &[Key], t: f32) -> Key {
-        let Some(last) = keys.len().checked_sub(1) else { return key(t, (0.0, 0.0), 30.0, 55.0, 0.0) };
-        let i = keys.iter().rposition(|k| k.t <= t).unwrap_or(0).min(last.saturating_sub(1));
-        let (p0, p1, p2, p3) = (keys[i.saturating_sub(1)], keys[i], keys[(i + 1).min(last)], keys[(i + 2).min(last)]);
-        let u = if p2.t > p1.t { ((t - p1.t) / (p2.t - p1.t)).clamp(0.0, 1.0) } else { 0.0 };
-        let curve = |a: f32, b: f32, c: f32, d: f32| 0.5 * (2.0 * b + (c - a) * u + (2.0 * a - 5.0 * b + 4.0 * c - d) * u * u + (3.0 * b - a - 3.0 * c + d) * u * u * u);
+        let Some(last) = keys.len().checked_sub(1) else {
+            return key(t, (0.0, 0.0), 30.0, 55.0, 0.0);
+        };
+        let i = keys
+            .iter()
+            .rposition(|k| k.t <= t)
+            .unwrap_or(0)
+            .min(last.saturating_sub(1));
+        let (p0, p1, p2, p3) = (
+            keys[i.saturating_sub(1)],
+            keys[i],
+            keys[(i + 1).min(last)],
+            keys[(i + 2).min(last)],
+        );
+        let u = if p2.t > p1.t {
+            ((t - p1.t) / (p2.t - p1.t)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let curve = |a: f32, b: f32, c: f32, d: f32| {
+            0.5 * (2.0 * b
+                + (c - a) * u
+                + (2.0 * a - 5.0 * b + 4.0 * c - d) * u * u
+                + (3.0 * b - a - 3.0 * c + d) * u * u * u)
+        };
         let each = |f: fn(&Key) -> f32| curve(f(&p0), f(&p1), f(&p2), f(&p3));
-        key(t, (each(|k| k.focus.0), each(|k| k.focus.1)), each(|k| k.height), each(|k| k.tilt), each(|k| k.yaw))
+        key(
+            t,
+            (each(|k| k.focus.0), each(|k| k.focus.1)),
+            each(|k| k.height),
+            each(|k| k.tilt),
+            each(|k| k.yaw),
+        )
     }
 }
 
@@ -137,7 +172,10 @@ pub fn all() -> Vec<Scene> {
             keys: &BATTLE_PATH,
             stills: &[2.0, 11.0, 16.0, 23.0],
             chosen: &[],
-            hud: Hud { south: 5.0, height: 30.0 },
+            hud: Hud {
+                south: 5.0,
+                height: 30.0,
+            },
         },
         Scene {
             name: "village",
@@ -149,7 +187,10 @@ pub fn all() -> Vec<Scene> {
             keys: &VILLAGE_PATH,
             stills: &[3.0, 10.0, 16.0, 24.5],
             chosen: &["villager"],
-            hud: Hud { south: 5.0, height: 30.0 },
+            hud: Hud {
+                south: 5.0,
+                height: 30.0,
+            },
         },
         Scene {
             name: "ships",
@@ -161,7 +202,10 @@ pub fn all() -> Vec<Scene> {
             keys: &SHIPS_PATH,
             stills: &[3.0, 12.0, 17.0, 21.0],
             chosen: &["galleon", "galley", "fire_ship", "siege_ship"],
-            hud: Hud { south: 8.0, height: 45.0 },
+            hud: Hud {
+                south: 8.0,
+                height: 45.0,
+            },
         },
         Scene {
             name: "wall",
@@ -173,7 +217,10 @@ pub fn all() -> Vec<Scene> {
             keys: &WALL_PATH,
             stills: &[4.0, 11.0, 18.0, 25.0],
             chosen: &[],
-            hud: Hud { south: 3.0, height: 30.0 },
+            hud: Hud {
+                south: 3.0,
+                height: 30.0,
+            },
         },
         Scene {
             name: "locomotive",
@@ -185,7 +232,10 @@ pub fn all() -> Vec<Scene> {
             keys: &RAILWAY_PATH,
             stills: &[1.0, 3.2, 5.9, 13.5],
             chosen: &["steam_locomotive"],
-            hud: Hud { south: 7.0, height: 30.0 },
+            hud: Hud {
+                south: 7.0,
+                height: 30.0,
+            },
         },
     ]
 }
@@ -222,7 +272,13 @@ fn units(world: &World, player: PlayerId) -> Vec<Thing> {
         .query::<(Entity, &SimUnit)>()
         .iter()
         .filter(|(_, u)| u.owner == player)
-        .filter_map(|(e, u)| transforms.get(e).map(|t| Thing { id: u.id, kind: u.kind.clone(), at: Vec2::new(t.position.x, t.position.z) }))
+        .filter_map(|(e, u)| {
+            transforms.get(e).map(|t| Thing {
+                id: u.id,
+                kind: u.kind.clone(),
+                at: Vec2::new(t.position.x, t.position.z),
+            })
+        })
         .collect()
 }
 
@@ -232,20 +288,33 @@ fn buildings(world: &World, player: PlayerId) -> Vec<Thing> {
         .query::<(Entity, &SimBuilding)>()
         .iter()
         .filter(|(_, b)| b.owner == player)
-        .filter_map(|(e, b)| transforms.get(e).map(|t| Thing { id: b.id, kind: b.kind.clone(), at: Vec2::new(t.position.x, t.position.z) }))
+        .filter_map(|(e, b)| {
+            transforms.get(e).map(|t| Thing {
+                id: b.id,
+                kind: b.kind.clone(),
+                at: Vec2::new(t.position.x, t.position.z),
+            })
+        })
         .collect()
 }
 
 /// Those of `list` of one of `kinds`.
 fn of<'a>(list: &'a [Thing], kinds: &[&str]) -> Vec<&'a Thing> {
-    list.iter().filter(|t| kinds.contains(&t.kind.as_str())).collect()
+    list.iter()
+        .filter(|t| kinds.contains(&t.kind.as_str()))
+        .collect()
 }
 
 /// Each of `attackers` (of `player`'s) sent at the one of `targets` nearest it.
 fn attack_nearest(world: &mut World, player: PlayerId, attackers: &[&Thing], targets: &[&Thing]) {
     let mut by_target: Vec<(SimId, Vec<SimId>)> = Vec::new();
     for a in attackers {
-        let Some(target) = targets.iter().min_by(|x, y| x.at.distance_squared(a.at).total_cmp(&y.at.distance_squared(a.at))) else { return };
+        let Some(target) = targets.iter().min_by(|x, y| {
+            x.at.distance_squared(a.at)
+                .total_cmp(&y.at.distance_squared(a.at))
+        }) else {
+            return;
+        };
         match by_target.iter_mut().find(|(t, _)| *t == target.id) {
             Some((_, units)) => units.push(a.id),
             None => by_target.push((target.id, vec![a.id])),
@@ -258,32 +327,56 @@ fn attack_nearest(world: &mut World, player: PlayerId, attackers: &[&Thing], tar
 
 /// `columns` × `rows` of `kind` for `player`, the front row's middle at `at`, facing `facing`
 /// (the rows behind it), `spacing` metres apart.
-fn block(player: u8, kind: &str, at: (f32, f32), facing: Vec2, columns: u32, rows: u32, spacing: f32) -> Vec<PlacedUnit> {
+fn block(
+    player: u8,
+    kind: &str,
+    at: (f32, f32),
+    facing: Vec2,
+    columns: u32,
+    rows: u32,
+    spacing: f32,
+) -> Vec<PlacedUnit> {
     let side = Vec2::new(-facing.y, facing.x);
     (0..rows)
         .flat_map(|r| (0..columns).map(move |c| (r, c)))
         .map(|(r, c)| {
             let across = (c as f32 - (columns as f32 - 1.0) * 0.5) * spacing;
             let at = Vec2::new(at.0, at.1) + side * across - facing * (r as f32 * spacing * 1.2);
-            PlacedUnit { player: PlayerId(player), kind: kind.into(), at }
+            PlacedUnit {
+                player: PlayerId(player),
+                kind: kind.into(),
+                at,
+            }
         })
         .collect()
 }
 
 /// The match's settings for a showcase: from `age` on, no scripted raids.
 fn settings(data: &GameData, age: Age) -> MatchSettings {
-    MatchSettings { start_age: age, raids: false, industrial: true, ..MatchSettings::of(data) }
+    MatchSettings {
+        start_age: age,
+        raids: false,
+        industrial: true,
+        ..MatchSettings::of(data)
+    }
 }
 
 fn made(data: &GameData, template: &str, seed: u64) -> Result<Scenario, String> {
-    MapChoice::Made { template: template.into(), size: "1v1".into(), seed }.scenario(data).map_err(|e| e.to_string())
+    MapChoice::Made {
+        template: template.into(),
+        size: "1v1".into(),
+        seed,
+    }
+    .scenario(data)
+    .map_err(|e| e.to_string())
 }
 
 // The battle: the Ottomans from the west, Byzantium from the east, each with pike or sword in
 // front, shot behind, horse on the wings and mangonels at the back.
 
 fn battle(data: &GameData) -> Result<Scenario, String> {
-    let mut scenario = made(data, "steppe", 4)?.with_nations(&["ottoman".into(), "byzantine".into()]);
+    let mut scenario =
+        made(data, "steppe", 4)?.with_nations(&["ottoman".into(), "byzantine".into()]);
     scenario.nodes.retain(|n| n.at.length() > 44.0);
     scenario.settings = Some(settings(data, Age::Empire));
     let (east, west) = (Vec2::X, -Vec2::X);
@@ -305,9 +398,16 @@ fn battle(data: &GameData) -> Result<Scenario, String> {
 
 /// `scenario` with houses for every player's placed army, and no map node where they stand.
 fn housed(data: &GameData, mut scenario: Scenario) -> Scenario {
-    for player in scenario.players.iter().map(|p| p.player).collect::<Vec<_>>() {
+    for player in scenario
+        .players
+        .iter()
+        .map(|p| p.player)
+        .collect::<Vec<_>>()
+    {
         let homes = homes(data, &scenario, player);
-        scenario.nodes.retain(|n| homes.iter().all(|h| h.at.distance(n.at) > 5.0));
+        scenario
+            .nodes
+            .retain(|n| homes.iter().all(|h| h.at.distance(n.at) > 5.0));
         scenario.buildings.extend(homes);
     }
     scenario
@@ -317,13 +417,36 @@ fn housed(data: &GameData, mut scenario: Scenario) -> Scenario {
 /// resources, on its far side from the field and on the map: the strip's count reads as a
 /// match's, not over its limit.
 fn homes(data: &GameData, scenario: &Scenario, player: PlayerId) -> Vec<PlacedBuilding> {
-    let Some(base) = scenario.players.iter().find(|p| p.player == player).map(|p| p.base) else { return Vec::new() };
+    let Some(base) = scenario
+        .players
+        .iter()
+        .find(|p| p.player == player)
+        .map(|p| p.base)
+    else {
+        return Vec::new();
+    };
     let pop = |kind: &str| data.units.get(kind).map_or(0, |u| u.pop);
-    let army: u32 = scenario.units.iter().filter(|u| u.player == player).map(|u| pop(&u.kind)).sum::<u32>()
+    let army: u32 = scenario
+        .units
+        .iter()
+        .filter(|u| u.player == player)
+        .map(|u| pop(&u.kind))
+        .sum::<u32>()
         + data.rules.start_units.iter().map(|k| pop(k)).sum::<u32>();
-    let housed: u32 = data.rules.start_buildings.iter().filter_map(|k| data.buildings.get(k)).map(|b| b.pop).sum();
-    let Some(house) = data.buildings.get("house").filter(|h| h.pop > 0) else { return Vec::new() };
-    let count = army.min(data.rules.pop_cap).saturating_sub(housed).div_ceil(house.pop) as usize;
+    let housed: u32 = data
+        .rules
+        .start_buildings
+        .iter()
+        .filter_map(|k| data.buildings.get(k))
+        .map(|b| b.pop)
+        .sum();
+    let Some(house) = data.buildings.get("house").filter(|h| h.pop > 0) else {
+        return Vec::new();
+    };
+    let count = army
+        .min(data.rules.pop_cap)
+        .saturating_sub(housed)
+        .div_ceil(house.pop) as usize;
     // 4 m houses 6 m apart, on even metres (a 4 m footprint's centre is a cell corner).
     let even = |v: Vec2| Vec2::new((v.x / 2.0).round() * 2.0, (v.y / 2.0).round() * 2.0);
     let edge = scenario.map.size / 2.0 - 4.0;
@@ -332,14 +455,28 @@ fn homes(data: &GameData, scenario: &Scenario, player: PlayerId) -> Vec<PlacedBu
         let radius = 26.0 + 6.0 * ring as f32;
         let steps = (std::f32::consts::TAU * radius / 6.0) as usize;
         for step in 0..steps {
-            let p = even(base + Vec2::from_angle(std::f32::consts::TAU * step as f32 / steps as f32) * radius);
+            let p = even(
+                base + Vec2::from_angle(std::f32::consts::TAU * step as f32 / steps as f32)
+                    * radius,
+            );
             let free = at.iter().all(|q| q.distance(p) >= 6.0);
-            if p.x.abs() <= edge && p.y.abs() <= edge && p.length() >= base.length() && free && at.len() < count {
+            if p.x.abs() <= edge
+                && p.y.abs() <= edge
+                && p.length() >= base.length()
+                && free
+                && at.len() < count
+            {
                 at.push(p);
             }
         }
     }
-    at.into_iter().map(|at| PlacedBuilding { player, kind: "house".into(), at }).collect()
+    at.into_iter()
+        .map(|at| PlacedBuilding {
+            player,
+            kind: "house".into(),
+            at,
+        })
+        .collect()
 }
 
 /// Foot at the nearest foot, horse round the flank at the shooters, the rest at whatever is
@@ -350,7 +487,13 @@ fn charge_all(world: &mut World) {
     const SHOT: [&str; 2] = ["janissary", "crossbowman"];
     for (me, them) in [(PlayerId(0), PlayerId(1)), (PlayerId(1), PlayerId(0))] {
         let (mine, theirs) = (units(world, me), units(world, them));
-        let fighting: Vec<&str> = FOOT.iter().chain(&HORSE).chain(&SHOT).copied().chain(["mangonel"]).collect();
+        let fighting: Vec<&str> = FOOT
+            .iter()
+            .chain(&HORSE)
+            .chain(&SHOT)
+            .copied()
+            .chain(["mangonel"])
+            .collect();
         attack_nearest(world, me, &of(&mine, &FOOT), &of(&theirs, &FOOT));
         attack_nearest(world, me, &of(&mine, &HORSE), &of(&theirs, &SHOT));
         let rest: Vec<&str> = SHOT.iter().copied().chain(["mangonel"]).collect();
@@ -377,13 +520,18 @@ const NEW_BARRACKS: Vec2 = Vec2::new(19.0, -19.0);
 const BUILDERS: usize = 2;
 
 fn village(data: &GameData) -> Result<Scenario, String> {
-    let mut scenario = made(data, "steppe", 4)?.with_nations(&["byzantine".into(), "ottoman".into()]);
+    let mut scenario =
+        made(data, "steppe", 4)?.with_nations(&["byzantine".into(), "ottoman".into()]);
     scenario.nodes.retain(|n| n.at.length() > 44.0);
     scenario.settings = Some(settings(data, Age::Kingdom));
     // (from the town center on odd metres: a footprint of an odd number of cells is centred on
     // odd metres, a cell's centre, as a node is; one of an even number on even, a cell's corner)
     let at = |x: f32, z: f32| VILLAGE + Vec2::new(x, z);
-    let mine = |kind: &str, x: f32, z: f32| PlacedBuilding { player: PlayerId(0), kind: kind.into(), at: at(x, z) };
+    let mine = |kind: &str, x: f32, z: f32| PlacedBuilding {
+        player: PlayerId(0),
+        kind: kind.into(),
+        at: at(x, z),
+    };
     scenario.buildings.extend([
         mine("town_center", 0.0, 0.0),
         mine("lumber_camp", 16.0, 2.0),
@@ -405,15 +553,33 @@ fn village(data: &GameData) -> Result<Scenario, String> {
         for z in 0..12 {
             let ragged = (x * 7 + z * 13) % 5 == 0 || x == 0 && z % 3 != 1;
             if !ragged {
-                scenario.nodes.push(MapNode { kind: "tree".into(), at: at(22.0 + 2.0 * x as f32, -10.0 + 2.0 * z as f32), amount: None });
+                scenario.nodes.push(MapNode {
+                    kind: "tree".into(),
+                    at: at(22.0 + 2.0 * x as f32, -10.0 + 2.0 * z as f32),
+                    amount: None,
+                });
             }
         }
     }
-    scenario.nodes.extend([at(4.0, -24.0), at(10.0, -24.0)].map(|at| MapNode { kind: "gold_mine".into(), at, amount: None }));
+    scenario
+        .nodes
+        .extend([at(4.0, -24.0), at(10.0, -24.0)].map(|at| MapNode {
+            kind: "gold_mine".into(),
+            at,
+            amount: None,
+        }));
     // Its people in two rows before the town center, its builders by their site.
-    let villager = |at: Vec2| PlacedUnit { player: PlayerId(0), kind: "villager".into(), at };
-    scenario.units = (0..VILLAGERS).map(|i| villager(at(-8.0 + 2.0 * (i % 9) as f32, 7.0 + 2.0 * (i / 9) as f32))).collect();
-    scenario.units.extend((0..BUILDERS).map(|i| villager(VILLAGE + NEW_BARRACKS + Vec2::new(-6.0, -2.0 * i as f32))));
+    let villager = |at: Vec2| PlacedUnit {
+        player: PlayerId(0),
+        kind: "villager".into(),
+        at,
+    };
+    scenario.units = (0..VILLAGERS)
+        .map(|i| villager(at(-8.0 + 2.0 * (i % 9) as f32, 7.0 + 2.0 * (i / 9) as f32)))
+        .collect();
+    scenario.units.extend(
+        (0..BUILDERS).map(|i| villager(VILLAGE + NEW_BARRACKS + Vec2::new(-6.0, -2.0 * i as f32))),
+    );
     Ok(housed(data, scenario))
 }
 
@@ -422,25 +588,67 @@ fn village(data: &GameData) -> Result<Scenario, String> {
 fn set_to_work(world: &mut World) {
     let me = PlayerId(0);
     let site = VILLAGE + NEW_BARRACKS;
-    let mut villagers: Vec<Thing> = units(world, me).into_iter().filter(|u| u.kind == "villager" && u.at.distance(VILLAGE) < 32.0).collect();
-    villagers.sort_by(|a, b| a.at.distance_squared(site).total_cmp(&b.at.distance_squared(site)));
-    let builders: Vec<SimId> = villagers.drain(..BUILDERS.min(villagers.len())).map(|v| v.id).collect();
-    order(world, me, CommandKind::Build { units: builders, building: "barracks".into(), at: site });
+    let mut villagers: Vec<Thing> = units(world, me)
+        .into_iter()
+        .filter(|u| u.kind == "villager" && u.at.distance(VILLAGE) < 32.0)
+        .collect();
+    villagers.sort_by(|a, b| {
+        a.at.distance_squared(site)
+            .total_cmp(&b.at.distance_squared(site))
+    });
+    let builders: Vec<SimId> = villagers
+        .drain(..BUILDERS.min(villagers.len()))
+        .map(|v| v.id)
+        .collect();
+    order(
+        world,
+        me,
+        CommandKind::Build {
+            units: builders,
+            building: "barracks".into(),
+            at: site,
+        },
+    );
     let nodes: Vec<Thing> = {
         let transforms = world.query::<&Transform>();
-        world.query::<(Entity, &SimResource)>().iter().filter_map(|(e, r)| transforms.get(e).map(|t| Thing { id: r.id, kind: r.kind.clone(), at: Vec2::new(t.position.x, t.position.z) })).filter(|n| n.at.distance(VILLAGE) < 30.0).collect()
+        world
+            .query::<(Entity, &SimResource)>()
+            .iter()
+            .filter_map(|(e, r)| {
+                transforms.get(e).map(|t| Thing {
+                    id: r.id,
+                    kind: r.kind.clone(),
+                    at: Vec2::new(t.position.x, t.position.z),
+                })
+            })
+            .filter(|n| n.at.distance(VILLAGE) < 30.0)
+            .collect()
     };
-    let (fields, trees, gold) = (of(&nodes, &["farm_field"]), of(&nodes, &["tree"]), of(&nodes, &["gold_mine"]));
+    let (fields, trees, gold) = (
+        of(&nodes, &["farm_field"]),
+        of(&nodes, &["tree"]),
+        of(&nodes, &["gold_mine"]),
+    );
     let people = villagers.iter();
     // One to a field, and the trees nearest the camp shared out among eight.
     let mut jobs: Vec<SimId> = fields.iter().map(|f| f.id).collect();
     let camp = VILLAGE + Vec2::new(16.0, 2.0);
     let mut near: Vec<&&Thing> = trees.iter().collect();
-    near.sort_by(|a, b| a.at.distance_squared(camp).total_cmp(&b.at.distance_squared(camp)));
+    near.sort_by(|a, b| {
+        a.at.distance_squared(camp)
+            .total_cmp(&b.at.distance_squared(camp))
+    });
     jobs.extend(near.iter().take(8).map(|t| t.id));
     jobs.extend(gold.iter().cycle().take(5).map(|g| g.id));
     for (v, node) in people.zip(jobs) {
-        order(world, me, CommandKind::Gather { units: vec![v.id], node });
+        order(
+            world,
+            me,
+            CommandKind::Gather {
+                units: vec![v.id],
+                node,
+            },
+        );
     }
 }
 
@@ -451,18 +659,35 @@ fn ships(data: &GameData) -> Result<Scenario, String> {
     // (the first player's, Byzantium's fire ships burn the hotter: theirs is the fleet that wins)
     let mut scenario = Scenario::coast_duel().with_nations(&["byzantine".into(), "ottoman".into()]);
     scenario.settings = Some(settings(data, Age::Sovereignty));
-    let columns: [(f32, [&str; 5]); 2] = [(58.0, ["galleon", "galley", "galleon", "fire_ship", "siege_ship"]), (68.0, ["galley", "galleon", "fire_ship", "siege_ship", "galley"])];
+    let columns: [(f32, [&str; 5]); 2] = [
+        (
+            58.0,
+            ["galleon", "galley", "galleon", "fire_ship", "siege_ship"],
+        ),
+        (
+            68.0,
+            ["galley", "galleon", "fire_ship", "siege_ship", "galley"],
+        ),
+    ];
     for (player, north) in [(0u8, 1.0f32), (1, -1.0)] {
         for (x, kinds) in &columns {
             for (row, kind) in kinds.iter().enumerate() {
                 let z = north * (34.0 + row as f32 * 8.0);
-                scenario.units.push(PlacedUnit { player: PlayerId(player), kind: (*kind).into(), at: Vec2::new(*x, z) });
+                scenario.units.push(PlacedUnit {
+                    player: PlayerId(player),
+                    kind: (*kind).into(),
+                    at: Vec2::new(*x, z),
+                });
             }
         }
     }
     // Byzantium's two more galleons, between its columns: the fight is decided before the film
     // ends, the Ottoman fleet gone under.
-    scenario.units.extend([38.0, 46.0].map(|z| PlacedUnit { player: PlayerId(0), kind: "galleon".into(), at: Vec2::new(63.0, z) }));
+    scenario.units.extend([38.0, 46.0].map(|z| PlacedUnit {
+        player: PlayerId(0),
+        kind: "galleon".into(),
+        at: Vec2::new(63.0, z),
+    }));
     Ok(housed(data, scenario))
 }
 
@@ -485,17 +710,31 @@ fn hunt() -> Director {
         }
         let first = last.is_none();
         last = Some(step);
-        let idle: Vec<SimId> = world.query::<(&SimUnit, &Combat)>().iter().filter(|(_, c)| c.target.is_none()).map(|(u, _)| u.id).collect();
+        let idle: Vec<SimId> = world
+            .query::<(&SimUnit, &Combat)>()
+            .iter()
+            .filter(|(_, c)| c.target.is_none())
+            .map(|(u, _)| u.id)
+            .collect();
         for (me, them) in [(PlayerId(0), PlayerId(1)), (PlayerId(1), PlayerId(0))] {
             let (mine, theirs) = (units(world, me), units(world, them));
             let afloat = |t: &&Thing| t.at.x > 50.0;
             let theirs: Vec<&Thing> = theirs.iter().filter(afloat).collect();
             if first {
-                attack_nearest(world, me, &mine.iter().filter(afloat).collect::<Vec<_>>(), &theirs);
+                attack_nearest(
+                    world,
+                    me,
+                    &mine.iter().filter(afloat).collect::<Vec<_>>(),
+                    &theirs,
+                );
                 continue;
             }
             for ship in mine.iter().filter(afloat).filter(|t| idle.contains(&t.id)) {
-                let near: Vec<&Thing> = theirs.iter().copied().filter(|t| t.at.distance(ship.at) <= HUNT_REACH).collect();
+                let near: Vec<&Thing> = theirs
+                    .iter()
+                    .copied()
+                    .filter(|t| t.at.distance(ship.at) <= HUNT_REACH)
+                    .collect();
                 attack_nearest(world, me, &[ship], &near);
             }
         }
@@ -512,14 +751,20 @@ const WALL_WEST: f32 = 7.0;
 fn wall(data: &GameData) -> Result<Scenario, String> {
     let mut scenario = Scenario::test_duel().with_nations(&["ottoman".into(), "byzantine".into()]);
     scenario.settings = Some(settings(data, Age::Sovereignty));
-    let piece = |kind: &str, x: f32, z: f32| PlacedBuilding { player: PlayerId(1), kind: kind.into(), at: Vec2::new(x, z) };
+    let piece = |kind: &str, x: f32, z: f32| PlacedBuilding {
+        player: PlayerId(1),
+        kind: kind.into(),
+        at: Vec2::new(x, z),
+    };
     for i in 0..24 {
         let kind = match i {
             11 | 12 => "stone_gate",
             0 | 6 | 17 | 23 => "stone_tower",
             _ => "stone_wall",
         };
-        scenario.buildings.push(piece(kind, WALL_WEST + 2.0 * i as f32, WALL_Z));
+        scenario
+            .buildings
+            .push(piece(kind, WALL_WEST + 2.0 * i as f32, WALL_Z));
     }
     scenario.buildings.push(piece("castle", 22.0, -27.0));
     let middle = WALL_WEST + 23.0;
@@ -547,22 +792,53 @@ fn siege() -> Director {
         if !given {
             given = true;
             let mine = units(world, PlayerId(0));
-            let beyond: Vec<&Thing> = walls.iter().filter(|t| t.kind == "stone_wall" && ((t.at.x - middle).abs() - 5.0).abs() < 0.5).collect();
+            let beyond: Vec<&Thing> = walls
+                .iter()
+                .filter(|t| t.kind == "stone_wall" && ((t.at.x - middle).abs() - 5.0).abs() < 0.5)
+                .collect();
             attack_nearest(world, PlayerId(0), &of(&mine, &["shahi_cannon"]), &beyond);
-            attack_nearest(world, PlayerId(0), &of(&mine, &["ram"]), &of(&walls, &["stone_gate"]));
+            attack_nearest(
+                world,
+                PlayerId(0),
+                &of(&mine, &["ram"]),
+                &of(&walls, &["stone_gate"]),
+            );
             let cannon = of(&mine, &["cannon"]);
             for side in [-1.0, 1.0] {
-                halves.push((cannon.iter().filter(|c| (c.at.x - middle) * side > 0.0).map(|c| c.id).collect(), side, None));
+                halves.push((
+                    cannon
+                        .iter()
+                        .filter(|c| (c.at.x - middle) * side > 0.0)
+                        .map(|c| c.id)
+                        .collect(),
+                    side,
+                    None,
+                ));
             }
         }
         for (cannon, side, piece) in &mut halves {
             if piece.is_some_and(|p| walls.iter().any(|w| w.id == p)) {
                 continue;
             }
-            let standing = walls.iter().filter(|w| matches!(w.kind.as_str(), "stone_wall" | "stone_tower") && (w.at.y - WALL_Z).abs() < 1.5 && (w.at.x - middle) * *side > 0.0);
-            let Some(next) = standing.min_by(|a, b| (a.at.x - middle).abs().total_cmp(&(b.at.x - middle).abs())) else { continue };
+            let standing = walls.iter().filter(|w| {
+                matches!(w.kind.as_str(), "stone_wall" | "stone_tower")
+                    && (w.at.y - WALL_Z).abs() < 1.5
+                    && (w.at.x - middle) * *side > 0.0
+            });
+            let Some(next) =
+                standing.min_by(|a, b| (a.at.x - middle).abs().total_cmp(&(b.at.x - middle).abs()))
+            else {
+                continue;
+            };
             *piece = Some(next.id);
-            order(world, PlayerId(0), CommandKind::Attack { units: cannon.clone(), target: next.id });
+            order(
+                world,
+                PlayerId(0),
+                CommandKind::Attack {
+                    units: cannon.clone(),
+                    target: next.id,
+                },
+            );
         }
     })
 }
@@ -579,10 +855,16 @@ fn railway(data: &GameData) -> Result<Scenario, String> {
     let mut scenario = made(data, "steppe", 5)?.with_nations(&["ottoman".into(), "england".into()]);
     scenario.nodes.retain(|n| !(-12.0..36.0).contains(&n.at.y));
     scenario.settings = Some(settings(data, Age::Industrial));
-    let mine = |kind: &str, x: f32, z: f32| PlacedBuilding { player: PlayerId(0), kind: kind.into(), at: Vec2::new(x, z) };
+    let mine = |kind: &str, x: f32, z: f32| PlacedBuilding {
+        player: PlayerId(0),
+        kind: kind.into(),
+        at: Vec2::new(x, z),
+    };
     for z in LINES {
         let pieces = ((LINE_ENDS.1 - LINE_ENDS.0) / 2.0) as i32;
-        scenario.buildings.extend((0..=pieces).map(|i| mine("wagon_rail", LINE_ENDS.0 + 2.0 * i as f32, z)));
+        scenario
+            .buildings
+            .extend((0..=pieces).map(|i| mine("wagon_rail", LINE_ENDS.0 + 2.0 * i as f32, z)));
     }
     scenario.buildings.extend([
         mine("station", LINE_ENDS.0 - 4.0, 15.0),
@@ -597,8 +879,16 @@ fn railway(data: &GameData) -> Result<Scenario, String> {
         mine("foundry", 30.0, 3.0),
     ]);
     scenario.units = vec![
-        PlacedUnit { player: PlayerId(0), kind: "steam_locomotive".into(), at: Vec2::new(LINE_ENDS.0, LINES[0]) },
-        PlacedUnit { player: PlayerId(0), kind: "steam_locomotive".into(), at: Vec2::new(LINE_ENDS.1, LINES[1]) },
+        PlacedUnit {
+            player: PlayerId(0),
+            kind: "steam_locomotive".into(),
+            at: Vec2::new(LINE_ENDS.0, LINES[0]),
+        },
+        PlacedUnit {
+            player: PlayerId(0),
+            kind: "steam_locomotive".into(),
+            at: Vec2::new(LINE_ENDS.1, LINES[1]),
+        },
     ];
     Ok(housed(data, scenario))
 }
@@ -613,18 +903,32 @@ fn shuttle() -> Director {
     let mut bound: Vec<(SimId, f32)> = Vec::new();
     Box::new(move |world| {
         let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-        let engines: Vec<Thing> = units(world, PlayerId(0)).into_iter().filter(|t| t.kind == "steam_locomotive").collect();
+        let engines: Vec<Thing> = units(world, PlayerId(0))
+            .into_iter()
+            .filter(|t| t.kind == "steam_locomotive")
+            .collect();
         for engine in engines {
-            let going = bound.iter().find(|(id, _)| *id == engine.id).map(|&(_, x)| x);
+            let going = bound
+                .iter()
+                .find(|(id, _)| *id == engine.id)
+                .map(|&(_, x)| x);
             let west = engine.at.x < 0.0;
-            if going.is_some_and(|x| (engine.at.x - x).abs() > 1.5) || going.is_none() && step < if west { DEPARTURES.0 } else { DEPARTURES.1 } {
+            if going.is_some_and(|x| (engine.at.x - x).abs() > 1.5)
+                || going.is_none() && step < if west { DEPARTURES.0 } else { DEPARTURES.1 }
+            {
                 continue;
             }
             let to = if west { LINE_ENDS.1 } else { LINE_ENDS.0 };
             bound.retain(|(id, _)| *id != engine.id);
             bound.push((engine.id, to));
-            order(world, PlayerId(0), CommandKind::Move { units: vec![engine.id], to: Vec2::new(to, engine.at.y) });
+            order(
+                world,
+                PlayerId(0),
+                CommandKind::Move {
+                    units: vec![engine.id],
+                    to: Vec2::new(to, engine.at.y),
+                },
+            );
         }
     })
 }
-

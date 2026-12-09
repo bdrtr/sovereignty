@@ -19,9 +19,21 @@ fn coast() -> World {
     data.rules.waves.clear();
     let mut world = World::new();
     setup(&mut world, data, &Scenario::coast_duel()).expect("the coast duel sets up");
-    let rich = Cost { food: 50_000, wood: 50_000, gold: 50_000 };
-    world.get_resource_mut::<Stocks>().unwrap().0.insert(ME, Stock::from_cost(rich));
-    world.get_resource_mut::<Ages>().unwrap().0.insert(ME, Age::Sovereignty);
+    let rich = Cost {
+        food: 50_000,
+        wood: 50_000,
+        gold: 50_000,
+    };
+    world
+        .get_resource_mut::<Stocks>()
+        .unwrap()
+        .0
+        .insert(ME, Stock::from_cost(rich));
+    world
+        .get_resource_mut::<Ages>()
+        .unwrap()
+        .0
+        .insert(ME, Age::Sovereignty);
     world
 }
 
@@ -32,12 +44,22 @@ fn shore(z: f32) -> f32 {
 fn put(world: &mut World, kind: &str, owner: PlayerId, x: f32, z: f32) -> (SimId, Entity) {
     let def = world.get_resource::<GameData>().unwrap().units[kind].clone();
     let id = unit::spawn(world, &def, owner, Vec3::new(x, 0.0, z));
-    (id, world.get_resource::<SimIndex>().unwrap().entity(id).unwrap())
+    (
+        id,
+        world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(id)
+            .unwrap(),
+    )
 }
 
 fn order(world: &mut World, player: PlayerId, kind: CommandKind) {
     let step = world.get_resource::<SimClock>().unwrap().step;
-    world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player, step, kind });
+    world
+        .get_resource_mut::<CommandQueue>()
+        .unwrap()
+        .push(Command { player, step, kind });
 }
 
 fn run(world: &mut World, seconds: u32) {
@@ -70,9 +92,20 @@ fn an_archer_on_the_shore_shoots_a_ship_and_a_swordsman_cannot() {
         combat::set_stance(&mut world, e, combat::Stance::Passive);
     }
     run(&mut world, 10);
-    assert!(hp(&world, shot) < full(&world, shot), "the archer shot the galley: {}", hp(&world, shot));
-    assert_eq!(hp(&world, spared), full(&world, spared), "a sword does not reach a ship");
-    assert!(on_land(&world, archer) && on_land(&world, swordsman), "neither waded in");
+    assert!(
+        hp(&world, shot) < full(&world, shot),
+        "the archer shot the galley: {}",
+        hp(&world, shot)
+    );
+    assert_eq!(
+        hp(&world, spared),
+        full(&world, spared),
+        "a sword does not reach a ship"
+    );
+    assert!(
+        on_land(&world, archer) && on_land(&world, swordsman),
+        "neither waded in"
+    );
 }
 
 #[test]
@@ -82,20 +115,42 @@ fn a_ship_shoots_soldiers_and_buildings_on_the_shore() {
     let (_, galley) = put(&mut world, "galley", ME, shore(0.0) + 4.0, 0.0);
     let (_, soldier) = put(&mut world, "militia", THEM, shore(0.0) - 1.5, 0.0);
     run(&mut world, 10);
-    assert!(hp(&world, soldier) < full(&world, soldier), "the galley shot the soldier: {}", hp(&world, soldier));
-    assert_eq!(hp(&world, galley), full(&world, galley), "who could not strike back");
+    assert!(
+        hp(&world, soldier) < full(&world, soldier),
+        "the galley shot the soldier: {}",
+        hp(&world, soldier)
+    );
+    assert_eq!(
+        hp(&world, galley),
+        full(&world, galley),
+        "who could not strike back"
+    );
     assert!(on_land(&world, soldier), "nor wade after it");
 
     // A house, with no soldier about: an aggressive ship that shoots takes up buildings within its
     // reach.
     let mut world = coast();
     let def = world.get_resource::<GameData>().unwrap().buildings["house"].clone();
-    let (house, _) = building::spawn(&mut world, &def, THEM, Vec3::new(shore(-20.0) - 4.0, 0.0, -20.0)).expect("a house on the shore");
-    let house = world.get_resource::<SimIndex>().unwrap().entity(house).unwrap();
+    let (house, _) = building::spawn(
+        &mut world,
+        &def,
+        THEM,
+        Vec3::new(shore(-20.0) - 4.0, 0.0, -20.0),
+    )
+    .expect("a house on the shore");
+    let house = world
+        .get_resource::<SimIndex>()
+        .unwrap()
+        .entity(house)
+        .unwrap();
     let (_, galley) = put(&mut world, "galley", ME, shore(-20.0) + 3.0, -20.0);
     combat::set_stance(&mut world, galley, combat::Stance::Aggressive);
     run(&mut world, 10);
-    assert!(hp(&world, house) < def.hp, "the galley shot the house: {}", hp(&world, house));
+    assert!(
+        hp(&world, house) < def.hp,
+        "the galley shot the house: {}",
+        hp(&world, house)
+    );
 }
 
 #[test]
@@ -104,10 +159,25 @@ fn a_fire_ship_ordered_at_the_shore_lets_it_be() {
     let (fire_ship, fire) = put(&mut world, "fire_ship", ME, shore(0.0) + 3.0, 0.0);
     let (soldier_id, soldier) = put(&mut world, "militia", THEM, shore(0.0) - 1.0, 0.0);
     combat::set_stance(&mut world, soldier, combat::Stance::Passive);
-    order(&mut world, ME, CommandKind::Attack { units: vec![fire_ship], target: soldier_id });
+    order(
+        &mut world,
+        ME,
+        CommandKind::Attack {
+            units: vec![fire_ship],
+            target: soldier_id,
+        },
+    );
     run(&mut world, 5);
-    assert_eq!(hp(&world, soldier), full(&world, soldier), "its flame does not reach the shore");
-    assert_eq!(world.query::<&combat::Combat>().get(fire).unwrap().target, None, "and it gave the order up");
+    assert_eq!(
+        hp(&world, soldier),
+        full(&world, soldier),
+        "its flame does not reach the shore"
+    );
+    assert_eq!(
+        world.query::<&combat::Combat>().get(fire).unwrap().target,
+        None,
+        "and it gave the order up"
+    );
 }
 
 #[test]
@@ -117,9 +187,24 @@ fn an_archer_lets_a_ship_gone_out_to_sea_go() {
     let (galley, galley_e) = put(&mut world, "galley", THEM, shore(0.0) + 5.0, 0.0);
     combat::set_stance(&mut world, galley_e, combat::Stance::Passive);
     run(&mut world, 3);
-    assert_eq!(world.query::<&combat::Combat>().get(archer).unwrap().target, Some(galley), "it took the galley up");
+    assert_eq!(
+        world.query::<&combat::Combat>().get(archer).unwrap().target,
+        Some(galley),
+        "it took the galley up"
+    );
     let out = MapSpec::COAST.sea.unwrap().deep_at(0.0) + 15.0;
-    order(&mut world, THEM, CommandKind::Move { units: vec![galley], to: Vec2::new(out, 0.0) });
+    order(
+        &mut world,
+        THEM,
+        CommandKind::Move {
+            units: vec![galley],
+            to: Vec2::new(out, 0.0),
+        },
+    );
     run(&mut world, 20);
-    assert_eq!(world.query::<&combat::Combat>().get(archer).unwrap().target, None, "and let it go out of sight");
+    assert_eq!(
+        world.query::<&combat::Combat>().get(archer).unwrap().target,
+        None,
+        "and let it go out of sight"
+    );
 }

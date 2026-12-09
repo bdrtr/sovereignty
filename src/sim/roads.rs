@@ -25,7 +25,6 @@ use super::PlayerId;
 use crate::data::GameData;
 use crate::grid::CELL_SIZE;
 
-
 /// This step's drop-offs, sorted, and how far each player's network reaches (a resource).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Depots {
@@ -39,11 +38,34 @@ pub struct Depots {
 
 /// A finished building of a road kind paves its cells: fast ground from now on.
 pub(super) fn pave(world: &mut World, building: Entity) {
-    let Some((b, at)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else { return };
-    let Some(speed) = world.get_resource::<GameData>().and_then(|d| d.buildings.get(&b.kind).and_then(|d| d.ground_speed)) else { return };
+    let Some((b, at)) = world
+        .query::<(&SimBuilding, &Transform)>()
+        .get(building)
+        .map(|(b, t)| (b.clone(), t.position))
+    else {
+        return;
+    };
+    let Some(speed) = world
+        .get_resource::<GameData>()
+        .and_then(|d| d.buildings.get(&b.kind).and_then(|d| d.ground_speed))
+    else {
+        return;
+    };
     let centres: Vec<Vec3> = {
-        let Some(grid) = world.get_resource::<PlacementGrid>() else { return };
-        cells_of(&grid, &b, at).cells().map(|(x, z)| grid.centre_of(CellRect { x, z, width: 1, depth: 1 })).collect()
+        let Some(grid) = world.get_resource::<PlacementGrid>() else {
+            return;
+        };
+        cells_of(&grid, &b, at)
+            .cells()
+            .map(|(x, z)| {
+                grid.centre_of(CellRect {
+                    x,
+                    z,
+                    width: 1,
+                    depth: 1,
+                })
+            })
+            .collect()
     };
     if let Some(mut nav) = world.get_resource_mut::<NavGrid>() {
         for c in centres {
@@ -53,7 +75,13 @@ pub(super) fn pave(world: &mut World, building: Entity) {
 }
 
 fn cells_of(grid: &PlacementGrid, b: &SimBuilding, at: Vec3) -> CellRect {
-    grid.footprint_at(at, ((b.footprint.x / CELL_SIZE).round() as u32, (b.footprint.y / CELL_SIZE).round() as u32))
+    grid.footprint_at(
+        at,
+        (
+            (b.footprint.x / CELL_SIZE).round() as u32,
+            (b.footprint.y / CELL_SIZE).round() as u32,
+        ),
+    )
 }
 
 /// A node of the road network.
@@ -72,7 +100,13 @@ pub(super) fn index(world: &mut World) {
     let mut connected = BTreeSet::new();
     let mut reached: BTreeMap<PlayerId, BTreeSet<(i32, i32)>> = BTreeMap::new();
     {
-        let (Some(index), Some(data), Some(grid)) = (world.get_resource::<SimIndex>(), world.get_resource::<GameData>(), world.get_resource::<PlacementGrid>()) else { return };
+        let (Some(index), Some(data), Some(grid)) = (
+            world.get_resource::<SimIndex>(),
+            world.get_resource::<GameData>(),
+            world.get_resource::<PlacementGrid>(),
+        ) else {
+            return;
+        };
         let radius = data.rules.main_radius;
         let buildings = world.query::<(&SimBuilding, &Transform)>();
         let sites = world.query::<&Construction>();
@@ -80,23 +114,35 @@ pub(super) fn index(world: &mut World) {
         let mut roads: BTreeMap<PlayerId, BTreeSet<(i32, i32)>> = BTreeMap::new();
         let mut depots: Vec<(PlayerId, SimId, CellRect, Vec3, bool)> = Vec::new();
         for (id, e) in index.iter() {
-            let Some((b, t)) = buildings.get(e) else { continue };
+            let Some((b, t)) = buildings.get(e) else {
+                continue;
+            };
             if sites.get(e).is_some() {
                 continue;
             }
             let def = data.buildings.get(&b.kind);
             // A bridge carries the road over the water; rails join it as a road does.
             if def.is_some_and(|d| d.ground_speed.is_some() || d.span.is_some() || d.rail) {
-                roads.entry(b.owner).or_default().extend(cells_of(&grid, b, t.position).cells());
+                roads
+                    .entry(b.owner)
+                    .or_default()
+                    .extend(cells_of(&grid, b, t.position).cells());
             } else if !b.accepts.is_empty() {
-                depots.push((b.owner, id, cells_of(&grid, b, t.position), t.position, b.kind == TOWN_CENTER));
+                depots.push((
+                    b.owner,
+                    id,
+                    cells_of(&grid, b, t.position),
+                    t.position,
+                    b.kind == TOWN_CENTER,
+                ));
             }
         }
         let players: BTreeSet<PlayerId> = depots.iter().map(|d| d.0).collect();
         let none = BTreeSet::new();
         for player in players {
             let cells = roads.get(&player).unwrap_or(&none);
-            let mine: Vec<&(PlayerId, SimId, CellRect, Vec3, bool)> = depots.iter().filter(|d| d.0 == player).collect();
+            let mine: Vec<&(PlayerId, SimId, CellRect, Vec3, bool)> =
+                depots.iter().filter(|d| d.0 == player).collect();
             let centres: Vec<Vec3> = mine.iter().filter(|d| d.4).map(|d| d.3).collect();
             // Roots and those near a root.
             for d in &mine {
@@ -125,7 +171,10 @@ pub(super) fn index(world: &mut World) {
                 let r = d.2;
                 let rim = (r.x..r.x + r.width as i32)
                     .flat_map(|x| [(x, r.z - 1), (x, r.z + r.depth as i32)])
-                    .chain((r.z..r.z + r.depth as i32).flat_map(|z| [(r.x - 1, z), (r.x + r.width as i32, z)]));
+                    .chain(
+                        (r.z..r.z + r.depth as i32)
+                            .flat_map(|z| [(r.x - 1, z), (r.x + r.width as i32, z)]),
+                    );
                 for c in rim.filter(|c| cells.contains(c)) {
                     graph.add_edge(Node::Depot(d.1), Node::Road(c.0, c.1), 1.0);
                 }
@@ -144,5 +193,9 @@ pub(super) fn index(world: &mut World) {
             }
         }
     }
-    world.insert_resource(Depots { main, connected, reached });
+    world.insert_resource(Depots {
+        main,
+        connected,
+        reached,
+    });
 }

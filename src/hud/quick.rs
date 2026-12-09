@@ -7,7 +7,10 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 
-use super::{bare_button, clicked, frost, label, place, pointed_at, raise, set_fill, set_icon, set_text, thick_panel, BUTTON_FILL, OVER, PRESSED};
+use super::{
+    bare_button, clicked, frost, label, place, pointed_at, raise, set_fill, set_icon, set_text,
+    thick_panel, BUTTON_FILL, OVER, PRESSED,
+};
 use crate::control::quick::{self, Quick};
 
 /// A button's side — on a touch screen the grid's, a finger's 48 dp — and the gap between two and
@@ -17,7 +20,11 @@ const TOUCH_BUTTON: f32 = 64.0;
 const GAP: f32 = 6.0;
 
 fn side(world: &World) -> f32 {
-    if super::touch_first(world) { TOUCH_BUTTON } else { BUTTON }
+    if super::touch_first(world) {
+        TOUCH_BUTTON
+    } else {
+        BUTTON
+    }
 }
 
 /// What the row takes above the command grid, for what stands over it.
@@ -56,7 +63,11 @@ impl QuickButtons {
         let tip_panel = thick_panel(world);
         let tip = label(world, fonts.body, 16.0, TextAnchor::Center);
         raise(world, &[tip_panel, tip], OVER);
-        Self { buttons, tip_panel, tip }
+        Self {
+            buttons,
+            tip_panel,
+            tip,
+        }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
@@ -77,7 +88,15 @@ impl QuickButtons {
                 }
             }
             let pointed = pointed_at(world, b);
-            set_fill(world, b, if quick::on(world, what) || pointed { PRESSED } else { BUTTON_FILL });
+            set_fill(
+                world,
+                b,
+                if quick::on(world, what) || pointed {
+                    PRESSED
+                } else {
+                    BUTTON_FILL
+                },
+            );
             if pointed {
                 tip = Some((label, x + button / 2.0));
             }
@@ -86,7 +105,12 @@ impl QuickButtons {
             }
         }
         let size = Vec2::new(230.0, 28.0);
-        let at = tip.map_or(Vec2::ZERO, |(_, centre)| Vec2::new((centre - size.x / 2.0).min(right - size.x), y - size.y - 6.0));
+        let at = tip.map_or(Vec2::ZERO, |(_, centre)| {
+            Vec2::new(
+                (centre - size.x / 2.0).min(right - size.x),
+                y - size.y - 6.0,
+            )
+        });
         place(world, self.tip_panel, at, size, tip.is_some());
         place(world, self.tip, at, size, tip.is_some());
         let words = tip.map_or(String::new(), |(key, _)| crate::lang::text(world, key));

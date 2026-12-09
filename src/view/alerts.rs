@@ -64,9 +64,19 @@ impl Alerts {
     /// one begins.
     fn hurt(&mut self, at: Vec2, step: u64, base: bool) {
         match &mut self.latest {
-            Some(a) if a.at.distance(at) <= APART_M && step.saturating_sub(a.last) <= QUIET_S * u64::from(HZ) => a.last = step,
+            Some(a)
+                if a.at.distance(at) <= APART_M
+                    && step.saturating_sub(a.last) <= QUIET_S * u64::from(HZ) =>
+            {
+                a.last = step
+            }
             _ => {
-                self.latest = Some(Alert { at, began: step, last: step, base });
+                self.latest = Some(Alert {
+                    at,
+                    began: step,
+                    last: step,
+                    base,
+                });
                 self.count += 1;
                 tracing::debug!(step, x = at.x, z = at.y, base, "the viewer is attacked");
             }
@@ -75,7 +85,9 @@ impl Alerts {
 }
 
 pub(super) fn update(world: &mut World) {
-    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
+    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else {
+        return;
+    };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     let mut alerts = world.remove_resource::<Alerts>().unwrap_or_default();
     let hurt_units: Vec<Vec2> = world
@@ -88,9 +100,17 @@ pub(super) fn update(world: &mut World) {
     let mut health = BTreeMap::new();
     let mut hurt_buildings = Vec::new();
     let mut centers = Vec::new();
-    for (b, h, t) in world.query::<(&SimBuilding, &Health, &Transform)>().iter().filter(|(b, _, _)| b.owner == viewer) {
+    for (b, h, t) in world
+        .query::<(&SimBuilding, &Health, &Transform)>()
+        .iter()
+        .filter(|(b, _, _)| b.owner == viewer)
+    {
         let at = Vec2::new(t.position.x, t.position.z);
-        if alerts.health.get(&b.id).is_some_and(|&before| h.hp < before) {
+        if alerts
+            .health
+            .get(&b.id)
+            .is_some_and(|&before| h.hp < before)
+        {
             hurt_buildings.push(at);
         }
         if b.kind == TOWN_CENTER {
@@ -100,7 +120,9 @@ pub(super) fn update(world: &mut World) {
     }
     alerts.health = health;
     alerts.seen = step;
-    let radius = world.get_resource::<GameData>().map_or(0.0, |d| d.rules.main_radius);
+    let radius = world
+        .get_resource::<GameData>()
+        .map_or(0.0, |d| d.rules.main_radius);
     for at in hurt_units.into_iter().chain(hurt_buildings) {
         alerts.hurt(at, step, centers.iter().any(|c| c.distance(at) <= radius));
     }
@@ -116,10 +138,22 @@ mod tests {
         let mut a = Alerts::default();
         a.hurt(Vec2::new(0.0, 0.0), 100, true);
         a.hurt(Vec2::new(10.0, 5.0), 140, false);
-        assert_eq!((a.count(), a.latest().map(|l| (l.at, l.last, l.base))), (1, Some((Vec2::ZERO, 140, true))), "where it began");
+        assert_eq!(
+            (a.count(), a.latest().map(|l| (l.at, l.last, l.base))),
+            (1, Some((Vec2::ZERO, 140, true))),
+            "where it began"
+        );
         a.hurt(Vec2::new(60.0, 0.0), 150, false);
-        assert_eq!((a.count(), a.latest().map(|l| l.at)), (2, Some(Vec2::new(60.0, 0.0))), "somewhere else");
-        a.hurt(Vec2::new(60.0, 0.0), 150 + (QUIET_S + 1) * u64::from(HZ), false);
+        assert_eq!(
+            (a.count(), a.latest().map(|l| l.at)),
+            (2, Some(Vec2::new(60.0, 0.0))),
+            "somewhere else"
+        );
+        a.hurt(
+            Vec2::new(60.0, 0.0),
+            150 + (QUIET_S + 1) * u64::from(HZ),
+            false,
+        );
         assert_eq!(a.count(), 3, "after a quiet while");
     }
 }

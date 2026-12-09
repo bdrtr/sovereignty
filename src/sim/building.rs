@@ -80,32 +80,65 @@ pub enum Blocked {
 /// Puts a building of `def` on the ground as near `at` as the grid allows — a footprint covers
 /// whole cells, so it snaps (`gizmo_rts::PlacementGrid::footprint_at`) — at full health, marks its
 /// cells taken and blocks them for pathfinding.
-pub(super) fn spawn(world: &mut World, def: &BuildingDef, owner: PlayerId, at: Vec3) -> Result<(SimId, Entity), Blocked> {
+pub(super) fn spawn(
+    world: &mut World,
+    def: &BuildingDef,
+    owner: PlayerId,
+    at: Vec3,
+) -> Result<(SimId, Entity), Blocked> {
     spawn_sized(world, def, owner, at, None)
 }
 
 /// The same, its footprint `(x, z)` metres `size` where given (a bridge, as long as its crossing)
 /// rather than its data's.
-pub(super) fn spawn_sized(world: &mut World, def: &BuildingDef, owner: PlayerId, at: Vec3, size: Option<Vec2>) -> Result<(SimId, Entity), Blocked> {
-    let (w, d) = size.map(|s| (s.x, s.y)).or(def.footprint).ok_or(Blocked::NoFootprint)?;
-    let size = ((w / CELL_SIZE).round() as u32, (d / CELL_SIZE).round() as u32);
+pub(super) fn spawn_sized(
+    world: &mut World,
+    def: &BuildingDef,
+    owner: PlayerId,
+    at: Vec3,
+    size: Option<Vec2>,
+) -> Result<(SimId, Entity), Blocked> {
+    let (w, d) = size
+        .map(|s| (s.x, s.y))
+        .or(def.footprint)
+        .ok_or(Blocked::NoFootprint)?;
+    let size = (
+        (w / CELL_SIZE).round() as u32,
+        (d / CELL_SIZE).round() as u32,
+    );
     let (cells, centre) = {
-        let grid = world.get_resource::<PlacementGrid>().expect("sim::setup inserts the PlacementGrid");
+        let grid = world
+            .get_resource::<PlacementGrid>()
+            .expect("sim::setup inserts the PlacementGrid");
         let cells = grid.footprint_at(at, size);
         if !grid.fits(cells, def.footing()) {
             return Err(Blocked::Taken);
         }
         (cells, grid.centre_of(cells))
     };
-    let id = world.get_resource::<SimIndex>().expect("sim::setup inserts the SimIndex").peek();
+    let id = world
+        .get_resource::<SimIndex>()
+        .expect("sim::setup inserts the SimIndex")
+        .peek();
     let max_hp = super::modifiers::max_hp(world, owner, &def.id).unwrap_or(def.hp);
     let entity = world.spawn_bundle((
         Transform::new(centre),
         GlobalTransform::default(),
-        SimBuilding { id, owner, kind: def.id.clone(), footprint: Vec2::new(w, d), accepts: def.accepts.clone(), blocks: !def.walkable && !def.gate, gate: def.gate },
+        SimBuilding {
+            id,
+            owner,
+            kind: def.id.clone(),
+            footprint: Vec2::new(w, d),
+            accepts: def.accepts.clone(),
+            blocks: !def.walkable && !def.gate,
+            gate: def.gate,
+        },
         Health::full(max_hp),
     ));
-    if world.get_resource::<crate::data::GameData>().is_some_and(|d| super::production::has_queue(&d, &def.id)) {
+    if world
+        .get_resource::<crate::data::GameData>()
+        .is_some_and(|d| super::production::has_queue(&d, &def.id))
+    {
         world.add_component(entity, ProductionQueue::default());
     }
     if def.gate {
@@ -120,13 +153,25 @@ pub(super) fn spawn_sized(world: &mut World, def: &BuildingDef, owner: PlayerId,
     if !def.walkable {
         super::ground::level(world, Vec2::new(centre.x, centre.z), Vec2::new(w, d));
     }
-    Ok((world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity), entity))
+    Ok((
+        world
+            .get_resource_mut::<SimIndex>()
+            .expect("checked above")
+            .insert(entity),
+        entity,
+    ))
 }
 
 /// Units standing where a building has just gone down step out of it, through its nearest side:
 /// left inside, they would stand in cells no route leaves.
 fn step_off(world: &mut World, building: Entity) {
-    let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else { return };
+    let Some((b, centre)) = world
+        .query::<(&SimBuilding, &Transform)>()
+        .get(building)
+        .map(|(b, t)| (b.clone(), t.position))
+    else {
+        return;
+    };
     let inside: Vec<(Entity, Vec3)> = world
         .query::<(Entity, &super::unit::SimUnit, &Transform)>()
         .iter()
@@ -138,7 +183,10 @@ fn step_off(world: &mut World, building: Entity) {
         if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(unit) {
             t.position = out;
         }
-        if let Some(mut prev) = world.query_mut::<&mut super::unit::PrevPosition>().get_mut(unit) {
+        if let Some(mut prev) = world
+            .query_mut::<&mut super::unit::PrevPosition>()
+            .get_mut(unit)
+        {
             prev.0 = out;
         }
         tracing::debug!(x = out.x, z = out.z, "a unit stepped off a new building");
@@ -149,9 +197,21 @@ fn step_off(world: &mut World, building: Entity) {
 /// again): the key a unit carries is its owner's ([`gate_key`]).
 pub(super) fn gate_ground(world: &mut World, cells: CellRect, owner: PlayerId, taken: bool) {
     let centres: Vec<Vec3> = {
-        let Some(mut grid) = world.get_resource_mut::<PlacementGrid>() else { return };
+        let Some(mut grid) = world.get_resource_mut::<PlacementGrid>() else {
+            return;
+        };
         grid.set(cells, taken);
-        cells.cells().map(|(x, z)| grid.centre_of(CellRect { x, z, width: 1, depth: 1 })).collect()
+        cells
+            .cells()
+            .map(|(x, z)| {
+                grid.centre_of(CellRect {
+                    x,
+                    z,
+                    width: 1,
+                    depth: 1,
+                })
+            })
+            .collect()
     };
     if let Some(mut nav) = world.get_resource_mut::<NavGrid>() {
         for c in centres {
@@ -187,9 +247,21 @@ pub(super) fn take_ground(world: &mut World, cells: CellRect, blocks: bool, take
 /// the one place both grids change together.
 pub(super) fn occupy(world: &mut World, cells: CellRect, taken: bool) {
     let centres: Vec<Vec3> = {
-        let Some(mut grid) = world.get_resource_mut::<PlacementGrid>() else { return };
+        let Some(mut grid) = world.get_resource_mut::<PlacementGrid>() else {
+            return;
+        };
         grid.set(cells, taken);
-        cells.cells().map(|(x, z)| grid.centre_of(CellRect { x, z, width: 1, depth: 1 })).collect()
+        cells
+            .cells()
+            .map(|(x, z)| {
+                grid.centre_of(CellRect {
+                    x,
+                    z,
+                    width: 1,
+                    depth: 1,
+                })
+            })
+            .collect()
     };
     if let Some(mut nav) = world.get_resource_mut::<NavGrid>() {
         for c in centres {
@@ -207,7 +279,15 @@ mod tests {
     use super::*;
 
     fn house() -> SimBuilding {
-        SimBuilding { id: SimId(0), owner: PlayerId(0), kind: "house".into(), footprint: Vec2::new(4.0, 4.0), accepts: vec![], blocks: true, gate: false }
+        SimBuilding {
+            id: SimId(0),
+            owner: PlayerId(0),
+            kind: "house".into(),
+            footprint: Vec2::new(4.0, 4.0),
+            accepts: vec![],
+            blocks: true,
+            gate: false,
+        }
     }
 
     #[test]
@@ -221,9 +301,22 @@ mod tests {
     fn a_worker_stands_just_outside_the_nearest_side() {
         let b = house();
         // From outside: the nearest edge point, stepped out.
-        assert_eq!(b.stand_spot(Vec3::ZERO, Vec3::new(9.0, 0.0, 1.0)), Vec3::new(2.0 + STAND_OFF, 0.0, 1.0));
+        assert_eq!(
+            b.stand_spot(Vec3::ZERO, Vec3::new(9.0, 0.0, 1.0)),
+            Vec3::new(2.0 + STAND_OFF, 0.0, 1.0)
+        );
         // From inside (a worker the foundation went down on): out through the nearest side.
-        assert_eq!(b.stand_spot(Vec3::ZERO, Vec3::new(0.5, 0.0, -1.5)), Vec3::new(0.5, 0.0, -2.0 - STAND_OFF));
-        assert!((b.distance_to(Vec3::ZERO, b.stand_spot(Vec3::ZERO, Vec3::new(0.5, 0.0, -1.5))) - STAND_OFF).abs() < 1e-6);
+        assert_eq!(
+            b.stand_spot(Vec3::ZERO, Vec3::new(0.5, 0.0, -1.5)),
+            Vec3::new(0.5, 0.0, -2.0 - STAND_OFF)
+        );
+        assert!(
+            (b.distance_to(
+                Vec3::ZERO,
+                b.stand_spot(Vec3::ZERO, Vec3::new(0.5, 0.0, -1.5))
+            ) - STAND_OFF)
+                .abs()
+                < 1e-6
+        );
     }
 }

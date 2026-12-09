@@ -14,8 +14,15 @@
 fn android_main(app: gizmo::app::android::AndroidApp) {
     // Lifecycle lines and up; the spans the engine and the game enter every frame are `info` too,
     // and `log` sees each as a line of its own, so those are left out.
-    let filter = android_logger::FilterBuilder::new().parse("info,tracing::span=off").build();
-    android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_filter(filter).with_tag("sovereignty"));
+    let filter = android_logger::FilterBuilder::new()
+        .parse("info,tracing::span=off")
+        .build();
+    android_logger::init_once(
+        android_logger::Config::default()
+            .with_max_level(log::LevelFilter::Info)
+            .with_filter(filter)
+            .with_tag("sovereignty"),
+    );
     gizmo::app::android::set_app(app);
     // The game's files: there is no folder beside the game on a phone (`sovereignty::data::root`).
     for pack in ["data.pak", "assets.pak", "models.pak"] {
@@ -48,7 +55,17 @@ fn bench_units() -> Option<usize> {
     }
     let mut value = [0u8; 92];
     // SAFETY: the name is a terminated string; the buffer is PROP_VALUE_MAX long.
-    let len = unsafe { __system_property_get(c"debug.sovereignty.bench".as_ptr(), value.as_mut_ptr().cast()) };
+    let len = unsafe {
+        __system_property_get(
+            c"debug.sovereignty.bench".as_ptr(),
+            value.as_mut_ptr().cast(),
+        )
+    };
     let len = usize::try_from(len).ok()?.min(value.len());
-    std::str::from_utf8(&value[..len]).ok()?.trim().parse().ok().filter(|&n| n > 0)
+    std::str::from_utf8(&value[..len])
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|&n| n > 0)
 }

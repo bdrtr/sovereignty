@@ -38,15 +38,30 @@ const UNITS: usize = 2 * VILLAGERS + 75;
 /// `None`); the report is printed. `headless`: no window, nothing drawn — the game's own work
 /// alone and the draw on the GPU, into a texture nobody sees, each frame timed by the wall clock.
 /// `ships` in all, half to each player, on the coast; on the duel's map with none.
-pub fn run(units: Option<usize>, ships: usize, headless: bool) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(
+    units: Option<usize>,
+    ships: usize,
+    headless: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     let scale = units.map_or(1.0, |u| u as f32 / UNITS as f32);
     let each = ships / 2;
-    let files = app::load_data_changed(&crate::data::default_dir(), move |data| bench_rules(data, scale, each))?;
-    let scenario = if ships > 0 { Scenario::coast_duel() } else { Scenario::test_duel() };
+    let files = app::load_data_changed(&crate::data::default_dir(), move |data| {
+        bench_rules(data, scale, each)
+    })?;
+    let scenario = if ships > 0 {
+        Scenario::coast_duel()
+    } else {
+        Scenario::test_duel()
+    };
     if headless {
         run_headless(files, scenario)
     } else {
-        app::run_window_then(files, app::Start::Now(Box::new(scenario), app::Opponents::Nobody), Some(app::FrameStats::new(WARMUP_S, MEASURE_S)), send_fleet)
+        app::run_window_then(
+            files,
+            app::Start::Now(Box::new(scenario), app::Opponents::Nobody),
+            Some(app::FrameStats::new(WARMUP_S, MEASURE_S)),
+            send_fleet,
+        )
     }
 }
 
@@ -57,7 +72,11 @@ pub fn run_sim(units: Option<usize>, ships: usize) -> Result<(), Box<dyn std::er
     let scale = units.map_or(1.0, |u| u as f32 / UNITS as f32);
     let mut data = GameData::load(&crate::data::default_dir())?;
     bench_rules(&mut data, scale, ships / 2);
-    let scenario = if ships > 0 { Scenario::coast_duel() } else { Scenario::test_duel() };
+    let scenario = if ships > 0 {
+        Scenario::coast_duel()
+    } else {
+        Scenario::test_duel()
+    };
     let mut world = World::new();
     crate::sim::setup(&mut world, data, &scenario)?;
     send_fleet(&mut world);
@@ -85,8 +104,16 @@ fn sim_report(times: &mut [f64], units: &[usize]) -> String {
     times.sort_by(f64::total_cmp);
     let n = times.len().max(1);
     let mean = times.iter().sum::<f64>() / n as f64;
-    let at = |q: f64| times.get(((n as f64 * q) as usize).min(n - 1)).copied().unwrap_or(0.0);
-    let (most, mean_units) = (units.iter().max().copied().unwrap_or(0), units.iter().sum::<usize>() as f64 / units.len().max(1) as f64);
+    let at = |q: f64| {
+        times
+            .get(((n as f64 * q) as usize).min(n - 1))
+            .copied()
+            .unwrap_or(0.0)
+    };
+    let (most, mean_units) = (
+        units.iter().max().copied().unwrap_or(0),
+        units.iter().sum::<usize>() as f64 / units.len().max(1) as f64,
+    );
     format!(
         "units {most} at most, {mean_units:.0} on average; {} steps: {mean:.2} ms mean, {:.2} ms median, {:.2} ms at the 95th percentile, {:.2} ms at worst",
         times.len(),
@@ -101,7 +128,10 @@ const FRAME_DT: f32 = 1.0 / 60.0;
 
 /// The bench with no window: drawn on the GPU into a texture nobody sees (`gizmo::simple::GpuFrames`),
 /// each frame timed by the wall clock, the draw broken into its parts.
-fn run_headless(files: app::DataFiles, scenario: Scenario) -> Result<(), Box<dyn std::error::Error>> {
+fn run_headless(
+    files: app::DataFiles,
+    scenario: Scenario,
+) -> Result<(), Box<dyn std::error::Error>> {
     let start = app::Start::Now(Box::new(scenario), app::Opponents::Nobody);
     if let app::Start::Now(scenario, _) = &start {
         scenario.validate(files.get())?;
@@ -109,14 +139,23 @@ fn run_headless(files: app::DataFiles, scenario: Scenario) -> Result<(), Box<dyn
     let mut files = Some(files);
     let mut run = gizmo::simple::GpuFrames::new(1600, 900, |scene, _| {
         let files = files.take().expect("the scene is built once");
-        app::build_scene(scene, files, &start, Some(app::FrameStats::headless(WARMUP_S, MEASURE_S)));
+        app::build_scene(
+            scene,
+            files,
+            &start,
+            Some(app::FrameStats::headless(WARMUP_S, MEASURE_S)),
+        );
         send_fleet(scene.world);
     })?
     .add_plugin(gizmo::ui::UiPlugin);
     // The draw's laps, the GPU's among them (where the device has timestamps), land in it.
     run.world.insert_resource(gizmo::core::FrameProfiler::new());
     let (mut sum, mut counted) = (gizmo::simple::GpuFrameTimes::default(), 0u32);
-    while run.world.get_resource::<gizmo::core::window::AppExit>().is_none() {
+    while run
+        .world
+        .get_resource::<gizmo::core::window::AppExit>()
+        .is_none()
+    {
         let t = run.frame(FRAME_DT, app::frame);
         if run.elapsed > WARMUP_S {
             sum.prepare += t.prepare;
@@ -126,7 +165,12 @@ fn run_headless(files: app::DataFiles, scenario: Scenario) -> Result<(), Box<dyn
         }
     }
     let ms = |d: std::time::Duration| d.as_secs_f32() * 1000.0 / counted.max(1) as f32;
-    let line = format!("the engine's part of a mean frame, ms: sync point {:.1}, recording {:.1}, the GPU {:.1}", ms(sum.prepare), ms(sum.record), ms(sum.gpu));
+    let line = format!(
+        "the engine's part of a mean frame, ms: sync point {:.1}, recording {:.1}, the GPU {:.1}",
+        ms(sum.prepare),
+        ms(sum.record),
+        ms(sum.gpu)
+    );
     println!("sovereignty --bench: {line}");
     tracing::info!("{line}");
     for (what, gpu) in [("the GPU's parts", true), ("the engine's CPU laps", false)] {
@@ -146,28 +190,67 @@ fn profile_parts(world: &gizmo::prelude::World, gpu: bool) -> Option<String> {
     let frames = profiler.history();
     let mut sums: std::collections::BTreeMap<&str, f64> = std::collections::BTreeMap::new();
     for frame in frames {
-        for scope in frame.scopes.iter().filter(|s| s.name.starts_with("gpu.") == gpu && s.name != "gpu.between") {
-            *sums.entry(scope.name.trim_start_matches("gpu.")).or_default() += scope.duration_ms();
+        for scope in frame
+            .scopes
+            .iter()
+            .filter(|s| s.name.starts_with("gpu.") == gpu && s.name != "gpu.between")
+        {
+            *sums
+                .entry(scope.name.trim_start_matches("gpu."))
+                .or_default() += scope.duration_ms();
         }
     }
     if sums.is_empty() {
         return None;
     }
-    let mut parts: Vec<(&str, f64)> = sums.into_iter().map(|(n, ms)| (n, ms / frames.len() as f64)).collect();
+    let mut parts: Vec<(&str, f64)> = sums
+        .into_iter()
+        .map(|(n, ms)| (n, ms / frames.len() as f64))
+        .collect();
     parts.sort_by(|a, b| b.1.total_cmp(&a.1));
-    Some(parts.iter().filter(|(_, ms)| *ms >= 0.05).map(|(n, ms)| format!("{n} {ms:.1}")).collect::<Vec<_>>().join(", "))
+    Some(
+        parts
+            .iter()
+            .filter(|(_, ms)| *ms >= 0.05)
+            .map(|(n, ms)| format!("{n} {ms:.1}"))
+            .collect::<Vec<_>>()
+            .join(", "),
+    )
 }
 
 /// Orders the second player's ships to go for the first player's first ship at
 /// [`FLEET_ORDERED`], through the command queue; nothing without fleets.
 fn send_fleet(world: &mut World) {
     let ships: Vec<(PlayerId, SimId)> = {
-        let Some(data) = world.get_resource::<crate::data::GameData>() else { return };
-        world.query::<&SimUnit>().iter().filter(|u| data.unit(&u.kind).is_some_and(|d| d.water.is_some())).map(|u| (u.owner, u.id)).collect()
+        let Some(data) = world.get_resource::<crate::data::GameData>() else {
+            return;
+        };
+        world
+            .query::<&SimUnit>()
+            .iter()
+            .filter(|u| data.unit(&u.kind).is_some_and(|d| d.water.is_some()))
+            .map(|u| (u.owner, u.id))
+            .collect()
     };
-    let (Some(&(_, target)), attackers) = (ships.iter().find(|(p, _)| *p == PlayerId(0)), ships.iter().filter(|(p, _)| *p == PlayerId(1)).map(|(_, id)| *id).collect::<Vec<_>>()) else { return };
+    let (Some(&(_, target)), attackers) = (
+        ships.iter().find(|(p, _)| *p == PlayerId(0)),
+        ships
+            .iter()
+            .filter(|(p, _)| *p == PlayerId(1))
+            .map(|(_, id)| *id)
+            .collect::<Vec<_>>(),
+    ) else {
+        return;
+    };
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
-        queue.push(Command { player: PlayerId(1), step: FLEET_ORDERED, kind: CommandKind::Attack { units: attackers, target } });
+        queue.push(Command {
+            player: PlayerId(1),
+            step: FLEET_ORDERED,
+            kind: CommandKind::Attack {
+                units: attackers,
+                target,
+            },
+        });
     }
 }
 
@@ -176,7 +259,13 @@ fn bench_rules(data: &mut GameData, scale: f32, ships: usize) {
     let times = |n: usize| ((n as f32 * scale).round() as usize).max(1);
     data.rules.start_units = vec!["villager".to_string(); times(VILLAGERS)];
     data.rules.start_ships = vec![SHIP.to_string(); ships];
-    data.rules.waves = vec![Wave { at: 5.0, units: WAVE.iter().map(|(u, n)| (u.to_string(), times(*n as usize) as u32)).collect() }];
+    data.rules.waves = vec![Wave {
+        at: 5.0,
+        units: WAVE
+            .iter()
+            .map(|(u, n)| (u.to_string(), times(*n as usize) as u32))
+            .collect(),
+    }];
 }
 
 #[cfg(test)]
@@ -187,10 +276,17 @@ mod tests {
     fn the_bench_scales_its_start_and_its_wave() {
         let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
         bench_rules(&mut data, 400.0 / UNITS as f32, 15);
-        let wave: u32 = data.rules.waves.iter().flat_map(|w| w.units.iter().map(|u| u.1)).sum();
+        let wave: u32 = data
+            .rules
+            .waves
+            .iter()
+            .flat_map(|w| w.units.iter().map(|u| u.1))
+            .sum();
         let units = 2 * data.rules.start_units.len() + wave as usize;
         assert!((390..=410).contains(&units), "about 400 units: {units}");
         assert_eq!(data.rules.start_ships.len(), 15);
-        assert!(data.rules.start_units.iter().all(|u| u == "villager") && data.units.contains_key(SHIP));
+        assert!(
+            data.rules.start_units.iter().all(|u| u == "villager") && data.units.contains_key(SHIP)
+        );
     }
 }

@@ -19,7 +19,9 @@ use crate::{app, hud, lang};
 const WITHIN_S: f32 = 2.0;
 
 pub(super) fn attack(dir: &Path) -> bool {
-    let Some(mut run) = headless_match(dir) else { return false };
+    let Some(mut run) = headless_match(dir) else {
+        return false;
+    };
     run.world.insert_resource(lang::locale("tr"));
     let map = sim::Scenario::test_duel().map;
     hud::spawn(&mut run.world, hud::Fonts::NONE, &map);
@@ -57,8 +59,13 @@ pub(super) fn attack(dir: &Path) -> bool {
         ok = false;
     };
     let base = lang::text(&run.world, "attack.base");
-    if said.as_deref() != Some(base.as_str()) || base == lang::text(&World::new(), "attack.base") || alert.is_none_or(|a| !a.base) {
-        fail(format!("an attack at the base off the screen was said as {said:?} (the alert {alert:?})"));
+    if said.as_deref() != Some(base.as_str())
+        || base == lang::text(&World::new(), "attack.base")
+        || alert.is_none_or(|a| !a.base)
+    {
+        fail(format!(
+            "an attack at the base off the screen was said as {said:?} (the alert {alert:?})"
+        ));
     }
     let Some(arrow) = arrow else {
         fail("no edge arrow pointed to it".into());
@@ -70,8 +77,14 @@ pub(super) fn attack(dir: &Path) -> bool {
     }
     let focus = run.world.get_resource::<RtsCamera>().map(|c| c.focus);
     let latest = run.world.get_resource::<Alerts>().and_then(|a| a.latest());
-    if !latest.zip(focus).is_some_and(|(a, f)| a.at.distance(f) < 0.5) {
-        fail(format!("the arrow took the camera to {focus:?}, the fight is at {:?}", latest.map(|a| a.at)));
+    if !latest
+        .zip(focus)
+        .is_some_and(|(a, f)| a.at.distance(f) < 0.5)
+    {
+        fail(format!(
+            "the arrow took the camera to {focus:?}, the fight is at {:?}",
+            latest.map(|a| a.at)
+        ));
     }
     // The camera's move and the HUD's layout each show a frame later.
     for _ in 0..3 {

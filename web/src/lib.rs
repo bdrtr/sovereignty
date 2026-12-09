@@ -34,7 +34,8 @@ mod browser {
     /// many files it held. After [`play`], each is one of the packs it was told are coming.
     #[wasm_bindgen]
     pub fn mount(name: &str, bytes: &[u8]) -> Result<usize, JsError> {
-        let files = gizmo::core::vfs::mount_pack(bytes).map_err(|e| JsError::new(&format!("{name}: {e}")))?;
+        let files = gizmo::core::vfs::mount_pack(bytes)
+            .map_err(|e| JsError::new(&format!("{name}: {e}")))?;
         tracing::info!(pack = name, files, "asset pack mounted");
         COMING.with_borrow(|coming| coming.as_ref().map(PacksComing::arrived));
         Ok(files)
@@ -57,7 +58,13 @@ mod browser {
         let coming = (packs_coming > 0).then(|| PacksComing::new(packs_coming));
         COMING.with_borrow_mut(|c| c.clone_from(&coming));
         // (the page's language is the browser's `navigator.language`, the game's own default)
-        let host = sovereignty::app::Host { touch_screen, packs_coming: coming, language: None, tutorial: false };
-        sovereignty::app::run_windowed_on(None, None, host).map_err(|e| JsError::new(&e.to_string()))
+        let host = sovereignty::app::Host {
+            touch_screen,
+            packs_coming: coming,
+            language: None,
+            tutorial: false,
+        };
+        sovereignty::app::run_windowed_on(None, None, host)
+            .map_err(|e| JsError::new(&e.to_string()))
     }
 }

@@ -47,7 +47,9 @@ pub(super) fn hull(radius: f32) -> Vec3 {
 /// How a ship view whose hull is `half` (half extents) rides the swell.
 pub(super) fn afloat(half: Vec3) -> Afloat {
     let swell = Swell::new(SWELL_HEIGHT, SWELL_LENGTH, SWELL_PERIOD).with_heading(SWELL_HEADING);
-    Afloat::new(WATER_Y, 2.0 * half.z, 2.0 * half.x).with_swell(swell).with_max_tilt(MOST_TILT.to_radians())
+    Afloat::new(WATER_Y, 2.0 * half.z, 2.0 * half.x)
+        .with_swell(swell)
+        .with_max_tilt(MOST_TILT.to_radians())
 }
 
 /// Moves the swell on by a frame of `dt` seconds and sets every afloat view on it. After the views
@@ -68,14 +70,23 @@ pub(super) fn ride(world: &mut World, dt: f32) {
 /// and wide as the one it rode the swell on. Returns whether it did — not when the view does not
 /// ride the water.
 pub(super) fn sink(world: &mut World, view: Entity) -> bool {
-    let Some((hull, at)) = world.query::<(&Afloat, &Transform)>().get(view).map(|(a, t)| (*a, t.position)) else { return false };
+    let Some((hull, at)) = world
+        .query::<(&Afloat, &Transform)>()
+        .get(view)
+        .map(|(a, t)| (*a, t.position))
+    else {
+        return false;
+    };
     let half = Vec3::new(hull.beam * 0.5, HULL_HALF_HEIGHT, hull.length * 0.5);
     super::ruin::ready(world);
     let centre = Vec3::new(at.x, WATER_Y, at.z);
     let reach = 2.0 * half.max_element();
     if let Some(mut physics) = world.get_resource_mut::<PhysicsWorld>() {
         physics.fluid_zones.push(FluidZone {
-            shape: ZoneShape::Box { min: centre - Vec3::new(reach, DEPTH, reach), max: centre + Vec3::new(reach, 0.0, reach) },
+            shape: ZoneShape::Box {
+                min: centre - Vec3::new(reach, DEPTH, reach),
+                max: centre + Vec3::new(reach, 0.0, reach),
+            },
             density: 1000.0,
             linear_drag: 2000.0,
             quadratic_drag: 2000.0,
@@ -133,8 +144,13 @@ mod tests {
             assert_eq!((t.position.x, t.position.z), (40.0, 3.0));
             heights.push(t.position.y);
         }
-        let (lo, hi) = heights.iter().fold((f32::MAX, f32::MIN), |(a, b), &h| (a.min(h), b.max(h)));
-        assert!(hi - lo > 0.05 && lo > -0.3 && hi < 0.3, "it rises and falls a little: {lo}..{hi}");
+        let (lo, hi) = heights
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), &h| (a.min(h), b.max(h)));
+        assert!(
+            hi - lo > 0.05 && lo > -0.3 && hi < 0.3,
+            "it rises and falls a little: {lo}..{hi}"
+        );
     }
 
     #[test]
@@ -144,7 +160,10 @@ mod tests {
         let e = ship(&mut world, Vec3::new(40.0, 0.0, 3.0));
         frame(&mut world);
         assert!(sink(&mut world, e));
-        assert!(world.query::<&Afloat>().get(e).is_none(), "it rides the swell no more");
+        assert!(
+            world.query::<&Afloat>().get(e).is_none(),
+            "it rides the swell no more"
+        );
         let mut bow_down = 0.0f32;
         for _ in 0..(10 * 60) {
             frame(&mut world);
@@ -152,11 +171,26 @@ mod tests {
             bow_down = bow_down.min((r * Vec3::NEG_Z).y);
         }
         let t = *world.query::<&Transform>().get(e).unwrap();
-        assert!(t.position.y < -2.0, "under the water, through the ground: {}", t.position.y);
+        assert!(
+            t.position.y < -2.0,
+            "under the water, through the ground: {}",
+            t.position.y
+        );
         assert!(bow_down < -0.2, "by the head: {bow_down}");
-        assert!(Vec2::new(t.position.x - 40.0, t.position.z - 3.0).length() < 3.0, "where it went down: {}", t.position);
+        assert!(
+            Vec2::new(t.position.x - 40.0, t.position.z - 3.0).length() < 3.0,
+            "where it went down: {}",
+            t.position
+        );
         bury(&mut world, e);
-        assert!(world.get_resource::<PhysicsWorld>().unwrap().fluid_zones.is_empty(), "its water is gone");
+        assert!(
+            world
+                .get_resource::<PhysicsWorld>()
+                .unwrap()
+                .fluid_zones
+                .is_empty(),
+            "its water is gone"
+        );
     }
 
     #[test]

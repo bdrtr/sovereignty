@@ -63,20 +63,39 @@ pub(super) fn fall(world: &mut World, at: Vec3, kind: &str) -> Option<f32> {
     // Section 10: the ages change the material, thatch to timber to stone.
     let stone = def.age >= Age::Empire || def.armor.melee > 0.0 || def.armor.pierce > 0.0;
     let swatch = if stone { STONE } else { TIMBER };
-    let colour = data.palette.materials.iter().find(|s| s.name == swatch).map_or(Vec4::splat(0.5), |s| super::albedo(s.colour));
+    let colour = data
+        .palette
+        .materials
+        .iter()
+        .find(|s| s.name == swatch)
+        .map_or(Vec4::splat(0.5), |s| super::albedo(s.colour));
     let centre = Vec3::new(at.x, height / 2.0, at.z);
     let pieces = ((longer * PIECES_PER_METRE).round() as u32).clamp(LEAST_PIECES, MOST_PIECES);
     world.spawn_bundle((
         Transform::new(centre),
         GlobalTransform::default(),
         Collider::box_collider(Vec3::new(x / 2.0, height / 2.0, z / 2.0)),
-        Breakable { max_pieces: pieces, threshold: 0.0, current_health: 1.0, max_health: 1.0, debris_lifetime: DEBRIS_SECONDS, ..Default::default() },
+        Breakable {
+            max_pieces: pieces,
+            threshold: 0.0,
+            current_health: 1.0,
+            max_health: 1.0,
+            debris_lifetime: DEBRIS_SECONDS,
+            ..Default::default()
+        },
         MaterialDesc::new().with_pbr(colour, 0.9, 0.0),
     ));
     let reach = longer + height;
     world.spawn_bundle((
         Transform::new(centre - Vec3::new(0.0, height / 2.0 + BLAST_DEPTH, 0.0)),
-        Explosion { force_radius: reach, force: BLAST_PUSH, damage: f32::MAX / 4.0, damage_radius: reach, falloff: ExplosionFalloff::None, ..Default::default() },
+        Explosion {
+            force_radius: reach,
+            force: BLAST_PUSH,
+            damage: f32::MAX / 4.0,
+            damage_radius: reach,
+            falloff: ExplosionFalloff::None,
+            ..Default::default()
+        },
     ));
     tracing::debug!(%kind, pieces, "building falls apart");
     Some(longer)
@@ -91,19 +110,28 @@ pub(super) fn ready(world: &mut World) {
     if world.get_resource::<PhysicsWorld>().is_none() {
         world.insert_resource(PhysicsWorld::new().with_gravity(Vec3::new(0.0, -9.81, 0.0)));
     }
-    let physics = world.get_resource::<PhysicsWorld>().map(|w| FixedPhysics::for_world(&w, 4)).expect("inserted above");
+    let physics = world
+        .get_resource::<PhysicsWorld>()
+        .map(|w| FixedPhysics::for_world(&w, 4))
+        .expect("inserted above");
     world.insert_resource(Rubble { physics });
     // A slab under the whole map, its top at the ground, with no body: static geometry.
     world.spawn_bundle((
         Transform::new(Vec3::new(0.0, -GROUND_HALF_DEPTH, 0.0)),
         GlobalTransform::default(),
-        Collider::box_collider(Vec3::new(GROUND_HALF_WIDTH, GROUND_HALF_DEPTH, GROUND_HALF_WIDTH)),
+        Collider::box_collider(Vec3::new(
+            GROUND_HALF_WIDTH,
+            GROUND_HALF_DEPTH,
+            GROUND_HALF_WIDTH,
+        )),
     ));
 }
 
 /// Steps the rubble's physics by a frame of `dt` seconds, once there has been a ruin.
 pub(super) fn step(world: &mut World, dt: f32) {
-    let Some(mut rubble) = world.remove_resource::<Rubble>() else { return };
+    let Some(mut rubble) = world.remove_resource::<Rubble>() else {
+        return;
+    };
     rubble.physics.advance(world, dt);
     world.insert_resource(rubble);
 }
@@ -128,17 +156,32 @@ mod tests {
         for _ in 0..30 {
             frame(&mut world);
         }
-        let pieces: Vec<Vec3> = world.query::<(&Debris, &Transform)>().iter().map(|(_, t)| t.position).collect();
+        let pieces: Vec<Vec3> = world
+            .query::<(&Debris, &Transform)>()
+            .iter()
+            .map(|(_, t)| t.position)
+            .collect();
         assert!(pieces.len() >= 4, "{} pieces", pieces.len());
         for _ in 0..90 {
             frame(&mut world);
         }
-        let low = world.query::<(&Debris, &Transform)>().iter().map(|(_, t)| t.position.y).fold(f32::MAX, f32::min);
-        assert!((-0.5..3.0).contains(&low), "the lowest piece lies at {low} m: on the ground");
+        let low = world
+            .query::<(&Debris, &Transform)>()
+            .iter()
+            .map(|(_, t)| t.position.y)
+            .fold(f32::MAX, f32::min);
+        assert!(
+            (-0.5..3.0).contains(&low),
+            "the lowest piece lies at {low} m: on the ground"
+        );
         for _ in 0..(4 * 60) {
             frame(&mut world);
         }
-        assert_eq!(world.query::<&Debris>().iter().count(), 0, "gone after four seconds");
+        assert_eq!(
+            world.query::<&Debris>().iter().count(),
+            0,
+            "gone after four seconds"
+        );
     }
 
     /// A farm leaves no rubble: there is nothing standing to fall.

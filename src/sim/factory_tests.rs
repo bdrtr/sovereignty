@@ -34,19 +34,39 @@ fn factory(world: &mut World, distance: f32) -> (SimId, Entity) {
     let centre = {
         let index = world.get_resource::<SimIndex>().unwrap();
         let buildings = world.query::<&SimBuilding>();
-        let (_, tc) = index.iter().find(|(_, e)| buildings.get(*e).is_some_and(|b| b.owner == ME && b.kind == TOWN_CENTER)).unwrap();
+        let (_, tc) = index
+            .iter()
+            .find(|(_, e)| {
+                buildings
+                    .get(*e)
+                    .is_some_and(|b| b.owner == ME && b.kind == TOWN_CENTER)
+            })
+            .unwrap();
         world.query::<&Transform>().get(tc).unwrap().position
     };
     (0..24)
         .find_map(|k| {
             let turn = k as f32 * std::f32::consts::TAU / 24.0;
-            building::spawn(world, &def, ME, centre + Vec3::new(turn.cos(), 0.0, turn.sin()) * distance).ok()
+            building::spawn(
+                world,
+                &def,
+                ME,
+                centre + Vec3::new(turn.cos(), 0.0, turn.sin()) * distance,
+            )
+            .ok()
         })
         .expect("open ground for a factory")
 }
 
 fn order(world: &mut World, player: PlayerId, kind: CommandKind) {
-    world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player, step: 0, kind });
+    world
+        .get_resource_mut::<CommandQueue>()
+        .unwrap()
+        .push(Command {
+            player,
+            step: 0,
+            kind,
+        });
     step(world);
 }
 
@@ -56,10 +76,28 @@ fn a_factory_by_the_town_center_makes_one_food_a_second_then_what_its_owner_pick
     let (id, _) = factory(&mut world, 16.0);
     let before = [Resource::Food, Resource::Gold].map(|r| stock(&world, r));
     seconds(&mut world, 10);
-    assert_eq!(stock(&world, Resource::Food) - before[0], 10, "food until picked, into the main stock");
+    assert_eq!(
+        stock(&world, Resource::Food) - before[0],
+        10,
+        "food until picked, into the main stock"
+    );
     // The rival cannot change it.
-    order(&mut world, THEM, CommandKind::SetOutput { building: id, resource: Resource::Wood });
-    order(&mut world, ME, CommandKind::SetOutput { building: id, resource: Resource::Gold });
+    order(
+        &mut world,
+        THEM,
+        CommandKind::SetOutput {
+            building: id,
+            resource: Resource::Wood,
+        },
+    );
+    order(
+        &mut world,
+        ME,
+        CommandKind::SetOutput {
+            building: id,
+            resource: Resource::Gold,
+        },
+    );
     let gold = stock(&world, Resource::Gold);
     seconds(&mut world, 10);
     assert_eq!(stock(&world, Resource::Gold) - gold, 10, "gold once picked");
@@ -73,18 +111,47 @@ fn a_factory_far_out_keeps_what_it_makes_and_one_going_up_makes_nothing() {
     let (_, e) = factory(&mut world, far);
     let food = stock(&world, Resource::Food);
     seconds(&mut world, 5);
-    assert_eq!(stock(&world, Resource::Food), food, "nothing into the main stock");
-    assert_eq!(world.query::<&depot::Store>().get(e).map(|s| s.total()), Some(5), "five in its own store");
-    world.add_component(e, Construction { work_done: 0, work_total: 100 });
+    assert_eq!(
+        stock(&world, Resource::Food),
+        food,
+        "nothing into the main stock"
+    );
+    assert_eq!(
+        world.query::<&depot::Store>().get(e).map(|s| s.total()),
+        Some(5),
+        "five in its own store"
+    );
+    world.add_component(
+        e,
+        Construction {
+            work_done: 0,
+            work_total: 100,
+        },
+    );
     seconds(&mut world, 5);
-    assert_eq!(world.query::<&depot::Store>().get(e).map(|s| s.total()), Some(5), "not while it is going up");
+    assert_eq!(
+        world.query::<&depot::Store>().get(e).map(|s| s.total()),
+        Some(5),
+        "not while it is going up"
+    );
 }
 
 #[test]
 fn a_player_may_lay_three_factories_and_not_a_fourth() {
     let mut world = duel();
-    world.get_resource_mut::<age::Ages>().unwrap().0.insert(ME, Age::Industrial);
-    world.get_resource_mut::<Stocks>().unwrap().0.insert(ME, Stock::from_cost(crate::data::Cost { food: 0, wood: 10_000, gold: 10_000 }));
+    world
+        .get_resource_mut::<age::Ages>()
+        .unwrap()
+        .0
+        .insert(ME, Age::Industrial);
+    world.get_resource_mut::<Stocks>().unwrap().0.insert(
+        ME,
+        Stock::from_cost(crate::data::Cost {
+            food: 0,
+            wood: 10_000,
+            gold: 10_000,
+        }),
+    );
     for _ in 0..2 {
         factory(&mut world, 18.0);
     }
@@ -92,9 +159,12 @@ fn a_player_may_lay_three_factories_and_not_a_fourth() {
         let turn = k * 0.9;
         Vec2::new(turn.cos(), turn.sin()) * 40.0
     };
-    let third = (0..8).find_map(|k| construction::place(&mut world, ME, "factory", at(k as f32)).ok());
+    let third =
+        (0..8).find_map(|k| construction::place(&mut world, ME, "factory", at(k as f32)).ok());
     assert!(third.is_some(), "a third, as a foundation");
     assert_eq!(construction::at_limit(&world, ME, "factory"), Some(3));
-    let fourth = (0..8).map(|k| construction::place(&mut world, ME, "factory", at(k as f32 + 0.5))).find(|r| r != &Err(construction::Refused::Taken));
+    let fourth = (0..8)
+        .map(|k| construction::place(&mut world, ME, "factory", at(k as f32 + 0.5)))
+        .find(|r| r != &Err(construction::Refused::Taken));
     assert_eq!(fourth, Some(Err(construction::Refused::AtLimit(3))));
 }

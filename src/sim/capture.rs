@@ -36,12 +36,20 @@ use crate::data::{CaptureRules, GameData, Stat, UnitDef};
 pub fn weight(def: &UnitDef, rules: &CaptureRules, sea: bool) -> f32 {
     let has = |t: &String| def.tags.contains(t);
     if sea {
-        return if rules.sea_by.iter().any(has) { 1.0 } else { 0.0 };
+        return if rules.sea_by.iter().any(has) {
+            1.0
+        } else {
+            0.0
+        };
     }
     if !rules.by.iter().any(has) || rules.never.iter().any(has) {
         return 0.0;
     }
-    rules.counts.iter().find(|(t, _)| has(t)).map_or(1.0, |(_, n)| *n)
+    rules
+        .counts
+        .iter()
+        .find(|(t, _)| has(t))
+        .map_or(1.0, |(_, n)| *n)
 }
 
 /// A change of hands, to tell.
@@ -51,8 +59,15 @@ enum Change {
 }
 
 pub(super) fn step(world: &mut World) {
-    let Some((rules, radius)) = world.get_resource::<GameData>().map(|d| (d.rules.regions.capture.clone(), d.rules.regions.flag_radius)) else { return };
-    let Some(mut regions) = world.remove_resource::<Regions>() else { return };
+    let Some((rules, radius)) = world
+        .get_resource::<GameData>()
+        .map(|d| (d.rules.regions.capture.clone(), d.rules.regions.flag_radius))
+    else {
+        return;
+    };
+    let Some(mut regions) = world.remove_resource::<Regions>() else {
+        return;
+    };
     // Who stands on each point, by side.
     let mut on: BTreeMap<RegionId, BTreeMap<PlayerId, f32>> = BTreeMap::new();
     {
@@ -64,7 +79,9 @@ pub(super) fn step(world: &mut World) {
                 continue;
             }
             let sea = regions.get(id).kind == RegionKind::Sea;
-            let w = data.unit(&unit.kind).map_or(0.0, |def| weight(def, &rules, sea));
+            let w = data
+                .unit(&unit.kind)
+                .map_or(0.0, |def| weight(def, &rules, sea));
             if w > 0.0 {
                 *on.entry(id).or_default().entry(unit.owner).or_default() += w;
             }
@@ -75,11 +92,19 @@ pub(super) fn step(world: &mut World) {
         .query::<(&SimBuilding, &Transform)>()
         .iter()
         .filter(|(b, _)| b.kind == TOWN_CENTER)
-        .filter_map(|(b, t)| regions.at(Vec2::new(t.position.x, t.position.z)).filter(|id| regions.get(*id).kind == RegionKind::Start(b.owner)))
+        .filter_map(|(b, t)| {
+            regions
+                .at(Vec2::new(t.position.x, t.position.z))
+                .filter(|id| regions.get(*id).kind == RegionKind::Start(b.owner))
+        })
         .collect();
     let speeds: BTreeMap<PlayerId, f32> = world
         .get_resource::<Modifiers>()
-        .map(|m| m.0.keys().map(|p| (*p, m.regions(*p, Stat::CaptureSpeed))).collect())
+        .map(|m| {
+            m.0.keys()
+                .map(|p| (*p, m.regions(*p, Stat::CaptureSpeed)))
+                .collect()
+        })
         .unwrap_or_default();
     let mut changes = Vec::new();
     for id in regions.list.iter().map(|r| r.id).collect::<Vec<_>>() {
@@ -100,7 +125,9 @@ pub(super) fn step(world: &mut World) {
             },
             1 => {
                 let (&side, &soldiers) = sides.iter().next().expect("one side");
-                let rate = soldiers.min(rules.most) / rules.time * DT * speeds.get(&side).copied().unwrap_or(1.0);
+                let rate = soldiers.min(rules.most) / rules.time
+                    * DT
+                    * speeds.get(&side).copied().unwrap_or(1.0);
                 if r.claim.is_none_or(|c| c == side) {
                     r.claim = Some(side);
                     r.amount = (r.amount + rate).min(1.0);
@@ -127,7 +154,10 @@ pub(super) fn step(world: &mut World) {
         return;
     }
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    let players: Vec<PlayerId> = world.get_resource::<Stocks>().map(|s| s.0.keys().copied().collect()).unwrap_or_default();
+    let players: Vec<PlayerId> = world
+        .get_resource::<Stocks>()
+        .map(|s| s.0.keys().copied().collect())
+        .unwrap_or_default();
     for change in changes {
         match change {
             Change::Taken(region, who) => {
@@ -137,7 +167,12 @@ pub(super) fn step(world: &mut World) {
                 }
             }
             Change::Lost(region, from) => {
-                tracing::info!(step, region = region.0, player = from.0, "region neutralised");
+                tracing::info!(
+                    step,
+                    region = region.0,
+                    player = from.0,
+                    "region neutralised"
+                );
                 tell(world, from, NoticeKind::RegionLost);
             }
         }

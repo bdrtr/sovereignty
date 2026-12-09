@@ -28,7 +28,12 @@ impl SimClock {
         self.accumulator_nanos -= u64::from(steps) * DT_NANOS;
         if due > u64::from(MAX_STEPS_PER_FRAME) {
             let dropped = self.accumulator_nanos - self.accumulator_nanos % DT_NANOS;
-            tracing::warn!(step = self.step, dropped_s = dropped as f64 / 1e9, frame_dt, "simulation fell behind; backlog dropped");
+            tracing::warn!(
+                step = self.step,
+                dropped_s = dropped as f64 / 1e9,
+                frame_dt,
+                "simulation fell behind; backlog dropped"
+            );
             self.accumulator_nanos -= dropped;
         }
         steps
@@ -55,7 +60,9 @@ mod tests {
     #[test]
     fn an_hour_of_frames_loses_no_step() {
         let mut clock = SimClock::default();
-        let steps: u64 = (0..60 * 3600).map(|_| u64::from(clock.take_steps(1.0 / 60.0))).sum();
+        let steps: u64 = (0..60 * 3600)
+            .map(|_| u64::from(clock.take_steps(1.0 / 60.0)))
+            .sum();
         assert_eq!(steps, 20 * 3600);
     }
 

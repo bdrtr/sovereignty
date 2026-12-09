@@ -19,7 +19,9 @@ use gizmo::ui::UiPlugin;
 use super::FRAME_DT;
 use crate::app;
 use crate::control::grid::{perform, Action};
-use crate::sim::{self, Command, CommandKind, CommandQueue, PlayerId, Scenario, SimIndex, SimId, Stock};
+use crate::sim::{
+    self, Command, CommandKind, CommandQueue, PlayerId, Scenario, SimId, SimIndex, Stock,
+};
 use crate::view::{camera::RtsCamera, SimView};
 
 const ME: PlayerId = PlayerId(0);
@@ -79,7 +81,10 @@ fn rails_run(dir: &Path) -> bool {
     };
     let scenario = Scenario::test_duel();
     let mut world = World::new();
-    world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
+    world.insert_resource(WindowInfo {
+        width: 1280.0,
+        height: 720.0,
+    });
     if let Err(e) = app::start_match_against(&mut world, files, &scenario, app::Opponents::Nobody) {
         tracing::error!("{e}");
         return false;
@@ -92,16 +97,28 @@ fn rails_run(dir: &Path) -> bool {
     let base = scenario.players[0].base;
     let near_at = Vec2::new(base.x + NEAR_EAST, base.y);
     let far_at = near_at + Vec2::new(APART, 0.0);
-    let step = run.world.get_resource::<sim::SimClock>().map_or(0, |c| c.step);
+    let step = run
+        .world
+        .get_resource::<sim::SimClock>()
+        .map_or(0, |c| c.step);
     if let Some(mut queue) = run.world.get_resource_mut::<CommandQueue>() {
         // Half the villagers to each.
         let (first, second) = villagers.split_at(villagers.len() / 2);
         for (k, (at, crew)) in [(near_at, first), (far_at, second)].into_iter().enumerate() {
-            queue.push(Command { player: ME, step: step + 1 + k as u64, kind: CommandKind::Build { units: crew.to_vec(), building: "station".into(), at } });
+            queue.push(Command {
+                player: ME,
+                step: step + 1 + k as u64,
+                kind: CommandKind::Build {
+                    units: crew.to_vec(),
+                    building: "station".into(),
+                    at,
+                },
+            });
         }
     }
     frames(&mut run, STATIONS_S);
-    let (Some(near), Some(far)) = (station(&run.world, near_at), station(&run.world, far_at)) else {
+    let (Some(near), Some(far)) = (station(&run.world, near_at), station(&run.world, far_at))
+    else {
         tracing::error!("rail line: the villagers did not build both stations");
         println!("rail line: the stations were NOT BUILT");
         return false;
@@ -109,10 +126,20 @@ fn rails_run(dir: &Path) -> bool {
 
     // The rails: the button, and a drag along the row south of both stations.
     let (from, to, row) = {
-        let grid = run.world.get_resource::<PlacementGrid>().expect("the match set up");
+        let grid = run
+            .world
+            .get_resource::<PlacementGrid>()
+            .expect("the match set up");
         let rect = |at: Vec2| grid.footprint_at(Vec3::new(at.x, 0.0, at.y), (3, 3));
         let (a, b) = (rect(near_at), rect(far_at));
-        let centre = |x: i32| grid.centre_of(CellRect { x, z: a.z - 1, width: 1, depth: 1 });
+        let centre = |x: i32| {
+            grid.centre_of(CellRect {
+                x,
+                z: a.z - 1,
+                width: 1,
+                depth: 1,
+            })
+        };
         let row: Vec<(i32, i32)> = (a.x..b.x + b.width as i32).map(|x| (x, a.z - 1)).collect();
         (centre(a.x), centre(b.x + b.width as i32 - 1), row)
     };
@@ -121,37 +148,83 @@ fn rails_run(dir: &Path) -> bool {
     let dragged = drag(&mut run, from, to);
     frames(&mut run, RAILS_S);
     // Every cell of the row has rail, joined end to end (the drag may reach a cell past a corner).
-    let laid = run.world.get_resource::<sim::Rails>().and_then(|r| r.of(ME).map(|n| (n.cells().count(), row.iter().all(|&c| n.has(c)) && n.route(row[0], row[row.len() - 1]).is_some())));
+    let laid = run.world.get_resource::<sim::Rails>().and_then(|r| {
+        r.of(ME).map(|n| {
+            (
+                n.cells().count(),
+                row.iter().all(|&c| n.has(c)) && n.route(row[0], row[row.len() - 1]).is_some(),
+            )
+        })
+    });
 
     // Two wagons from the near station; selected, a right click on the far one.
-    let step = run.world.get_resource::<sim::SimClock>().map_or(0, |c| c.step);
+    let step = run
+        .world
+        .get_resource::<sim::SimClock>()
+        .map_or(0, |c| c.step);
     if let Some(mut queue) = run.world.get_resource_mut::<CommandQueue>() {
         for k in 0..2 {
-            queue.push(Command { player: ME, step: step + 1 + k, kind: CommandKind::Train { building: near, unit: "horse_wagon".into() } });
+            queue.push(Command {
+                player: ME,
+                step: step + 1 + k,
+                kind: CommandKind::Train {
+                    building: near,
+                    unit: "horse_wagon".into(),
+                },
+            });
         }
     }
     frames(&mut run, TRAIN_S);
-    if let Some(e) = run.world.get_resource::<SimIndex>().and_then(|i| i.entity(far)) {
-        run.world.add_component(e, sim::Store { held: Stock { gold: FILLED * sim::economy::MICRO, ..Stock::default() } });
+    if let Some(e) = run
+        .world
+        .get_resource::<SimIndex>()
+        .and_then(|i| i.entity(far))
+    {
+        run.world.add_component(
+            e,
+            sim::Store {
+                held: Stock {
+                    gold: FILLED * sim::economy::MICRO,
+                    ..Stock::default()
+                },
+            },
+        );
     }
     let wagons = units(&run.world, "horse_wagon");
     select(&mut run, &wagons);
     let far_centre = Vec3::new(far_at.x, 0.0, far_at.y);
     let clicked = right_click(&mut run, far_centre);
-    let gold = |world: &World| world.get_resource::<sim::Stocks>().map_or(0, |s| s.0[&ME].gold / sim::economy::MICRO);
+    let gold = |world: &World| {
+        world
+            .get_resource::<sim::Stocks>()
+            .map_or(0, |s| s.0[&ME].gold / sim::economy::MICRO)
+    };
     let before = gold(&run.world);
-    let gap = run.world.get_resource::<crate::data::GameData>().map_or(0.0, |d| d.rules.rail_gap);
+    let gap = run
+        .world
+        .get_resource::<crate::data::GameData>()
+        .map_or(0.0, |d| d.rules.rail_gap);
     let platforms: Vec<(i32, i32)> = [near, far]
         .iter()
-        .filter_map(|&id| run.world.get_resource::<SimIndex>().and_then(|i| i.entity(id)))
+        .filter_map(|&id| {
+            run.world
+                .get_resource::<SimIndex>()
+                .and_then(|i| i.entity(id))
+        })
         .filter_map(|e| sim::rails::platform(&run.world, e))
         .collect();
     let (mut off, mut closest) = (0usize, f32::MAX);
     for _ in 0..(HAUL_S / FRAME_DT).round() as u32 {
         run.frame(FRAME_DT, app::frame);
         let at: Vec<Vec3> = positions(&run.world, &wagons);
-        let grid = run.world.get_resource::<PlacementGrid>().expect("the match set up");
-        off += at.iter().filter(|p| !row.contains(&grid.cell_at(**p))).count();
+        let grid = run
+            .world
+            .get_resource::<PlacementGrid>()
+            .expect("the match set up");
+        off += at
+            .iter()
+            .filter(|p| !row.contains(&grid.cell_at(**p)))
+            .count();
         // Two standing at one platform stand together.
         let platform = |p: &Vec3| platforms.contains(&grid.cell_at(*p));
         if at.len() == 2 && !platform(&at[0]) && !platform(&at[1]) {
@@ -159,16 +232,60 @@ fn rails_run(dir: &Path) -> bool {
         }
     }
     let brought = gold(&run.world) - before;
-    let hauls = run.world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| matches!(c.kind, CommandKind::Haul { .. })).count());
+    let hauls = run.world.get_resource::<CommandQueue>().map_or(0, |q| {
+        q.log
+            .iter()
+            .filter(|c| matches!(c.kind, CommandKind::Haul { .. }))
+            .count()
+    });
     // Then a line from the near station to the far one by the Line button and two taps.
-    let line = line_by_taps(&mut run, &wagons, (near, Vec3::new(near_at.x, 0.0, near_at.y)), (far, far_centre));
-    let ok = dragged && laid.is_some_and(|(n, joined)| n >= row.len() && joined) && wagons.len() == 2 && clicked && hauls == 1 && off == 0 && closest >= gap - 0.01 && brought >= 150 * 4 && brought % 150 == 0 && line;
+    let line = line_by_taps(
+        &mut run,
+        &wagons,
+        (near, Vec3::new(near_at.x, 0.0, near_at.y)),
+        (far, far_centre),
+    );
+    let ok = dragged
+        && laid.is_some_and(|(n, joined)| n >= row.len() && joined)
+        && wagons.len() == 2
+        && clicked
+        && hauls == 1
+        && off == 0
+        && closest >= gap - 0.01
+        && brought >= 150 * 4
+        && brought % 150 == 0
+        && line;
     if ok {
-        tracing::info!(pieces = row.len(), brought, "rail line: laid by a drag, two wagons hauling on it");
+        tracing::info!(
+            pieces = row.len(),
+            brought,
+            "rail line: laid by a drag, two wagons hauling on it"
+        );
     } else {
-        tracing::error!(dragged, ?laid, pieces = row.len(), wagons = wagons.len(), clicked, hauls, off, closest, brought, line, "rail line: not laid end to end, or the wagons left it, met, or brought nothing home");
+        tracing::error!(
+            dragged,
+            ?laid,
+            pieces = row.len(),
+            wagons = wagons.len(),
+            clicked,
+            hauls,
+            off,
+            closest,
+            brought,
+            line,
+            "rail line: not laid end to end, or the wagons left it, met, or brought nothing home"
+        );
     }
-    let laid = laid.map_or("NONE".to_string(), |(n, joined)| format!("{n} pieces{}", if joined { ", end to end" } else { ", NOT JOINED" }));
+    let laid = laid.map_or("NONE".to_string(), |(n, joined)| {
+        format!(
+            "{n} pieces{}",
+            if joined {
+                ", end to end"
+            } else {
+                ", NOT JOINED"
+            }
+        )
+    });
     println!(
         "rail line: a drag between two stations laid {laid}; {} wagons hauled {brought} gold home in {HAUL_S} s (off the rails {off}, nearest two moving {closest:.1} m, the gap {gap} m)",
         wagons.len()
@@ -178,15 +295,34 @@ fn rails_run(dir: &Path) -> bool {
 
 /// `ME`'s units of `kind`, by id.
 fn units(world: &World, kind: &str) -> Vec<SimId> {
-    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let Some(index) = world.get_resource::<SimIndex>() else {
+        return Vec::new();
+    };
     let sims = world.query::<&sim::SimUnit>();
-    index.iter().filter(|(_, e)| sims.get(*e).is_some_and(|u| u.owner == ME && u.kind == kind)).map(|(id, _)| id).collect()
+    index
+        .iter()
+        .filter(|(_, e)| {
+            sims.get(*e)
+                .is_some_and(|u| u.owner == ME && u.kind == kind)
+        })
+        .map(|(id, _)| id)
+        .collect()
 }
 
 fn positions(world: &World, units: &[SimId]) -> Vec<Vec3> {
-    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let Some(index) = world.get_resource::<SimIndex>() else {
+        return Vec::new();
+    };
     let transforms = world.query::<&Transform>();
-    units.iter().filter_map(|&id| index.entity(id).and_then(|e| transforms.get(e)).map(|t| t.position)).collect()
+    units
+        .iter()
+        .filter_map(|&id| {
+            index
+                .entity(id)
+                .and_then(|e| transforms.get(e))
+                .map(|t| t.position)
+        })
+        .collect()
 }
 
 /// `ME`'s finished station standing at `at`.
@@ -194,7 +330,12 @@ fn station(world: &World, at: Vec2) -> Option<SimId> {
     let index = world.get_resource::<SimIndex>()?;
     let buildings = world.query::<(&sim::SimBuilding, &Transform, Option<&sim::Construction>)>();
     let found = index.iter().find(|(_, e)| {
-        buildings.get(*e).is_some_and(|(b, t, site)| b.owner == ME && b.kind == "station" && site.is_none() && Vec2::new(t.position.x, t.position.z).distance(at) < 3.0)
+        buildings.get(*e).is_some_and(|(b, t, site)| {
+            b.owner == ME
+                && b.kind == "station"
+                && site.is_none()
+                && Vec2::new(t.position.x, t.position.z).distance(at) < 3.0
+        })
     });
     found.map(|(id, _)| id)
 }
@@ -208,7 +349,12 @@ fn frames(run: &mut HeadlessFrames, seconds: f32) {
 /// The views of `units` become the selection.
 /// With `units` selected, the command grid's Line button and a tap on each of two stores, `from`
 /// then `to` (ids and centres): one Haul from the first to the second.
-fn line_by_taps(run: &mut HeadlessFrames, units: &[SimId], from: (SimId, Vec3), to: (SimId, Vec3)) -> bool {
+fn line_by_taps(
+    run: &mut HeadlessFrames,
+    units: &[SimId],
+    from: (SimId, Vec3),
+    to: (SimId, Vec3),
+) -> bool {
     use gizmo::core::input::touch::TouchPhase;
     select(run, units);
     perform(&mut run.world, &Action::Line, false);
@@ -232,13 +378,21 @@ fn line_by_taps(run: &mut HeadlessFrames, units: &[SimId], from: (SimId, Vec3), 
         q.log.iter().any(|c| matches!(&c.kind, CommandKind::Haul { from: f, to: Some(t), .. } if *f == from.0 && *t == to.0))
     });
     if !found {
-        tracing::error!("the Line button and two taps on the stations gave no haul line between them");
+        tracing::error!(
+            "the Line button and two taps on the stations gave no haul line between them"
+        );
     }
     found
 }
 
 fn select(run: &mut HeadlessFrames, units: &[SimId]) {
-    let views: Vec<Entity> = run.world.query::<(Entity, &SimView)>().iter().filter(|(_, v)| units.contains(&v.id)).map(|(e, _)| e).collect();
+    let views: Vec<Entity> = run
+        .world
+        .query::<(Entity, &SimView)>()
+        .iter()
+        .filter(|(_, v)| units.contains(&v.id))
+        .map(|(e, _)| e)
+        .collect();
     if let Some(mut selection) = run.world.get_resource_mut::<Selection>() {
         selection.apply(&views, SelectMode::Replace);
     }
@@ -252,7 +406,10 @@ fn drag(run: &mut HeadlessFrames, from: Vec3, to: Vec3) -> bool {
         camera.look_at(Vec2::new(mid.x, mid.z));
     }
     run.frame(FRAME_DT, app::frame);
-    let (Some(a), Some(b)) = (gizmo::pointer::world_to_screen(&run.world, from), gizmo::pointer::world_to_screen(&run.world, to)) else {
+    let (Some(a), Some(b)) = (
+        gizmo::pointer::world_to_screen(&run.world, from),
+        gizmo::pointer::world_to_screen(&run.world, to),
+    ) else {
         tracing::error!(?from, ?to, "the drag is not in view");
         return false;
     };

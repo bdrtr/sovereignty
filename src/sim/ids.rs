@@ -5,7 +5,9 @@ use gizmo::prelude::*;
 /// The simulation's own number for anything in it — a unit, a building, a resource node — given in
 /// spawn order. Not an `Entity`: entity numbers differ between processes (server and client,
 /// recording and replay); this one does not. Commands name their targets by it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct SimId(pub u32);
 
 /// `SimId` → entity, ordered so that walking it is the same on every machine (a resource).

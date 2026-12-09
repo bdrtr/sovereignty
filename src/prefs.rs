@@ -36,7 +36,13 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { volume: Volume::default(), graphics: Graphics::default(), language: None, camera_speed: 1.0, edge_pan: true }
+        Self {
+            volume: Volume::default(),
+            graphics: Graphics::default(),
+            language: None,
+            camera_speed: 1.0,
+            edge_pan: true,
+        }
     }
 }
 
@@ -54,7 +60,13 @@ pub struct Volume {
 /// The music under the battle; the interface under both.
 impl Default for Volume {
     fn default() -> Self {
-        Self { master: 1.0, music: 0.45, effects: 0.9, interface: 0.7, voices: 1.0 }
+        Self {
+            master: 1.0,
+            music: 0.45,
+            effects: 0.9,
+            interface: 0.7,
+            voices: 1.0,
+        }
     }
 }
 
@@ -98,7 +110,10 @@ impl Prefs {
     }
 
     /// Puts these settings in `save`, and writes it.
-    fn write(&self, save: &mut gizmo::app::save::SaveData) -> Result<(), gizmo::app::save::SaveError> {
+    fn write(
+        &self,
+        save: &mut gizmo::app::save::SaveData,
+    ) -> Result<(), gizmo::app::save::SaveError> {
         save.set(KEY, self)?;
         save.save()
     }
@@ -106,17 +121,34 @@ impl Prefs {
     /// Each value within its range: a file edited by hand, or kept by another version, plays.
     fn within_range(mut self) -> Self {
         let v = &mut self.volume;
-        for level in [&mut v.master, &mut v.music, &mut v.effects, &mut v.interface, &mut v.voices] {
-            *level = if level.is_finite() { level.clamp(0.0, 1.0) } else { 1.0 };
+        for level in [
+            &mut v.master,
+            &mut v.music,
+            &mut v.effects,
+            &mut v.interface,
+            &mut v.voices,
+        ] {
+            *level = if level.is_finite() {
+                level.clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
         }
-        self.camera_speed = if self.camera_speed.is_finite() { self.camera_speed.clamp(CAMERA_SPEEDS.0, CAMERA_SPEEDS.1) } else { 1.0 };
+        self.camera_speed = if self.camera_speed.is_finite() {
+            self.camera_speed.clamp(CAMERA_SPEEDS.0, CAMERA_SPEEDS.1)
+        } else {
+            1.0
+        };
         self
     }
 }
 
 /// The world's settings: the player's, or the defaults.
 pub fn get(world: &World) -> Prefs {
-    world.get_resource::<Prefs>().map(|p| p.clone()).unwrap_or_default()
+    world
+        .get_resource::<Prefs>()
+        .map(|p| p.clone())
+        .unwrap_or_default()
 }
 
 /// Changes the world's settings by `f`; [`keep`] writes them.
@@ -134,7 +166,9 @@ pub fn keep(world: &World) {
     let prefs = get(world);
     match prefs.write(&mut gizmo::app::save::SaveData::open(GAME)) {
         Ok(()) => tracing::debug!(?prefs, "the player's settings are kept"),
-        Err(e) => tracing::warn!(%e, "the player's settings could not be kept: they last until the game closes"),
+        Err(e) => {
+            tracing::warn!(%e, "the player's settings could not be kept: they last until the game closes")
+        }
     }
 }
 

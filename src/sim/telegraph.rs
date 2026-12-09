@@ -18,20 +18,40 @@ use crate::data::GameData;
 
 /// The regions `player` has wired, as of the last step.
 pub fn wired(world: &World, player: PlayerId) -> BTreeSet<RegionId> {
-    let (Some(data), Some(regions)) = (world.get_resource::<GameData>(), world.get_resource::<Regions>()) else { return BTreeSet::new() };
+    let (Some(data), Some(regions)) = (
+        world.get_resource::<GameData>(),
+        world.get_resource::<Regions>(),
+    ) else {
+        return BTreeSet::new();
+    };
     let joined = |id: RegionId| {
         let r = regions.get(id);
         r.owner == Some(player) && (r.linked || r.home)
     };
-    let network = world.get_resource::<super::Modifiers>().is_some_and(|m| m.bonus(player, &[super::modifiers::ANY_REGION.to_string()], crate::data::Stat::Wired) > 0.0);
+    let network = world.get_resource::<super::Modifiers>().is_some_and(|m| {
+        m.bonus(
+            player,
+            &[super::modifiers::ANY_REGION.to_string()],
+            crate::data::Stat::Wired,
+        ) > 0.0
+    });
     if network {
-        return regions.list.iter().map(|r| r.id).filter(|id| joined(*id)).collect();
+        return regions
+            .list
+            .iter()
+            .map(|r| r.id)
+            .filter(|id| joined(*id))
+            .collect();
     }
     let sites = world.query::<&Construction>();
     let found = world
         .query::<(Entity, &SimBuilding, &Transform)>()
         .iter()
-        .filter(|(e, b, _)| b.owner == player && sites.get(*e).is_none() && data.buildings.get(&b.kind).is_some_and(|d| d.telegraph))
+        .filter(|(e, b, _)| {
+            b.owner == player
+                && sites.get(*e).is_none()
+                && data.buildings.get(&b.kind).is_some_and(|d| d.telegraph)
+        })
         .filter_map(|(_, _, t)| regions.at(Vec2::new(t.position.x, t.position.z)))
         .filter(|id| joined(*id))
         .collect();

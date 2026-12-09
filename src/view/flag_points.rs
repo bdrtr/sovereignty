@@ -46,8 +46,20 @@ pub struct FlagPoints(Vec<Option<Point>>);
 
 /// Spawns, recolours and hides the flag points as the regions and the buildings change.
 pub(super) fn update(world: &mut World) {
-    let Some(regions) = world.get_resource::<Regions>().map(|r| r.list.iter().map(|r| (r.centre, r.kind, r.owner)).collect::<Vec<_>>()) else { return };
-    let Some(players) = world.get_resource::<GameData>().map(|d| d.palette.players.clone()) else { return };
+    let Some(regions) = world.get_resource::<Regions>().map(|r| {
+        r.list
+            .iter()
+            .map(|r| (r.centre, r.kind, r.owner))
+            .collect::<Vec<_>>()
+    }) else {
+        return;
+    };
+    let Some(players) = world
+        .get_resource::<GameData>()
+        .map(|d| d.palette.players.clone())
+    else {
+        return;
+    };
     let mut points = world.remove_resource::<FlagPoints>().unwrap_or_default();
     points.0.resize_with(regions.len(), || None);
     let height = super::ground::heights(world);
@@ -62,15 +74,32 @@ pub(super) fn update(world: &mut World) {
         .collect();
     for (i, &(centre, kind, holder)) in regions.iter().enumerate() {
         let sea = kind == RegionKind::Sea;
-        let at = Vec3::new(centre.x, if sea { 0.0 } else { height(centre.x, centre.y) }, centre.y);
-        let colour = holder.map_or(super::albedo_srgb(UNHELD), |p| super::albedo(players[usize::from(p.0) % players.len()].colour));
+        let at = Vec3::new(
+            centre.x,
+            if sea { 0.0 } else { height(centre.x, centre.y) },
+            centre.y,
+        );
+        let colour = holder.map_or(super::albedo_srgb(UNHELD), |p| {
+            super::albedo(players[usize::from(p.0) % players.len()].colour)
+        });
         let point = points.0[i].get_or_insert_with(|| {
             let root = world.spawn_bundle((Transform::new(at), GlobalTransform::default()));
-            models::attach(world, root, &Look::plain(if sea { MODEL_SEA } else { MODEL }, SimId(i as u32)), Some(colour), Moves::Still);
+            models::attach(
+                world,
+                root,
+                &Look::plain(if sea { MODEL_SEA } else { MODEL }, SimId(i as u32)),
+                Some(colour),
+                Moves::Still,
+            );
             if sea {
                 world.add_component(root, super::fleet::afloat(FLOAT));
             }
-            Point { root, column: Vec::new(), holder, covered: false }
+            Point {
+                root,
+                column: Vec::new(),
+                holder,
+                covered: false,
+            }
         });
         if point.holder != holder {
             models::recolour(world, point.root, colour);
@@ -80,14 +109,20 @@ pub(super) fn update(world: &mut World) {
             point.holder = holder;
         }
         if holder.is_some() && point.column.is_empty() {
-            point.column = column(world, at + Vec3::Y * if sea { COLUMN_FROM_SEA } else { COLUMN_FROM }, colour);
+            point.column = column(
+                world,
+                at + Vec3::Y * if sea { COLUMN_FROM_SEA } else { COLUMN_FROM },
+                colour,
+            );
             if point.covered {
                 for &c in &point.column {
                     world.add_component(c, IsHidden);
                 }
             }
         }
-        let covered = covers.iter().any(|(min, max)| centre.cmpge(*min).all() && centre.cmple(*max).all());
+        let covered = covers
+            .iter()
+            .any(|(min, max)| centre.cmpge(*min).all() && centre.cmple(*max).all());
         if covered != point.covered {
             for &e in std::iter::once(&point.root).chain(&point.column) {
                 if covered {
@@ -110,21 +145,36 @@ fn column(world: &mut World, at: Vec3, colour: Vec4) -> Vec<Entity> {
         Vec2::new(a.cos(), a.sin()) * COLUMN_RADIUS
     };
     let band = COLUMN_HEIGHT / COLUMN_BANDS as f32;
-    let vertex = |p: Vec2, y: f32| Vertex { position: [p.x, y, p.y], normal: [p.x, 0.0, p.y], ..Default::default() };
+    let vertex = |p: Vec2, y: f32| Vertex {
+        position: [p.x, y, p.y],
+        normal: [p.x, 0.0, p.y],
+        ..Default::default()
+    };
     (0..COLUMN_BANDS)
         .map(|i| {
             let (y0, y1) = (i as f32 * band, (i + 1) as f32 * band);
             let mut vertices = Vec::with_capacity(COLUMN_SIDES * 6);
             for k in 0..COLUMN_SIDES {
                 let (a, b) = (ring(k), ring(k + 1));
-                vertices.extend([vertex(a, y0), vertex(b, y0), vertex(b, y1), vertex(a, y0), vertex(b, y1), vertex(a, y1)]);
+                vertices.extend([
+                    vertex(a, y0),
+                    vertex(b, y0),
+                    vertex(b, y1),
+                    vertex(a, y0),
+                    vertex(b, y1),
+                    vertex(a, y1),
+                ]);
             }
             let glow = COLUMN_GLOW * (1.0 - (i as f32 + 0.5) / COLUMN_BANDS as f32).powf(1.5);
             world.spawn_bundle((
                 Transform::new(at),
                 GlobalTransform::default(),
                 MeshData::new(vertices),
-                MaterialDesc::new().with_unlit(colour * glow).with_transparent(true).with_blend_mode(gizmo::renderer::components::BlendMode::Additive).with_double_sided(true),
+                MaterialDesc::new()
+                    .with_unlit(colour * glow)
+                    .with_transparent(true)
+                    .with_blend_mode(gizmo::renderer::components::BlendMode::Additive)
+                    .with_double_sided(true),
                 MeshRenderer::new(),
             ))
         })
@@ -144,7 +194,10 @@ mod tests {
     }
 
     fn point(world: &World, i: usize) -> (Entity, usize, bool) {
-        let p = world.get_resource::<FlagPoints>().unwrap().0[i].as_ref().map(|p| (p.root, p.column.len(), p.covered)).unwrap();
+        let p = world.get_resource::<FlagPoints>().unwrap().0[i]
+            .as_ref()
+            .map(|p| (p.root, p.column.len(), p.covered))
+            .unwrap();
         p
     }
 
@@ -152,16 +205,35 @@ mod tests {
     fn a_held_point_has_a_column_of_light_and_a_town_center_stands_for_its_own() {
         let mut world = duel();
         update(&mut world);
-        let regions: Vec<(Vec2, Option<PlayerId>)> = world.get_resource::<Regions>().unwrap().list.iter().map(|r| (r.centre, r.owner)).collect();
-        let neutral = regions.iter().position(|(_, o)| o.is_none()).expect("a neutral region");
-        let home = regions.iter().position(|(_, o)| o.is_some()).expect("a home region");
+        let regions: Vec<(Vec2, Option<PlayerId>)> = world
+            .get_resource::<Regions>()
+            .unwrap()
+            .list
+            .iter()
+            .map(|r| (r.centre, r.owner))
+            .collect();
+        let neutral = regions
+            .iter()
+            .position(|(_, o)| o.is_none())
+            .expect("a neutral region");
+        let home = regions
+            .iter()
+            .position(|(_, o)| o.is_some())
+            .expect("a home region");
         assert_eq!(point(&world, neutral).1, 0, "no one holds it: no column");
         let (root, columns, covered) = point(&world, home);
-        assert!(columns > 0 && covered, "held, and its town center stands on it");
+        assert!(
+            columns > 0 && covered,
+            "held, and its town center stands on it"
+        );
         assert!(world.query::<&IsHidden>().get(root).is_some());
         world.get_resource_mut::<Regions>().unwrap().list[neutral].owner = Some(PlayerId(1));
         update(&mut world);
-        assert_eq!(point(&world, neutral).1, COLUMN_BANDS, "taken: its column rises");
+        assert_eq!(
+            point(&world, neutral).1,
+            COLUMN_BANDS,
+            "taken: its column rises"
+        );
         world.get_resource_mut::<Regions>().unwrap().list[neutral].owner = None;
         update(&mut world);
         assert_eq!(point(&world, neutral).1, 0, "lost: its column is gone");

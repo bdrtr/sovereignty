@@ -52,7 +52,10 @@ impl Strip {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
         let strip = panel(world);
         if let Some(mut s) = world.query_mut::<&mut gizmo::ui::Style>().get_mut(strip) {
-            s.border = UiRect { bottom: Val::Px(2.0), ..UiRect::all(Val::Px(0.0)) };
+            s.border = UiRect {
+                bottom: Val::Px(2.0),
+                ..UiRect::all(Val::Px(0.0))
+            };
         }
         world.add_component(strip, gizmo::ui::BorderColor(super::EDGE));
         world.add_component(strip, BorderRadius::all(0.0));
@@ -68,14 +71,32 @@ impl Strip {
         let raid = label(world, fonts.body, 17.0, TextAnchor::Center);
         let age_plaque = panel(world);
         let age = label(world, fonts.heading, 19.0, TextAnchor::CenterRight);
-        Self { panel: strip, items, raid, raid_plaque, age, age_plaque }
+        Self {
+            panel: strip,
+            items,
+            raid,
+            raid_plaque,
+            age,
+            age_plaque,
+        }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
-        place(world, self.panel, Vec2::ZERO, Vec2::new(window.x, HEIGHT), true);
+        place(
+            world,
+            self.panel,
+            Vec2::ZERO,
+            Vec2::new(window.x, HEIGHT),
+            true,
+        );
         let layout = Layout::of(window);
-        let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
-        let stock = world.get_resource::<Stocks>().and_then(|s| s.0.get(&player).copied()).unwrap_or_default();
+        let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else {
+            return;
+        };
+        let stock = world
+            .get_resource::<Stocks>()
+            .and_then(|s| s.0.get(&player).copied())
+            .unwrap_or_default();
         let pop = population(world, player);
         let idle = worker::idle_count(world, player);
         let values = [
@@ -87,20 +108,48 @@ impl Strip {
         ];
         for (i, ((icon, text), value)) in self.items.iter().zip(values).enumerate() {
             let x = EDGE + i as f32 * layout.item;
-            place(world, *icon, Vec2::new(x, (HEIGHT - ICON) / 2.0), Vec2::splat(ICON), true);
-            place(world, *text, Vec2::new(x + ICON + 8.0, 0.0), Vec2::new(layout.item - ICON - 12.0, HEIGHT), true);
+            place(
+                world,
+                *icon,
+                Vec2::new(x, (HEIGHT - ICON) / 2.0),
+                Vec2::splat(ICON),
+                true,
+            );
+            place(
+                world,
+                *text,
+                Vec2::new(x + ICON + 8.0, 0.0),
+                Vec2::new(layout.item - ICON - 12.0, HEIGHT),
+                true,
+            );
             set_text(world, *text, &value);
         }
         let next = next_raid(world);
         let coming = next.is_some();
         let (raid_at, raid_size) = layout.raid;
         place(world, self.raid, raid_at, raid_size, coming);
-        place(world, self.raid_plaque, raid_at, raid_size, coming && layout.raid_under);
+        place(
+            world,
+            self.raid_plaque,
+            raid_at,
+            raid_size,
+            coming && layout.raid_under,
+        );
         set_text(world, self.raid, &next.unwrap_or_default());
         let (age_at, age_size) = layout.age;
-        place(world, self.age, age_at + Vec2::new(0.0, 0.0), age_size - Vec2::new(if layout.age_under { 12.0 } else { 0.0 }, 0.0), true);
+        place(
+            world,
+            self.age,
+            age_at + Vec2::new(0.0, 0.0),
+            age_size - Vec2::new(if layout.age_under { 12.0 } else { 0.0 }, 0.0),
+            true,
+        );
         place(world, self.age_plaque, age_at, age_size, layout.age_under);
-        let age = world.get_resource::<crate::view::Viewer>().map_or(crate::data::Age::Tribal, |v| crate::sim::age::of(world, v.player));
+        let age = world
+            .get_resource::<crate::view::Viewer>()
+            .map_or(crate::data::Age::Tribal, |v| {
+                crate::sim::age::of(world, v.player)
+            });
         let name = crate::lang::age(world, age);
         set_text(world, self.age, &name);
     }
@@ -110,7 +159,11 @@ impl Strip {
 /// has gone under it.
 pub(super) fn hint_box(window: Vec2) -> (Vec2, Vec2) {
     let layout = Layout::of(window);
-    let right = if layout.age_under { window.x - MENU_ROOM - EDGE } else { layout.age.0.x - 12.0 };
+    let right = if layout.age_under {
+        window.x - MENU_ROOM - EDGE
+    } else {
+        layout.age.0.x - 12.0
+    };
     (Vec2::new(right - HINT, 0.0), Vec2::new(HINT, HEIGHT))
 }
 
@@ -128,8 +181,15 @@ struct Layout {
 /// finger.
 pub(super) fn menu_box(window: Vec2, touch: bool) -> (Vec2, Vec2) {
     let side = if touch { MENU_TOUCH } else { MENU };
-    let top = if touch { MENU_EDGE } else { (HEIGHT - MENU) / 2.0 };
-    (Vec2::new(window.x - MENU_EDGE - side, top), Vec2::splat(side))
+    let top = if touch {
+        MENU_EDGE
+    } else {
+        (HEIGHT - MENU) / 2.0
+    };
+    (
+        Vec2::new(window.x - MENU_EDGE - side, top),
+        Vec2::splat(side),
+    )
 }
 
 /// Where the technology page's button goes: left of the settings' cog, its size.
@@ -155,9 +215,26 @@ impl Layout {
         let age_under = items_end + HINT + 12.0 + AGE + EDGE > window.x;
         let raid_under = age_under || items_end + RAID > window.x - right;
         let plaque = |x: f32, width: f32| (Vec2::new(x, HEIGHT + BELOW), Vec2::new(width, PLAQUE));
-        let raid = if raid_under { plaque(EDGE, RAID) } else { (Vec2::new(items_end, 0.0), Vec2::new(RAID, HEIGHT)) };
-        let age = if age_under { plaque(window.x - EDGE - AGE, AGE) } else { (Vec2::new(window.x - EDGE - AGE, 0.0), Vec2::new(AGE, HEIGHT)) };
-        Self { item, raid, raid_under, age, age_under }
+        let raid = if raid_under {
+            plaque(EDGE, RAID)
+        } else {
+            (Vec2::new(items_end, 0.0), Vec2::new(RAID, HEIGHT))
+        };
+        let age = if age_under {
+            plaque(window.x - EDGE - AGE, AGE)
+        } else {
+            (
+                Vec2::new(window.x - EDGE - AGE, 0.0),
+                Vec2::new(AGE, HEIGHT),
+            )
+        };
+        Self {
+            item,
+            raid,
+            raid_under,
+            age,
+            age_under,
+        }
     }
 }
 
@@ -165,9 +242,19 @@ impl Layout {
 fn next_raid(world: &World) -> Option<String> {
     let now = world.get_resource::<SimClock>().map_or(0, |c| c.step) as f32 / HZ as f32;
     let data = world.get_resource::<GameData>()?;
-    let at = data.rules.waves.iter().map(|w| w.at).filter(|&at| at > now).min_by(f32::total_cmp)?;
+    let at = data
+        .rules
+        .waves
+        .iter()
+        .map(|w| w.at)
+        .filter(|&at| at > now)
+        .min_by(f32::total_cmp)?;
     let left = (at - now).ceil() as u32;
-    Some(crate::lang::text_with(world, "strip.raid", &[("time", &format!("{}:{:02}", left / 60, left % 60))]))
+    Some(crate::lang::text_with(
+        world,
+        "strip.raid",
+        &[("time", &format!("{}:{:02}", left / 60, left % 60))],
+    ))
 }
 
 #[cfg(test)]
@@ -179,26 +266,51 @@ mod tests {
         let wide = Layout::of(Vec2::new(1920.0, 1080.0));
         assert_eq!(wide.item, ITEM);
         assert!(!wide.raid_under && !wide.age_under);
-        assert!(wide.raid.0.x + RAID <= hint_box(Vec2::new(1920.0, 1080.0)).0.x, "the raid clear of the hint");
+        assert!(
+            wide.raid.0.x + RAID <= hint_box(Vec2::new(1920.0, 1080.0)).0.x,
+            "the raid clear of the hint"
+        );
         // (948 px before the settings' and the technology page's buttons took their room)
         let middling = Layout::of(Vec2::new(948.0 + MENU_ROOM, 1028.0));
-        assert!(middling.raid_under && !middling.age_under, "the age still fits");
-        assert!(EDGE + 5.0 * middling.item <= hint_box(Vec2::new(948.0 + MENU_ROOM, 1028.0)).0.x, "the items clear of the hint");
+        assert!(
+            middling.raid_under && !middling.age_under,
+            "the age still fits"
+        );
+        assert!(
+            EDGE + 5.0 * middling.item <= hint_box(Vec2::new(948.0 + MENU_ROOM, 1028.0)).0.x,
+            "the items clear of the hint"
+        );
         let narrow = Layout::of(Vec2::new(800.0, 600.0));
         assert!(narrow.age_under && narrow.item == ITEM_LEAST);
     }
 
     #[test]
     fn the_settings_and_technology_buttons_stand_right_of_everything_in_the_strip() {
-        for (window, touch) in [(Vec2::new(1920.0, 1080.0), false), (Vec2::new(948.0, 1028.0), false), (Vec2::new(1164.0, 524.0), true)] {
+        for (window, touch) in [
+            (Vec2::new(1920.0, 1080.0), false),
+            (Vec2::new(948.0, 1028.0), false),
+            (Vec2::new(1164.0, 524.0), true),
+        ] {
             let layout = Layout::of(window);
             let (at, size) = menu_box(window, touch);
             let (techs, techs_size) = techs_box(window, touch);
             assert!(at.x + size.x <= window.x && at.y >= 0.0);
-            assert!(techs.x + techs_size.x < at.x && techs.y == at.y, "the technology page's button left of the cog at {window}");
-            assert!(layout.age.0.x + layout.age.1.x <= techs.x, "the age clear of them at {window}");
-            assert!(hint_box(window).0.x + hint_box(window).1.x <= techs.x, "the hint clear of them at {window}");
+            assert!(
+                techs.x + techs_size.x < at.x && techs.y == at.y,
+                "the technology page's button left of the cog at {window}"
+            );
+            assert!(
+                layout.age.0.x + layout.age.1.x <= techs.x,
+                "the age clear of them at {window}"
+            );
+            assert!(
+                hint_box(window).0.x + hint_box(window).1.x <= techs.x,
+                "the hint clear of them at {window}"
+            );
         }
-        assert!(menu_box(Vec2::new(1164.0, 524.0), true).1.x >= 56.0, "a finger's 48 dp");
+        assert!(
+            menu_box(Vec2::new(1164.0, 524.0), true).1.x >= 56.0,
+            "a finger's 48 dp"
+        );
     }
 }

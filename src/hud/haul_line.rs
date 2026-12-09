@@ -5,7 +5,10 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{button, clicked, label, place, pointed_at, set_fill, set_text, thick_panel, touch_first, Button, BUTTON_FILL, OVER, PRESSED};
+use super::{
+    button, clicked, label, place, pointed_at, set_fill, set_text, thick_panel, touch_first,
+    Button, BUTTON_FILL, OVER, PRESSED,
+};
 use crate::control::line;
 
 const WIDTH: f32 = 420.0;
@@ -28,7 +31,11 @@ impl HaulLine {
         let text = label(world, fonts.body, 17.0, TextAnchor::Center);
         let cancel = button(world, fonts.heading, 18.0);
         super::raise(world, &[panel, text], OVER);
-        Self { panel, text, cancel }
+        Self {
+            panel,
+            text,
+            cancel,
+        }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
@@ -50,7 +57,15 @@ impl HaulLine {
         let cancel_at = Vec2::new(left + WIDTH + GAP, TOP);
         place(world, self.cancel.0, cancel_at, CANCEL, shown);
         place(world, self.cancel.1, cancel_at, CANCEL, shown);
-        set_fill(world, self.cancel.0, if pointed_at(world, self.cancel.0) { PRESSED } else { BUTTON_FILL });
+        set_fill(
+            world,
+            self.cancel.0,
+            if pointed_at(world, self.cancel.0) {
+                PRESSED
+            } else {
+                BUTTON_FILL
+            },
+        );
         if shown && clicked(world, self.cancel.0) {
             line::cancel(world);
         }

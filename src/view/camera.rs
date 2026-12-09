@@ -40,7 +40,12 @@ impl RtsCamera {
     /// A camera over `focus`, kept within a square of `half_extent` around the origin.
     pub fn new(focus: Vec2, half_extent: f32) -> Self {
         let bounds = (Vec2::splat(-half_extent), Vec2::splat(half_extent));
-        Self { focus: focus.clamp(bounds.0, bounds.1), height: START_HEIGHT, bounds, drag_from: None }
+        Self {
+            focus: focus.clamp(bounds.0, bounds.1),
+            height: START_HEIGHT,
+            bounds,
+            drag_from: None,
+        }
     }
 
     /// Centres the view on `at`, as far as the map's edge allows.
@@ -82,7 +87,8 @@ impl RtsCamera {
             self.drag_from = None;
         }
 
-        self.height = (self.height - input.mouse_scroll() * ZOOM_PER_LINE).clamp(MIN_HEIGHT, MAX_HEIGHT);
+        self.height =
+            (self.height - input.mouse_scroll() * ZOOM_PER_LINE).clamp(MIN_HEIGHT, MAX_HEIGHT);
         self.focus = self.focus.clamp(self.bounds.0, self.bounds.1);
     }
 
@@ -107,7 +113,12 @@ impl RtsCamera {
 
     /// Moves the world's primary camera to this state.
     pub fn apply(&self, world: &mut World) {
-        let Some(camera) = world.query::<(Entity, &Camera)>().iter().find(|(_, c)| c.primary).map(|(e, _)| e) else {
+        let Some(camera) = world
+            .query::<(Entity, &Camera)>()
+            .iter()
+            .find(|(_, c)| c.primary)
+            .map(|(e, _)| e)
+        else {
             tracing::warn!("no primary camera to move");
             return;
         };
@@ -142,7 +153,10 @@ mod tests {
         let eye = cam.eye();
         let forward = RtsCamera::rotation() * Vec3::NEG_Z;
         let ground = eye + forward * (-eye.y / forward.y);
-        assert!(ground.distance(Vec3::new(10.0, 0.0, -20.0)) < 1e-3, "{ground:?}");
+        assert!(
+            ground.distance(Vec3::new(10.0, 0.0, -20.0)) < 1e-3,
+            "{ground:?}"
+        );
     }
 
     #[test]
@@ -150,17 +164,33 @@ mod tests {
         let window = Vec2::new(1280.0, 720.0);
         let mut cam = RtsCamera::new(Vec2::ZERO, 80.0);
         // The ground point under the middle of the view follows a finger dragged from it.
-        let drag = gizmo::rts::TouchFrame { pan: Vec2::new(100.0, 0.0), ..Default::default() };
+        let drag = gizmo::rts::TouchFrame {
+            pan: Vec2::new(100.0, 0.0),
+            ..Default::default()
+        };
         cam.touch(&drag, window);
         assert!(cam.focus.x < 0.0 && cam.focus.y == 0.0, "{:?}", cam.focus);
-        let up = gizmo::rts::TouchFrame { pan: Vec2::new(0.0, -100.0), ..Default::default() };
+        let up = gizmo::rts::TouchFrame {
+            pan: Vec2::new(0.0, -100.0),
+            ..Default::default()
+        };
         let before = cam.focus;
         cam.touch(&up, window);
-        assert!(cam.focus.y > before.y, "dragging up looks further south: {:?}", cam.focus);
-        let spread = gizmo::rts::TouchFrame { pinch: 1.5, ..Default::default() };
+        assert!(
+            cam.focus.y > before.y,
+            "dragging up looks further south: {:?}",
+            cam.focus
+        );
+        let spread = gizmo::rts::TouchFrame {
+            pinch: 1.5,
+            ..Default::default()
+        };
         cam.touch(&spread, window);
         assert_eq!(cam.height, START_HEIGHT / 1.5);
-        let pinch = gizmo::rts::TouchFrame { pinch: 0.1, ..Default::default() };
+        let pinch = gizmo::rts::TouchFrame {
+            pinch: 0.1,
+            ..Default::default()
+        };
         cam.touch(&pinch, window);
         assert_eq!(cam.height, MAX_HEIGHT);
     }
@@ -174,8 +204,14 @@ mod tests {
     #[test]
     fn the_edges_pan_outward() {
         let window = Vec2::new(1280.0, 720.0);
-        assert_eq!(edge_pan(Vec2::new(2.0, 360.0), window), Vec2::new(-1.0, 0.0));
-        assert_eq!(edge_pan(Vec2::new(640.0, 719.0), window), Vec2::new(0.0, 1.0));
+        assert_eq!(
+            edge_pan(Vec2::new(2.0, 360.0), window),
+            Vec2::new(-1.0, 0.0)
+        );
+        assert_eq!(
+            edge_pan(Vec2::new(640.0, 719.0), window),
+            Vec2::new(0.0, 1.0)
+        );
         assert_eq!(edge_pan(Vec2::new(640.0, 360.0), window), Vec2::ZERO);
     }
 }

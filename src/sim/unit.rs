@@ -48,16 +48,31 @@ const SHIP_SPACING: f32 = 2.5;
 
 /// Puts a unit on the ground at `at` (y is ignored). The world must have been through [`super::setup`].
 pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3) -> SimId {
-    let id = world.get_resource::<SimIndex>().expect("sim::setup inserts the SimIndex").peek();
+    let id = world
+        .get_resource::<SimIndex>()
+        .expect("sim::setup inserts the SimIndex")
+        .peek();
     let entity = body(world, def, owner, at, id);
-    world.get_resource_mut::<SimIndex>().expect("checked above").insert(entity)
+    world
+        .get_resource_mut::<SimIndex>()
+        .expect("checked above")
+        .insert(entity)
 }
 
 /// Puts back on the ground at `at` a unit that left it under `id` (out of shelter), fresh but for
 /// what the caller restores.
-pub(super) fn respawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3, id: SimId) -> Entity {
+pub(super) fn respawn(
+    world: &mut World,
+    def: &UnitDef,
+    owner: PlayerId,
+    at: Vec3,
+    id: SimId,
+) -> Entity {
     let entity = body(world, def, owner, at, id);
-    world.get_resource_mut::<SimIndex>().expect("sim::setup inserts the SimIndex").restore(id, entity);
+    world
+        .get_resource_mut::<SimIndex>()
+        .expect("sim::setup inserts the SimIndex")
+        .restore(id, entity);
     entity
 }
 
@@ -67,11 +82,15 @@ fn body(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3, id: SimId) 
     // process spawned (views, effects), and the simulation must not. Standing, it steps aside for
     // a unit walking through and comes back: a block that has formed up does not wall in the ones
     // still coming to their places. It carries its owner's key: their gates open for it.
-    let mut agent = NavAgent::new(super::modifiers::unit_speed(world, owner, &def.id).unwrap_or(def.speed), STEERING, ARRIVAL_RADIUS)
-        .with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT)
-        .with_separation_group(u32::from(owner.0))
-        .with_phase_key(id.0)
-        .yielding();
+    let mut agent = NavAgent::new(
+        super::modifiers::unit_speed(world, owner, &def.id).unwrap_or(def.speed),
+        STEERING,
+        ARRIVAL_RADIUS,
+    )
+    .with_separation(SEPARATION_RADIUS, SEPARATION_WEIGHT)
+    .with_separation_group(u32::from(owner.0))
+    .with_phase_key(id.0)
+    .yielding();
     agent.pass_key = Some(super::building::gate_key(owner));
     agent.road_affinity = def.road_affinity.unwrap_or(1.0);
     agent.road_bonus = super::modifiers::road_bonus(world, owner, &def.id);
@@ -86,19 +105,33 @@ fn body(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3, id: SimId) 
         Transform::new(at),
         GlobalTransform::default(),
         Velocity::default(),
-        SimUnit { id, owner, kind: def.id.clone() },
+        SimUnit {
+            id,
+            owner,
+            kind: def.id.clone(),
+        },
         PrevPosition(at),
     ));
     // A unit on rails is moved by its owner's rail traffic (`super::rails`), not by an agent.
     if !def.rails {
         world.add_component(entity, agent);
     }
-    world.add_component(entity, Health::full(super::modifiers::max_hp(world, owner, &def.id).unwrap_or(def.hp)));
+    world.add_component(
+        entity,
+        Health::full(super::modifiers::max_hp(world, owner, &def.id).unwrap_or(def.hp)),
+    );
     if let Some(carry) = def.carry {
         world.add_component(entity, Worker::new(carry));
     }
     if let Some(haul) = def.haul {
-        world.add_component(entity, super::haul::Hauler::new(haul, def.load_time.unwrap_or(0.0), def.unload_time.unwrap_or(0.0)));
+        world.add_component(
+            entity,
+            super::haul::Hauler::new(
+                haul,
+                def.load_time.unwrap_or(0.0),
+                def.unload_time.unwrap_or(0.0),
+            ),
+        );
     }
     if let Some(c) = combat::new_combat(def, at) {
         world.add_component(entity, c);

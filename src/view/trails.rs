@@ -30,7 +30,8 @@ gizmo::core::impl_component!(Trail);
 
 /// Whether a unit of `kind` raises dust.
 pub(super) fn dusty(data: &GameData, kind: &str) -> bool {
-    data.unit(kind).is_some_and(|u| u.tags.iter().any(|t| DUSTY.contains(&t.as_str())))
+    data.unit(kind)
+        .is_some_and(|u| u.tags.iter().any(|t| DUSTY.contains(&t.as_str())))
 }
 
 /// The trail of an arrow, or the dust of a unit that raises it, on view `root`.
@@ -59,7 +60,9 @@ pub(super) fn update(world: &mut World) {
                 let on = shown
                     && match trail {
                         Trail::Arrow | Trail::Smoke => true,
-                        Trail::Dust => moved.get(v.sim).is_some_and(|(t, p)| t.position.distance(p.0) > MOVING),
+                        Trail::Dust => moved
+                            .get(v.sim)
+                            .is_some_and(|(t, p)| t.position.distance(p.0) > MOVING),
                     };
                 (on != e.is_active).then_some((view, on))
             })
@@ -125,22 +128,42 @@ fn dust() -> ParticleEmitter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sim::{setup, step, Command, CommandKind, CommandQueue, PlayerId, Scenario, SimClock, SimUnit};
+    use crate::sim::{
+        setup, step, Command, CommandKind, CommandQueue, PlayerId, Scenario, SimClock, SimUnit,
+    };
     use crate::view::{view_of, Viewer};
 
     #[test]
     fn a_rider_raises_dust_while_it_moves_and_not_when_it_stands_a_villager_never() {
         let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
         data.rules.waves.clear();
-        let rider = data.units.values().find(|u| u.tags.iter().any(|t| t == "cavalry")).map(|u| u.id.clone()).expect("a rider");
+        let rider = data
+            .units
+            .values()
+            .find(|u| u.tags.iter().any(|t| t == "cavalry"))
+            .map(|u| u.id.clone())
+            .expect("a rider");
         assert!(dusty(&data, &rider));
-        let villager = data.units.values().find(|u| u.tags.iter().any(|t| t == "villager")).map(|u| u.id.clone()).expect("a villager");
+        let villager = data
+            .units
+            .values()
+            .find(|u| u.tags.iter().any(|t| t == "villager"))
+            .map(|u| u.id.clone())
+            .expect("a villager");
         assert!(!dusty(&data, &villager));
         let mut world = World::new();
         setup(&mut world, data, &Scenario::test_duel()).expect("the duel sets up");
-        world.insert_resource(Viewer { player: PlayerId(0) });
-        let at = world.query::<(&SimUnit, &Transform)>().iter().find(|(u, _)| u.owner == PlayerId(0)).map(|(_, t)| Vec2::new(t.position.x, t.position.z)).unwrap();
-        let id = crate::sim::spawn_for_test(&mut world, &rider, PlayerId(0), at + Vec2::new(4.0, 0.0));
+        world.insert_resource(Viewer {
+            player: PlayerId(0),
+        });
+        let at = world
+            .query::<(&SimUnit, &Transform)>()
+            .iter()
+            .find(|(u, _)| u.owner == PlayerId(0))
+            .map(|(_, t)| Vec2::new(t.position.x, t.position.z))
+            .unwrap();
+        let id =
+            crate::sim::spawn_for_test(&mut world, &rider, PlayerId(0), at + Vec2::new(4.0, 0.0));
         let draw = |world: &mut World| {
             crate::view::sync(world, 0.05);
             world.apply_commands();
@@ -148,20 +171,49 @@ mod tests {
         draw(&mut world);
         let active = |world: &World| {
             let (view, _) = view_of(world, id).expect("the rider has a view");
-            world.query::<&ParticleEmitter>().get(view).map(|e| e.is_active)
+            world
+                .query::<&ParticleEmitter>()
+                .get(view)
+                .map(|e| e.is_active)
         };
         assert_eq!(active(&world), Some(false), "standing, no dust");
 
         let step_now = world.get_resource::<SimClock>().unwrap().step;
-        world.get_resource_mut::<CommandQueue>().unwrap().push(Command { player: PlayerId(0), step: step_now, kind: CommandKind::Move { units: vec![id], to: at + Vec2::new(30.0, 0.0) } });
+        world
+            .get_resource_mut::<CommandQueue>()
+            .unwrap()
+            .push(Command {
+                player: PlayerId(0),
+                step: step_now,
+                kind: CommandKind::Move {
+                    units: vec![id],
+                    to: at + Vec2::new(30.0, 0.0),
+                },
+            });
         for _ in 0..4 {
             step(&mut world);
         }
         draw(&mut world);
         assert_eq!(active(&world), Some(true), "riding, dust");
 
-        let villagers: Vec<Entity> = world.query::<(Entity, &SimUnit)>().iter().filter(|(_, u)| u.kind == villager).map(|(e, _)| e).collect();
-        let views: Vec<Entity> = world.query::<(Entity, &SimView)>().iter().filter(|(_, v)| villagers.contains(&v.sim)).map(|(e, _)| e).collect();
-        assert!(!views.is_empty() && views.iter().all(|v| world.query::<&Trail>().get(*v).is_none()), "a villager's view has no dust to raise");
+        let villagers: Vec<Entity> = world
+            .query::<(Entity, &SimUnit)>()
+            .iter()
+            .filter(|(_, u)| u.kind == villager)
+            .map(|(e, _)| e)
+            .collect();
+        let views: Vec<Entity> = world
+            .query::<(Entity, &SimView)>()
+            .iter()
+            .filter(|(_, v)| villagers.contains(&v.sim))
+            .map(|(e, _)| e)
+            .collect();
+        assert!(
+            !views.is_empty()
+                && views
+                    .iter()
+                    .all(|v| world.query::<&Trail>().get(*v).is_none()),
+            "a villager's view has no dust to raise"
+        );
     }
 }

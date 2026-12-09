@@ -9,7 +9,10 @@
 
 use gizmo::prelude::*;
 use gizmo::renderer::renderer::Vertex;
-use gizmo::terrain::{ground_material, ground_vertices, Brush, GroundLayer, GroundNormals, GroundPaint, GroundSurface, HeightField, Variation};
+use gizmo::terrain::{
+    ground_material, ground_vertices, Brush, GroundLayer, GroundNormals, GroundPaint,
+    GroundSurface, HeightField, Variation,
+};
 
 use crate::sim::map::MapSpec;
 use crate::sim::{SimBuilding, SimId};
@@ -58,23 +61,48 @@ pub struct GroundView {
 
 /// Spawns the ground of `map`, its grass `colour` (linear) where there is no layered surface.
 pub fn spawn(world: &mut World, map: &MapSpec, colour: Vec4) {
-    let Some(field) = world.get_resource::<HeightField>().map(|f| f.clone()) else { return };
+    let Some(field) = world.get_resource::<HeightField>().map(|f| f.clone()) else {
+        return;
+    };
     let look = world.get_resource::<GroundLook>().map(|l| l.0);
     let material = match look {
-        Some(surface) => ground_material(surface, LAYERS.map(|l| crate::data::root().join(format!("assets/textures/ground_{l}.png")).to_string_lossy().into_owned())),
+        Some(surface) => ground_material(
+            surface,
+            LAYERS.map(|l| {
+                crate::data::root()
+                    .join(format!("assets/textures/ground_{l}.png"))
+                    .to_string_lossy()
+                    .into_owned()
+            }),
+        ),
         None => MaterialDesc::new().with_pbr(colour, 0.95, 0.0),
     };
-    let mesh = world.spawn_bundle((Transform::new(Vec3::ZERO), GlobalTransform::default(), MeshData::new(Vec::new()), material, MeshRenderer::new()));
-    let mut view = GroundView { mesh, drawn: (Vec::new(), Vec::new()), map: map.clone() };
+    let mesh = world.spawn_bundle((
+        Transform::new(Vec3::ZERO),
+        GlobalTransform::default(),
+        MeshData::new(Vec::new()),
+        material,
+        MeshRenderer::new(),
+    ));
+    let mut view = GroundView {
+        mesh,
+        drawn: (Vec::new(), Vec::new()),
+        map: map.clone(),
+    };
     draw(world, &mut view, &field, look.is_some());
     world.insert_resource(view);
 }
 
 /// Repaints and redraws the ground if its heights or its buildings changed since it was drawn.
 pub fn update(world: &mut World) {
-    let Some(mut view) = world.remove_resource::<GroundView>() else { return };
+    let Some(mut view) = world.remove_resource::<GroundView>() else {
+        return;
+    };
     let built = buildings(world);
-    let field = world.get_resource::<HeightField>().filter(|f| f.heights() != view.drawn.0.as_slice() || built != view.drawn.1).map(|f| f.clone());
+    let field = world
+        .get_resource::<HeightField>()
+        .filter(|f| f.heights() != view.drawn.0.as_slice() || built != view.drawn.1)
+        .map(|f| f.clone());
     if let Some(field) = field {
         let painted = world.get_resource::<GroundLook>().is_some();
         draw(world, &mut view, &field, painted);
@@ -95,7 +123,12 @@ fn draw(world: &mut World, view: &mut GroundView, field: &HeightField, painted: 
 
 /// What stands on the ground, by id: what its dirt is painted from.
 fn buildings(world: &World) -> Vec<SimId> {
-    world.query::<&SimBuilding>().iter().filter(|b| b.blocks || b.gate).map(|b| b.id).collect()
+    world
+        .query::<&SimBuilding>()
+        .iter()
+        .filter(|b| b.blocks || b.gate)
+        .map(|b| b.id)
+        .collect()
 }
 
 /// The layers' weights over the field.
@@ -103,25 +136,41 @@ fn paint(world: &World, field: &HeightField, map: &MapSpec) -> GroundPaint {
     let mut paint = GroundPaint::new(*field.grid(), LAYERS.len() as u32).expect("five layers fit");
     // Dry grass in wide patches: a few slow waves across the map, the same every match.
     paint.paint_with(DRY, |p| {
-        let n = (p.x * 0.045 + 0.7).sin() * (p.y * 0.038 + 1.9).sin() + 0.5 * (p.x * 0.021 - p.y * 0.027 + 0.4).sin();
+        let n = (p.x * 0.045 + 0.7).sin() * (p.y * 0.038 + 1.9).sin()
+            + 0.5 * (p.x * 0.021 - p.y * 0.027 + 0.4).sin();
         let patch = smoothstep(0.35, 0.85, n) * 0.85;
         let slope = smoothstep(DRY_SLOPE.0, DRY_SLOPE.1, 1.0 - field.normal_at(p.x, p.y).y) * 0.7;
         patch.max(slope)
     });
     // Rock on the steep.
-    paint.paint_with(ROCK, |p| smoothstep(ROCK_FROM.0, ROCK_FROM.1, 1.0 - field.normal_at(p.x, p.y).y));
+    paint.paint_with(ROCK, |p| {
+        smoothstep(ROCK_FROM.0, ROCK_FROM.1, 1.0 - field.normal_at(p.x, p.y).y)
+    });
     // Sand along the water.
     if map.sea.is_some() || map.river.is_some() {
         let wet = |p: Vec2| map.surface_at(p.x, p.y) != gizmo::ai::Surface::Land;
         paint.paint_with(SAND, |p| {
-            let near = [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().any(|d| wet(p + *d * SHORE));
-            if near { 1.0 } else { 0.0 }
+            let near = [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y]
+                .iter()
+                .any(|d| wet(p + *d * SHORE));
+            if near {
+                1.0
+            } else {
+                0.0
+            }
         });
     }
     // Dirt under and around what is built.
-    for (b, t) in world.query::<(&SimBuilding, &Transform)>().iter().filter(|(b, _)| b.blocks || b.gate) {
+    for (b, t) in world
+        .query::<(&SimBuilding, &Transform)>()
+        .iter()
+        .filter(|(b, _)| b.blocks || b.gate)
+    {
         let radius = b.footprint.max_element() * 0.5 + YARD;
-        paint.brush(DIRT, &Brush::circle(Vec2::new(t.position.x, t.position.z), radius).hardness(0.6));
+        paint.brush(
+            DIRT,
+            &Brush::circle(Vec2::new(t.position.x, t.position.z), radius).hardness(0.6),
+        );
     }
     paint
 }

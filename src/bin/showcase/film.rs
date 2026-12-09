@@ -45,21 +45,35 @@ const SOUND_RATE: u32 = 48_000;
 
 /// Plays `scene` and writes its film and stills into `out`; the files written, the film first.
 /// Fails on an error logged while it played, as `--test` does: a showcase shows the game working.
-pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+pub fn shoot(
+    scene: &Scene,
+    take: &Take,
+    out: &Path,
+) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let errors_before = gizmo::core::logger::errors_logged().unwrap_or(0);
     let files = app::load_data()?;
     let scenario = (scene.scenario)(files.get())?;
     scenario.validate(files.get())?;
-    let start = if take.hud { app::Start::Now(Box::new(scenario), app::Opponents::Nobody) } else { app::Start::Showcase(Box::new(scenario)) };
+    let start = if take.hud {
+        app::Start::Now(Box::new(scenario), app::Opponents::Nobody)
+    } else {
+        app::Start::Showcase(Box::new(scenario))
+    };
     let mut files = Some(files);
     let mut run = gizmo::simple::GpuFrames::new(take.width, take.height, |s, _| {
-        app::build_scene(s, files.take().expect("the scene is built once"), &start, None);
+        app::build_scene(
+            s,
+            files.take().expect("the scene is built once"),
+            &start,
+            None,
+        );
     })?
     .add_plugin(gizmo::ui::UiPlugin);
     app::as_shipped(&mut run.world);
     if take.hud {
         let width = take.width as f32;
-        run.world.insert_resource(DisplayScale::from_window(width, width, PHONE_DENSITY));
+        run.world
+            .insert_resource(DisplayScale::from_window(width, width, PHONE_DENSITY));
         run.world.insert_resource(SafeArea::default());
         run.world.insert_resource(sovereignty::hud::TouchScreen);
     } else {
@@ -72,7 +86,13 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
     // long they took to draw. The lead's is pulled and let go, so what it started has played out.
     let (audio, mut mix) = AudioManager::offline(2, SOUND_RATE);
     run.world.insert_resource(audio);
-    let look = |world: &mut World, t: f32| if take.hud { follow(world, scene.keys, t, scene.hud) } else { place(world, scene.keys, t) };
+    let look = |world: &mut World, t: f32| {
+        if take.hud {
+            follow(world, scene.keys, t, scene.hud)
+        } else {
+            place(world, scene.keys, t)
+        }
+    };
     let mut direct = (scene.direct)();
     let mut played = 0.0;
     while played < scene.lead {
@@ -87,8 +107,16 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
     }
     let length = scene.keys.last().map_or(0.0, |k| k.t);
     let frames = (length * take.fps as f32).round() as u32;
-    let name = if take.hud { format!("{}-hud", scene.name) } else { scene.name.to_string() };
-    let mut film = if take.film { Some(Film::open(out.join(format!("{name}.mp4")), take)?) } else { None };
+    let name = if take.hud {
+        format!("{}-hud", scene.name)
+    } else {
+        scene.name.to_string()
+    };
+    let mut film = if take.film {
+        Some(Film::open(out.join(format!("{name}.mp4")), take)?)
+    } else {
+        None
+    };
     let mut stills = scene.stills.iter().copied().peekable();
     let mut written = Vec::new();
     for i in 0..frames {
@@ -135,14 +163,24 @@ fn choose(world: &mut World, kinds: &[&str], keys: &[Key]) {
         quick::perform(world, Quick::Army);
         return;
     }
-    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
-    let near = |at: Vec3| keys.iter().any(|k| Vec2::new(at.x, at.z).distance(Vec2::new(k.focus.0, k.focus.1)) <= CHOSEN_REACH);
+    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else {
+        return;
+    };
+    let near = |at: Vec3| {
+        keys.iter().any(|k| {
+            Vec2::new(at.x, at.z).distance(Vec2::new(k.focus.0, k.focus.1)) <= CHOSEN_REACH
+        })
+    };
     let chosen: Vec<Entity> = {
         let units = world.query::<(&SimUnit, &Transform)>();
         world
             .query::<(Entity, &SimView)>()
             .iter()
-            .filter(|(_, v)| units.get(v.sim).is_some_and(|(u, t)| u.owner == viewer && kinds.contains(&u.kind.as_str()) && near(t.position)))
+            .filter(|(_, v)| {
+                units.get(v.sim).is_some_and(|(u, t)| {
+                    u.owner == viewer && kinds.contains(&u.kind.as_str()) && near(t.position)
+                })
+            })
             .map(|(e, _)| e)
             .collect()
     };
@@ -170,7 +208,14 @@ fn place(world: &mut World, keys: &[Key], t: f32) {
     let rotation = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-tilt);
     let forward = rotation * Vec3::new(0.0, 0.0, -1.0);
     let eye = Vec3::new(k.focus.0, 0.0, k.focus.1) - forward * (k.height / tilt.sin());
-    let Some(camera) = world.query::<(Entity, &Camera)>().iter().find(|(_, c)| c.primary).map(|(e, _)| e) else { return };
+    let Some(camera) = world
+        .query::<(Entity, &Camera)>()
+        .iter()
+        .find(|(_, c)| c.primary)
+        .map(|(e, _)| e)
+    else {
+        return;
+    };
     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(camera) {
         t.position = eye;
         t.rotation = rotation;
@@ -200,19 +245,47 @@ impl Film {
         let fps = take.fps.to_string();
         let pictures = path.with_extension("pictures.mp4");
         let ffmpeg = Command::new("ffmpeg")
-            .args(["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-r", &fps, "-i", "-"])
-            .args(["-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p"])
+            .args([
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgba",
+                "-s",
+                &size,
+                "-r",
+                &fps,
+                "-i",
+                "-",
+            ])
+            .args([
+                "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
+            ])
             .arg(&pictures)
             .stdin(Stdio::piped())
             .spawn()?;
         let sound_path = path.with_extension("sound.f32");
-        Ok(Self { ffmpeg, pictures, sound: BufWriter::new(File::create(&sound_path)?), sound_path, path })
+        Ok(Self {
+            ffmpeg,
+            pictures,
+            sound: BufWriter::new(File::create(&sound_path)?),
+            sound_path,
+            path,
+        })
     }
 
     /// A frame's pixels and its sound, its stereo samples interleaved.
     fn add(&mut self, pixels: &[u8], sound: &[f32]) -> std::io::Result<()> {
-        self.ffmpeg.stdin.as_mut().expect("opened with a pipe").write_all(pixels)?;
-        sound.iter().try_for_each(|s| self.sound.write_all(&s.to_le_bytes()))
+        self.ffmpeg
+            .stdin
+            .as_mut()
+            .expect("opened with a pipe")
+            .write_all(pixels)?;
+        sound
+            .iter()
+            .try_for_each(|s| self.sound.write_all(&s.to_le_bytes()))
     }
 
     fn finish(mut self) -> std::io::Result<PathBuf> {
@@ -228,11 +301,23 @@ impl Film {
             .arg(&self.pictures)
             .args(["-f", "f32le", "-ar", &rate, "-ac", "2", "-i"])
             .arg(&self.sound_path)
-            .args(["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"])
+            .args([
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
+                "-movflags",
+                "+faststart",
+            ])
             .arg(&self.path)
             .status()?;
         if !status.success() {
-            return Err(std::io::Error::other(format!("ffmpeg ended with {status} laying the sound under the pictures")));
+            return Err(std::io::Error::other(format!(
+                "ffmpeg ended with {status} laying the sound under the pictures"
+            )));
         }
         std::fs::remove_file(&self.pictures)?;
         std::fs::remove_file(&self.sound_path)?;
@@ -244,11 +329,29 @@ impl Film {
 fn picture(path: &Path, take: &Take, pixels: &[u8]) -> std::io::Result<()> {
     let size = format!("{}x{}", take.width, take.height);
     let mut ffmpeg = Command::new("ffmpeg")
-        .args(["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-i", "-", "-frames:v", "1"])
+        .args([
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgba",
+            "-s",
+            &size,
+            "-i",
+            "-",
+            "-frames:v",
+            "1",
+        ])
         .arg(path)
         .stdin(Stdio::piped())
         .spawn()?;
-    ffmpeg.stdin.take().expect("opened with a pipe").write_all(pixels)?;
+    ffmpeg
+        .stdin
+        .take()
+        .expect("opened with a pipe")
+        .write_all(pixels)?;
     let status = ffmpeg.wait()?;
     if !status.success() {
         return Err(std::io::Error::other(format!("ffmpeg ended with {status}")));

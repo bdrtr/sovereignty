@@ -33,12 +33,28 @@ fn curve(c: Curve) -> Box<dyn UtilityCurve> {
 }
 
 /// `priority` as a utility action under `personality`'s lean, from the rules.
-fn action(rules: &StrategyRules, personality: &str, priority: Priority) -> UtilityAction<Perception> {
-    let lean = rules.personalities.get(personality).and_then(|p| p.lean.get(&priority)).copied().unwrap_or(1.0);
-    rules.priorities.get(&priority).into_iter().flatten().fold(UtilityAction::new(&format!("{priority:?}"), lean), |action, c| {
-        let input = c.input;
-        action.add_consideration(UtilityConsideration::new(Arc::new(move |p: &Perception| p.get(input)), curve(c.curve), c.weight))
-    })
+fn action(
+    rules: &StrategyRules,
+    personality: &str,
+    priority: Priority,
+) -> UtilityAction<Perception> {
+    let lean = rules
+        .personalities
+        .get(personality)
+        .and_then(|p| p.lean.get(&priority))
+        .copied()
+        .unwrap_or(1.0);
+    rules.priorities.get(&priority).into_iter().flatten().fold(
+        UtilityAction::new(&format!("{priority:?}"), lean),
+        |action, c| {
+            let input = c.input;
+            action.add_consideration(UtilityConsideration::new(
+                Arc::new(move |p: &Perception| p.get(input)),
+                curve(c.curve),
+                c.weight,
+            ))
+        },
+    )
 }
 
 /// Whether `priority` can be pursued at all on what is known.
@@ -53,17 +69,41 @@ fn possible(priority: Priority, perception: &Perception) -> bool {
 
 /// Scores the six priorities on `perception` under `personality`, and picks one; `current` is the
 /// one pursued until now. With every score 0 it keeps `current` (the economy, at first).
-pub fn weigh(perception: &Perception, rules: &StrategyRules, personality: &str, current: Option<Priority>) -> Weighing {
-    let scores: BTreeMap<Priority, f32> =
-        Priority::ALL.iter().map(|&p| (p, if possible(p, perception) { action(rules, personality, p).evaluate(perception) } else { 0.0 })).collect();
+pub fn weigh(
+    perception: &Perception,
+    rules: &StrategyRules,
+    personality: &str,
+    current: Option<Priority>,
+) -> Weighing {
+    let scores: BTreeMap<Priority, f32> = Priority::ALL
+        .iter()
+        .map(|&p| {
+            (
+                p,
+                if possible(p, perception) {
+                    action(rules, personality, p).evaluate(perception)
+                } else {
+                    0.0
+                },
+            )
+        })
+        .collect();
     let mut chosen = None;
     let mut best = 0.0;
     for p in Priority::ALL {
-        let score = scores[&p] + if Some(p) == current && scores[&p] > 0.0 { rules.sticky } else { 0.0 };
+        let score = scores[&p]
+            + if Some(p) == current && scores[&p] > 0.0 {
+                rules.sticky
+            } else {
+                0.0
+            };
         if score > best {
             best = score;
             chosen = Some(p);
         }
     }
-    Weighing { chosen: chosen.or(current).unwrap_or(Priority::Economy), scores }
+    Weighing {
+        chosen: chosen.or(current).unwrap_or(Priority::Economy),
+        scores,
+    }
 }

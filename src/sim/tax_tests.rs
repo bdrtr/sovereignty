@@ -11,10 +11,17 @@ const ME: PlayerId = PlayerId(0);
 const THEM: PlayerId = PlayerId(1);
 
 fn duel_of(nations: [&str; 2]) -> World {
-    let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
+    let mut data = GameData::load(&crate::data::default_dir())
+        .expect("repository data loads")
+        .as_documented();
     data.rules.waves.clear();
     let mut world = World::new();
-    setup(&mut world, data, &Scenario::test_duel().with_nations(&nations.map(String::from))).expect("the duel sets up");
+    setup(
+        &mut world,
+        data,
+        &Scenario::test_duel().with_nations(&nations.map(String::from)),
+    )
+    .expect("the duel sets up");
     world
 }
 
@@ -34,7 +41,11 @@ fn seconds(world: &mut World, s: u32) {
 
 fn give_middle(world: &mut World, player: PlayerId, linked: bool) {
     let mut regions = world.get_resource_mut::<Regions>().unwrap();
-    let r = regions.list.iter_mut().find(|r| r.kind == RegionKind::Rich).unwrap();
+    let r = regions
+        .list
+        .iter_mut()
+        .find(|r| r.kind == RegionKind::Rich)
+        .unwrap();
     (r.owner, r.claim, r.amount, r.linked) = (Some(player), Some(player), 1.0, linked);
 }
 
@@ -51,7 +62,11 @@ fn every_held_region_pays_half_a_gold_a_second_the_start_one_too() {
     let mut world = duel();
     let before = gold(&world, ME);
     seconds(&mut world, 60);
-    assert!((gold(&world, ME) - before - 30.0).abs() < 1e-6, "{}", gold(&world, ME) - before);
+    assert!(
+        (gold(&world, ME) - before - 30.0).abs() < 1e-6,
+        "{}",
+        gold(&world, ME) - before
+    );
     assert!((middle_pays(&mut world) - 0.5).abs() < 1e-6);
 }
 
@@ -61,7 +76,10 @@ fn a_linked_region_pays_a_quarter_more_and_the_ledger_and_banking_a_quarter_each
     // again from the roads.
     let mut world = duel();
     give_middle(&mut world, ME, true);
-    assert!((tax::rate(&world, ME) - (0.5 + 0.625)).abs() < 1e-9, "section 2: +25% linked");
+    assert!(
+        (tax::rate(&world, ME) - (0.5 + 0.625)).abs() < 1e-9,
+        "section 2: +25% linked"
+    );
     give_middle(&mut world, ME, false);
     tech::complete(&mut world, ME, "tax_ledger");
     assert!((tax::rate(&world, ME) - 1.0 * 1.25).abs() < 1e-9);
@@ -107,7 +125,10 @@ fn the_holy_banner_takes_a_point_a_quarter_faster() {
     for _ in 0..3 {
         step(&mut world);
     }
-    assert_eq!(world.get_resource::<Regions>().unwrap().get(id).owner, Some(ME));
+    assert_eq!(
+        world.get_resource::<Regions>().unwrap().get(id).owner,
+        Some(ME)
+    );
 }
 
 #[test]
@@ -116,7 +137,11 @@ fn post_relays_speed_units_in_a_linked_region_only() {
     tech::complete(&mut world, ME, "post_relays");
     let def = world.get_resource::<GameData>().unwrap().units["militia"].clone();
     let id = unit::spawn(&mut world, &def, ME, Vec3::new(1.0, 0.0, 1.0));
-    let e = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+    let e = world
+        .get_resource::<SimIndex>()
+        .unwrap()
+        .entity(id)
+        .unwrap();
     let speed = |world: &World| world.query::<&NavAgent>().get(e).unwrap().max_speed;
     step(&mut world);
     assert_eq!(speed(&world), def.speed, "the middle is no one's");
@@ -124,10 +149,19 @@ fn post_relays_speed_units_in_a_linked_region_only() {
     // `link` works it out again from the roads: there are none, so hold it linked by hand
     // before the step that reads it.
     let mut regions = world.remove_resource::<Regions>().unwrap();
-    regions.list.iter_mut().find(|r| r.kind == RegionKind::Rich).unwrap().linked = true;
+    regions
+        .list
+        .iter_mut()
+        .find(|r| r.kind == RegionKind::Rich)
+        .unwrap()
+        .linked = true;
     world.insert_resource(regions);
     modifiers::linked_speeds(&mut world);
-    assert!((speed(&world) - def.speed * 1.1).abs() < 1e-5, "{}", speed(&world));
+    assert!(
+        (speed(&world) - def.speed * 1.1).abs() < 1e-5,
+        "{}",
+        speed(&world)
+    );
     step(&mut world);
     assert_eq!(speed(&world), def.speed, "unlinked again: no roads");
 }
@@ -136,15 +170,33 @@ fn post_relays_speed_units_in_a_linked_region_only() {
 fn banking_moves_the_price_two_percent_a_lot_instead_of_three() {
     let mut world = duel();
     let market = world.get_resource::<GameData>().unwrap().buildings["market"].clone();
-    let (m, _) = building::spawn(&mut world, &market, ME, Vec3::new(-30.0, 0.0, 30.0)).expect("open ground");
-    world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&ME).unwrap().add(Resource::Gold, 10_000 * economy::MICRO);
-    let price = |world: &World| world.get_resource::<Prices>().and_then(|p| p.0.get(&(ME, Resource::Food)).map(|p| p.now));
+    let (m, _) =
+        building::spawn(&mut world, &market, ME, Vec3::new(-30.0, 0.0, 30.0)).expect("open ground");
+    world
+        .get_resource_mut::<Stocks>()
+        .unwrap()
+        .0
+        .get_mut(&ME)
+        .unwrap()
+        .add(Resource::Gold, 10_000 * economy::MICRO);
+    let price = |world: &World| {
+        world
+            .get_resource::<Prices>()
+            .and_then(|p| p.0.get(&(ME, Resource::Food)).map(|p| p.now))
+    };
     let start = market::balance_price(&world.get_resource::<GameData>().unwrap().rules.market);
     market::barter(&mut world, ME, m, Resource::Food, true).unwrap();
     let plain = price(&world).unwrap() - start;
     let mut world = duel();
-    let (m, _) = building::spawn(&mut world, &market, ME, Vec3::new(-30.0, 0.0, 30.0)).expect("open ground");
-    world.get_resource_mut::<Stocks>().unwrap().0.get_mut(&ME).unwrap().add(Resource::Gold, 10_000 * economy::MICRO);
+    let (m, _) =
+        building::spawn(&mut world, &market, ME, Vec3::new(-30.0, 0.0, 30.0)).expect("open ground");
+    world
+        .get_resource_mut::<Stocks>()
+        .unwrap()
+        .0
+        .get_mut(&ME)
+        .unwrap()
+        .add(Resource::Gold, 10_000 * economy::MICRO);
     tech::complete(&mut world, ME, "banking");
     market::barter(&mut world, ME, m, Resource::Food, true).unwrap();
     let banked = price(&world).unwrap() - start;

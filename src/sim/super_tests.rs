@@ -27,20 +27,33 @@ fn data(world: &World) -> GameData {
 
 /// The first player in `age`, rich.
 fn ready(world: &mut World, age: Age) {
-    world.get_resource_mut::<Stocks>().unwrap().0.insert(ME, Stock::from_cost(Cost { food: 50_000, wood: 50_000, gold: 50_000 }));
+    world.get_resource_mut::<Stocks>().unwrap().0.insert(
+        ME,
+        Stock::from_cost(Cost {
+            food: 50_000,
+            wood: 50_000,
+            gold: 50_000,
+        }),
+    );
     world.get_resource_mut::<Ages>().unwrap().0.insert(ME, age);
 }
 
 /// A finished `kind` of the first player's on open ground in the middle of the map.
 fn building(world: &mut World, kind: &str, x: f32) -> SimId {
     let def = data(world).buildings[kind].clone();
-    building::spawn(world, &def, ME, Vec3::new(x, 0.0, 0.0)).expect("open ground").0
+    building::spawn(world, &def, ME, Vec3::new(x, 0.0, 0.0))
+        .expect("open ground")
+        .0
 }
 
 fn put(world: &mut World, kind: &str, owner: PlayerId, x: f32, z: f32) -> (SimId, Entity) {
     let def = data(world).units[kind].clone();
     let id = unit::spawn(world, &def, owner, Vec3::new(x, 0.0, z));
-    let e = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+    let e = world
+        .get_resource::<SimIndex>()
+        .unwrap()
+        .entity(id)
+        .unwrap();
     (id, e)
 }
 
@@ -56,19 +69,46 @@ fn run(world: &mut World, seconds: u32) {
 
 #[test]
 fn each_super_unit_is_its_nations_alone_and_the_sovereignty_ages() {
-    for (nation, at, unit) in [("ottoman", "castle", "shahi_cannon"), ("mongol", "castle", "keshik"), ("byzantine", "siege_workshop", "greek_fire_siphon"), ("england", "castle", "royal_knight")] {
+    for (nation, at, unit) in [
+        ("ottoman", "castle", "shahi_cannon"),
+        ("mongol", "castle", "keshik"),
+        ("byzantine", "siege_workshop", "greek_fire_siphon"),
+        ("england", "castle", "royal_knight"),
+    ] {
         let mut world = duel_as(nation);
-        assert_eq!(data(&world).nations[nation].super_unit.as_deref(), Some(unit));
+        assert_eq!(
+            data(&world).nations[nation].super_unit.as_deref(),
+            Some(unit)
+        );
         ready(&mut world, Age::Empire);
         let id = building(&mut world, at, 0.0);
-        assert!(matches!(production::train(&mut world, ME, id, unit), Err(production::Refused::TooEarly)), "{unit} waits for the Sovereignty Age");
+        assert!(
+            matches!(
+                production::train(&mut world, ME, id, unit),
+                Err(production::Refused::TooEarly)
+            ),
+            "{unit} waits for the Sovereignty Age"
+        );
         ready(&mut world, Age::Sovereignty);
-        assert!(production::train(&mut world, ME, id, unit).is_ok(), "the {at} trains the {nation} {unit}");
-        let other = if nation == "england" { "ottoman" } else { "england" };
+        assert!(
+            production::train(&mut world, ME, id, unit).is_ok(),
+            "the {at} trains the {nation} {unit}"
+        );
+        let other = if nation == "england" {
+            "ottoman"
+        } else {
+            "england"
+        };
         let mut world = duel_as(other);
         ready(&mut world, Age::Sovereignty);
         let id = building(&mut world, at, 0.0);
-        assert!(matches!(production::train(&mut world, ME, id, unit), Err(production::Refused::DoesNotTrain)), "not for the {other}");
+        assert!(
+            matches!(
+                production::train(&mut world, ME, id, unit),
+                Err(production::Refused::DoesNotTrain)
+            ),
+            "not for the {other}"
+        );
     }
 }
 
@@ -80,10 +120,25 @@ fn a_super_unit_stops_at_its_limit_counting_those_standing_and_in_training() {
     let second = building(&mut world, "castle", 30.0);
     put(&mut world, "royal_knight", ME, -20.0, 20.0);
     assert!(production::train(&mut world, ME, castle, "royal_knight").is_ok());
-    assert!(production::train(&mut world, ME, second, "royal_knight").is_ok(), "one standing, two in training: three");
-    assert!(matches!(production::train(&mut world, ME, castle, "royal_knight"), Err(production::Refused::AtLimit(3))));
-    assert!(matches!(production::train(&mut world, ME, second, "royal_knight"), Err(production::Refused::AtLimit(3))), "at any castle");
-    assert!(production::train(&mut world, ME, castle, "longbowman").is_ok(), "the unique unit has no limit");
+    assert!(
+        production::train(&mut world, ME, second, "royal_knight").is_ok(),
+        "one standing, two in training: three"
+    );
+    assert!(matches!(
+        production::train(&mut world, ME, castle, "royal_knight"),
+        Err(production::Refused::AtLimit(3))
+    ));
+    assert!(
+        matches!(
+            production::train(&mut world, ME, second, "royal_knight"),
+            Err(production::Refused::AtLimit(3))
+        ),
+        "at any castle"
+    );
+    assert!(
+        production::train(&mut world, ME, castle, "longbowman").is_ok(),
+        "the unique unit has no limit"
+    );
     // The other player's knights do not count against the first's.
     assert_eq!(production::fielded(&world, THEM, "royal_knight"), 0);
 }
@@ -97,7 +152,14 @@ fn a_keshik_heals_ten_for_every_kill() {
     world.query_mut::<&mut Health>().get_mut(prey).unwrap().hp = 1.0;
     combat::order_attack(&mut world, keshik, victim);
     run(&mut world, 3);
-    assert!(world.get_resource::<SimIndex>().unwrap().entity(victim).is_none(), "the villager is dead");
+    assert!(
+        world
+            .get_resource::<SimIndex>()
+            .unwrap()
+            .entity(victim)
+            .is_none(),
+        "the villager is dead"
+    );
     assert_eq!(hp(&world, keshik), 110.0, "ten back for the kill");
     // Never past its full health.
     let (other, prey) = put(&mut world, "villager", THEM, -2.5, 0.0);
@@ -124,9 +186,15 @@ fn a_royal_knight_makes_its_friends_strike_a_tenth_harder() {
     let full = data(&world).units["villager"].hp;
     // One blow each (the militia strikes every 2 s).
     run(&mut world, 1);
-    let (helped, alone) = (full - hp(&world, near_victim), full - hp(&world, far_victim));
+    let (helped, alone) = (
+        full - hp(&world, near_victim),
+        full - hp(&world, far_victim),
+    );
     assert!(alone > 0.0, "the far militia struck");
-    assert!((helped - alone * 1.1).abs() < 1e-3, "{helped} beside the knight, {alone} alone");
+    assert!(
+        (helped - alone * 1.1).abs() < 1e-3,
+        "{helped} beside the knight, {alone} alone"
+    );
 }
 
 #[test]
@@ -144,7 +212,10 @@ fn a_siphons_flame_burns_the_crowd_before_it_and_not_beside_or_behind() {
     run(&mut world, 1);
     let full = data(&world).units["militia"].hp;
     assert!(hp(&world, aimed) < full, "the target burns");
-    assert!(hp(&world, crowd) < full, "so does the one behind it in the flame");
+    assert!(
+        hp(&world, crowd) < full,
+        "so does the one behind it in the flame"
+    );
     assert_eq!(hp(&world, beside), full, "not the one off to the side");
     assert_eq!(hp(&world, behind), full, "nor the one behind the siphon");
 }
@@ -154,16 +225,34 @@ fn a_castle_on_repeat_trains_its_owners_own_and_stops_at_the_limit() {
     let mut world = duel_as("england");
     ready(&mut world, Age::Sovereignty);
     let id = building(&mut world, "castle", 0.0);
-    let castle = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+    let castle = world
+        .get_resource::<SimIndex>()
+        .unwrap()
+        .entity(id)
+        .unwrap();
     production::set_repeat(&mut world, ME, id, true);
     step(&mut world);
-    let queued = |world: &World| world.query::<&production::ProductionQueue>().get(castle).unwrap().items.clone();
-    assert_eq!(queued(&world).front(), Some(&production::Job::Unit("longbowman".into())), "England's own, not the castle's first, the janissary");
+    let queued = |world: &World| {
+        world
+            .query::<&production::ProductionQueue>()
+            .get(castle)
+            .unwrap()
+            .items
+            .clone()
+    };
+    assert_eq!(
+        queued(&world).front(),
+        Some(&production::Job::Unit("longbowman".into())),
+        "England's own, not the castle's first, the janissary"
+    );
     // Repeating knights with three standing queues none.
     for x in [-20.0, -24.0, -28.0] {
         put(&mut world, "royal_knight", ME, x, 20.0);
     }
-    if let Some(mut q) = world.query_mut::<&mut production::ProductionQueue>().get_mut(castle) {
+    if let Some(mut q) = world
+        .query_mut::<&mut production::ProductionQueue>()
+        .get_mut(castle)
+    {
         q.items.clear();
         q.last = Some("royal_knight".into());
     }

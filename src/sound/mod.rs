@@ -90,7 +90,15 @@ struct Kind {
 /// Each cue's sound. The levels are a first mix, by ear on nothing but the waveforms
 /// (docs/art/sound.md).
 fn kind(cue: Cue) -> Kind {
-    let sfx = |name, takes, volume, reach, gap, most| Kind { name, takes, bus: Mixer::SFX, volume, reach: Some(reach), gap, most };
+    let sfx = |name, takes, volume, reach, gap, most| Kind {
+        name,
+        takes,
+        bus: Mixer::SFX,
+        volume,
+        reach: Some(reach),
+        gap,
+        most,
+    };
     match cue {
         Cue::Clash => sfx("clash", 4, 0.55, 70.0, 0.07, 6),
         Cue::Thunk => sfx("thunk", 3, 0.6, 70.0, 0.1, 4),
@@ -102,12 +110,60 @@ fn kind(cue: Cue) -> Kind {
         Cue::Collapse => sfx("collapse", 2, 1.0, 130.0, 0.5, 2),
         Cue::Splash => sfx("splash", 1, 0.8, 100.0, 0.3, 2),
         Cue::Built => sfx("built", 1, 0.5, 70.0, 0.3, 2),
-        Cue::Horn => Kind { name: "horn", takes: 1, bus: Mixer::UI, volume: 0.6, reach: None, gap: 2.0, most: 1 },
-        Cue::Click => Kind { name: "click", takes: 1, bus: Mixer::UI, volume: 0.5, reach: None, gap: 0.03, most: 2 },
-        Cue::Refuse => Kind { name: "refuse", takes: 1, bus: Mixer::UI, volume: 0.5, reach: None, gap: 0.3, most: 1 },
-        Cue::Chime => Kind { name: "chime", takes: 1, bus: Mixer::UI, volume: 0.55, reach: None, gap: 0.5, most: 1 },
-        Cue::Fanfare => Kind { name: "fanfare", takes: 1, bus: Mixer::UI, volume: 0.45, reach: None, gap: 2.0, most: 1 },
-        Cue::Warn => Kind { name: "warn", takes: 1, bus: Mixer::UI, volume: 0.55, reach: None, gap: 1.0, most: 1 },
+        Cue::Horn => Kind {
+            name: "horn",
+            takes: 1,
+            bus: Mixer::UI,
+            volume: 0.6,
+            reach: None,
+            gap: 2.0,
+            most: 1,
+        },
+        Cue::Click => Kind {
+            name: "click",
+            takes: 1,
+            bus: Mixer::UI,
+            volume: 0.5,
+            reach: None,
+            gap: 0.03,
+            most: 2,
+        },
+        Cue::Refuse => Kind {
+            name: "refuse",
+            takes: 1,
+            bus: Mixer::UI,
+            volume: 0.5,
+            reach: None,
+            gap: 0.3,
+            most: 1,
+        },
+        Cue::Chime => Kind {
+            name: "chime",
+            takes: 1,
+            bus: Mixer::UI,
+            volume: 0.55,
+            reach: None,
+            gap: 0.5,
+            most: 1,
+        },
+        Cue::Fanfare => Kind {
+            name: "fanfare",
+            takes: 1,
+            bus: Mixer::UI,
+            volume: 0.45,
+            reach: None,
+            gap: 2.0,
+            most: 1,
+        },
+        Cue::Warn => Kind {
+            name: "warn",
+            takes: 1,
+            bus: Mixer::UI,
+            volume: 0.55,
+            reach: None,
+            gap: 1.0,
+            most: 1,
+        },
     }
 }
 
@@ -130,7 +186,6 @@ const CUES: [Cue; 16] = [
     Cue::Fanfare,
     Cue::Warn,
 ];
-
 
 /// The most battle sounds at once, all cues together.
 const MOST_PLACED: usize = 24;
@@ -226,7 +281,10 @@ fn open(world: &mut World) {
         }
     }
     tracing::info!(sounds = loaded, "the sound is on");
-    world.insert_resource(Hearing { dice: 0x9E37_79B9, ..Default::default() });
+    world.insert_resource(Hearing {
+        dice: 0x9E37_79B9,
+        ..Default::default()
+    });
 }
 
 /// Asks for an interface cue this frame: the horn, a click.
@@ -237,18 +295,33 @@ pub fn cue(world: &mut World, cue: Cue) {
 /// Plays what happened this frame: the battle where the viewer sees it, the interface's cues, the
 /// music. `dt` is the frame's, in seconds.
 pub fn update(world: &mut World, dt: f32) {
-    if world.get_resource::<Wanted>().is_some() && world.get_resource::<crate::view::Viewer>().is_some() {
+    if world.get_resource::<Wanted>().is_some()
+        && world.get_resource::<crate::view::Viewer>().is_some()
+    {
         world.remove_resource::<Wanted>();
         open(world);
     }
-    let bursts = world.get_resource_mut::<Bursts>().map(|mut b| std::mem::take(&mut b.0)).unwrap_or_default();
-    let asked = world.get_resource_mut::<Asked>().map(|mut a| std::mem::take(&mut a.0)).unwrap_or_default();
-    let Some(mut hearing) = world.remove_resource::<Hearing>() else { return };
+    let bursts = world
+        .get_resource_mut::<Bursts>()
+        .map(|mut b| std::mem::take(&mut b.0))
+        .unwrap_or_default();
+    let asked = world
+        .get_resource_mut::<Asked>()
+        .map(|mut a| std::mem::take(&mut a.0))
+        .unwrap_or_default();
+    let Some(mut hearing) = world.remove_resource::<Hearing>() else {
+        return;
+    };
     hearing.now += dt;
     let ears = ears(world);
-    let placed: Vec<(Cue, Vec3)> = bursts.iter().filter_map(|&(at, what)| heard(world, what).map(|cue| (cue, at))).collect();
+    let placed: Vec<(Cue, Vec3)> = bursts
+        .iter()
+        .filter_map(|&(at, what)| heard(world, what).map(|cue| (cue, at)))
+        .collect();
     music::update(world, &mut hearing.music);
-    let volume = world.get_resource::<Prefs>().map_or_else(Volume::default, |p| p.volume);
+    let volume = world
+        .get_resource::<Prefs>()
+        .map_or_else(Volume::default, |p| p.volume);
     if let Some(mut audio) = world.get_resource_mut::<AudioManager>() {
         let audio = &mut *audio;
         if hearing.levels != Some(volume) {
@@ -260,12 +333,22 @@ pub fn update(world: &mut World, dt: f32) {
         // Long sounds (a cannon's roll, a collapse) follow the camera as it moves.
         for &(id, cue, at) in &hearing.placed {
             let k = kind(cue);
-            audio.update_spatial_sink(id, at.to_array(), ears.0, ears.1, k.reach.unwrap_or(0.0), k.volume);
+            audio.update_spatial_sink(
+                id,
+                at.to_array(),
+                ears.0,
+                ears.1,
+                k.reach.unwrap_or(0.0),
+                k.volume,
+            );
         }
         // The nearest first, so a crowded frame keeps what is close.
         let centre = (Vec3::from_array(ears.0) + Vec3::from_array(ears.1)) / 2.0;
         let mut placed = placed;
-        placed.sort_by(|a, b| a.1.distance_squared(centre).total_cmp(&b.1.distance_squared(centre)));
+        placed.sort_by(|a, b| {
+            a.1.distance_squared(centre)
+                .total_cmp(&b.1.distance_squared(centre))
+        });
         for (cue, at) in placed {
             play(audio, &mut hearing, cue, Some((at, ears)));
         }
@@ -280,7 +363,12 @@ pub fn update(world: &mut World, dt: f32) {
 fn set_levels(audio: &mut AudioManager, v: Volume) {
     let mixer = audio.mixer_mut();
     mixer.set_master_gain(v.master);
-    for (bus, level) in [(Mixer::MUSIC, v.music), (Mixer::SFX, v.effects), (Mixer::UI, v.interface), (Mixer::VOICE, v.voices)] {
+    for (bus, level) in [
+        (Mixer::MUSIC, v.music),
+        (Mixer::SFX, v.effects),
+        (Mixer::UI, v.interface),
+        (Mixer::VOICE, v.voices),
+    ] {
         mixer.set_bus_gain(bus, level);
     }
     tracing::debug!(?v, "the sound's levels are set");
@@ -290,16 +378,30 @@ fn set_levels(audio: &mut AudioManager, v: Volume) {
 /// plays too often already.
 fn play(audio: &mut AudioManager, hearing: &mut Hearing, cue: Cue, at: Option<(Vec3, Ears)>) {
     let k = kind(cue);
-    let playing = hearing.placed.iter().filter(|p| p.1 == cue).count() + hearing.flat.iter().filter(|p| p.1 == cue).count();
-    let soon = hearing.started.get(&cue).is_some_and(|&t| hearing.now - t < k.gap);
+    let playing = hearing.placed.iter().filter(|p| p.1 == cue).count()
+        + hearing.flat.iter().filter(|p| p.1 == cue).count();
+    let soon = hearing
+        .started
+        .get(&cue)
+        .is_some_and(|&t| hearing.now - t < k.gap);
     if soon || playing >= k.most || (at.is_some() && hearing.placed.len() >= MOST_PLACED) {
         return;
     }
     let (name, pitch) = hearing.take(cue);
     let options = PlayOptions::on_bus(k.bus).volume(k.volume).pitch(pitch);
     let started = match (at, k.reach) {
-        (Some((at, ears)), Some(reach)) => audio.play_3d_with(&name, at.to_array(), ears.0, ears.1, &options.max_distance(reach)).map(|id| hearing.placed.push((id, cue, at))),
-        _ => audio.play_with(&name, &options).map(|id| hearing.flat.push((id, cue))),
+        (Some((at, ears)), Some(reach)) => audio
+            .play_3d_with(
+                &name,
+                at.to_array(),
+                ears.0,
+                ears.1,
+                &options.max_distance(reach),
+            )
+            .map(|id| hearing.placed.push((id, cue, at))),
+        _ => audio
+            .play_with(&name, &options)
+            .map(|id| hearing.flat.push((id, cue))),
     };
     match started {
         Ok(()) => {
@@ -352,7 +454,10 @@ fn ears(world: &World) -> Ears {
         .or_else(|| looked_at(world))
         .unwrap_or((Vec2::ZERO, crate::view::camera::START_HEIGHT, Vec2::X));
     let (up, apart) = (height * EAR_HEIGHT, right * height * EAR_SPREAD);
-    ([focus.x - apart.x, up, focus.y - apart.y], [focus.x + apart.x, up, focus.y + apart.y])
+    (
+        [focus.x - apart.x, up, focus.y - apart.y],
+        [focus.x + apart.x, up, focus.y + apart.y],
+    )
 }
 
 /// With no strategy camera (a showcase flies its own): where the primary camera looks on the
@@ -364,7 +469,11 @@ fn looked_at(world: &World) -> Option<(Vec2, f32, Vec2)> {
     let right = t.rotation * Vec3::X;
     let right = Vec2::new(right.x, right.z).try_normalize()?;
     // (a camera looking up or level sees no ground: heard from straight below it)
-    let ground = if forward.y < -1e-3 { t.position + forward * (t.position.y / -forward.y) } else { t.position };
+    let ground = if forward.y < -1e-3 {
+        t.position + forward * (t.position.y / -forward.y)
+    } else {
+        t.position
+    };
     Some((Vec2::new(ground.x, ground.z), t.position.y.max(0.0), right))
 }
 

@@ -57,12 +57,18 @@ pub(super) fn gathered(world: &mut World, player: PlayerId, resource: Resource, 
 
 /// `player` reached `age` now.
 pub(super) fn reached(world: &mut World, player: PlayerId, age: Age) {
-    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    let step = world
+        .get_resource::<super::SimClock>()
+        .map_or(0, |c| c.step);
     count(world, player, |r| r.ages.push((age, step)));
 }
 
 /// The owner of `who` (a unit or a building) if it is still in the world.
 pub(super) fn owner_of(world: &World, who: super::SimId) -> Option<PlayerId> {
     let e = world.get_resource::<super::SimIndex>()?.entity(who)?;
-    world.query::<&super::SimUnit>().get(e).map(|u| u.owner).or_else(|| world.query::<&super::SimBuilding>().get(e).map(|b| b.owner))
+    world
+        .query::<&super::SimUnit>()
+        .get(e)
+        .map(|u| u.owner)
+        .or_else(|| world.query::<&super::SimBuilding>().get(e).map(|b| b.owner))
 }

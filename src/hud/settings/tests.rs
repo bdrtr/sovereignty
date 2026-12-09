@@ -15,11 +15,16 @@ fn the_language_goes_from_the_systems_through_each_the_game_speaks_and_back() {
 fn a_slider_stands_where_its_setting_is_and_sets_it_back() {
     let mut prefs = Prefs::default();
     for setting in COLUMNS.iter().flatten().copied() {
-        let Some(level) = setting.level(&prefs) else { continue };
+        let Some(level) = setting.level(&prefs) else {
+            continue;
+        };
         assert!((0.0..=1.0).contains(&level), "{setting:?} at {level}");
         let before = prefs.clone();
         setting.set_level(&mut prefs, level);
-        assert_eq!(prefs, before, "{setting:?} set where it stands changes nothing");
+        assert_eq!(
+            prefs, before,
+            "{setting:?} set where it stands changes nothing"
+        );
     }
     Setting::CameraSpeed.set_level(&mut prefs, 0.0);
     assert_eq!(prefs.camera_speed, CAMERA_SPEEDS.0);
@@ -69,6 +74,9 @@ fn a_spawned_menu_is_shut_and_shows_only_its_cog_and_one_slider_for_each_level()
     assert!(!is_open(&world));
     let (_, controls) = controls(&world).expect("spawned");
     assert_eq!(controls.len(), 9, "nine settings with names, spawned once");
-    let sliders = controls.iter().filter(|(_, b)| world.query::<&Slider>().get(*b).is_some()).count();
+    let sliders = controls
+        .iter()
+        .filter(|(_, b)| world.query::<&Slider>().get(*b).is_some())
+        .count();
     assert_eq!(sliders, 6, "five volumes and the camera's speed");
 }

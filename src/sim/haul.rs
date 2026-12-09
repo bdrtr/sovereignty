@@ -75,21 +75,38 @@ impl Hauler {
     /// `unload_time`.
     pub fn new(haul: u32, load_time: f32, unload_time: f32) -> Self {
         let steps = |s: f32| (s * super::HZ as f32).round() as u32;
-        Self { capacity: u64::from(haul) * MICRO, load_steps: steps(load_time), unload_steps: steps(unload_time), ..Self::default() }
+        Self {
+            capacity: u64::from(haul) * MICRO,
+            load_steps: steps(load_time),
+            unload_steps: steps(unload_time),
+            ..Self::default()
+        }
     }
 }
 
 /// Gives `unit` (a carrier of `owner`'s) its route: load at `from`, unload at `to` (or the nearest
 /// main drop-off). Nothing happens if `from` is not one of the owner's stores.
-pub(super) fn route(world: &mut World, owner: PlayerId, unit: Entity, from: SimId, to: Option<SimId>) {
+pub(super) fn route(
+    world: &mut World,
+    owner: PlayerId,
+    unit: Entity,
+    from: SimId,
+    to: Option<SimId>,
+) {
     let way = way(world, unit);
     let store = |id: SimId| depot::depot(world, owner, id).filter(|&e| reaches(world, way, e));
     if store(from).is_none() {
         return;
     }
     if super::garrison::filled(world, unit).is_some_and(|(inside, _)| inside > 0) {
-        let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
-        tracing::debug!(step, owner = owner.0, "a ship with units aboard takes no route");
+        let step = world
+            .get_resource::<super::SimClock>()
+            .map_or(0, |c| c.step);
+        tracing::debug!(
+            step,
+            owner = owner.0,
+            "a ship with units aboard takes no route"
+        );
         return;
     }
     let to = to.filter(|&t| t != from && store(t).is_some());
@@ -101,7 +118,10 @@ pub(super) fn route(world: &mut World, owner: PlayerId, unit: Entity, from: SimI
 
 /// Whether `unit` (a carrier) is on a route or has a load: a ship takes no units then.
 pub(super) fn busy(world: &World, unit: Entity) -> bool {
-    world.query::<&Hauler>().get(unit).is_some_and(|h| h.from.is_some() || h.load.is_some())
+    world
+        .query::<&Hauler>()
+        .get(unit)
+        .is_some_and(|h| h.from.is_some() || h.load.is_some())
 }
 
 /// Whether a carrier going its `way` loads and unloads at `building`: a ship only at a store on
@@ -109,7 +129,14 @@ pub(super) fn busy(world: &World, unit: Entity) -> bool {
 fn reaches(world: &World, way: Way, building: Entity) -> bool {
     match way {
         Way::Land => true,
-        Way::Afloat => world.query::<&SimBuilding>().get(building).is_some_and(|b| world.get_resource::<crate::data::GameData>().is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.shore))),
+        Way::Afloat => world
+            .query::<&SimBuilding>()
+            .get(building)
+            .is_some_and(|b| {
+                world
+                    .get_resource::<crate::data::GameData>()
+                    .is_some_and(|d| d.buildings.get(&b.kind).is_some_and(|d| d.shore))
+            }),
         Way::Rails => super::rails::platform(world, building).is_some(),
     }
 }
@@ -127,9 +154,19 @@ pub(super) fn stop(world: &mut World, unit: Entity) {
 /// One step of every carrier on a route, in id order.
 pub(super) fn step(world: &mut World) {
     let carts: Vec<(Entity, PlayerId, Hauler)> = {
-        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let Some(index) = world.get_resource::<SimIndex>() else {
+            return;
+        };
         let haulers = world.query::<(&Hauler, &SimUnit)>();
-        index.iter().filter_map(|(_, e)| haulers.get(e).filter(|(h, _)| h.from.is_some()).map(|(h, u)| (e, u.owner, *h))).collect()
+        index
+            .iter()
+            .filter_map(|(_, e)| {
+                haulers
+                    .get(e)
+                    .filter(|(h, _)| h.from.is_some())
+                    .map(|(h, u)| (e, u.owner, *h))
+            })
+            .collect()
     };
     for (cart, owner, h) in carts {
         let Some(from) = h.from.and_then(|f| depot::depot(world, owner, f)) else {
@@ -148,7 +185,10 @@ pub(super) fn step(world: &mut World) {
             }
             continue;
         }
-        let at = world.query::<&Transform>().get(cart).map_or(Vec3::ZERO, |t| t.position);
+        let at = world
+            .query::<&Transform>()
+            .get(cart)
+            .map_or(Vec3::ZERO, |t| t.position);
         let way = way(world, cart);
         match h.load {
             None => {
@@ -157,13 +197,18 @@ pub(super) fn step(world: &mut World) {
                     continue;
                 }
                 let fuel = fuel(world, cart);
-                let stock = world.get_resource::<super::Stocks>().and_then(|s| s.0.get(&owner).copied()).unwrap_or_default();
+                let stock = world
+                    .get_resource::<super::Stocks>()
+                    .and_then(|s| s.0.get(&owner).copied())
+                    .unwrap_or_default();
                 if fuel.is_some_and(|f| !stock.covers(&f)) {
                     continue;
                 }
                 let capacity = capacity(world, owner, cart, h.capacity);
                 if let Some(load) = depot::take(world, from, None, capacity) {
-                    if let (Some(f), Some(mut stocks)) = (fuel, world.get_resource_mut::<super::Stocks>()) {
+                    if let (Some(f), Some(mut stocks)) =
+                        (fuel, world.get_resource_mut::<super::Stocks>())
+                    {
                         stocks.0.entry(owner).or_default().pay(&f);
                     }
                     // Taken now, then it stands loading before it sets off.
@@ -174,7 +219,9 @@ pub(super) fn step(world: &mut World) {
                 }
             }
             Some((resource, amount)) => {
-                let Some(to) = destination(world, owner, &h, at, way) else { continue };
+                let Some(to) = destination(world, owner, &h, at, way) else {
+                    continue;
+                };
                 if !arrived(world, cart, to, at, way) {
                     walk_to(world, cart, to);
                     continue;
@@ -184,8 +231,16 @@ pub(super) fn step(world: &mut World) {
                     if home {
                         super::stats::count(world, owner, |r| r.hauled += amount);
                     }
-                    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
-                    tracing::debug!(step, owner = owner.0, ?resource, amount = amount / MICRO, "cart unloaded");
+                    let step = world
+                        .get_resource::<super::SimClock>()
+                        .map_or(0, |c| c.step);
+                    tracing::debug!(
+                        step,
+                        owner = owner.0,
+                        ?resource,
+                        amount = amount / MICRO,
+                        "cart unloaded"
+                    );
                     set_load(world, cart, None);
                     if let Some(mut h) = world.query_mut::<&mut Hauler>().get_mut(cart) {
                         h.unloading = h.unload_steps;
@@ -202,23 +257,46 @@ pub(super) fn step(world: &mut World) {
 /// What `cart` (`owner`'s) hauls in one trip, micro-units: its kind's `base` times its owner's
 /// factor.
 fn capacity(world: &World, owner: PlayerId, cart: Entity, base: u64) -> u64 {
-    let Some(kind) = world.query::<&SimUnit>().get(cart).map(|u| u.kind.clone()) else { return base };
-    let Some(def) = world.get_resource::<crate::data::GameData>().and_then(|d| d.unit(&kind).cloned()) else { return base };
-    let factor = world.get_resource::<super::Modifiers>().map_or(1.0, |m| m.factor(owner, &super::modifiers::unit_tags(&def), crate::data::Stat::Haul));
+    let Some(kind) = world.query::<&SimUnit>().get(cart).map(|u| u.kind.clone()) else {
+        return base;
+    };
+    let Some(def) = world
+        .get_resource::<crate::data::GameData>()
+        .and_then(|d| d.unit(&kind).cloned())
+    else {
+        return base;
+    };
+    let factor = world.get_resource::<super::Modifiers>().map_or(1.0, |m| {
+        m.factor(
+            owner,
+            &super::modifiers::unit_tags(&def),
+            crate::data::Stat::Haul,
+        )
+    });
     (base as f64 * f64::from(factor)).round() as u64
 }
 
 /// What `cart` burns on a trip, in micro-units, if it burns anything.
 fn fuel(world: &World, cart: Entity) -> Option<super::Stock> {
     let kind = world.query::<&SimUnit>().get(cart)?.kind.clone();
-    world.get_resource::<crate::data::GameData>()?.unit(&kind)?.fuel.map(super::Stock::from_cost)
+    world
+        .get_resource::<crate::data::GameData>()?
+        .unit(&kind)?
+        .fuel
+        .map(super::Stock::from_cost)
 }
 
 /// The two ends of `cart`'s route — where it loads, where it unloads — if it is on one.
 pub fn ends(world: &World, cart: Entity) -> Option<(Entity, Entity)> {
-    let (h, owner) = world.query::<(&Hauler, &SimUnit)>().get(cart).map(|(h, u)| (*h, u.owner))?;
+    let (h, owner) = world
+        .query::<(&Hauler, &SimUnit)>()
+        .get(cart)
+        .map(|(h, u)| (*h, u.owner))?;
     let from = depot::depot(world, owner, h.from?)?;
-    let at = world.query::<&Transform>().get(cart).map_or(Vec3::ZERO, |t| t.position);
+    let at = world
+        .query::<&Transform>()
+        .get(cart)
+        .map_or(Vec3::ZERO, |t| t.position);
     Some((from, destination(world, owner, &h, at, way(world, cart))?))
 }
 
@@ -232,8 +310,16 @@ fn destination(world: &World, owner: PlayerId, h: &Hauler, at: Vec3, way: Way) -
     let buildings = world.query::<(&SimBuilding, &Transform)>();
     let found = index
         .iter()
-        .filter_map(|(id, _)| depot::depot(world, owner, id).filter(|e| depot::is_main(world, *e) && reaches(world, way, *e)).map(|e| (id, e)))
-        .filter_map(|(id, e)| buildings.get(e).map(|(b, t)| (id, e, b.distance_to(t.position, at))))
+        .filter_map(|(id, _)| {
+            depot::depot(world, owner, id)
+                .filter(|e| depot::is_main(world, *e) && reaches(world, way, *e))
+                .map(|e| (id, e))
+        })
+        .filter_map(|(id, e)| {
+            buildings
+                .get(e)
+                .map(|(b, t)| (id, e, b.distance_to(t.position, at)))
+        })
         .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
         .map(|(_, e, _)| e);
     found
@@ -243,10 +329,18 @@ fn destination(world: &World, owner: PlayerId, h: &Hauler, at: Vec3, way: Way) -
 /// farther out; a wagon stands at its platform.
 fn arrived(world: &World, cart: Entity, building: Entity, at: Vec3, way: Way) -> bool {
     if way == Way::Rails {
-        return super::rails::platform(world, building).is_some_and(|c| super::rails::standing_at(world, cart, c));
+        return super::rails::platform(world, building)
+            .is_some_and(|c| super::rails::standing_at(world, cart, c));
     }
-    let slack = if way == Way::Afloat { crate::grid::CELL_SIZE } else { 0.0 };
-    world.query::<(&SimBuilding, &Transform)>().get(building).is_some_and(|(b, t)| b.distance_to(t.position, at) <= STAND_OFF + ARRIVED + slack)
+    let slack = if way == Way::Afloat {
+        crate::grid::CELL_SIZE
+    } else {
+        0.0
+    };
+    world
+        .query::<(&SimBuilding, &Transform)>()
+        .get(building)
+        .is_some_and(|(b, t)| b.distance_to(t.position, at) <= STAND_OFF + ARRIVED + slack)
 }
 
 fn set_load(world: &mut World, cart: Entity, load: Option<(Resource, u64)>) {
@@ -264,8 +358,17 @@ fn walk_to(world: &mut World, cart: Entity, building: Entity) {
         }
         return;
     }
-    let Some((b, centre)) = world.query::<(&SimBuilding, &Transform)>().get(building).map(|(b, t)| (b.clone(), t.position)) else { return };
-    let from = world.query::<&Transform>().get(cart).map_or(centre, |t| t.position);
+    let Some((b, centre)) = world
+        .query::<(&SimBuilding, &Transform)>()
+        .get(building)
+        .map(|(b, t)| (b.clone(), t.position))
+    else {
+        return;
+    };
+    let from = world
+        .query::<&Transform>()
+        .get(cart)
+        .map_or(centre, |t| t.position);
     let spot = b.stand_spot(centre, from);
     let going = world.query::<&NavAgent>().get(cart).and_then(|a| a.target);
     if going.is_some_and(|g| g.distance(spot) < 0.5) {

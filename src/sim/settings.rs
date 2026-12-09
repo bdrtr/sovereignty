@@ -52,10 +52,21 @@ pub enum SettingsError {
 impl std::fmt::Display for SettingsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SettingsError::Zero => write!(f, "a match's sovereignty target and population cap must be above 0"),
-            SettingsError::NoSuchAge(age) => write!(f, "a match cannot start in the {age:?} age: ages.ron has no such age"),
-            SettingsError::IndustrialOff => write!(f, "a match without the Industrial age cannot start in it"),
-            SettingsError::NoSuchDifficulty(id) => write!(f, "computer players cannot play at \"{id}\": difficulty.ron has no such level"),
+            SettingsError::Zero => write!(
+                f,
+                "a match's sovereignty target and population cap must be above 0"
+            ),
+            SettingsError::NoSuchAge(age) => write!(
+                f,
+                "a match cannot start in the {age:?} age: ages.ron has no such age"
+            ),
+            SettingsError::IndustrialOff => {
+                write!(f, "a match without the Industrial age cannot start in it")
+            }
+            SettingsError::NoSuchDifficulty(id) => write!(
+                f,
+                "computer players cannot play at \"{id}\": difficulty.ron has no such level"
+            ),
         }
     }
 }
@@ -65,13 +76,26 @@ impl MatchSettings {
     /// wonder wins, the first age, their cap, their raids; no computer players.
     pub fn of(data: &GameData) -> Self {
         let industrial = data.rules.settings.industrial.on;
-        Self { target: Some(Self::default_target(data, industrial)), wonder_victory: true, start_age: Age::Tribal, industrial, pop_cap: data.rules.pop_cap, raids: true, computers: Vec::new(), difficulty: None }
+        Self {
+            target: Some(Self::default_target(data, industrial)),
+            wonder_victory: true,
+            start_age: Age::Tribal,
+            industrial,
+            pop_cap: data.rules.pop_cap,
+            raids: true,
+            computers: Vec::new(),
+            difficulty: None,
+        }
     }
 
     /// The target a match has unless its settings pick another: with the Industrial age, the
     /// setting's own; without it, the rules'.
     pub fn default_target(data: &GameData, industrial: bool) -> u32 {
-        if industrial { data.rules.settings.industrial.target } else { data.rules.sovereignty.target }
+        if industrial {
+            data.rules.settings.industrial.target
+        } else {
+            data.rules.sovereignty.target
+        }
     }
 
     /// The level the computer players play at, in `data`.
@@ -91,7 +115,11 @@ impl MatchSettings {
             return Err(SettingsError::IndustrialOff);
         }
         if !self.computers.is_empty() && self.level(data).is_none() {
-            return Err(SettingsError::NoSuchDifficulty(self.difficulty.clone().unwrap_or_else(|| data.difficulty.default.clone())));
+            return Err(SettingsError::NoSuchDifficulty(
+                self.difficulty
+                    .clone()
+                    .unwrap_or_else(|| data.difficulty.default.clone()),
+            ));
         }
         Ok(())
     }
@@ -113,6 +141,8 @@ impl MatchSettings {
 
     /// The ages a match can start in with `data`: the first, then each in `ages.ron`.
     pub fn ages(data: &GameData) -> Vec<Age> {
-        std::iter::once(Age::Tribal).chain(data.ages.values().map(|a| a.age)).collect()
+        std::iter::once(Age::Tribal)
+            .chain(data.ages.values().map(|a| a.age))
+            .collect()
     }
 }

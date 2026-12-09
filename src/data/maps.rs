@@ -25,7 +25,9 @@ impl MapRules {
     /// Whether `template` has a map at `size`: a mirrored one where the size has mirrored bases,
     /// a river where its turned bases are turned once (two sides for the river to part).
     pub fn makes(&self, template: &str, size: &str) -> bool {
-        let (Some(t), Some(s)) = (self.templates.get(template), self.sizes.get(size)) else { return false };
+        let (Some(t), Some(s)) = (self.templates.get(template), self.sizes.get(size)) else {
+            return false;
+        };
         let bases = if t.mirrored { &s.mirrored } else { &s.turned };
         !bases.is_empty() && (t.river.is_none() || s.players == 2 * bases.len() as u32)
     }
@@ -194,7 +196,16 @@ impl RiverRules {
     /// The places `shares` name, metres along a river on a map of half extent `half`: each with its
     /// half turn, 0 once, south to north.
     pub fn places(shares: &[f32], half: f32) -> Vec<f32> {
-        let mut out: Vec<f32> = shares.iter().flat_map(|s| if *s == 0.0 { vec![0.0] } else { vec![s.abs() * half, -s.abs() * half] }).collect();
+        let mut out: Vec<f32> = shares
+            .iter()
+            .flat_map(|s| {
+                if *s == 0.0 {
+                    vec![0.0]
+                } else {
+                    vec![s.abs() * half, -s.abs() * half]
+                }
+            })
+            .collect();
         out.sort_by(f32::total_cmp);
         out
     }

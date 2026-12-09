@@ -42,11 +42,20 @@ impl SovereigntyBar {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
         let panel = panel(world);
         let text = label(world, fonts.body, 14.0, TextAnchor::Center);
-        Self { panel, lines: Vec::new(), warn: None, text, bottom: TOP }
+        Self {
+            panel,
+            lines: Vec::new(),
+            warn: None,
+            text,
+            bottom: TOP,
+        }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
-        let players: Vec<PlayerId> = world.get_resource::<Stocks>().map(|s| s.0.keys().copied().collect()).unwrap_or_default();
+        let players: Vec<PlayerId> = world
+            .get_resource::<Stocks>()
+            .map(|s| s.0.keys().copied().collect())
+            .unwrap_or_default();
         let viewer = world.get_resource::<Viewer>().map(|v| v.player);
         let shown = viewer.is_some() && !players.is_empty();
         while self.lines.len() < players.len() {
@@ -61,9 +70,22 @@ impl SovereigntyBar {
         let warn = *self.warn.get_or_insert_with(|| node(world, TEXT, 0.0));
         let (target, warn_at, colours) = world
             .get_resource::<GameData>()
-            .map(|d| (d.rules.sovereignty.target, d.rules.sovereignty.warn_at, d.palette.players.iter().map(|p| p.colour.linear()).collect::<Vec<_>>()))
+            .map(|d| {
+                (
+                    d.rules.sovereignty.target,
+                    d.rules.sovereignty.warn_at,
+                    d.palette
+                        .players
+                        .iter()
+                        .map(|p| p.colour.linear())
+                        .collect::<Vec<_>>(),
+                )
+            })
             .unwrap_or((1, 1.0, Vec::new()));
-        let points: Vec<f64> = world.get_resource::<Sovereignty>().map(|s| players.iter().map(|p| s.of(*p)).collect()).unwrap_or_default();
+        let points: Vec<f64> = world
+            .get_resource::<Sovereignty>()
+            .map(|s| players.iter().map(|p| s.of(*p)).collect())
+            .unwrap_or_default();
         let at = Vec2::new((window.x - WIDTH) / 2.0, TOP);
         // As tall as the lines need (the wireframe's height at the least), and the caption.
         let bars = (players.len() as f32 * (LINE + GAP) - GAP + 2.0 * PAD).max(HEIGHT - CAPTION);
@@ -75,29 +97,85 @@ impl SovereigntyBar {
         for (i, (track, fill)) in self.lines.clone().into_iter().enumerate() {
             let here = shown && i < players.len();
             let y = top + i as f32 * (LINE + GAP);
-            let share = points.get(i).map_or(0.0, |p| (p / f64::from(target)).clamp(0.0, 1.0)) as f32;
-            place(world, track, Vec2::new(at.x + INSET, y), Vec2::new(length, LINE), here);
-            place(world, fill, Vec2::new(at.x + INSET, y), Vec2::new((length * share).max(1.0), LINE), here);
-            if let Some([r, g, b]) = players.get(i).and_then(|p| colours.get(usize::from(p.0))).copied() {
+            let share = points
+                .get(i)
+                .map_or(0.0, |p| (p / f64::from(target)).clamp(0.0, 1.0))
+                as f32;
+            place(
+                world,
+                track,
+                Vec2::new(at.x + INSET, y),
+                Vec2::new(length, LINE),
+                here,
+            );
+            place(
+                world,
+                fill,
+                Vec2::new(at.x + INSET, y),
+                Vec2::new((length * share).max(1.0), LINE),
+                here,
+            );
+            if let Some([r, g, b]) = players
+                .get(i)
+                .and_then(|p| colours.get(usize::from(p.0)))
+                .copied()
+            {
                 set_fill(world, fill, Vec4::new(r, g, b, 1.0));
             }
         }
         let lines = players.len() as f32 * (LINE + GAP) - GAP;
-        let aimed = world.get_resource::<crate::sim::settings::MatchSettings>().is_none_or(|s| s.target.is_some());
-        place(world, warn, Vec2::new(at.x + INSET + length * warn_at - 1.0, top - 3.0), Vec2::new(2.0, lines + 6.0), shown && aimed);
-        place(world, self.text, Vec2::new(at.x, at.y + bars - 2.0), Vec2::new(WIDTH, CAPTION), shown);
+        let aimed = world
+            .get_resource::<crate::sim::settings::MatchSettings>()
+            .is_none_or(|s| s.target.is_some());
+        place(
+            world,
+            warn,
+            Vec2::new(at.x + INSET + length * warn_at - 1.0, top - 3.0),
+            Vec2::new(2.0, lines + 6.0),
+            shown && aimed,
+        );
+        place(
+            world,
+            self.text,
+            Vec2::new(at.x, at.y + bars - 2.0),
+            Vec2::new(WIDTH, CAPTION),
+            shown,
+        );
         let Some(viewer) = viewer else { return };
-        let mine = world.get_resource::<Sovereignty>().map_or(0.0, |s| s.of(viewer));
-        let (points, rate) = (lang::thousands(world, mine.floor() as u64), lang::number(world, format!("{:.1}", rate(world, viewer))));
+        let mine = world
+            .get_resource::<Sovereignty>()
+            .map_or(0.0, |s| s.of(viewer));
+        let (points, rate) = (
+            lang::thousands(world, mine.floor() as u64),
+            lang::number(world, format!("{:.1}", rate(world, viewer))),
+        );
         let mut line = if aimed {
-            lang::text_with(world, "sovereignty.aimed", &[("points", &points), ("target", &lang::thousands(world, target.into())), ("rate", &rate)])
+            lang::text_with(
+                world,
+                "sovereignty.aimed",
+                &[
+                    ("points", &points),
+                    ("target", &lang::thousands(world, target.into())),
+                    ("rate", &rate),
+                ],
+            )
         } else {
-            lang::text_with(world, "sovereignty.unaimed", &[("points", &points), ("rate", &rate)])
+            lang::text_with(
+                world,
+                "sovereignty.unaimed",
+                &[("points", &points), ("rate", &rate)],
+            )
         };
         if let Some((who, left)) = wonder_left(world) {
             let seconds = left / u64::from(HZ);
             let time = format!("{}:{:02}", seconds / 60, seconds % 60);
-            line.push_str(&super::notice::about(world, "sovereignty.wonder", who, Some(viewer), &[("time", &time)]));
+            line.push_str(&super::notice::about(
+                world,
+                "sovereignty.wonder",
+                who,
+                Some(viewer),
+                &[("time", &time)],
+            ));
         }
         set_text(world, self.text, &line);
     }

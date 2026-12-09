@@ -21,7 +21,10 @@ use super::own::worth;
 use super::AiPlayers;
 use crate::data::{AttackKind, GameData, UnitRules};
 use crate::sim::sight::Sight;
-use crate::sim::{self, Combat, Command, CommandKind, CommandQueue, Construction, Health, PlayerId, SimBuilding, SimClock, SimId, SimIndex, SimUnit, DT, HZ, TOWN_CENTER};
+use crate::sim::{
+    self, Combat, Command, CommandKind, CommandQueue, Construction, Health, PlayerId, SimBuilding,
+    SimClock, SimId, SimIndex, SimUnit, DT, HZ, TOWN_CENTER,
+};
 
 /// What one soldier means to do, between steps.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -97,8 +100,17 @@ fn flat(t: &Transform) -> Vec2 {
 
 impl Field {
     fn of(world: &World, rules: Numbers) -> Self {
-        let mut field = Field { units: Vec::new(), centres: Vec::new(), rules };
-        let (Some(index), Some(data)) = (world.get_resource::<SimIndex>(), world.get_resource::<GameData>()) else { return field };
+        let mut field = Field {
+            units: Vec::new(),
+            centres: Vec::new(),
+            rules,
+        };
+        let (Some(index), Some(data)) = (
+            world.get_resource::<SimIndex>(),
+            world.get_resource::<GameData>(),
+        ) else {
+            return field;
+        };
         let units = world.query::<(&SimUnit, &Transform, &Health)>();
         let buildings = world.query::<(&SimBuilding, &Transform)>();
         let sites = world.query::<&Construction>();
@@ -106,9 +118,21 @@ impl Field {
             if let Some((u, t, h)) = units.get(e) {
                 let def = data.unit(&u.kind);
                 let attack = def.and_then(|d| d.attack.as_ref());
-                let blade = attack.is_some_and(|a| a.kind == AttackKind::Melee || a.range < rules.ranged_from);
-                field.units.push(Seen { id, owner: u.owner, at: flat(t), hp: h.hp, armed: worth(&data, &u.kind) > 0.0, blade, afloat: def.is_some_and(|d| d.water.is_some()) });
-            } else if let Some((b, t)) = buildings.get(e).filter(|(b, _)| b.kind == TOWN_CENTER && sites.get(e).is_none()) {
+                let blade = attack
+                    .is_some_and(|a| a.kind == AttackKind::Melee || a.range < rules.ranged_from);
+                field.units.push(Seen {
+                    id,
+                    owner: u.owner,
+                    at: flat(t),
+                    hp: h.hp,
+                    armed: worth(&data, &u.kind) > 0.0,
+                    blade,
+                    afloat: def.is_some_and(|d| d.water.is_some()),
+                });
+            } else if let Some((b, t)) = buildings
+                .get(e)
+                .filter(|(b, _)| b.kind == TOWN_CENTER && sites.get(e).is_none())
+            {
                 field.centres.push((b.owner, flat(t)));
             }
         }
@@ -129,7 +153,14 @@ struct Me {
 fn me(world: &World, entity: Entity) -> Option<Me> {
     let units = world.query::<(&SimUnit, &Transform, &Health)>();
     let (u, t, h) = units.get(entity)?;
-    Some(Me { id: u.id, owner: u.owner, kind: u.kind.clone(), at: flat(t), hp: h.hp, max: h.max })
+    Some(Me {
+        id: u.id,
+        owner: u.owner,
+        kind: u.kind.clone(),
+        at: flat(t),
+        hp: h.hp,
+        max: h.max,
+    })
 }
 
 /// The unit layer's numbers, while the trees tick.
@@ -141,27 +172,59 @@ fn rules(world: &World) -> Option<Numbers> {
 fn enemies(world: &World, me: &Me) -> Vec<Seen> {
     let reach = sim::modifiers::sight(world, me.owner, &me.kind).unwrap_or(0.0);
     let sight = world.get_resource::<Sight>();
-    let seen = |at: Vec2| sight.as_ref().map_or(SightState::Visible, |s| s.state(me.owner, at)) == SightState::Visible;
-    let Some(field) = world.get_resource::<Field>() else { return Vec::new() };
-    let mut out: Vec<Seen> = field.units.iter().filter(|u| u.owner != me.owner && !u.afloat && u.at.distance(me.at) <= reach && seen(u.at)).copied().collect();
-    out.sort_by(|a, b| a.at.distance(me.at).total_cmp(&b.at.distance(me.at)).then(a.id.cmp(&b.id)));
+    let seen = |at: Vec2| {
+        sight
+            .as_ref()
+            .map_or(SightState::Visible, |s| s.state(me.owner, at))
+            == SightState::Visible
+    };
+    let Some(field) = world.get_resource::<Field>() else {
+        return Vec::new();
+    };
+    let mut out: Vec<Seen> = field
+        .units
+        .iter()
+        .filter(|u| u.owner != me.owner && !u.afloat && u.at.distance(me.at) <= reach && seen(u.at))
+        .copied()
+        .collect();
+    out.sort_by(|a, b| {
+        a.at.distance(me.at)
+            .total_cmp(&b.at.distance(me.at))
+            .then(a.id.cmp(&b.id))
+    });
     out
 }
 
 /// Whether `me` may be given an order now.
 fn may_order(world: &World, me: &Me, rules: &Numbers) -> bool {
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    let mind = world.get_resource::<Minds>().and_then(|m| m.0.get(&me.id).cloned()).unwrap_or_default();
-    mind.ordered_at.is_none_or(|at| step.saturating_sub(at) >= (rules.order_every * HZ as f32).round() as u64)
+    let mind = world
+        .get_resource::<Minds>()
+        .and_then(|m| m.0.get(&me.id).cloned())
+        .unwrap_or_default();
+    mind.ordered_at
+        .is_none_or(|at| step.saturating_sub(at) >= (rules.order_every * HZ as f32).round() as u64)
 }
 
 /// Gives `me` the order `kind`, due this step, and notes it in its mind as `mind` says.
 fn order(world: &mut World, me: &Me, kind: CommandKind, mind: impl FnOnce(&mut Mind)) {
-    let Some(kind) = super::orders::within_reach(world, kind) else { return };
+    let Some(kind) = super::orders::within_reach(world, kind) else {
+        return;
+    };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    tracing::trace!(step, player = me.owner.0, unit = me.id.0, ?kind, "computer soldier's order");
+    tracing::trace!(
+        step,
+        player = me.owner.0,
+        unit = me.id.0,
+        ?kind,
+        "computer soldier's order"
+    );
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
-        queue.push(Command { player: me.owner, step, kind });
+        queue.push(Command {
+            player: me.owner,
+            step,
+            kind,
+        });
     }
     if let Some(mut minds) = world.get_resource_mut::<Minds>() {
         let m = minds.0.entry(me.id).or_default();
@@ -179,7 +242,9 @@ fn score(world: &World, me: &Me, enemy: &Seen, rules: &Numbers) -> f32 {
 }
 
 fn hurt(entity: Entity, world: &World) -> bool {
-    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else { return false };
+    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else {
+        return false;
+    };
     me.hp < me.max * r.retreat_below
 }
 
@@ -188,45 +253,96 @@ fn threatened(entity: Entity, world: &World) -> bool {
 }
 
 fn ranged(entity: Entity, world: &World) -> bool {
-    let (Some(me), Some(r), Some(data)) = (me(world, entity), rules(world), world.get_resource::<GameData>()) else { return false };
-    data.unit(&me.kind).and_then(|d| d.attack.as_ref()).is_some_and(|a| a.range >= r.ranged_from)
+    let (Some(me), Some(r), Some(data)) = (
+        me(world, entity),
+        rules(world),
+        world.get_resource::<GameData>(),
+    ) else {
+        return false;
+    };
+    data.unit(&me.kind)
+        .and_then(|d| d.attack.as_ref())
+        .is_some_and(|a| a.range >= r.ranged_from)
 }
 
 /// A blade within reach while it reloads: it shoots when it can and steps back between shots.
 fn pressed(entity: Entity, world: &World) -> bool {
-    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else { return false };
-    let reloading = world.query::<&Combat>().get(entity).is_some_and(|c| c.cooldown > 0);
-    reloading && enemies(world, &me).iter().any(|e| e.blade && e.armed && e.at.distance(me.at) <= r.keep_away)
+    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else {
+        return false;
+    };
+    let reloading = world
+        .query::<&Combat>()
+        .get(entity)
+        .is_some_and(|c| c.cooldown > 0);
+    reloading
+        && enemies(world, &me)
+            .iter()
+            .any(|e| e.blade && e.armed && e.at.distance(me.at) <= r.keep_away)
 }
 
 /// Walks to its player's nearest town center; succeeds there.
 fn fall_back(entity: Entity, world: &mut World, _dt: f32) -> BtStatus {
-    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else { return BtStatus::Failure };
-    let home = world.get_resource::<Field>().and_then(|f| f.centres.iter().filter(|(p, _)| *p == me.owner).map(|(_, at)| *at).min_by(|a, b| a.distance(me.at).total_cmp(&b.distance(me.at))));
-    let Some(home) = home else { return BtStatus::Failure };
+    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else {
+        return BtStatus::Failure;
+    };
+    let home = world.get_resource::<Field>().and_then(|f| {
+        f.centres
+            .iter()
+            .filter(|(p, _)| *p == me.owner)
+            .map(|(_, at)| *at)
+            .min_by(|a, b| a.distance(me.at).total_cmp(&b.distance(me.at)))
+    });
+    let Some(home) = home else {
+        return BtStatus::Failure;
+    };
     if home.distance(me.at) <= r.safe_within {
         if let Some(mut minds) = world.get_resource_mut::<Minds>() {
             minds.0.entry(me.id).or_default().falling_back = false;
         }
         return BtStatus::Success;
     }
-    let going = world.get_resource::<Minds>().is_some_and(|m| m.0.get(&me.id).is_some_and(|m| m.falling_back));
+    let going = world
+        .get_resource::<Minds>()
+        .is_some_and(|m| m.0.get(&me.id).is_some_and(|m| m.falling_back));
     if !going && may_order(world, &me, &r) {
-        order(world, &me, CommandKind::Move { units: vec![me.id], to: home }, |m| {
-            m.falling_back = true;
-            m.target = None;
-        });
+        order(
+            world,
+            &me,
+            CommandKind::Move {
+                units: vec![me.id],
+                to: home,
+            },
+            |m| {
+                m.falling_back = true;
+                m.target = None;
+            },
+        );
     }
     BtStatus::Running
 }
 
 /// Walks a step back from the nearest blade.
 fn step_back(entity: Entity, world: &mut World, _dt: f32) -> BtStatus {
-    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else { return BtStatus::Failure };
-    let Some(blade) = enemies(world, &me).into_iter().find(|e| e.blade && e.armed && e.at.distance(me.at) <= r.keep_away) else { return BtStatus::Failure };
+    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else {
+        return BtStatus::Failure;
+    };
+    let Some(blade) = enemies(world, &me)
+        .into_iter()
+        .find(|e| e.blade && e.armed && e.at.distance(me.at) <= r.keep_away)
+    else {
+        return BtStatus::Failure;
+    };
     if may_order(world, &me, &r) {
         let away = (me.at - blade.at).try_normalize().unwrap_or(Vec2::X);
-        order(world, &me, CommandKind::Move { units: vec![me.id], to: me.at + away * r.step_back }, |m| m.target = None);
+        order(
+            world,
+            &me,
+            CommandKind::Move {
+                units: vec![me.id],
+                to: me.at + away * r.step_back,
+            },
+            |m| m.target = None,
+        );
     }
     BtStatus::Success
 }
@@ -234,21 +350,44 @@ fn step_back(entity: Entity, world: &mut World, _dt: f32) -> BtStatus {
 /// Goes for the best target it sees; keeps to the one it fights unless another is clearly better.
 /// Fails when it sees no one.
 fn fight(entity: Entity, world: &mut World, _dt: f32) -> BtStatus {
-    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else { return BtStatus::Failure };
-    let scored: Vec<(SimId, f32)> = enemies(world, &me).iter().map(|e| (e.id, score(world, &me, e, &r))).collect();
-    let Some(&(best, best_score)) = scored.iter().fold(None, |b: Option<&(SimId, f32)>, s| if b.is_none_or(|b| s.1 > b.1) { Some(s) } else { b }) else {
+    let (Some(me), Some(r)) = (me(world, entity), rules(world)) else {
+        return BtStatus::Failure;
+    };
+    let scored: Vec<(SimId, f32)> = enemies(world, &me)
+        .iter()
+        .map(|e| (e.id, score(world, &me, e, &r)))
+        .collect();
+    let Some(&(best, best_score)) = scored.iter().fold(None, |b: Option<&(SimId, f32)>, s| {
+        if b.is_none_or(|b| s.1 > b.1) {
+            Some(s)
+        } else {
+            b
+        }
+    }) else {
         if let Some(mut minds) = world.get_resource_mut::<Minds>() {
             minds.0.entry(me.id).or_default().target = None;
         }
         return BtStatus::Failure;
     };
-    let current = world.get_resource::<Minds>().and_then(|m| m.0.get(&me.id).and_then(|m| m.target));
-    let holding = current.and_then(|t| scored.iter().find(|(id, _)| *id == t)).is_some_and(|(_, s)| best_score < s * r.switch_margin);
+    let current = world
+        .get_resource::<Minds>()
+        .and_then(|m| m.0.get(&me.id).and_then(|m| m.target));
+    let holding = current
+        .and_then(|t| scored.iter().find(|(id, _)| *id == t))
+        .is_some_and(|(_, s)| best_score < s * r.switch_margin);
     if !holding && current != Some(best) && may_order(world, &me, &r) {
-        order(world, &me, CommandKind::Attack { units: vec![me.id], target: best }, |m| {
-            m.target = Some(best);
-            m.falling_back = false;
-        });
+        order(
+            world,
+            &me,
+            CommandKind::Attack {
+                units: vec![me.id],
+                target: best,
+            },
+            |m| {
+                m.target = Some(best);
+                m.falling_back = false;
+            },
+        );
     }
     BtStatus::Running
 }
@@ -268,14 +407,28 @@ pub fn library() -> BtLibrary {
 /// Before a simulation step: every computer player's land soldier ticks its tree once, in id
 /// order; a new soldier gets a fresh tree, and the fallen are forgotten.
 pub fn tick(world: &mut World, players: &mut AiPlayers) {
-    let Some((tree, numbers)) = world.get_resource::<GameData>().and_then(|d| d.ai.as_ref().map(|a| (a.units.tree.clone(), Numbers::from(&a.units)))) else { return };
+    let Some((tree, numbers)) = world.get_resource::<GameData>().and_then(|d| {
+        d.ai.as_ref()
+            .map(|a| (a.units.tree.clone(), Numbers::from(&a.units)))
+    }) else {
+        return;
+    };
     let soldiers: Vec<(PlayerId, SimId, Entity)> = {
-        let (Some(index), Some(data)) = (world.get_resource::<SimIndex>(), world.get_resource::<GameData>()) else { return };
+        let (Some(index), Some(data)) = (
+            world.get_resource::<SimIndex>(),
+            world.get_resource::<GameData>(),
+        ) else {
+            return;
+        };
         let units = world.query::<&SimUnit>();
         index
             .iter()
             .filter_map(|(id, e)| units.get(e).map(|u| (u.owner, id, e, u.kind.clone())))
-            .filter(|(owner, .., kind)| players.0.contains_key(owner) && worth(&data, kind) > 0.0 && data.unit(kind).is_some_and(|d| d.water.is_none()))
+            .filter(|(owner, .., kind)| {
+                players.0.contains_key(owner)
+                    && worth(&data, kind) > 0.0
+                    && data.unit(kind).is_some_and(|d| d.water.is_none())
+            })
             .map(|(owner, id, e, _)| (owner, id, e))
             .collect()
     };
@@ -291,8 +444,13 @@ pub fn tick(world: &mut World, players: &mut AiPlayers) {
     }
     world.insert_resource(Field::of(world, numbers));
     for (player, id, entity) in soldiers {
-        let Some(ai) = players.0.get_mut(&player) else { continue };
-        ai.trees.entry(id).or_insert_with(|| BehaviorTree::new(tree.clone())).tick(entity, world, DT);
+        let Some(ai) = players.0.get_mut(&player) else {
+            continue;
+        };
+        ai.trees
+            .entry(id)
+            .or_insert_with(|| BehaviorTree::new(tree.clone()))
+            .tick(entity, world, DT);
     }
     world.remove_resource::<Field>();
 }

@@ -20,8 +20,10 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 use gizmo::ui::{Slider, ZIndex};
 
-
-use super::{bare_button, button, clicked, label, node, place, pointed_at, raise, set_fill, set_icon, set_text, thick_panel, Button, Fonts, BUTTON_FILL, HOVER};
+use super::{
+    bare_button, button, clicked, label, node, place, pointed_at, raise, set_fill, set_icon,
+    set_text, thick_panel, Button, Fonts, BUTTON_FILL, HOVER,
+};
 use crate::lang;
 use crate::prefs::{self, Graphics, Prefs, CAMERA_SPEEDS};
 
@@ -69,8 +71,20 @@ enum Setting {
 
 /// The two columns, top to bottom.
 const COLUMNS: [[Setting; 5]; 2] = [
-    [Setting::Master, Setting::Music, Setting::Effects, Setting::Interface, Setting::Voices],
-    [Setting::Graphics, Setting::Language, Setting::CameraSpeed, Setting::EdgePan, Setting::Controls],
+    [
+        Setting::Master,
+        Setting::Music,
+        Setting::Effects,
+        Setting::Interface,
+        Setting::Voices,
+    ],
+    [
+        Setting::Graphics,
+        Setting::Language,
+        Setting::CameraSpeed,
+        Setting::EdgePan,
+        Setting::Controls,
+    ],
 ];
 
 impl Setting {
@@ -99,7 +113,9 @@ impl Setting {
             Self::Effects => v.effects,
             Self::Interface => v.interface,
             Self::Voices => v.voices,
-            Self::CameraSpeed => (prefs.camera_speed - CAMERA_SPEEDS.0) / (CAMERA_SPEEDS.1 - CAMERA_SPEEDS.0),
+            Self::CameraSpeed => {
+                (prefs.camera_speed - CAMERA_SPEEDS.0) / (CAMERA_SPEEDS.1 - CAMERA_SPEEDS.0)
+            }
             _ => return None,
         })
     }
@@ -114,7 +130,11 @@ impl Setting {
             Self::Interface => v.interface = level,
             Self::Voices => v.voices = level,
             // (to the tenth: a slider's step is a twentieth of its length)
-            Self::CameraSpeed => prefs.camera_speed = ((CAMERA_SPEEDS.0 + level * (CAMERA_SPEEDS.1 - CAMERA_SPEEDS.0)) * 10.0).round() / 10.0,
+            Self::CameraSpeed => {
+                prefs.camera_speed =
+                    ((CAMERA_SPEEDS.0 + level * (CAMERA_SPEEDS.1 - CAMERA_SPEEDS.0)) * 10.0).round()
+                        / 10.0
+            }
             _ => {}
         }
     }
@@ -125,7 +145,10 @@ impl Setting {
         match self {
             Self::Graphics => prefs.graphics = prefs.graphics.next(),
             Self::Language => {
-                let at = prefs.language.as_deref().and_then(|l| lang::LANGUAGES.iter().position(|&k| k == l));
+                let at = prefs
+                    .language
+                    .as_deref()
+                    .and_then(|l| lang::LANGUAGES.iter().position(|&k| k == l));
                 prefs.language = match at {
                     None => Some(lang::LANGUAGES[0].to_string()),
                     Some(i) => lang::LANGUAGES.get(i + 1).map(|l| l.to_string()),
@@ -140,7 +163,14 @@ impl Setting {
     fn shown(self, world: &World, prefs: &Prefs) -> String {
         let on_off = |on: bool| lang::text(world, if on { "settings.on" } else { "settings.off" });
         match self {
-            Self::CameraSpeed => lang::text_with(world, "settings.times", &[("n", &lang::number(world, format!("{:.1}", prefs.camera_speed)))]),
+            Self::CameraSpeed => lang::text_with(
+                world,
+                "settings.times",
+                &[(
+                    "n",
+                    &lang::number(world, format!("{:.1}", prefs.camera_speed)),
+                )],
+            ),
             Self::Graphics => lang::text(
                 world,
                 match prefs.graphics {
@@ -151,11 +181,24 @@ impl Setting {
             ),
             Self::Language => match &prefs.language {
                 Some(l) => lang::text(world, &format!("settings.language.{l}")),
-                None => lang::text_with(world, "settings.language.system", &[("language", &lang::text(world, &format!("settings.language.{}", lang::system())))]),
+                None => lang::text_with(
+                    world,
+                    "settings.language.system",
+                    &[(
+                        "language",
+                        &lang::text(world, &format!("settings.language.{}", lang::system())),
+                    )],
+                ),
             },
             Self::EdgePan => on_off(prefs.edge_pan),
             Self::Controls => lang::text(world, "settings.controls"),
-            _ => self.level(prefs).map_or_else(String::new, |l| lang::text_with(world, "settings.percent", &[("n", &format!("{:.0}", l * 100.0))])),
+            _ => self.level(prefs).map_or_else(String::new, |l| {
+                lang::text_with(
+                    world,
+                    "settings.percent",
+                    &[("n", &format!("{:.0}", l * 100.0))],
+                )
+            }),
         }
     }
 }
@@ -214,7 +257,19 @@ pub fn spawn(world: &mut World, fonts: Fonts) {
     let quit = button(world, fonts.body, 18.0);
     nodes.extend([close.0, close.1, leave.0, leave.1, quit.0, quit.1]);
     raise(world, &nodes, MENU);
-    world.insert_resource(SettingsMenu { cog, veil, panel, title, rows, close, leave, quit, armed: None, leaving: false, open: false });
+    world.insert_resource(SettingsMenu {
+        cog,
+        veil,
+        panel,
+        title,
+        rows,
+        close,
+        leave,
+        quit,
+        armed: None,
+        leaving: false,
+        open: false,
+    });
 }
 
 /// Opens the menu: the main menu's Settings.
@@ -237,20 +292,40 @@ pub fn leave_button(world: &World) -> Option<Entity> {
 /// The cog, and each setting's control by its name's key, for `--test` to click.
 pub fn controls(world: &World) -> Option<(Entity, Vec<(&'static str, Entity)>)> {
     let menu = world.get_resource::<SettingsMenu>()?;
-    Some((menu.cog, menu.rows.iter().filter_map(|(s, _, (b, _))| s.name().map(|n| (n, *b))).collect()))
+    Some((
+        menu.cog,
+        menu.rows
+            .iter()
+            .filter_map(|(s, _, (b, _))| s.name().map(|n| (n, *b)))
+            .collect(),
+    ))
 }
 
 /// Opens and shuts the menu, lays it out, and changes the player's settings as its controls are
 /// used. Does nothing before [`spawn`].
 pub fn update(world: &mut World) {
-    let Some(mut menu) = world.remove_resource::<SettingsMenu>() else { return };
+    let Some(mut menu) = world.remove_resource::<SettingsMenu>() else {
+        return;
+    };
     let window = super::room(world).size;
     let touch = super::touch_first(world);
-    let just = |name: &str| world.get_resource::<Input>().is_some_and(|i| code_from_name(name).is_some_and(|k| i.is_key_just_pressed(k)));
+    let just = |name: &str| {
+        world
+            .get_resource::<Input>()
+            .is_some_and(|i| code_from_name(name).is_some_and(|k| i.is_key_just_pressed(k)))
+    };
     let (key, shut) = (just(KEY), just(SHUT));
     let (cog_at, cog_size) = super::strip::menu_box(window, touch);
     place(world, menu.cog, cog_at, cog_size, true);
-    set_fill(world, menu.cog, if menu.open || pointed_at(world, menu.cog) { HOVER } else { BUTTON_FILL });
+    set_fill(
+        world,
+        menu.cog,
+        if menu.open || pointed_at(world, menu.cog) {
+            HOVER
+        } else {
+            BUTTON_FILL
+        },
+    );
     if key || clicked(world, menu.cog) || (menu.open && (shut || clicked(world, menu.close.0))) {
         menu.open = !menu.open;
         menu.armed = None;
@@ -277,12 +352,26 @@ pub fn update(world: &mut World) {
     let mut show_controls = false;
     for (i, &(setting, name, (b, text))) in menu.rows.iter().enumerate() {
         let (column, line) = (i / 5, i % 5);
-        let cell = at + Vec2::new(GAP + column as f32 * (COLUMN + GAP), TITLE + line as f32 * (row + row_gap));
+        let cell = at
+            + Vec2::new(
+                GAP + column as f32 * (COLUMN + GAP),
+                TITLE + line as f32 * (row + row_gap),
+            );
         let shown = open && (setting != Setting::Controls || controls_there);
         let named = setting.name().map(|key| lang::text(world, key));
-        place(world, name, cell, Vec2::new(NAME, row), shown && named.is_some());
+        place(
+            world,
+            name,
+            cell,
+            Vec2::new(NAME, row),
+            shown && named.is_some(),
+        );
         set_text(world, name, named.as_deref().unwrap_or_default());
-        let (b_at, b_size) = if named.is_some() { (cell + Vec2::new(NAME, 0.0), Vec2::new(COLUMN - NAME, row)) } else { (cell, Vec2::new(COLUMN, row)) };
+        let (b_at, b_size) = if named.is_some() {
+            (cell + Vec2::new(NAME, 0.0), Vec2::new(COLUMN - NAME, row))
+        } else {
+            (cell, Vec2::new(COLUMN, row))
+        };
         place(world, b, b_at, b_size, shown);
         place(world, text, b_at, b_size, shown);
         if !shown {
@@ -305,7 +394,15 @@ pub fn update(world: &mut World) {
                 set_fill(world, b, BUTTON_FILL);
             }
             None => {
-                set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
+                set_fill(
+                    world,
+                    b,
+                    if pointed_at(world, b) {
+                        HOVER
+                    } else {
+                        BUTTON_FILL
+                    },
+                );
                 if clicked(world, b) {
                     match setting {
                         Setting::Controls => show_controls = true,
@@ -326,12 +423,25 @@ pub fn update(world: &mut World) {
     let at_stake = in_match && !free && !menu.leaving;
     let buttons = [
         (menu.close, true, "settings.close", "settings.close"),
-        (menu.leave, in_match && !menu.leaving, if free { "menu.main_menu" } else { "menu.leave_match" }, "menu.leave_sure"),
+        (
+            menu.leave,
+            in_match && !menu.leaving,
+            if free {
+                "menu.main_menu"
+            } else {
+                "menu.leave_match"
+            },
+            "menu.leave_sure",
+        ),
         // (the main menu has its own)
         (menu.quit, QUITS && in_match, "menu.quit", "menu.quit_sure"),
     ];
     let count = buttons.iter().filter(|(_, there, ..)| *there).count() as f32;
-    let mut b_at = at + Vec2::new((size.x - count * CLOSE - (count - 1.0) * GAP) / 2.0, TITLE + 5.0 * (row + row_gap));
+    let mut b_at = at
+        + Vec2::new(
+            (size.x - count * CLOSE - (count - 1.0) * GAP) / 2.0,
+            TITLE + 5.0 * (row + row_gap),
+        );
     let mut chosen = None;
     for ((b, text), there, key, sure) in buttons {
         let shown = open && there;
@@ -340,7 +450,15 @@ pub fn update(world: &mut World) {
         if there {
             b_at.x += CLOSE + GAP;
         }
-        set_fill(world, b, if pointed_at(world, b) || menu.armed == Some(b) { HOVER } else { BUTTON_FILL });
+        set_fill(
+            world,
+            b,
+            if pointed_at(world, b) || menu.armed == Some(b) {
+                HOVER
+            } else {
+                BUTTON_FILL
+            },
+        );
         let words = lang::text(world, if menu.armed == Some(b) { sure } else { key });
         set_text(world, text, &words);
         if shown && b != menu.close.0 && clicked(world, b) {
@@ -387,8 +505,15 @@ pub fn update(world: &mut World) {
 /// the gap under each.
 fn panel_box(window: Vec2, touch: bool) -> (Vec2, Vec2, (f32, f32)) {
     let (row, row_gap) = if touch { ROW_TOUCH } else { ROW };
-    let size = Vec2::new(2.0 * COLUMN + 3.0 * GAP, TITLE + 6.0 * (row + row_gap) + PAD);
-    (((window - size) / 2.0).max(Vec2::ZERO), size, (row, row_gap))
+    let size = Vec2::new(
+        2.0 * COLUMN + 3.0 * GAP,
+        TITLE + 6.0 * (row + row_gap) + PAD,
+    );
+    (
+        ((window - size) / 2.0).max(Vec2::ZERO),
+        size,
+        (row, row_gap),
+    )
 }
 
 #[cfg(test)]

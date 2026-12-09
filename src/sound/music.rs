@@ -19,8 +19,12 @@ pub(super) struct Music {
 
 /// Starts the viewer's nation's theme, the first frame there is one to play.
 pub(super) fn update(world: &mut World, music: &mut Music) {
-    let Some(nation) = viewer_nation(world) else { return };
-    if music.playing.as_ref().is_some_and(|(n, _)| *n == nation) || !music.tried.insert(nation.clone()) {
+    let Some(nation) = viewer_nation(world) else {
+        return;
+    };
+    if music.playing.as_ref().is_some_and(|(n, _)| *n == nation)
+        || !music.tried.insert(nation.clone())
+    {
         return;
     }
     let path = crate::data::root().join(format!("assets/audio/music/{nation}/start.ogg"));
@@ -29,7 +33,9 @@ pub(super) fn update(world: &mut World, music: &mut Music) {
         tracing::info!(%nation, "no music for this nation here");
         return;
     }
-    let Some(mut audio) = world.get_resource_mut::<AudioManager>() else { return };
+    let Some(mut audio) = world.get_resource_mut::<AudioManager>() else {
+        return;
+    };
     let name = format!("music/{nation}");
     if let Err(e) = audio.load_sound(&name, &path.to_string_lossy()) {
         tracing::error!(path = %path.display(), %e, "a nation's theme did not load");
@@ -48,5 +54,9 @@ pub(super) fn update(world: &mut World, music: &mut Music) {
 fn viewer_nation(world: &World) -> Option<String> {
     let viewer = world.get_resource::<crate::view::Viewer>()?.player;
     let nations = world.get_resource::<crate::sim::Nations>()?;
-    nations.0.get(&viewer).or_else(|| nations.0.values().next()).cloned()
+    nations
+        .0
+        .get(&viewer)
+        .or_else(|| nations.0.values().next())
+        .cloned()
 }

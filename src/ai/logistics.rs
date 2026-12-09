@@ -33,15 +33,29 @@ pub fn outposts(own: &Own, data: &GameData, rules: &PlanRules) -> Vec<Outpost> {
     own.buildings
         .iter()
         .filter(|b| b.kind == rules.logistics.store && !own.in_base(b.at, data.rules.main_radius))
-        .map(|b| Outpost { id: b.id, at: b.at, finished: b.finished })
+        .map(|b| Outpost {
+            id: b.id,
+            at: b.at,
+            finished: b.finished,
+        })
         .collect()
 }
 
 /// Its carriers of the rules' kind, by the store each hauls from (`None`: given no route).
 fn carriers(world: &World, own: &Own, rules: &PlanRules) -> Vec<(SimId, Option<SimId>)> {
-    let Some(index) = world.get_resource::<SimIndex>() else { return Vec::new() };
+    let Some(index) = world.get_resource::<SimIndex>() else {
+        return Vec::new();
+    };
     let units = world.query::<(&SimUnit, &Hauler)>();
-    index.iter().filter_map(|(id, e)| units.get(e).filter(|(u, _)| u.owner == own.player && u.kind == rules.logistics.carrier).map(|(_, h)| (id, h.from))).collect()
+    index
+        .iter()
+        .filter_map(|(id, e)| {
+            units
+                .get(e)
+                .filter(|(u, _)| u.owner == own.player && u.kind == rules.logistics.carrier)
+                .map(|(_, h)| (id, h.from))
+        })
+        .collect()
 }
 
 /// Routes for its idle carriers, carriers trained for outposts short of them, and an outpost set up
@@ -63,19 +77,48 @@ pub fn run(ctx: &Ctx, wanted: &[Resource], rivals: &[Vec2], orders: &mut Orders)
             *n += 1;
         }
     }
-    let idle: Vec<SimId> = carts.iter().filter(|(c, from)| from.is_none() && !orders.is_busy(*c)).map(|(c, _)| *c).collect();
+    let idle: Vec<SimId> = carts
+        .iter()
+        .filter(|(c, from)| from.is_none() && !orders.is_busy(*c))
+        .map(|(c, _)| *c)
+        .collect();
     for cart in idle {
-        let Some((&store, n)) = hauling.iter_mut().min_by_key(|(id, n)| (**n, **id)) else { break };
+        let Some((&store, n)) = hauling.iter_mut().min_by_key(|(id, n)| (**n, **id)) else {
+            break;
+        };
         *n += 1;
-        orders.give(CommandKind::Haul { units: vec![cart], from: store, to: None }, &[cart]);
+        orders.give(
+            CommandKind::Haul {
+                units: vec![cart],
+                from: store,
+                to: None,
+            },
+            &[cart],
+        );
     }
     let price = data.unit(&lg.carrier).map(|u| u.cost);
     for o in &finished {
-        let Some(store) = own.buildings.iter().find(|b| b.id == o.id) else { continue };
-        let queued = store.jobs.iter().filter(|j| **j == Job::Unit(lg.carrier.clone())).count() as u32;
+        let Some(store) = own.buildings.iter().find(|b| b.id == o.id) else {
+            continue;
+        };
+        let queued = store
+            .jobs
+            .iter()
+            .filter(|j| **j == Job::Unit(lg.carrier.clone()))
+            .count() as u32;
         let room = own.population.used < own.population.cap;
-        if hauling[&o.id] + queued < lg.carriers && store.jobs.is_empty() && room && price.is_some_and(|p| orders.pay(p)) {
-            orders.give(CommandKind::Train { building: o.id, unit: lg.carrier.clone() }, &[]);
+        if hauling[&o.id] + queued < lg.carriers
+            && store.jobs.is_empty()
+            && room
+            && price.is_some_and(|p| orders.pay(p))
+        {
+            orders.give(
+                CommandKind::Train {
+                    building: o.id,
+                    unit: lg.carrier.clone(),
+                },
+                &[],
+            );
         }
     }
 
@@ -90,13 +133,31 @@ pub fn run(ctx: &Ctx, wanted: &[Resource], rivals: &[Vec2], orders: &mut Orders)
         if site::node_for(world, own, rules, r, base, &around, &worked).is_some() {
             continue;
         }
-        let Some(node) = far_node(world, rules, r, base, rivals, &|at| !ctx.over_sea(at)) else { continue };
-        let Some(def) = data.buildings.get(&lg.store) else { return };
-        let Some(at) = site::spot_out(world, data, &lg.store, node, 2.0 * CELL_SIZE) else { continue };
-        let builders: Vec<SimId> = orders.spare(own, at).iter().take(rules.builders as usize).map(|v| v.id).collect();
+        let Some(node) = far_node(world, rules, r, base, rivals, &|at| !ctx.over_sea(at)) else {
+            continue;
+        };
+        let Some(def) = data.buildings.get(&lg.store) else {
+            return;
+        };
+        let Some(at) = site::spot_out(world, data, &lg.store, node, 2.0 * CELL_SIZE) else {
+            continue;
+        };
+        let builders: Vec<SimId> = orders
+            .spare(own, at)
+            .iter()
+            .take(rules.builders as usize)
+            .map(|v| v.id)
+            .collect();
         if !builders.is_empty() && orders.pay(def.cost) {
             tracing::info!(player = own.player.0, resource = ?r, x = at.x, z = at.y, "computer player sets up an outpost");
-            orders.give(CommandKind::Build { units: builders.clone(), building: lg.store.clone(), at }, &builders);
+            orders.give(
+                CommandKind::Build {
+                    units: builders.clone(),
+                    building: lg.store.clone(),
+                    at,
+                },
+                &builders,
+            );
         }
         return;
     }
@@ -104,16 +165,35 @@ pub fn run(ctx: &Ctx, wanted: &[Resource], rivals: &[Vec2], orders: &mut Orders)
 
 /// The node of `resource` nearest `base` beyond the rules' reach and within their logistics'
 /// `out_to`, nearer `base` than any rival building in `rivals`, `walked` to from `base`.
-fn far_node(world: &World, rules: &PlanRules, resource: Resource, base: Vec2, rivals: &[Vec2], walked: &dyn Fn(Vec2) -> bool) -> Option<Vec2> {
+fn far_node(
+    world: &World,
+    rules: &PlanRules,
+    resource: Resource,
+    base: Vec2,
+    rivals: &[Vec2],
+    walked: &dyn Fn(Vec2) -> bool,
+) -> Option<Vec2> {
     let index = world.get_resource::<SimIndex>()?;
     let nodes = world.query::<(&SimResource, &Transform)>();
     index
         .iter()
-        .filter_map(|(id, e)| nodes.get(e).filter(|(n, _)| n.resource == resource && n.farm.is_none()).map(|(_, t)| (id, Vec2::new(t.position.x, t.position.z))))
+        .filter_map(|(id, e)| {
+            nodes
+                .get(e)
+                .filter(|(n, _)| n.resource == resource && n.farm.is_none())
+                .map(|(_, t)| (id, Vec2::new(t.position.x, t.position.z)))
+        })
         .filter(|(_, at)| {
             let d = at.distance(base);
-            d > rules.reach && d <= rules.logistics.out_to && rivals.iter().all(|r| r.distance(*at) > d) && walked(*at)
+            d > rules.reach
+                && d <= rules.logistics.out_to
+                && rivals.iter().all(|r| r.distance(*at) > d)
+                && walked(*at)
         })
-        .min_by(|a, b| a.1.distance(base).total_cmp(&b.1.distance(base)).then(a.0.cmp(&b.0)))
+        .min_by(|a, b| {
+            a.1.distance(base)
+                .total_cmp(&b.1.distance(base))
+                .then(a.0.cmp(&b.0))
+        })
         .map(|(_, at)| at)
 }

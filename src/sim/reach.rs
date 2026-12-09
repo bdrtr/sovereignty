@@ -69,7 +69,12 @@ impl Areas {
                 }
             }
         }
-        Self { labels, width, height, layer }
+        Self {
+            labels,
+            width,
+            height,
+            layer,
+        }
     }
 
     /// The area of the cell at `at` on `grid`: its own, or for a closed cell (a building, a node,
@@ -77,21 +82,32 @@ impl Areas {
     /// any land.
     fn at(&self, grid: &NavGrid, at: Vec3) -> Option<u32> {
         let cell = grid.world_to_grid(at);
-        let label = |x: i32, z: i32| (x >= 0 && z >= 0 && x < self.width && z < self.height).then(|| self.labels[(z * self.width + x) as usize]).filter(|l| *l != 0);
+        let label = |x: i32, z: i32| {
+            (x >= 0 && z >= 0 && x < self.width && z < self.height)
+                .then(|| self.labels[(z * self.width + x) as usize])
+                .filter(|l| *l != 0)
+        };
         (0..=AROUND).find_map(|ring| {
             // The ring's cells in a fixed order, the same everywhere.
-            (-ring..=ring).flat_map(|dz| (-ring..=ring).map(move |dx| (dx, dz))).filter(|(dx, dz)| dx.abs().max(dz.abs()) == ring).find_map(|(dx, dz)| label(cell.x + dx, cell.z + dz))
+            (-ring..=ring)
+                .flat_map(|dz| (-ring..=ring).map(move |dx| (dx, dz)))
+                .filter(|(dx, dz)| dx.abs().max(dz.abs()) == ring)
+                .find_map(|(dx, dz)| label(cell.x + dx, cell.z + dz))
         })
     }
 }
 
 /// Labels the areas again when it is time (`super::step`).
 pub(super) fn step(world: &mut World) {
-    let now = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    let now = world
+        .get_resource::<super::SimClock>()
+        .map_or(0, |c| c.step);
     if !now.is_multiple_of(EVERY_S * u64::from(HZ)) && world.get_resource::<Areas>().is_some() {
         return;
     }
-    let Some(areas) = world.get_resource::<NavGrid>().map(|g| Areas::of(&g)) else { return };
+    let Some(areas) = world.get_resource::<NavGrid>().map(|g| Areas::of(&g)) else {
+        return;
+    };
     world.insert_resource(areas);
 }
 
@@ -101,13 +117,21 @@ pub fn can_get_to(world: &World, unit: Entity, to: Vec3) -> bool {
     if super::combat::afloat(world, unit) {
         return true;
     }
-    world.query::<&Transform>().get(unit).is_none_or(|t| walkable(world, t.position, to))
+    world
+        .query::<&Transform>()
+        .get(unit)
+        .is_none_or(|t| walkable(world, t.position, to))
 }
 
 /// Whether a unit on foot at `from` can walk to `to`: both on the same land. Yes where it cannot
 /// be told (no areas yet, a place far from land): the route search then says.
 pub fn walkable(world: &World, from: Vec3, to: Vec3) -> bool {
-    let (Some(areas), Some(grid)) = (world.get_resource::<Areas>(), world.get_resource::<NavGrid>()) else { return true };
+    let (Some(areas), Some(grid)) = (
+        world.get_resource::<Areas>(),
+        world.get_resource::<NavGrid>(),
+    ) else {
+        return true;
+    };
     match (areas.at(&grid, from), areas.at(&grid, to)) {
         (Some(a), Some(b)) => a == b,
         _ => true,
@@ -140,7 +164,11 @@ mod tests {
             forded.obstacles.insert(c);
         }
         let parted = Areas::of(&forded);
-        assert_ne!(parted.at(&forded, north), parted.at(&forded, south), "no ford, no way across");
+        assert_ne!(
+            parted.at(&forded, north),
+            parted.at(&forded, south),
+            "no ford, no way across"
+        );
     }
 
     #[test]
@@ -153,20 +181,44 @@ mod tests {
             }
         }
         let areas = Areas::of(&grid);
-        assert_eq!(areas.at(&grid, middle), areas.at(&grid, Vec3::new(-50.0, 0.0, -50.0)), "the land is one");
+        assert_eq!(
+            areas.at(&grid, middle),
+            areas.at(&grid, Vec3::new(-50.0, 0.0, -50.0)),
+            "the land is one"
+        );
     }
 
     #[test]
     fn every_island_of_the_archipelago_is_its_own() {
-        let data = crate::data::GameData::load(&crate::data::default_dir()).expect("repository data loads");
-        let scenario = crate::sim::MapChoice::Made { template: "archipelago".into(), size: "1v1".into(), seed: 3 }.scenario(&data).expect("an archipelago");
+        let data = crate::data::GameData::load(&crate::data::default_dir())
+            .expect("repository data loads");
+        let scenario = crate::sim::MapChoice::Made {
+            template: "archipelago".into(),
+            size: "1v1".into(),
+            seed: 3,
+        }
+        .scenario(&data)
+        .expect("an archipelago");
         let grid = scenario.map.nav_grid();
         let areas = Areas::of(&grid);
-        let bases: Vec<Option<u32>> = scenario.players.iter().map(|p| areas.at(&grid, Vec3::new(p.base.x, 0.0, p.base.y))).collect();
+        let bases: Vec<Option<u32>> = scenario
+            .players
+            .iter()
+            .map(|p| areas.at(&grid, Vec3::new(p.base.x, 0.0, p.base.y)))
+            .collect();
         assert!(bases.iter().all(Option::is_some));
         assert_ne!(bases[0], bases[1], "each player on their own island");
         // (the sea regions' flags are buoys out on the water, far from any land)
-        let flags: Vec<Option<u32>> = scenario.map.regions.iter().filter(|r| !r.sea).map(|r| areas.at(&grid, Vec3::new(r.at.0, 0.0, r.at.1))).collect();
-        assert!(!flags.is_empty() && flags.iter().all(|f| f.is_some() && !bases.contains(f)), "every neutral flag on an islet of its own: {flags:?} {bases:?}");
+        let flags: Vec<Option<u32>> = scenario
+            .map
+            .regions
+            .iter()
+            .filter(|r| !r.sea)
+            .map(|r| areas.at(&grid, Vec3::new(r.at.0, 0.0, r.at.1)))
+            .collect();
+        assert!(
+            !flags.is_empty() && flags.iter().all(|f| f.is_some() && !bases.contains(f)),
+            "every neutral flag on an islet of its own: {flags:?} {bases:?}"
+        );
     }
 }

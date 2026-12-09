@@ -28,7 +28,10 @@ pub(super) fn computer(dir: &Path) -> bool {
         }
     };
     let mut world = World::new();
-    world.insert_resource(WindowInfo { width: 1280.0, height: 720.0 });
+    world.insert_resource(WindowInfo {
+        width: 1280.0,
+        height: 720.0,
+    });
     if let Err(e) = app::start_match(&mut world, files, &Scenario::test_duel()) {
         tracing::error!("{e}");
         return false;
@@ -38,13 +41,25 @@ pub(super) fn computer(dir: &Path) -> bool {
         run.frame(FRAME_DT, app::frame);
     }
     let world = &run.world;
-    let Some(ai) = world.get_resource::<AiPlayers>().and_then(|a| a.0.get(&COMPUTER).cloned()) else {
+    let Some(ai) = world
+        .get_resource::<AiPlayers>()
+        .and_then(|a| a.0.get(&COMPUTER).cloned())
+    else {
         tracing::error!("computer opponent: the second player is not a computer player");
         return false;
     };
-    let Some(own) = Own::of(world, COMPUTER, "villager") else { return false };
-    let orders = world.get_resource::<CommandQueue>().map_or(0, |q| q.log.iter().filter(|c| c.player == COMPUTER).count());
-    let mut kinds: Vec<&str> = own.buildings.iter().filter(|b| b.finished).map(|b| b.kind.as_str()).collect();
+    let Some(own) = Own::of(world, COMPUTER, "villager") else {
+        return false;
+    };
+    let orders = world
+        .get_resource::<CommandQueue>()
+        .map_or(0, |q| q.log.iter().filter(|c| c.player == COMPUTER).count());
+    let mut kinds: Vec<&str> = own
+        .buildings
+        .iter()
+        .filter(|b| b.finished)
+        .map(|b| b.kind.as_str())
+        .collect();
     kinds.sort_unstable();
     kinds.dedup();
     println!(
@@ -62,10 +77,16 @@ pub(super) fn computer(dir: &Path) -> bool {
         ok = false;
     }
     if own.villagers.len() < 10 {
-        tracing::error!(villagers = own.villagers.len(), "computer opponent: fewer than ten villagers after ten minutes");
+        tracing::error!(
+            villagers = own.villagers.len(),
+            "computer opponent: fewer than ten villagers after ten minutes"
+        );
         ok = false;
     }
-    let missing: Vec<&str> = ["lumber_camp", "mill", "mining_camp", "house", "barracks"].into_iter().filter(|k| !own.has(k)).collect();
+    let missing: Vec<&str> = ["lumber_camp", "mill", "mining_camp", "house", "barracks"]
+        .into_iter()
+        .filter(|k| !own.has(k))
+        .collect();
     if !missing.is_empty() {
         tracing::error!(?missing, "computer opponent: buildings it did not raise");
         ok = false;

@@ -23,7 +23,14 @@ pub enum Priority {
 }
 
 impl Priority {
-    pub const ALL: [Priority; 6] = [Priority::Economy, Priority::Army, Priority::Regions, Priority::Defence, Priority::Age, Priority::Wonder];
+    pub const ALL: [Priority; 6] = [
+        Priority::Economy,
+        Priority::Army,
+        Priority::Regions,
+        Priority::Defence,
+        Priority::Age,
+        Priority::Wonder,
+    ];
 }
 
 /// What the player knows, each as a share from 0 to 1 (`ai::perception` says how each is
@@ -146,29 +153,54 @@ pub struct Personality {
 impl StrategyRules {
     /// What is wrong with the rules, if anything.
     pub fn problem(&self) -> Option<String> {
-        if self.base_radius <= 0.0 || self.memory < 0.0 || self.loss_window <= 0.0 || self.attack_rest <= 0.0 {
-            return Some("base_radius, loss_window and attack_rest are above zero, memory not below".into());
+        if self.base_radius <= 0.0
+            || self.memory < 0.0
+            || self.loss_window <= 0.0
+            || self.attack_rest <= 0.0
+        {
+            return Some(
+                "base_radius, loss_window and attack_rest are above zero, memory not below".into(),
+            );
         }
-        if self.loss_scale == 0 || !(0.0..1.0).contains(&self.sticky) || !(self.points_span > 0.0 && self.points_span <= 1.0) {
-            return Some("loss_scale is above zero, sticky a share below 1, points_span a share above 0".into());
+        if self.loss_scale == 0
+            || !(0.0..1.0).contains(&self.sticky)
+            || !(self.points_span > 0.0 && self.points_span <= 1.0)
+        {
+            return Some(
+                "loss_scale is above zero, sticky a share below 1, points_span a share above 0"
+                    .into(),
+            );
         }
         for age in [Age::Tribal, Age::Kingdom, Age::Empire, Age::Sovereignty] {
             if !self.villagers.get(&age).is_some_and(|n| *n > 0) {
-                return Some(format!("villagers: the {age:?} age needs a target above zero"));
+                return Some(format!(
+                    "villagers: the {age:?} age needs a target above zero"
+                ));
             }
         }
         for p in Priority::ALL {
-            let Some(list) = self.priorities.get(&p) else { return Some(format!("priorities: {p:?} is not scored")) };
+            let Some(list) = self.priorities.get(&p) else {
+                return Some(format!("priorities: {p:?} is not scored"));
+            };
             if list.is_empty() || list.iter().any(|c| !(c.weight > 0.0 && c.weight <= 1.0)) {
-                return Some(format!("priorities: {p:?} needs a consideration, each weighing above 0 and at most 1"));
+                return Some(format!(
+                    "priorities: {p:?} needs a consideration, each weighing above 0 and at most 1"
+                ));
             }
         }
         if self.personalities.is_empty() {
             return Some("personalities: at least one".into());
         }
         for (id, personality) in &self.personalities {
-            if Priority::ALL.iter().any(|p| !personality.lean.get(p).is_some_and(|w| *w > 0.0 && *w <= 1.0)) {
-                return Some(format!("personality \"{id}\": every priority leans above 0 and at most 1"));
+            if Priority::ALL.iter().any(|p| {
+                !personality
+                    .lean
+                    .get(p)
+                    .is_some_and(|w| *w > 0.0 && *w <= 1.0)
+            }) {
+                return Some(format!(
+                    "personality \"{id}\": every priority leans above 0 and at most 1"
+                ));
             }
             if personality.rest.is_nan() || personality.rest <= 0.0 {
                 return Some(format!("personality \"{id}\": rest is a share above 0"));
@@ -179,7 +211,10 @@ impl StrategyRules {
 
     /// The villagers wanted in `age`: its own target, or the last one given before it.
     pub fn villagers_in(&self, age: Age) -> u32 {
-        self.villagers.range(..=age).next_back().map_or(0, |(_, n)| *n)
+        self.villagers
+            .range(..=age)
+            .next_back()
+            .map_or(0, |(_, n)| *n)
     }
 }
 
@@ -404,24 +439,50 @@ pub struct AgeUp {
 impl PlanRules {
     /// What is wrong with the rules against `data`, if anything.
     pub fn problem(&self, data: &super::GameData) -> Option<String> {
-        if self.reach <= 0.0 || self.attack_hold <= 0.0 || self.reorder <= 0.0 || !(0.0..1.0).contains(&self.defended_below) {
-            return Some("reach, attack_hold and reorder are above zero, defended_below a share below 1".into());
+        if self.reach <= 0.0
+            || self.attack_hold <= 0.0
+            || self.reorder <= 0.0
+            || !(0.0..1.0).contains(&self.defended_below)
+        {
+            return Some(
+                "reach, attack_hold and reorder are above zero, defended_below a share below 1"
+                    .into(),
+            );
         }
-        if self.builders == 0 || self.per_node == 0 || self.per_mine == 0 || self.army.ratio <= 0.0 {
+        if self.builders == 0 || self.per_node == 0 || self.per_mine == 0 || self.army.ratio <= 0.0
+        {
             return Some("builders, per_node, per_mine and the army's ratio are above zero".into());
         }
-        if !self.shares.contains_key(&Age::Tribal) || self.shares.values().any(|s| s.food < 0.0 || s.wood < 0.0 || s.gold < 0.0 || (s.food + s.wood + s.gold - 1.0).abs() > 0.01) {
-            return Some("shares: the Tribal age needs its shares, and each age's add up to 1".into());
+        if !self.shares.contains_key(&Age::Tribal)
+            || self.shares.values().any(|s| {
+                s.food < 0.0
+                    || s.wood < 0.0
+                    || s.gold < 0.0
+                    || (s.food + s.wood + s.gold - 1.0).abs() > 0.01
+            })
+        {
+            return Some(
+                "shares: the Tribal age needs its shares, and each age's add up to 1".into(),
+            );
         }
         for p in Priority::ALL {
             if !self.goals.get(&p).is_some_and(|g| !g.is_empty()) {
                 return Some(format!("goals: {p:?} reaches for nothing"));
             }
         }
-        if self.wild_food <= 0.0 || self.build_near <= 0.0 || !(0.0..=1.0).contains(&self.short_shift) {
+        if self.wild_food <= 0.0
+            || self.build_near <= 0.0
+            || !(0.0..=1.0).contains(&self.short_shift)
+        {
             return Some("wild_food and build_near are above zero, short_shift a share".into());
         }
-        let kinds = self.goals.values().flatten().filter_map(|f| if let Fact::Has(k) = f { Some(k) } else { None }).chain(self.age_kinds.values().flatten()).chain([&self.house, &self.farm]);
+        let kinds = self
+            .goals
+            .values()
+            .flatten()
+            .filter_map(|f| if let Fact::Has(k) = f { Some(k) } else { None })
+            .chain(self.age_kinds.values().flatten())
+            .chain([&self.house, &self.farm]);
         for kind in kinds {
             if !data.buildings.contains_key(kind) {
                 return Some(format!("no building \"{kind}\""));
@@ -435,38 +496,94 @@ impl PlanRules {
             }
         }
         let lg = &self.logistics;
-        if !data.buildings.get(&lg.store).is_some_and(|b| b.capacity.is_some() && b.trains.contains(&lg.carrier)) {
-            return Some(format!("logistics: \"{}\" is no store that trains \"{}\"", lg.store, lg.carrier));
+        if !data
+            .buildings
+            .get(&lg.store)
+            .is_some_and(|b| b.capacity.is_some() && b.trains.contains(&lg.carrier))
+        {
+            return Some(format!(
+                "logistics: \"{}\" is no store that trains \"{}\"",
+                lg.store, lg.carrier
+            ));
         }
         if !data.unit(&lg.carrier).is_some_and(|u| u.haul.is_some()) {
             return Some(format!("logistics: \"{}\" is no carrier", lg.carrier));
         }
-        if !data.buildings.get(&lg.station).is_some_and(|b| b.capacity.is_some() && b.trains.contains(&lg.wagon)) || !data.buildings.get(&lg.rail).is_some_and(|b| b.line) {
-            return Some(format!("logistics: \"{}\" is no store that trains \"{}\", or \"{}\" no line", lg.station, lg.wagon, lg.rail));
+        if !data
+            .buildings
+            .get(&lg.station)
+            .is_some_and(|b| b.capacity.is_some() && b.trains.contains(&lg.wagon))
+            || !data.buildings.get(&lg.rail).is_some_and(|b| b.line)
+        {
+            return Some(format!(
+                "logistics: \"{}\" is no store that trains \"{}\", or \"{}\" no line",
+                lg.station, lg.wagon, lg.rail
+            ));
         }
         if !data.unit(&lg.wagon).is_some_and(|u| u.haul.is_some()) {
             return Some(format!("logistics: \"{}\" is no carrier", lg.wagon));
         }
-        if lg.carriers == 0 || lg.most == 0 || lg.out_to <= self.reach || lg.around <= 0.0 || lg.wagons == 0 || lg.rail_builders == 0 {
-            return Some("logistics: carriers and most above zero, out_to beyond reach, around above zero".into());
+        if lg.carriers == 0
+            || lg.most == 0
+            || lg.out_to <= self.reach
+            || lg.around <= 0.0
+            || lg.wagons == 0
+            || lg.rail_builders == 0
+        {
+            return Some(
+                "logistics: carriers and most above zero, out_to beyond reach, around above zero"
+                    .into(),
+            );
         }
         let ind = &self.industry;
-        if !data.buildings.get(&ind.factory).is_some_and(|b| b.produces.is_some()) || ind.factories == 0 {
-            return Some(format!("industry: \"{}\" makes nothing, or no factories wanted", ind.factory));
+        if !data
+            .buildings
+            .get(&ind.factory)
+            .is_some_and(|b| b.produces.is_some())
+            || ind.factories == 0
+        {
+            return Some(format!(
+                "industry: \"{}\" makes nothing, or no factories wanted",
+                ind.factory
+            ));
         }
         if let Some(t) = ind.techs.iter().find(|t| !data.techs.contains_key(*t)) {
             return Some(format!("industry: no technology \"{t}\""));
         }
-        if !data.unit(&ind.locomotive).is_some_and(|u| u.haul.is_some() && u.rails) || !data.buildings.get(&lg.station).is_some_and(|b| b.trains.contains(&ind.locomotive)) {
-            return Some(format!("industry: \"{}\" is no carrier on rails that \"{}\" trains", ind.locomotive, lg.station));
+        if !data
+            .unit(&ind.locomotive)
+            .is_some_and(|u| u.haul.is_some() && u.rails)
+            || !data
+                .buildings
+                .get(&lg.station)
+                .is_some_and(|b| b.trains.contains(&ind.locomotive))
+        {
+            return Some(format!(
+                "industry: \"{}\" is no carrier on rails that \"{}\" trains",
+                ind.locomotive, lg.station
+            ));
         }
         let nv = &self.naval;
-        let shore_trains = |b: &str, u: &str| data.buildings.get(b).is_some_and(|d| d.shore && d.trains.iter().any(|t| t == u));
-        if !shore_trains(&nv.harbour, &nv.boat) || !data.buildings.get(&nv.dockyard).is_some_and(|d| d.shore && !d.trains.is_empty()) {
+        let shore_trains = |b: &str, u: &str| {
+            data.buildings
+                .get(b)
+                .is_some_and(|d| d.shore && d.trains.iter().any(|t| t == u))
+        };
+        if !shore_trains(&nv.harbour, &nv.boat)
+            || !data
+                .buildings
+                .get(&nv.dockyard)
+                .is_some_and(|d| d.shore && !d.trains.is_empty())
+        {
             return Some(format!("naval: \"{}\" is no shore building training \"{}\", or \"{}\" none training warships", nv.harbour, nv.boat, nv.dockyard));
         }
-        if !shore_trains(&nv.harbour, &nv.transport) || !data.unit(&nv.transport).is_some_and(|u| u.hold.is_some()) {
-            return Some(format!("naval: \"{}\" trains no \"{}\" with a hold", nv.harbour, nv.transport));
+        if !shore_trains(&nv.harbour, &nv.transport)
+            || !data.unit(&nv.transport).is_some_and(|u| u.hold.is_some())
+        {
+            return Some(format!(
+                "naval: \"{}\" trains no \"{}\" with a hold",
+                nv.harbour, nv.transport
+            ));
         }
         if nv.boats == 0 || nv.shore_within <= 0.0 || nv.board_wait <= 0.0 {
             return Some("naval: boats and shore_within above zero".into());
@@ -474,22 +591,40 @@ impl PlanRules {
         if self.fronts.apart <= 0.0 || self.fronts.least == 0 {
             return Some("fronts: apart above zero, a soldier to a front at least".into());
         }
-        if self.raid.least == 0 || self.raid.party < self.raid.least || !data.units.values().any(|u| u.tags.contains(&self.raid.tag)) {
-            return Some(format!("raid: a party of at least one, no smaller than its least, of units tagged \"{}\"", self.raid.tag));
+        if self.raid.least == 0
+            || self.raid.party < self.raid.least
+            || !data.units.values().any(|u| u.tags.contains(&self.raid.tag))
+        {
+            return Some(format!(
+                "raid: a party of at least one, no smaller than its least, of units tagged \"{}\"",
+                self.raid.tag
+            ));
         }
         if !(0.0..=1.0).contains(&self.mix.counter) {
             return Some("mix: counter is a share".into());
         }
         let tagged = |tag: &str| data.units.values().any(|u| u.tags.iter().any(|t| t == tag));
-        if let Some(c) = self.mix.counters.iter().find(|c| !tagged(&c.seen) || !tagged(&c.train)) {
-            return Some(format!("mix: no unit is tagged \"{}\"", if tagged(&c.seen) { &c.train } else { &c.seen }));
+        if let Some(c) = self
+            .mix
+            .counters
+            .iter()
+            .find(|c| !tagged(&c.seen) || !tagged(&c.train))
+        {
+            return Some(format!(
+                "mix: no unit is tagged \"{}\"",
+                if tagged(&c.seen) { &c.train } else { &c.seen }
+            ));
         }
         None
     }
 
     /// The shares in `age`: its own, or the last given before it.
     pub fn shares_in(&self, age: Age) -> Shares {
-        self.shares.range(..=age).next_back().map(|(_, s)| *s).expect("checked: the Tribal age has shares")
+        self.shares
+            .range(..=age)
+            .next_back()
+            .map(|(_, s)| *s)
+            .expect("checked: the Tribal age has shares")
     }
 }
 
@@ -516,7 +651,9 @@ impl OpeningStep {
     /// The building, unit or technology the step names, if any.
     fn names(&self) -> Option<&str> {
         match self {
-            OpeningStep::Build(id) | OpeningStep::Research(id) | OpeningStep::Train { unit: id, .. } => Some(id),
+            OpeningStep::Build(id)
+            | OpeningStep::Research(id)
+            | OpeningStep::Train { unit: id, .. } => Some(id),
             _ => None,
         }
     }
@@ -539,7 +676,10 @@ impl Opening {
     /// not in the data or not this nation's to have, a split of no one.
     pub fn problem(&self, data: &super::GameData) -> Option<String> {
         let Some(nation) = data.nations.get(&self.nation) else {
-            return Some(format!("\"{}\" is not a nation in data/nations/", self.nation));
+            return Some(format!(
+                "\"{}\" is not a nation in data/nations/",
+                self.nation
+            ));
         };
         if self.until <= 0.0 || self.steps.is_empty() {
             return Some("an opening lasts above zero seconds and has steps".into());
@@ -557,9 +697,15 @@ impl Opening {
                 _ => data.units.contains_key(id),
             };
             if !known {
-                return Some(format!("\"{id}\" is not in the data as what the step names"));
+                return Some(format!(
+                    "\"{id}\" is not in the data as what the step names"
+                ));
             }
-            let others = data.nations.values().filter(|n| n.id != nation.id).any(|n| n.own_things().any(|t| t == id));
+            let others = data
+                .nations
+                .values()
+                .filter(|n| n.id != nation.id)
+                .any(|n| n.own_things().any(|t| t == id));
             if others || nation.replaces.contains_key(id) {
                 return Some(format!("\"{id}\" is not the {}' to have", nation.name));
             }
@@ -599,7 +745,15 @@ pub struct UnitRules {
 impl UnitRules {
     /// What is wrong with the numbers, if anything.
     pub fn problem(&self) -> Option<String> {
-        let positive = [self.safe_within, self.ranged_from, self.keep_away, self.step_back, self.armed_weight, self.half_at, self.order_every];
+        let positive = [
+            self.safe_within,
+            self.ranged_from,
+            self.keep_away,
+            self.step_back,
+            self.armed_weight,
+            self.half_at,
+            self.order_every,
+        ];
         if positive.iter().any(|v| *v <= 0.0) {
             return Some("distances, weights and order_every are above zero".into());
         }

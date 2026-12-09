@@ -177,7 +177,11 @@ impl River {
             // A quarter of a bend on, the wave is 0 at the centre and odd about it; reckoned from
             // `|along|`, so exactly.
             let middle = self.wander * wave(along.abs() + self.bend * 0.25, self.bend);
-            if along < 0.0 { -middle } else { middle }
+            if along < 0.0 {
+                -middle
+            } else {
+                middle
+            }
         } else {
             self.course + self.wander * wave(along, self.bend)
         }
@@ -188,13 +192,19 @@ impl River {
     pub fn clear_of(&self, x: f32, z: f32, radius: f32) -> bool {
         let (along, across) = self.local(x, z);
         let steepest = WAVE_STEEPEST * self.wander / self.bend;
-        ((across - self.middle_at(along)).abs() - self.width * 0.5) / (1.0 + steepest * steepest).sqrt() >= radius
+        ((across - self.middle_at(along)).abs() - self.width * 0.5)
+            / (1.0 + steepest * steepest).sqrt()
+            >= radius
     }
 
     /// How wide it is at `along`, metres: `narrow` in a narrows, widening back to `width` over
     /// `taper` metres past either end, in an S.
     pub fn width_at(&self, along: f32) -> f32 {
-        let past = self.narrows.iter().map(|&(from, to)| (from - along).max(along - to).max(0.0)).fold(f32::INFINITY, f32::min);
+        let past = self
+            .narrows
+            .iter()
+            .map(|&(from, to)| (from - along).max(along - to).max(0.0))
+            .fold(f32::INFINITY, f32::min);
         if past > 0.0 && past >= self.taper {
             self.width
         } else {
@@ -206,7 +216,9 @@ impl River {
 
     /// Whether `along` is in a ford's stretch.
     pub fn forded_at(&self, along: f32) -> bool {
-        self.fords.iter().any(|&(from, to)| (from..to).contains(&along))
+        self.fords
+            .iter()
+            .any(|&(from, to)| (from..to).contains(&along))
     }
 
     /// The ground at world `(x, z)`: the river's, or `None` off it.
@@ -264,12 +276,20 @@ impl Sea {
     /// sea on both sides and `x` west of the middle. A place on the east sea's water, its x times
     /// this, is the same place on the sea `x` is near.
     pub fn side_of(&self, x: f32) -> f32 {
-        if self.west && x < 0.0 { -1.0 } else { 1.0 }
+        if self.west && x < 0.0 {
+            -1.0
+        } else {
+            1.0
+        }
     }
 
     /// The sides it lies along: east, and west when it does.
     pub fn sides(&self) -> &'static [f32] {
-        if self.west { &[1.0, -1.0] } else { &[1.0] }
+        if self.west {
+            &[1.0, -1.0]
+        } else {
+            &[1.0]
+        }
     }
 
     /// Where the shallows give way to deep water at `z`.
@@ -307,50 +327,151 @@ impl Sea {
 /// The duel, its bases in the north-west and south-east corners, mirrored through the centre: the
 /// centre rich, the other two corners, and the middles of the north and south edges.
 const DUEL_REGIONS: &[NeutralRegion] = &[
-    NeutralRegion { at: (0.0, 0.0), rich: true, sea: false },
-    NeutralRegion { at: (48.0, 48.0), rich: false, sea: false },
-    NeutralRegion { at: (-48.0, -48.0), rich: false, sea: false },
-    NeutralRegion { at: (0.0, 56.0), rich: false, sea: false },
-    NeutralRegion { at: (0.0, -56.0), rich: false, sea: false },
+    NeutralRegion {
+        at: (0.0, 0.0),
+        rich: true,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (48.0, 48.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (-48.0, -48.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (0.0, 56.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (0.0, -56.0),
+        rich: false,
+        sea: false,
+    },
 ];
 /// The coast, its bases north and south on the land, mirrored across z = 0: the land between
 /// them rich, the two western corners, and two by the shore; and on the deep water two sea regions,
 /// one before each base (section 8: "kıyı ve takımada haritalarında 2–4 deniz bölgesi"; a strait
 /// needs a map with two shores, which the map templates bring).
 const COAST_REGIONS: &[NeutralRegion] = &[
-    NeutralRegion { at: (-16.0, 0.0), rich: true, sea: false },
-    NeutralRegion { at: (-60.0, 44.0), rich: false, sea: false },
-    NeutralRegion { at: (-60.0, -44.0), rich: false, sea: false },
-    NeutralRegion { at: (20.0, 24.0), rich: false, sea: false },
-    NeutralRegion { at: (20.0, -24.0), rich: false, sea: false },
-    NeutralRegion { at: (62.0, 40.0), rich: false, sea: true },
-    NeutralRegion { at: (62.0, -40.0), rich: false, sea: true },
+    NeutralRegion {
+        at: (-16.0, 0.0),
+        rich: true,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (-60.0, 44.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (-60.0, -44.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (20.0, 24.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (20.0, -24.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (62.0, 40.0),
+        rich: false,
+        sea: true,
+    },
+    NeutralRegion {
+        at: (62.0, -40.0),
+        rich: false,
+        sea: true,
+    },
 ];
 /// The river, its bases north and south of it, mirrored across z = 0: the ford rich, held by
 /// whoever holds the crossing, and two each side, west and east.
 const RIVER_REGIONS: &[NeutralRegion] = &[
-    NeutralRegion { at: (-53.0, 0.0), rich: true, sea: false },
-    NeutralRegion { at: (-52.0, 30.0), rich: false, sea: false },
-    NeutralRegion { at: (-52.0, -30.0), rich: false, sea: false },
-    NeutralRegion { at: (52.0, 26.0), rich: false, sea: false },
-    NeutralRegion { at: (52.0, -26.0), rich: false, sea: false },
+    NeutralRegion {
+        at: (-53.0, 0.0),
+        rich: true,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (-52.0, 30.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (-52.0, -30.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (52.0, 26.0),
+        rich: false,
+        sea: false,
+    },
+    NeutralRegion {
+        at: (52.0, -26.0),
+        rich: false,
+        sea: false,
+    },
 ];
 
 /// The duel's hills: mirrored through the middle, as the bases are.
-const DUEL_HILLS: &[Hill] = &[Hill { at: (20.0, 24.0), radius: 14.0, height: 5.0 }, Hill { at: (-20.0, -24.0), radius: 14.0, height: 5.0 }];
+const DUEL_HILLS: &[Hill] = &[
+    Hill {
+        at: (20.0, 24.0),
+        radius: 14.0,
+        height: 5.0,
+    },
+    Hill {
+        at: (-20.0, -24.0),
+        radius: 14.0,
+        height: 5.0,
+    },
+];
 
 impl MapSpec {
     /// The 1v1 map: 160 × 160 m (design document, section 9), all land.
     /// Two hills between the middle and the open corners, mirrored, 5 m high and 14 m round: high
     /// ground to fight over off the flag points (the document gives the rule, not the hills; a
     /// test map's, 2026-12-06).
-    pub const DUEL: MapSpec = MapSpec { size: 160.0, sea: None, river: None, islands: None, regions: Cow::Borrowed(DUEL_REGIONS), hills: Cow::Borrowed(DUEL_HILLS), template: None };
+    pub const DUEL: MapSpec = MapSpec {
+        size: 160.0,
+        sea: None,
+        river: None,
+        islands: None,
+        regions: Cow::Borrowed(DUEL_REGIONS),
+        hills: Cow::Borrowed(DUEL_HILLS),
+        template: None,
+    };
 
     /// The 1v1 coast test map: the duel's 160 m with a sea along the east edge. The document gives
     /// the map type, not its measures: the shore about 34 m east of the centre, wandering 4 m in
     /// and out every 70 m of coast, then 10 m of shallows and some 30 m of deep water (phase 4,
     /// 2026-12-03).
-    pub const COAST: MapSpec = MapSpec { size: 160.0, sea: Some(Sea { shore: 34.0, shallows: 10.0, wander: 4.0, bay: 70.0, west: false }), river: None, islands: None, regions: Cow::Borrowed(COAST_REGIONS), hills: Cow::Borrowed(&[]), template: None };
+    pub const COAST: MapSpec = MapSpec {
+        size: 160.0,
+        sea: Some(Sea {
+            shore: 34.0,
+            shallows: 10.0,
+            wander: 4.0,
+            bay: 70.0,
+            west: false,
+        }),
+        river: None,
+        islands: None,
+        regions: Cow::Borrowed(COAST_REGIONS),
+        hills: Cow::Borrowed(&[]),
+        template: None,
+    };
 
     /// The 1v1 river test map, for the bridge: the duel's 160 m cut in two from west to east by a
     /// river 8 m wide, wandering 3 m north and south every 60 m, waded at one ford 6 m long in the
@@ -392,7 +513,11 @@ impl MapSpec {
             return islands.surface_at(x, z);
         }
         match self.sea.map(|s| s.surface_at(x, z)) {
-            Some(Surface::Land) | None => self.river.as_ref().and_then(|r| r.surface_at(x, z)).unwrap_or(Surface::Land),
+            Some(Surface::Land) | None => self
+                .river
+                .as_ref()
+                .and_then(|r| r.surface_at(x, z))
+                .unwrap_or(Surface::Land),
             Some(water) => water,
         }
     }
@@ -400,22 +525,40 @@ impl MapSpec {
     /// Every cell's centre, world `(x, z)`.
     fn cell_centres(&self) -> impl Iterator<Item = Vec2> {
         let (n, half) = (self.cells(), self.half_extent());
-        (0..n).flat_map(move |x| (0..n).map(move |z| Vec2::new(-half + (x as f32 + 0.5) * CELL_SIZE, -half + (z as f32 + 0.5) * CELL_SIZE)))
+        (0..n).flat_map(move |x| {
+            (0..n).map(move |z| {
+                Vec2::new(
+                    -half + (x as f32 + 0.5) * CELL_SIZE,
+                    -half + (z as f32 + 0.5) * CELL_SIZE,
+                )
+            })
+        })
     }
 
     /// The water cells' centres, world `(x, z)`, with their ground.
     pub fn water(&self) -> impl Iterator<Item = (Vec2, Surface)> + '_ {
-        self.cell_centres().map(|at| (at, self.surface_at(at.x, at.y))).filter(|(_, s)| *s != Surface::Land)
+        self.cell_centres()
+            .map(|at| (at, self.surface_at(at.x, at.y)))
+            .filter(|(_, s)| *s != Surface::Land)
     }
 
     /// The placement grid over the whole map: where buildings and blocking resource nodes take
     /// room, its water marked — built on by sea buildings alone, half on it. It shares its cells
     /// with [`nav_grid`](Self::nav_grid).
     pub fn placement_grid(&self) -> gizmo::rts::PlacementGrid {
-        let mut grid = gizmo::rts::PlacementGrid::centred(CELL_SIZE, self.cells() as u32, self.cells() as u32);
+        let mut grid =
+            gizmo::rts::PlacementGrid::centred(CELL_SIZE, self.cells() as u32, self.cells() as u32);
         for (at, _) in self.water() {
             let (x, z) = grid.cell_at(Vec3::new(at.x, 0.0, at.y));
-            grid.set_water(gizmo::rts::CellRect { x, z, width: 1, depth: 1 }, true);
+            grid.set_water(
+                gizmo::rts::CellRect {
+                    x,
+                    z,
+                    width: 1,
+                    depth: 1,
+                },
+                true,
+            );
         }
         grid
     }
@@ -455,11 +598,18 @@ mod tests {
         let sea = map.sea.unwrap();
         for z in [-79.0, -40.0, 0.0, 17.5, 35.0, 79.0] {
             let shore = sea.shore_at(z);
-            assert!((30.0..=38.0).contains(&shore), "the shore wanders within its 4 m: {shore} at {z}");
+            assert!(
+                (30.0..=38.0).contains(&shore),
+                "the shore wanders within its 4 m: {shore} at {z}"
+            );
             assert_eq!(map.surface_at(shore - 0.1, z), Surface::Land);
             assert_eq!(map.surface_at(shore + 0.1, z), Surface::Shallow);
             assert_eq!(map.surface_at(shore + 10.1, z), Surface::Deep);
-            assert_eq!(map.surface_at(79.0, z), Surface::Deep, "deep water out to the edge");
+            assert_eq!(
+                map.surface_at(79.0, z),
+                Surface::Deep,
+                "deep water out to the edge"
+            );
         }
         // It wanders: out at one point of the bay, in at another.
         assert_eq!(sea.shore_at(0.0), 38.0);
@@ -473,16 +623,32 @@ mod tests {
         let cell = |x: f32| nav.world_to_grid(Vec3::new(x, 0.0, 0.0));
         let at = |travel: Travel, x: f32| nav.walkable_as(cell(x), Mover::new(travel, None));
         // Land, shallows (shore at 38 m by z = 0), deep water.
-        for (x, land, boat, galleon) in [(0.0, true, false, false), (41.0, false, true, false), (60.0, false, true, true)] {
+        for (x, land, boat, galleon) in [
+            (0.0, true, false, false),
+            (41.0, false, true, false),
+            (60.0, false, true, true),
+        ] {
             assert_eq!(at(Travel::Land, x), land, "walking at {x}");
             assert_eq!(at(Travel::ShallowDraught, x), boat, "a boat at {x}");
             assert_eq!(at(Travel::DeepDraught, x), galleon, "a galleon at {x}");
             let (cx, cz) = place.cell_at(Vec3::new(x, 0.0, 0.0));
-            assert_eq!(place.is_free(CellRect { x: cx, z: cz, width: 1, depth: 1 }), land, "building at {x}");
+            assert_eq!(
+                place.is_free(CellRect {
+                    x: cx,
+                    z: cz,
+                    width: 1,
+                    depth: 1
+                }),
+                land,
+                "building at {x}"
+            );
         }
         // A soldier sent across the sea goes no farther than the shore.
         let to = nav.find_path(Vec3::new(0.0, 0.0, 0.0), Vec3::new(60.0, 0.0, 0.0));
-        assert!(to.is_none_or(|p| p.iter().all(|w| map.surface_at(w.x, w.z) == Surface::Land)), "a land path never wets its feet");
+        assert!(
+            to.is_none_or(|p| p.iter().all(|w| map.surface_at(w.x, w.z) == Surface::Land)),
+            "a land path never wets its feet"
+        );
     }
 
     /// The river cuts the map in two: walked across only at its ford, sailed by a boat all along,
@@ -493,20 +659,46 @@ mod tests {
         let river = map.river.clone().unwrap();
         for x in [-79.0, -30.0, 0.0, 15.0, 45.0, 79.0] {
             let middle = river.middle_at(x);
-            assert!((-3.0..=3.0).contains(&middle), "it wanders within its 3 m: {middle} at {x}");
+            assert!(
+                (-3.0..=3.0).contains(&middle),
+                "it wanders within its 3 m: {middle} at {x}"
+            );
             assert_eq!(map.surface_at(x, middle + 4.1), Surface::Land);
             assert_eq!(map.surface_at(x, middle - 4.1), Surface::Land);
             assert_eq!(map.surface_at(x, middle), Surface::Shallow);
         }
         assert_eq!(map.surface_at(-53.0, river.middle_at(-53.0)), Surface::Ford);
         let nav = map.nav_grid();
-        let walk = nav.find_path(Vec3::new(0.0, 0.0, -30.0), Vec3::new(0.0, 0.0, 30.0)).expect("across at the ford");
-        assert!(walk.iter().all(|w| matches!(map.surface_at(w.x, w.z), Surface::Land | Surface::Ford)), "dry feet but at the ford");
-        assert!(walk.iter().any(|w| map.surface_at(w.x, w.z) == Surface::Ford), "by the ford");
-        let sail = |travel: Travel| nav.walkable_as(nav.world_to_grid(Vec3::new(40.0, 0.0, river.middle_at(40.0))), Mover::new(travel, None));
+        let walk = nav
+            .find_path(Vec3::new(0.0, 0.0, -30.0), Vec3::new(0.0, 0.0, 30.0))
+            .expect("across at the ford");
+        assert!(
+            walk.iter()
+                .all(|w| matches!(map.surface_at(w.x, w.z), Surface::Land | Surface::Ford)),
+            "dry feet but at the ford"
+        );
+        assert!(
+            walk.iter()
+                .any(|w| map.surface_at(w.x, w.z) == Surface::Ford),
+            "by the ford"
+        );
+        let sail = |travel: Travel| {
+            nav.walkable_as(
+                nav.world_to_grid(Vec3::new(40.0, 0.0, river.middle_at(40.0))),
+                Mover::new(travel, None),
+            )
+        };
         assert!(sail(Travel::ShallowDraught) && !sail(Travel::DeepDraught) && !sail(Travel::Land));
         let place = map.placement_grid();
         let (cx, cz) = place.cell_at(Vec3::new(40.0, 0.0, river.middle_at(40.0)));
-        assert!(!place.is_free(CellRect { x: cx, z: cz, width: 1, depth: 1 }), "nothing built on it");
+        assert!(
+            !place.is_free(CellRect {
+                x: cx,
+                z: cz,
+                width: 1,
+                depth: 1
+            }),
+            "nothing built on it"
+        );
     }
 }

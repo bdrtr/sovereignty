@@ -54,7 +54,12 @@ gizmo::core::impl_component!(Landing);
 impl Landing {
     pub(super) fn hash_into(&self, h: &mut impl std::hash::Hasher) {
         use std::hash::Hash;
-        for c in self.water.to_array().into_iter().chain(self.shore.to_array()) {
+        for c in self
+            .water
+            .to_array()
+            .into_iter()
+            .chain(self.shore.to_array())
+        {
             c.to_bits().hash(h);
         }
         (self.landed, self.next).hash(h);
@@ -63,31 +68,62 @@ impl Landing {
 
 /// Whether a ship of `ship` kind takes a unit of `unit` kind aboard.
 pub fn holds(data: &GameData, ship: &str, unit: &str) -> bool {
-    let Some(hold) = data.unit(ship).and_then(|s| s.hold.as_ref()) else { return false };
-    data.unit(unit).is_some_and(|u| u.tags.iter().any(|t| hold.takes.contains(t)))
+    let Some(hold) = data.unit(ship).and_then(|s| s.hold.as_ref()) else {
+        return false;
+    };
+    data.unit(unit)
+        .is_some_and(|u| u.tags.iter().any(|t| hold.takes.contains(t)))
 }
 
 /// Whether `ship` carries anyone.
 pub fn loaded(world: &World, ship: Entity) -> bool {
-    world.query::<&Garrison>().get(ship).is_some_and(|g| !g.0.is_empty())
+    world
+        .query::<&Garrison>()
+        .get(ship)
+        .is_some_and(|g| !g.0.is_empty())
 }
 
 /// `player`'s `units` that `transport`, one of their ships, takes set off to board it; the rest are
 /// left as they were. An idle ship comes in to the landing nearest them.
 pub(super) fn board(world: &mut World, player: PlayerId, units: &[Entity], transport: SimId) {
-    let Some(ship) = world.get_resource::<SimIndex>().and_then(|i| i.entity(transport)) else { return };
-    let Some(kind) = world.query::<&SimUnit>().get(ship).filter(|s| s.owner == player).map(|s| s.kind.clone()) else { return };
+    let Some(ship) = world
+        .get_resource::<SimIndex>()
+        .and_then(|i| i.entity(transport))
+    else {
+        return;
+    };
+    let Some(kind) = world
+        .query::<&SimUnit>()
+        .get(ship)
+        .filter(|s| s.owner == player)
+        .map(|s| s.kind.clone())
+    else {
+        return;
+    };
     if super::haul::busy(world, ship) {
         // Goods or units, not both (section 2).
         let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-        tracing::debug!(step, player = player.0, transport = transport.0, "a ship hauling goods takes no units");
+        tracing::debug!(
+            step,
+            player = player.0,
+            transport = transport.0,
+            "a ship hauling goods takes no units"
+        );
         return;
     }
-    let Some(data) = world.get_resource::<GameData>().map(|d| d.clone()) else { return };
+    let Some(data) = world.get_resource::<GameData>().map(|d| d.clone()) else {
+        return;
+    };
     let going: Vec<Entity> = units
         .iter()
         .copied()
-        .filter(|&e| e != ship && world.query::<&SimUnit>().get(e).is_some_and(|u| holds(&data, &kind, &u.kind)))
+        .filter(|&e| {
+            e != ship
+                && world
+                    .query::<&SimUnit>()
+                    .get(e)
+                    .is_some_and(|u| holds(&data, &kind, &u.kind))
+        })
         .collect();
     if going.is_empty() {
         return;
@@ -96,7 +132,10 @@ pub(super) fn board(world: &mut World, player: PlayerId, units: &[Entity], trans
     let mut meet = None;
     if worker::standing(world, ship) {
         let centre = going.iter().map(|&e| position(world, e)).sum::<Vec3>() / going.len() as f32;
-        let travel = world.query::<&NavAgent>().get(ship).map_or(Travel::ShallowDraught, |a| a.travel);
+        let travel = world
+            .query::<&NavAgent>()
+            .get(ship)
+            .map_or(Travel::ShallowDraught, |a| a.travel);
         if let Some((water, shore)) = landing_spot(world, travel, centre) {
             set_target(world, ship, water);
             meet = Some(shore);
@@ -121,8 +160,14 @@ fn shore_for(world: &World, unit: Entity, ship: Entity, ship_at: Vec3) -> Vec3 {
     if super::reach::walkable(world, at, near_ship) {
         return near_ship;
     }
-    let travel = world.query::<&NavAgent>().get(ship).map_or(Travel::ShallowDraught, |a| a.travel);
-    landing_spot(world, travel, at).map(|(_, shore)| shore).filter(|shore| super::reach::walkable(world, at, *shore)).unwrap_or(at)
+    let travel = world
+        .query::<&NavAgent>()
+        .get(ship)
+        .map_or(Travel::ShallowDraught, |a| a.travel);
+    landing_spot(world, travel, at)
+        .map(|(_, shore)| shore)
+        .filter(|shore| super::reach::walkable(world, at, *shore))
+        .unwrap_or(at)
 }
 
 /// `units`' loaded ships set off to put their units ashore near `at`; the rest — and a loaded ship
@@ -130,18 +175,36 @@ fn shore_for(world: &World, unit: Entity, ship: Entity, ship_at: Vec3) -> Vec3 {
 pub(super) fn land(world: &mut World, units: &[Entity], at: Vec2) -> Vec<Entity> {
     let mut rest = Vec::new();
     for &e in units {
-        let travel = world.query::<&NavAgent>().get(e).map(|a| a.travel).filter(|t| *t != Travel::Land);
+        let travel = world
+            .query::<&NavAgent>()
+            .get(e)
+            .map(|a| a.travel)
+            .filter(|t| *t != Travel::Land);
         let point = Vec3::new(at.x, 0.0, at.y);
-        let spot = travel.filter(|_| loaded(world, e)).and_then(|t| landing_spot(world, t, point).or_else(|| landing_far(world, t, point)));
+        let spot = travel
+            .filter(|_| loaded(world, e))
+            .and_then(|t| landing_spot(world, t, point).or_else(|| landing_far(world, t, point)));
         match spot {
             Some((water, shore)) => {
                 combat::disengage(world, e);
-                world.add_component(e, Landing { water, shore, landed: 0, next: None });
+                world.add_component(
+                    e,
+                    Landing {
+                        water,
+                        shore,
+                        landed: 0,
+                        next: None,
+                    },
+                );
                 set_target(world, e, water);
             }
             None => {
                 if travel.is_some() && loaded(world, e) {
-                    tracing::debug!(x = at.x, z = at.y, "no landing near the point for a loaded ship; it sails there");
+                    tracing::debug!(
+                        x = at.x,
+                        z = at.y,
+                        "no landing near the point for a loaded ship; it sails there"
+                    );
                 }
                 rest.push(e);
             }
@@ -170,22 +233,35 @@ pub(super) fn step(world: &mut World) {
 /// where they are.
 fn boarding(world: &mut World) {
     let going: Vec<(SimId, Entity, SimId)> = {
-        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let Some(index) = world.get_resource::<SimIndex>() else {
+            return;
+        };
         let boarding = world.query::<&Boarding>();
-        index.iter().filter_map(|(id, e)| boarding.get(e).map(|b| (id, e, b.transport))).collect()
+        index
+            .iter()
+            .filter_map(|(id, e)| boarding.get(e).map(|b| (id, e, b.transport)))
+            .collect()
     };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     for (id, unit, transport) in going {
         let owner = world.query::<&SimUnit>().get(unit).map(|u| u.owner);
-        let ship = world.get_resource::<SimIndex>().and_then(|i| i.entity(transport)).filter(|&s| world.query::<&SimUnit>().get(s).map(|u| u.owner) == owner);
-        let room = ship.filter(|&s| !super::haul::busy(world, s)).and_then(|s| garrison::filled(world, s)).is_some_and(|(inside, capacity)| inside < capacity);
+        let ship = world
+            .get_resource::<SimIndex>()
+            .and_then(|i| i.entity(transport))
+            .filter(|&s| world.query::<&SimUnit>().get(s).map(|u| u.owner) == owner);
+        let room = ship
+            .filter(|&s| !super::haul::busy(world, s))
+            .and_then(|s| garrison::filled(world, s))
+            .is_some_and(|(inside, capacity)| inside < capacity);
         let (Some(ship), true) = (ship, room) else {
             forget(world, unit);
             worker::stop(world, unit);
             continue;
         };
         let (at, ship_at) = (position(world, unit), position(world, ship));
-        if flat(at).distance(flat(ship_at)) <= radius(world, ship) + radius(world, unit) + BOARD_REACH {
+        if flat(at).distance(flat(ship_at))
+            <= radius(world, ship) + radius(world, unit) + BOARD_REACH
+        {
             forget(world, unit);
             garrison::enter(world, id, unit, ship);
             tracing::debug!(step, unit = id.0, transport = transport.0, "unit boarded");
@@ -195,14 +271,29 @@ fn boarding(world: &mut World) {
             let to = shore_for(world, unit, ship, ship_at);
             if flat(to).distance(flat(at)) > AT_SPOT {
                 set_target(world, unit, to);
-            } else if worker::standing(world, ship) || world.query::<&NavAgent>().get(ship).is_some_and(|a| a.route_failed()) {
+            } else if worker::standing(world, ship)
+                || world
+                    .query::<&NavAgent>()
+                    .get(ship)
+                    .is_some_and(|a| a.route_failed())
+            {
                 // There, and the ship out of reach and idle — by a harbour whose quay keeps the
                 // land a few metres off, where it was left, or stuck on its way to a landing its
                 // route does not reach: it comes alongside them. (Until 2026-12-08 the two waited
                 // for each other for ever.)
-                let travel = world.query::<&NavAgent>().get(ship).map_or(Travel::ShallowDraught, |a| a.travel);
-                if let Some((water, _)) = landing_spot(world, travel, at).filter(|(w, _)| flat(*w).distance(flat(ship_at)) > AT_SPOT) {
-                    tracing::debug!(step, unit = id.0, transport = transport.0, "a transport comes alongside those waiting to board");
+                let travel = world
+                    .query::<&NavAgent>()
+                    .get(ship)
+                    .map_or(Travel::ShallowDraught, |a| a.travel);
+                if let Some((water, _)) = landing_spot(world, travel, at)
+                    .filter(|(w, _)| flat(*w).distance(flat(ship_at)) > AT_SPOT)
+                {
+                    tracing::debug!(
+                        step,
+                        unit = id.0,
+                        transport = transport.0,
+                        "a transport comes alongside those waiting to board"
+                    );
                     set_target(world, ship, water);
                 }
             }
@@ -214,25 +305,41 @@ fn boarding(world: &mut World) {
 /// short of it gives up, one emptied is done.
 fn landing(world: &mut World) {
     let ships: Vec<(SimId, Entity, Landing)> = {
-        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let Some(index) = world.get_resource::<SimIndex>() else {
+            return;
+        };
         let landing = world.query::<&Landing>();
-        index.iter().filter_map(|(id, e)| landing.get(e).map(|l| (id, e, *l))).collect()
+        index
+            .iter()
+            .filter_map(|(id, e)| landing.get(e).map(|l| (id, e, *l)))
+            .collect()
     };
     let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     for (id, ship, mut l) in ships {
         if !loaded(world, ship) {
             world.remove_component::<Landing>(ship);
-            tracing::debug!(step = now, transport = id.0, landed = l.landed, "transport emptied");
+            tracing::debug!(
+                step = now,
+                transport = id.0,
+                landed = l.landed,
+                "transport emptied"
+            );
             continue;
         }
         let next = match l.next {
             Some(next) => next,
-            None if flat(position(world, ship)).distance(flat(l.shore)) <= radius(world, ship) + ALONGSIDE => {
+            None if flat(position(world, ship)).distance(flat(l.shore))
+                <= radius(world, ship) + ALONGSIDE =>
+            {
                 worker::stop(world, ship);
                 now
             }
             None if worker::standing(world, ship) => {
-                tracing::debug!(step = now, transport = id.0, "transport could not come alongside its landing");
+                tracing::debug!(
+                    step = now,
+                    transport = id.0,
+                    "transport could not come alongside its landing"
+                );
                 world.remove_component::<Landing>(ship);
                 continue;
             }
@@ -253,9 +360,22 @@ fn landing(world: &mut World) {
 
 /// The first unit aboard `ship` steps ashore at its landing, rows of three going inland.
 fn put_ashore(world: &mut World, ship: Entity, l: &Landing) {
-    let Some(s) = world.query_mut::<&mut Garrison>().get_mut(ship).and_then(|mut g| (!g.0.is_empty()).then(|| g.0.remove(0))) else { return };
-    let Some(owner) = world.query::<&SimUnit>().get(ship).map(|u| u.owner) else { return };
-    let Some(def) = world.get_resource::<GameData>().and_then(|d| d.unit(&s.kind).cloned()) else { return };
+    let Some(s) = world
+        .query_mut::<&mut Garrison>()
+        .get_mut(ship)
+        .and_then(|mut g| (!g.0.is_empty()).then(|| g.0.remove(0)))
+    else {
+        return;
+    };
+    let Some(owner) = world.query::<&SimUnit>().get(ship).map(|u| u.owner) else {
+        return;
+    };
+    let Some(def) = world
+        .get_resource::<GameData>()
+        .and_then(|d| d.unit(&s.kind).cloned())
+    else {
+        return;
+    };
     let inland = (flat(l.shore) - flat(l.water)).normalize_or(Vec2::X);
     let across = Vec2::new(-inland.y, inland.x);
     let (row, col) = ((l.landed / 3) as f32, (l.landed % 3) as f32 - 1.0);
@@ -271,8 +391,14 @@ fn put_ashore(world: &mut World, ship: Entity, l: &Landing) {
 
 /// Steps between two units going ashore from `ship`: its full hold over its landing time.
 fn interval(world: &World, ship: Entity) -> u64 {
-    let hold = world.query::<&SimUnit>().get(ship).and_then(|u| world.get_resource::<GameData>().and_then(|d| d.unit(&u.kind).and_then(|d| d.hold.clone())));
-    hold.map_or(1, |h| ((h.landing / h.capacity as f32 * HZ as f32).round() as u64).max(1))
+    let hold = world.query::<&SimUnit>().get(ship).and_then(|u| {
+        world
+            .get_resource::<GameData>()
+            .and_then(|d| d.unit(&u.kind).and_then(|d| d.hold.clone()))
+    });
+    hold.map_or(1, |h| {
+        ((h.landing / h.capacity as f32 * HZ as f32).round() as u64).max(1)
+    })
 }
 
 /// Where a ship of `travel` lands near `at`: the water it comes to, and the shore beside it.
@@ -300,12 +426,20 @@ fn mover(world: &World, unit: Entity) -> Option<Mover> {
 }
 
 fn position(world: &World, e: Entity) -> Vec3 {
-    world.query::<&Transform>().get(e).map_or(Vec3::ZERO, |t| t.position)
+    world
+        .query::<&Transform>()
+        .get(e)
+        .map_or(Vec3::ZERO, |t| t.position)
 }
 
 fn radius(world: &World, unit: Entity) -> f32 {
     let kind = world.query::<&SimUnit>().get(unit).map(|u| u.kind.clone());
-    kind.and_then(|k| world.get_resource::<GameData>().and_then(|d| d.unit(&k).map(|u| u.radius))).unwrap_or(0.5)
+    kind.and_then(|k| {
+        world
+            .get_resource::<GameData>()
+            .and_then(|d| d.unit(&k).map(|u| u.radius))
+    })
+    .unwrap_or(0.5)
 }
 
 fn flat(p: Vec3) -> Vec2 {

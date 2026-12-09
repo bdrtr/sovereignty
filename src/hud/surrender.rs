@@ -24,14 +24,26 @@ impl Surrender {
         let panel = panel(world);
         let text = label(world, fonts.body, 18.0, TextAnchor::Center);
         raise(world, &[panel, text], OVER);
-        Self { panel, text, asking: false }
+        Self {
+            panel,
+            text,
+            asking: false,
+        }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
-        let just = |name: &str| world.get_resource::<Input>().is_some_and(|i| code_from_name(name).is_some_and(|k| i.is_key_just_pressed(k)));
+        let just = |name: &str| {
+            world
+                .get_resource::<Input>()
+                .is_some_and(|i| code_from_name(name).is_some_and(|k| i.is_key_just_pressed(k)))
+        };
         let (ask, yes) = (just(ASK), just(YES));
-        let viewer = world.get_resource::<crate::view::Viewer>().map(|v| v.player);
-        let over = world.get_resource::<Outcome>().is_none_or(|o| o.winner.is_some() || viewer.is_some_and(|p| o.defeated.contains(&p)));
+        let viewer = world
+            .get_resource::<crate::view::Viewer>()
+            .map(|v| v.player);
+        let over = world
+            .get_resource::<Outcome>()
+            .is_none_or(|o| o.winner.is_some() || viewer.is_some_and(|p| o.defeated.contains(&p)));
         if over {
             self.asking = false;
         } else if ask {

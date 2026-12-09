@@ -22,7 +22,11 @@ fn duel() -> World {
 fn put(world: &mut World, kind: &str, owner: PlayerId, x: f32, z: f32) -> (SimId, Entity) {
     let def = world.get_resource::<GameData>().unwrap().units[kind].clone();
     let id = unit::spawn(world, &def, owner, Vec3::new(x, 0.0, z));
-    let e = world.get_resource::<SimIndex>().unwrap().entity(id).unwrap();
+    let e = world
+        .get_resource::<SimIndex>()
+        .unwrap()
+        .entity(id)
+        .unwrap();
     combat::set_stance(world, e, Stance::Passive);
     (id, e)
 }
@@ -40,7 +44,11 @@ fn at(world: &World, e: Entity) -> Vec3 {
 fn target(world: &mut World, walking: bool) -> (SimId, Entity) {
     let (id, e) = put(world, "militia", THEM, -6.0, 14.0);
     if walking {
-        world.query_mut::<&mut NavAgent>().get_mut(e).unwrap().set_target(Vec3::new(30.0, 0.0, 14.0));
+        world
+            .query_mut::<&mut NavAgent>()
+            .get_mut(e)
+            .unwrap()
+            .set_target(Vec3::new(30.0, 0.0, 14.0));
         for _ in 0..HZ {
             step(world);
         }
@@ -52,7 +60,18 @@ fn target(world: &mut World, walking: bool) -> (SimId, Entity) {
 fn shoot(world: &mut World, target: (SimId, Entity), aim: Aim, splash: Option<siege::Splash>) {
     let (shooter, _) = put(world, "archer", ME, 0.0, 0.0);
     let target_at = at(world, target.1);
-    combat::loose(world, ME, shooter, Vec3::ZERO, target.0, target_at, 10.0, 25.0, splash, aim);
+    combat::loose(
+        world,
+        ME,
+        shooter,
+        Vec3::ZERO,
+        target.0,
+        target_at,
+        10.0,
+        25.0,
+        splash,
+        aim,
+    );
     for _ in 0..HZ {
         step(world);
     }
@@ -71,7 +90,14 @@ fn a_shot_strikes_a_target_standing_and_misses_one_that_walked_on() {
     let full = hp(&world, walker.1);
     shoot(&mut world, walker, Aim::WhereItStands, None);
     assert_eq!(hp(&world, walker.1), full, "walked on: missed");
-    assert!(world.query::<&combat::SimProjectile>().iter().next().is_none(), "the shot fell and is gone");
+    assert!(
+        world
+            .query::<&combat::SimProjectile>()
+            .iter()
+            .next()
+            .is_none(),
+        "the shot fell and is gone"
+    );
 }
 
 #[test]
@@ -97,10 +123,22 @@ fn the_technologies_choose_the_aim() {
     for tags in [&archer, &militia, &tower] {
         assert_eq!(combat::aim_of(&world, ME, tags), Aim::Ahead, "{tags:?}");
     }
-    assert_eq!(combat::aim_of(&world, THEM, &tower), Aim::WhereItStands, "the rival's towers as before");
+    assert_eq!(
+        combat::aim_of(&world, THEM, &tower),
+        Aim::WhereItStands,
+        "the rival's towers as before"
+    );
     tech::complete(&mut world, ME, "thumb_ring");
-    assert_eq!(combat::aim_of(&world, ME, &archer), Aim::Locked, "the thumb ring's archers never miss");
-    assert_eq!(combat::aim_of(&world, ME, &tower), Aim::Ahead, "a tower is no archer");
+    assert_eq!(
+        combat::aim_of(&world, ME, &archer),
+        Aim::Locked,
+        "the thumb ring's archers never miss"
+    );
+    assert_eq!(
+        combat::aim_of(&world, ME, &tower),
+        Aim::Ahead,
+        "a tower is no archer"
+    );
 }
 
 #[test]
@@ -113,7 +151,11 @@ fn an_archer_with_the_thumb_ring_strikes_a_walking_target() {
         }
         let (_, archer) = put(&mut world, "archer", ME, 0.0, 0.0);
         let (id, walker) = put(&mut world, "militia", THEM, -5.0, 5.0);
-        world.query_mut::<&mut NavAgent>().get_mut(walker).unwrap().set_target(Vec3::new(60.0, 0.0, 5.0));
+        world
+            .query_mut::<&mut NavAgent>()
+            .get_mut(walker)
+            .unwrap()
+            .set_target(Vec3::new(60.0, 0.0, 5.0));
         combat::order_attack(&mut world, archer, id);
         let full = hp(&world, walker);
         for _ in 0..(4 * HZ) {
@@ -122,7 +164,10 @@ fn an_archer_with_the_thumb_ring_strikes_a_walking_target() {
         full - hp(&world, walker)
     };
     let (missed, ringed) = (shots(false), shots(true));
-    assert!(ringed > missed, "with the ring {ringed} hurt, without {missed}");
+    assert!(
+        ringed > missed,
+        "with the ring {ringed} hurt, without {missed}"
+    );
 }
 
 #[test]
@@ -133,9 +178,19 @@ fn a_siege_shot_that_misses_still_strikes_round_where_it_falls() {
     let x = at(&world, walker.1).x;
     let (_, bystander) = put(&mut world, "militia", THEM, x - 0.3, 14.0);
     let (full, standing) = (hp(&world, walker.1), hp(&world, bystander));
-    let attack = world.get_resource::<GameData>().unwrap().units["mangonel"].attack.clone().unwrap();
-    let splash = siege::Splash { radius: 0.5, attack, by: vec!["siege".into()] };
+    let attack = world.get_resource::<GameData>().unwrap().units["mangonel"]
+        .attack
+        .clone()
+        .unwrap();
+    let splash = siege::Splash {
+        radius: 0.5,
+        attack,
+        by: vec!["siege".into()],
+    };
     shoot(&mut world, walker, Aim::WhereItStands, Some(splash));
     assert_eq!(hp(&world, walker.1), full, "the target walked out of it");
-    assert!(hp(&world, bystander) < standing, "the one standing there was struck");
+    assert!(
+        hp(&world, bystander) < standing,
+        "the one standing there was struck"
+    );
 }

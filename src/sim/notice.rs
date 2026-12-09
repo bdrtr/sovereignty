@@ -11,8 +11,8 @@ use std::collections::VecDeque;
 use gizmo::prelude::*;
 
 use super::economy::Shortfall;
-use crate::data::Age;
 use super::{PlayerId, SimClock};
+use crate::data::Age;
 
 /// How many notices are kept: the screen shows the latest few seconds' only.
 const KEPT: usize = 32;
@@ -74,7 +74,9 @@ impl Notices {
 /// Tells `player` `kind`, at this step.
 pub(super) fn tell(world: &mut World, player: PlayerId, kind: NoticeKind) {
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
-    let Some(mut notices) = world.get_resource_mut::<Notices>() else { return };
+    let Some(mut notices) = world.get_resource_mut::<Notices>() else {
+        return;
+    };
     if notices.0.len() == KEPT {
         notices.0.pop_front();
     }

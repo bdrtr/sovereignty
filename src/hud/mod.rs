@@ -42,20 +42,20 @@ pub mod main_menu;
 pub mod map_preview;
 pub mod match_setup;
 pub mod minimap;
-mod pause;
-mod sovereignty_bar;
-mod surrender;
-mod tutorial;
 mod notice;
+mod pause;
 mod placing;
 mod quick;
 mod replay;
 mod selection;
 pub mod settings;
+mod sovereignty_bar;
 mod statistics;
 mod stores;
 mod strip;
+mod surrender;
 mod techs;
+mod tutorial;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -64,7 +64,10 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, Text, TextAnchor};
 use gizmo::renderer::sprite::{SpriteFilter, SpriteImageId};
 use gizmo::renderer::text::FontId;
-use gizmo::ui::{BackdropBlur, BackgroundColor, BackgroundGradient, BorderColor, BorderRadius, BoxShadow, Display, NodeBundle, PositionType, Style, UiRect, Val, ZIndex};
+use gizmo::ui::{
+    BackdropBlur, BackgroundColor, BackgroundGradient, BorderColor, BorderRadius, BoxShadow,
+    Display, NodeBundle, PositionType, Style, UiRect, Val, ZIndex,
+};
 
 /// The least room the HUD is laid out in, layout pixels: on a screen of fewer logical pixels (a
 /// phone held sideways has about 870 × 390) the whole interface is drawn smaller until this fits.
@@ -95,7 +98,12 @@ const PRESSED: Vec4 = Vec4::new(0.1470, 0.0887, 0.0194, 0.92);
 /// A recess in the glass: a bar's track, a portrait's box.
 const WELL: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.30);
 /// Under a panel.
-const SHADOW: BoxShadow = BoxShadow { color: Vec4::new(0.0, 0.0, 0.0, 0.35), offset: Vec2::new(0.0, 6.0), blur: 24.0, spread: 0.0 };
+const SHADOW: BoxShadow = BoxShadow {
+    color: Vec4::new(0.0, 0.0, 0.0, 0.35),
+    offset: Vec2::new(0.0, 6.0),
+    blur: 24.0,
+    spread: 0.0,
+};
 /// A panel's corners, and a button's, pixels.
 const RADIUS: f32 = 10.0;
 const BUTTON_RADIUS: f32 = 6.0;
@@ -115,18 +123,25 @@ pub struct Fonts {
 
 impl Fonts {
     /// No faces: for a run that draws nothing.
-    pub const NONE: Self = Self { body: FontId::UNRESOLVED, heading: FontId::UNRESOLVED };
+    pub const NONE: Self = Self {
+        body: FontId::UNRESOLVED,
+        heading: FontId::UNRESOLVED,
+    };
 
     /// `assets/fonts/NotoSans-Regular.ttf` and `NotoSans-Bold.ttf` from `dir`.
     pub fn load(renderer: &mut gizmo::renderer::Renderer, dir: &Path) -> Self {
         let mut fallback = None;
-        let mut face = |renderer: &mut gizmo::renderer::Renderer, file: &str| match renderer.load_font_file(dir.join(file)) {
+        let mut face = |renderer: &mut gizmo::renderer::Renderer, file: &str| match renderer
+            .load_font_file(dir.join(file))
+        {
             Ok(id) => id,
             Err(e) => {
                 tracing::warn!(font = file, "font not loaded, the system's used: {e:?}");
                 *fallback.get_or_insert_with(|| {
                     renderer.load_system_font().unwrap_or_else(|_| {
-                        renderer.load_font(gizmo::renderer::text::synthetic::synthetic_face()).expect("the synthetic face always parses")
+                        renderer
+                            .load_font(gizmo::renderer::text::synthetic::synthetic_face())
+                            .expect("the synthetic face always parses")
                     })
                 })
             }
@@ -161,9 +176,16 @@ impl Icons {
         Self(icons)
     }
 
-    fn load_from(renderer: &mut gizmo::renderer::Renderer, dir: &Path, names: &[String], icons: &mut BTreeMap<String, SpriteImageId>) {
+    fn load_from(
+        renderer: &mut gizmo::renderer::Renderer,
+        dir: &Path,
+        names: &[String],
+        icons: &mut BTreeMap<String, SpriteImageId>,
+    ) {
         for file in names {
-            let Some(name) = file.strip_suffix("@64.png") else { continue };
+            let Some(name) = file.strip_suffix("@64.png") else {
+                continue;
+            };
             let path = dir.join(file);
             match renderer.load_sprite_image_file(&path, SpriteFilter::Linear) {
                 Ok(id) => {
@@ -218,7 +240,14 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let sovereignty = sovereignty_bar::SovereigntyBar::spawn(world, fonts);
     let notice = notice::NoticeLine::spawn(world, fonts);
     let cursor = cursor::Cursor::spawn(world);
-    let data_error = world.spawn_bundle((Text::pinned("", fonts.body, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(TEXT),));
+    let data_error = world.spawn_bundle((Text::pinned(
+        "",
+        fonts.body,
+        18.0,
+        TextAnchor::TopLeft,
+        Vec2::new(12.0, 52.0),
+    )
+    .with_color(TEXT),));
     let stores = stores::StoreCounters::spawn(fonts);
     let line_cost = placing::LineCost::spawn(world, fonts);
     let confirm = placing::Confirm::spawn(world, fonts);
@@ -231,14 +260,38 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let pause = pause::Pause::spawn(world, fonts);
     let window = room(world).size;
     minimap::spawn(world, window, map);
-    world.insert_resource(Hud { strip, selection, grid, banner, stats, help, surrender, sovereignty, notice, cursor, stores, line_cost, confirm, haul_line, quick, replay, attack, tips, techs, pause, data_error });
+    world.insert_resource(Hud {
+        strip,
+        selection,
+        grid,
+        banner,
+        stats,
+        help,
+        surrender,
+        sovereignty,
+        notice,
+        cursor,
+        stores,
+        line_cost,
+        confirm,
+        haul_line,
+        quick,
+        replay,
+        attack,
+        tips,
+        techs,
+        pause,
+        data_error,
+    });
     // (over the HUD, so spawned after it; kept from the match settings screen if it was there)
     settings::spawn(world, fonts);
 }
 
 /// Brings the HUD up to date with the match and acts on its buttons. Does nothing without a HUD.
 pub fn update(world: &mut World) {
-    let Some(mut hud) = world.remove_resource::<Hud>() else { return };
+    let Some(mut hud) = world.remove_resource::<Hud>() else {
+        return;
+    };
     let room = room(world);
     let window = room.size;
     hud.strip.update(world, window);
@@ -270,7 +323,8 @@ pub fn update(world: &mut World) {
     hud.attack.update(world, room, top);
     let under = hud.pause.update(world, window, top + attack::ROW);
     let beside = (window.x - sovereignty_bar::WIDTH) / 2.0;
-    if let Some(tutorial::Asked::Leave) = hud.tips.update(world, room, strip::HEIGHT, beside, under) {
+    if let Some(tutorial::Asked::Leave) = hud.tips.update(world, room, strip::HEIGHT, beside, under)
+    {
         world.insert_resource(LeaveAsked);
     }
     world.insert_resource(hud);
@@ -284,7 +338,9 @@ pub fn update(world: &mut World) {
 /// What the HUD says of an attack off the screen, while it says it, and its edge arrow while that
 /// shows (for `--test`).
 pub fn attack_warning(world: &World) -> (Option<String>, Option<Entity>) {
-    world.get_resource::<Hud>().map_or((None, None), |hud| (hud.attack.saying(world), hud.attack.arrow(world)))
+    world.get_resource::<Hud>().map_or((None, None), |hud| {
+        (hud.attack.saying(world), hud.attack.arrow(world))
+    })
 }
 
 /// The button that pauses the match and goes on with it (for `--test`).
@@ -294,7 +350,9 @@ pub fn pause_button(world: &World) -> Option<Entity> {
 
 /// Whether the technology page is open (for `--test`).
 pub fn techs_open(world: &World) -> bool {
-    world.get_resource::<Hud>().is_some_and(|h| h.techs.is_open())
+    world
+        .get_resource::<Hud>()
+        .is_some_and(|h| h.techs.is_open())
 }
 
 /// The player asked to leave the match for the main menu (a resource, until the app does).
@@ -304,7 +362,11 @@ pub struct LeaveAsked;
 /// stake), or a match over for the player (they won, lost or surrendered). A match still played is
 /// left by surrendering.
 pub fn may_leave(world: &World) -> bool {
-    world.get_resource::<crate::sim::replay::Watching>().is_some() || crate::tutorial::playing(world) || banner::end_for(world).is_some()
+    world
+        .get_resource::<crate::sim::replay::Watching>()
+        .is_some()
+        || crate::tutorial::playing(world)
+        || banner::end_for(world).is_some()
 }
 
 /// The tutorial's tip as shown (for `--test`).
@@ -321,7 +383,14 @@ pub struct TutorialTip {
 /// The tutorial's tip while it shows (for `--test`).
 pub fn tutorial_tip(world: &World) -> Option<TutorialTip> {
     let hud = world.get_resource::<Hud>()?;
-    hud.tips.showing(world).map(|(words, arrow, ring)| TutorialTip { words, arrow, ring, next: hud.tips.next() })
+    hud.tips
+        .showing(world)
+        .map(|(words, arrow, ring)| TutorialTip {
+            words,
+            arrow,
+            ring,
+            next: hud.tips.next(),
+        })
 }
 
 /// The match's end's Statistics and Main menu buttons, and the statistics as shown, a line a row
@@ -341,8 +410,12 @@ pub fn show_replay_kept(world: &mut World, text: &str) {
 
 /// Shows why a changed data file was refused, or nothing.
 pub fn show_data_error(world: &mut World, error: Option<&str>) {
-    let Some(entity) = world.get_resource::<Hud>().map(|h| h.data_error) else { return };
-    let text = error.map_or_else(String::new, |e| crate::lang::text_with(world, "data.refused", &[("why", e)]));
+    let Some(entity) = world.get_resource::<Hud>().map(|h| h.data_error) else {
+        return;
+    };
+    let text = error.map_or_else(String::new, |e| {
+        crate::lang::text_with(world, "data.refused", &[("why", e)])
+    });
     set_text(world, entity, &text);
 }
 
@@ -375,12 +448,24 @@ impl Room {
 /// returns the room it leaves the HUD. Sets the engine's `UiScale`, so every node and every label
 /// on one is drawn at that scale.
 pub fn room(world: &mut World) -> Room {
-    let window = world.get_resource::<WindowInfo>().map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
-    let density = world.get_resource::<gizmo::core::window::DisplayScale>().map_or(1.0, |d| d.get());
-    let safe = world.get_resource::<gizmo::core::window::SafeArea>().map(|a| *a).unwrap_or_default();
+    let window = world
+        .get_resource::<WindowInfo>()
+        .map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width, w.height));
+    let density = world
+        .get_resource::<gizmo::core::window::DisplayScale>()
+        .map_or(1.0, |d| d.get());
+    let safe = world
+        .get_resource::<gizmo::core::window::SafeArea>()
+        .map(|a| *a)
+        .unwrap_or_default();
     let (scale, room) = fit(window, density, &safe, touch_first(world));
     if world.get_resource::<gizmo::ui::UiScale>().as_deref() != Some(&scale) {
-        tracing::info!(factor = scale.factor(), width = room.size.x, height = room.size.y, "interface scaled to the screen");
+        tracing::info!(
+            factor = scale.factor(),
+            width = room.size.x,
+            height = room.size.y,
+            "interface scaled to the screen"
+        );
         world.insert_resource(scale);
     }
     room
@@ -388,14 +473,29 @@ pub fn room(world: &mut World) -> Room {
 
 /// The interface's scale and the HUD's room on a `window` (frame pixels) of `density` frame pixels
 /// per logical one, `safe` of it covered, on a touch screen or not.
-fn fit(window: Vec2, density: f32, safe: &gizmo::core::window::SafeArea, touch: bool) -> (gizmo::ui::UiScale, Room) {
-    let (near, far) = (Vec2::new(safe.left, safe.top).max(Vec2::ZERO), Vec2::new(safe.right, safe.bottom).max(Vec2::ZERO));
+fn fit(
+    window: Vec2,
+    density: f32,
+    safe: &gizmo::core::window::SafeArea,
+    touch: bool,
+) -> (gizmo::ui::UiScale, Room) {
+    let (near, far) = (
+        Vec2::new(safe.left, safe.top).max(Vec2::ZERO),
+        Vec2::new(safe.right, safe.bottom).max(Vec2::ZERO),
+    );
     let uncovered = (window - near - far).max(Vec2::ONE);
     let logical = uncovered / density;
     let least = (logical.x / ROOM.x).min(logical.y / ROOM.y).min(1.0);
     let scale = gizmo::ui::UiScale::fixed(if touch { least.max(TOUCH_LEAST) } else { least });
     let px = scale.on_display(density);
-    (scale, Room { size: uncovered / px, origin: near / px, px })
+    (
+        scale,
+        Room {
+            size: uncovered / px,
+            origin: near / px,
+            px,
+        },
+    )
 }
 
 /// The screen is first of all a touch screen, whatever was used last (a resource): a phone's or a
@@ -418,7 +518,11 @@ fn touch_first(world: &World) -> bool {
 /// pixels wide.
 fn node(world: &mut World, fill: Vec4, edge: f32) -> Entity {
     let e = world.spawn_bundle(NodeBundle {
-        style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(edge)), ..Default::default() },
+        style: Style {
+            position_type: PositionType::Absolute,
+            border: UiRect::all(Val::Px(edge)),
+            ..Default::default()
+        },
         background_color: BackgroundColor(fill),
         ..Default::default()
     });
@@ -452,7 +556,10 @@ fn thick_panel(world: &mut World) -> Entity {
 /// darkening to `#07090d` at the edges. Placed over the whole window by its screen.
 fn backdrop(world: &mut World) -> Entity {
     let e = node(world, BACKDROP_EDGE, 0.0);
-    world.add_component(e, BackgroundGradient::radial(Vec2::new(0.5, 0.42), BACKDROP_MIDDLE, BACKDROP_EDGE));
+    world.add_component(
+        e,
+        BackgroundGradient::radial(Vec2::new(0.5, 0.42), BACKDROP_MIDDLE, BACKDROP_EDGE),
+    );
     e
 }
 
@@ -483,7 +590,13 @@ const BADGE: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.62);
 /// Places badge `e`, showing `text`, in the bottom-right corner of the box at `at`, `size` across.
 fn place_badge(world: &mut World, e: Entity, at: Vec2, size: Vec2, text: &str, shown: bool) {
     let across = Vec2::new(8.0 + 8.0 * text.chars().count() as f32, 17.0);
-    place(world, e, at + size - across - Vec2::splat(3.0), across, shown && !text.is_empty());
+    place(
+        world,
+        e,
+        at + size - across - Vec2::splat(3.0),
+        across,
+        shown && !text.is_empty(),
+    );
     set_text(world, e, text);
 }
 
@@ -498,13 +611,20 @@ fn raise(world: &mut World, nodes: &[Entity], layer: ZIndex) {
 type Button = (Entity, Entity);
 
 fn button(world: &mut World, font: FontId, size: f32) -> Button {
-    (bare_button(world), label(world, font, size, TextAnchor::Center))
+    (
+        bare_button(world),
+        label(world, font, size, TextAnchor::Center),
+    )
 }
 
 /// A button with nothing on it, for an icon: a lighter pane, the hairline round it.
 fn bare_button(world: &mut World) -> Entity {
     let b = world.spawn_bundle(gizmo::ui::ButtonBundle {
-        style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(1.0)), ..Default::default() },
+        style: Style {
+            position_type: PositionType::Absolute,
+            border: UiRect::all(Val::Px(1.0)),
+            ..Default::default()
+        },
         background_color: BackgroundColor(BUTTON_FILL),
         ..Default::default()
     });
@@ -525,25 +645,45 @@ fn frost(world: &mut World, b: Entity) {
 /// Whether the player is on the touch screen: the last pointer was a finger. Nothing hovers
 /// under a finger, so what the HUD shows under the pointer it shows only while pressed there.
 fn touching(world: &World) -> bool {
-    world.get_resource::<gizmo::rts::RtsTouch>().is_some_and(|t| t.active())
+    world
+        .get_resource::<gizmo::rts::RtsTouch>()
+        .is_some_and(|t| t.active())
 }
 
 /// Whether the pointer is over button `e` — on a touch screen, pressing it ([`touch_first`]: where
 /// a finger lifted, the pointer stays).
 fn pointed_at(world: &World, e: Entity) -> bool {
-    let wanted = if touch_first(world) { [gizmo::ui::Interaction::Pressed; 2] } else { [gizmo::ui::Interaction::Hovered, gizmo::ui::Interaction::Pressed] };
-    world.query::<&gizmo::ui::Interaction>().get(e).is_some_and(|i| wanted.contains(i))
+    let wanted = if touch_first(world) {
+        [gizmo::ui::Interaction::Pressed; 2]
+    } else {
+        [
+            gizmo::ui::Interaction::Hovered,
+            gizmo::ui::Interaction::Pressed,
+        ]
+    };
+    world
+        .query::<&gizmo::ui::Interaction>()
+        .get(e)
+        .is_some_and(|i| wanted.contains(i))
 }
 
 /// Whether button `e` was clicked (or tapped) this frame.
 fn clicked(world: &World, e: Entity) -> bool {
-    world.query::<&gizmo::ui::Clicked>().get(e).is_some_and(|c| c.0)
+    world
+        .query::<&gizmo::ui::Clicked>()
+        .get(e)
+        .is_some_and(|c| c.0)
 }
 
 /// A text node: `size` pixel letters, anchored as `anchor` in its box.
 fn label(world: &mut World, font: FontId, size: f32, anchor: TextAnchor) -> Entity {
     let e = node(world, Vec4::ZERO, 0.0);
-    world.add_component(e, Text::screen("", font, size, Vec2::ZERO).with_anchor(anchor).with_color(TEXT));
+    world.add_component(
+        e,
+        Text::screen("", font, size, Vec2::ZERO)
+            .with_anchor(anchor)
+            .with_color(TEXT),
+    );
     e
 }
 
@@ -552,7 +692,11 @@ fn place(world: &mut World, e: Entity, at: Vec2, size: Vec2, shown: bool) {
     if let Some(mut s) = world.query_mut::<&mut Style>().get_mut(e) {
         let inset = UiRect::new(Val::Px(at.x), Val::Auto, Val::Px(at.y), Val::Auto);
         let display = if shown { Display::Flex } else { Display::None };
-        if s.inset != inset || s.width != Val::Px(size.x) || s.height != Val::Px(size.y) || s.display != display {
+        if s.inset != inset
+            || s.width != Val::Px(size.x)
+            || s.height != Val::Px(size.y)
+            || s.display != display
+        {
             s.inset = inset;
             s.width = Val::Px(size.x);
             s.height = Val::Px(size.y);
@@ -601,18 +745,42 @@ mod tests {
     fn the_room_is_the_safe_area_and_a_finger_keeps_its_buttons_large_enough() {
         // A desktop window with room to spare: a layout pixel is a frame pixel, all of it the HUD's.
         let (scale, room) = fit(Vec2::new(1920.0, 1080.0), 1.0, &SafeArea::default(), false);
-        assert_eq!((scale.factor(), room), (1.0, Room { size: Vec2::new(1920.0, 1080.0), origin: Vec2::ZERO, px: 1.0 }));
+        assert_eq!(
+            (scale.factor(), room),
+            (
+                1.0,
+                Room {
+                    size: Vec2::new(1920.0, 1080.0),
+                    origin: Vec2::ZERO,
+                    px: 1.0
+                }
+            )
+        );
 
         // A phone held sideways, its camera hole covering 80 frame pixels at the left.
         let phone = Vec2::new(1428.0, 642.0);
-        let hole = SafeArea { left: 80.0, ..Default::default() };
+        let hole = SafeArea {
+            left: 80.0,
+            ..Default::default()
+        };
         let (mouse, _) = fit(phone, 1.636, &hole, false);
         let (finger, room) = fit(phone, 1.636, &hole, true);
-        assert!(mouse.factor() < TOUCH_LEAST, "the room alone would make it smaller: {}", mouse.factor());
+        assert!(
+            mouse.factor() < TOUCH_LEAST,
+            "the room alone would make it smaller: {}",
+            mouse.factor()
+        );
         assert_eq!(finger.factor(), TOUCH_LEAST, "a 64 px button stays 48 dp");
         assert!((room.px - TOUCH_LEAST * 1.636).abs() < 1e-4);
-        assert!((room.origin.x * room.px - 80.0).abs() < 1e-3 && room.origin.y == 0.0, "clear of the hole: {:?}", room.origin);
-        assert!(((room.origin.x + room.size.x) * room.px - phone.x).abs() < 1e-3, "to the window's right edge");
+        assert!(
+            (room.origin.x * room.px - 80.0).abs() < 1e-3 && room.origin.y == 0.0,
+            "clear of the hole: {:?}",
+            room.origin
+        );
+        assert!(
+            ((room.origin.x + room.size.x) * room.px - phone.x).abs() < 1e-3,
+            "to the window's right edge"
+        );
         // A pointer at the hole's edge is at the room's left.
         assert!(room.from_window(Vec2::new(80.0, 0.0)).length() < 1e-3);
     }
@@ -627,6 +795,9 @@ mod tests {
         let (mouse_row, mouse_top) = (quick::row(&world), command_grid::top(&world, window));
         world.insert_resource(TouchScreen);
         assert!(quick::row(&world) > mouse_row, "finger-sized quick buttons");
-        assert!(command_grid::top(&world, window) > mouse_top, "the empty grid folded away");
+        assert!(
+            command_grid::top(&world, window) > mouse_top,
+            "the empty grid folded away"
+        );
     }
 }

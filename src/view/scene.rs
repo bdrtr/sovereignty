@@ -12,7 +12,10 @@ pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: 
     let ground = match palette.terrain.iter().find(|s| s.name == GROUND_SWATCH) {
         Some(swatch) => super::albedo(swatch.colour),
         None => {
-            tracing::warn!(swatch = GROUND_SWATCH, "terrain swatch missing from palette.ron; ground drawn grey");
+            tracing::warn!(
+                swatch = GROUND_SWATCH,
+                "terrain swatch missing from palette.ron; ground drawn grey"
+            );
             Vec4::new(0.2, 0.2, 0.2, 1.0)
         }
     };
@@ -21,7 +24,8 @@ pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: 
     super::decor::spawn(world, map);
     // A warm afternoon sun.
     world.spawn_bundle((
-        Transform::new(Vec3::ZERO).with_rotation(Quat::from_rotation_y(0.6) * Quat::from_rotation_x(-0.95)),
+        Transform::new(Vec3::ZERO)
+            .with_rotation(Quat::from_rotation_y(0.6) * Quat::from_rotation_x(-0.95)),
         GlobalTransform::default(),
         DirectionalLight::new(Vec3::new(1.0, 0.93, 0.82), 3.0, LightRole::Sun),
     ));

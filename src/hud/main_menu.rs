@@ -13,7 +13,10 @@ use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 
-use super::{backdrop, button, clicked, label, node, panel, place, pointed_at, set_fill, set_icon, set_text, Button, Fonts, ACCENT, BUTTON_FILL, HOVER, TEXT};
+use super::{
+    backdrop, button, clicked, label, node, panel, place, pointed_at, set_fill, set_icon, set_text,
+    Button, Fonts, ACCENT, BUTTON_FILL, HOVER, TEXT,
+};
 use crate::data::GameData;
 use crate::lang::{self, Kind};
 use crate::sim::HZ;
@@ -119,12 +122,23 @@ struct ReplayList {
 impl MainMenu {
     /// The button of `item`, if the menu offers it (for `--test`).
     pub fn button(&self, item: Item) -> Option<Entity> {
-        self.items.iter().find(|(i, _)| *i == item && self.offers(*i)).map(|(_, b)| b.0)
+        self.items
+            .iter()
+            .find(|(i, _)| *i == item && self.offers(*i))
+            .map(|(_, b)| b.0)
     }
 
     /// The listed replays' buttons, newest first, and Back (for `--test`).
     pub fn replay_buttons(&self) -> (Vec<Entity>, Entity) {
-        (self.list.rows.iter().take(self.list.kept.as_ref().map_or(0, Vec::len)).map(|b| b.0).collect(), self.list.back.0)
+        (
+            self.list
+                .rows
+                .iter()
+                .take(self.list.kept.as_ref().map_or(0, Vec::len))
+                .map(|b| b.0)
+                .collect(),
+            self.list.back.0,
+        )
     }
 
     /// Whether `item` is offered here: the tutorial where the data has one, Replays where they are
@@ -144,7 +158,10 @@ impl MainMenu {
 pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<Vec<KeptReplay>>) {
     let backdrop = backdrop(world);
     let title = label(world, fonts.heading, 72.0, TextAnchor::Center);
-    if let Some(mut t) = world.query_mut::<&mut gizmo::renderer::components::Text>().get_mut(title) {
+    if let Some(mut t) = world
+        .query_mut::<&mut gizmo::renderer::components::Text>()
+        .get_mut(title)
+    {
         t.color = TEXT;
     }
     let motifs = data
@@ -159,7 +176,16 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
             e
         })
         .collect();
-    let items = [Item::Play, Item::Tutorial, Item::Replays, Item::Settings, Item::Quit].into_iter().map(|item| (item, button(world, fonts.heading, 22.0))).collect();
+    let items = [
+        Item::Play,
+        Item::Tutorial,
+        Item::Replays,
+        Item::Settings,
+        Item::Quit,
+    ]
+    .into_iter()
+    .map(|item| (item, button(world, fonts.heading, 22.0)))
+    .collect();
     let version = label(world, fonts.body, 14.0, TextAnchor::BottomRight);
     let kept = replays.map(|mut r| {
         r.truncate(MOST_REPLAYS);
@@ -168,14 +194,28 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
     let list = ReplayList {
         panel: panel(world),
         title: label(world, fonts.heading, 28.0, TextAnchor::Center),
-        rows: (0..MOST_REPLAYS).map(|_| button(world, fonts.body, 16.0)).collect(),
+        rows: (0..MOST_REPLAYS)
+            .map(|_| button(world, fonts.body, 16.0))
+            .collect(),
         said: label(world, fonts.body, 16.0, TextAnchor::Center),
         back: button(world, fonts.heading, 20.0),
         kept,
         refused: None,
     };
-    tracing::info!(replays = list.kept.as_ref().map(Vec::len), "main menu shown");
-    world.insert_resource(MainMenu { backdrop, title, motifs, items, tutorial: data.tutorial.is_some(), version, list, listing: false });
+    tracing::info!(
+        replays = list.kept.as_ref().map(Vec::len),
+        "main menu shown"
+    );
+    world.insert_resource(MainMenu {
+        backdrop,
+        title,
+        motifs,
+        items,
+        tutorial: data.tutorial.is_some(),
+        version,
+        list,
+        listing: false,
+    });
 }
 
 /// Lays the menu out in a `window` of layout pixels and says what the player asked for, if they
@@ -189,7 +229,12 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
 
     // The title, the motifs and the column, as one block in the middle.
     let column = !menu.listing;
-    let offered: Vec<(Item, Button)> = menu.items.iter().copied().filter(|(i, _)| menu.offers(*i)).collect();
+    let offered: Vec<(Item, Button)> = menu
+        .items
+        .iter()
+        .copied()
+        .filter(|(i, _)| menu.offers(*i))
+        .collect();
     for &(item, (b, text)) in &menu.items {
         if !menu.offers(item) {
             place(world, b, Vec2::ZERO, Vec2::ZERO, false);
@@ -198,12 +243,21 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
     }
     let block = TITLE + MOTIF + BELOW_MOTIFS + offered.len() as f32 * (row + gap) - gap;
     let top = ((window.y - block) / 2.0).max(0.0);
-    place(world, menu.title, Vec2::new(0.0, top), Vec2::new(window.x, TITLE), column);
+    place(
+        world,
+        menu.title,
+        Vec2::new(0.0, top),
+        Vec2::new(window.x, TITLE),
+        column,
+    );
     let words = lang::text(world, "menu.title");
     set_text(world, menu.title, &words);
     let across = menu.motifs.len() as f32 * (MOTIF + MOTIF_GAP) - MOTIF_GAP;
     for (i, &m) in menu.motifs.iter().enumerate() {
-        let at = Vec2::new((window.x - across) / 2.0 + i as f32 * (MOTIF + MOTIF_GAP), top + TITLE);
+        let at = Vec2::new(
+            (window.x - across) / 2.0 + i as f32 * (MOTIF + MOTIF_GAP),
+            top + TITLE,
+        );
         place(world, m, at, Vec2::splat(MOTIF), column);
     }
     let mut y = top + TITLE + MOTIF + BELOW_MOTIFS;
@@ -211,7 +265,15 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
         let at = Vec2::new((window.x - COLUMN) / 2.0, y);
         place(world, b, at, Vec2::new(COLUMN, row), column);
         place(world, text, at, Vec2::new(COLUMN, row), column);
-        set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
+        set_fill(
+            world,
+            b,
+            if pointed_at(world, b) {
+                HOVER
+            } else {
+                BUTTON_FILL
+            },
+        );
         let words = lang::text(world, item.key());
         set_text(world, text, &words);
         y += row + gap;
@@ -230,7 +292,13 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
             Item::Quit => choice = Some(Choice::Quit),
         }
     }
-    place(world, menu.version, Vec2::ZERO, window - Vec2::splat(10.0), true);
+    place(
+        world,
+        menu.version,
+        Vec2::ZERO,
+        window - Vec2::splat(10.0),
+        true,
+    );
     set_text(world, menu.version, concat!("v", env!("CARGO_PKG_VERSION")));
 
     if let Some(watch) = menu.list.update(world, window, data, menu.listing, touch) {
@@ -246,7 +314,14 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
 impl ReplayList {
     /// Lays the list out, shown or not; `Some(Some(path))` when a replay was clicked, `Some(None)`
     /// for Back.
-    fn update(&self, world: &mut World, window: Vec2, data: &GameData, shown: bool, touch: bool) -> Option<Option<PathBuf>> {
+    fn update(
+        &self,
+        world: &mut World,
+        window: Vec2,
+        data: &GameData,
+        shown: bool,
+        touch: bool,
+    ) -> Option<Option<PathBuf>> {
         let row = if touch { ROW_TOUCH.0 } else { LIST_ROW };
         let gap = if touch { ROW_TOUCH.1 } else { 6.0 };
         // As many rows as the window holds, under the title and over the line and Back.
@@ -267,8 +342,18 @@ impl ReplayList {
             let b_at = at + Vec2::new(PAD, LIST_TITLE + i as f32 * (row + gap));
             place(world, b, b_at, Vec2::new(width - 2.0 * PAD, row), here);
             place(world, text, b_at, Vec2::new(width - 2.0 * PAD, row), here);
-            let Some(kept) = kept.get(i).filter(|_| here) else { continue };
-            set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
+            let Some(kept) = kept.get(i).filter(|_| here) else {
+                continue;
+            };
+            set_fill(
+                world,
+                b,
+                if pointed_at(world, b) {
+                    HOVER
+                } else {
+                    BUTTON_FILL
+                },
+            );
             let words = describe(world, data, kept);
             set_text(world, text, &words);
             if clicked(world, b) {
@@ -287,10 +372,20 @@ impl ReplayList {
         let back_at = at + Vec2::new((width - COLUMN) / 2.0, height - PAD - ROW.0);
         place(world, b, back_at, Vec2::new(COLUMN, ROW.0), shown);
         place(world, text, back_at, Vec2::new(COLUMN, ROW.0), shown);
-        set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
+        set_fill(
+            world,
+            b,
+            if pointed_at(world, b) {
+                HOVER
+            } else {
+                BUTTON_FILL
+            },
+        );
         let words = lang::text(world, "menu.back");
         set_text(world, text, &words);
-        let escape = world.get_resource::<Input>().is_some_and(|i| code_from_name(BACK_KEY).is_some_and(|k| i.is_key_just_pressed(k)));
+        let escape = world
+            .get_resource::<Input>()
+            .is_some_and(|i| code_from_name(BACK_KEY).is_some_and(|k| i.is_key_just_pressed(k)));
         if shown && (clicked(world, b) || escape) {
             asked = Some(None);
         }
@@ -301,13 +396,30 @@ impl ReplayList {
 /// A kept replay in a line: when, where, who, how long.
 fn describe(world: &World, data: &GameData, kept: &KeptReplay) -> String {
     let map = match &kept.map {
-        Some(id) => data.maps.templates.get(id).map_or_else(|| id.clone(), |t| lang::name(world, Kind::Map, id, &t.name)),
+        Some(id) => data
+            .maps
+            .templates
+            .get(id)
+            .map_or_else(|| id.clone(), |t| lang::name(world, Kind::Map, id, &t.name)),
         None => lang::text(world, "menu.test_map"),
     };
-    let nations: Vec<String> = kept.nations.iter().map(|id| data.nations.get(id).map_or_else(|| id.clone(), |n| lang::name(world, Kind::Nation, id, &n.name))).collect();
+    let nations: Vec<String> = kept
+        .nations
+        .iter()
+        .map(|id| {
+            data.nations.get(id).map_or_else(
+                || id.clone(),
+                |n| lang::name(world, Kind::Nation, id, &n.name),
+            )
+        })
+        .collect();
     let seconds = kept.steps / u64::from(HZ);
     let length = format!("{}:{:02}", seconds / 60, seconds % 60);
-    format!("{}  ·  {map}  ·  {}  ·  {length}", kept.when, nations.join(", "))
+    format!(
+        "{}  ·  {map}  ·  {}  ·  {length}",
+        kept.when,
+        nations.join(", ")
+    )
 }
 
 /// The replays this computer keeps, newest first, to list: offered once the window knows its
@@ -328,8 +440,19 @@ pub fn refuse(world: &mut World, why: &str) {
 
 /// Takes the menu off the screen.
 pub fn close(world: &mut World) {
-    let Some(menu) = world.remove_resource::<MainMenu>() else { return };
-    let mut nodes = vec![menu.backdrop, menu.title, menu.version, menu.list.panel, menu.list.title, menu.list.said, menu.list.back.0, menu.list.back.1];
+    let Some(menu) = world.remove_resource::<MainMenu>() else {
+        return;
+    };
+    let mut nodes = vec![
+        menu.backdrop,
+        menu.title,
+        menu.version,
+        menu.list.panel,
+        menu.list.title,
+        menu.list.said,
+        menu.list.back.0,
+        menu.list.back.1,
+    ];
     nodes.extend(menu.motifs);
     for (_, (b, t)) in menu.items {
         nodes.extend([b, t]);

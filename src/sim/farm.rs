@@ -42,14 +42,31 @@ pub enum Refused {
 
 /// Grows the field of `farm`, a building just finished, if its kind grows one.
 pub(super) fn grow(world: &mut World, farm: Entity) {
-    let Some((id, owner, kind, at)) = world.query::<(&SimBuilding, &Transform)>().get(farm).map(|(b, t)| (b.id, b.owner, b.kind.clone(), t.position)) else { return };
+    let Some((id, owner, kind, at)) = world
+        .query::<(&SimBuilding, &Transform)>()
+        .get(farm)
+        .map(|(b, t)| (b.id, b.owner, b.kind.clone(), t.position))
+    else {
+        return;
+    };
     let field = {
-        let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
-        data.buildings.get(&kind).and_then(|b| b.field.clone()).and_then(|f| data.resources.get(&f).cloned())
+        let data = world
+            .get_resource::<GameData>()
+            .expect("sim::setup inserts the GameData");
+        data.buildings
+            .get(&kind)
+            .and_then(|b| b.field.clone())
+            .and_then(|f| data.resources.get(&f).cloned())
     };
     if let Some(mut def) = field {
         // The owner's technologies add to what the field holds (Plow, Three-Field System).
-        let bonus = world.get_resource::<super::Modifiers>().map_or(0.0, |m| m.bonus(owner, std::slice::from_ref(&def.id), crate::data::Stat::Amount));
+        let bonus = world.get_resource::<super::Modifiers>().map_or(0.0, |m| {
+            m.bonus(
+                owner,
+                std::slice::from_ref(&def.id),
+                crate::data::Stat::Amount,
+            )
+        });
         def.amount += bonus.max(0.0).round() as u32;
         let node = resource::spawn_field(world, &def, id, owner, at);
         tracing::debug!(farm = id.0, owner = owner.0, node = node.0, "field grown");
@@ -58,25 +75,53 @@ pub(super) fn grow(world: &mut World, farm: Entity) {
 
 /// `farm`'s field ran out: reseeded if `owner` has a reseed queued, else the farm is gone.
 pub(super) fn run_out(world: &mut World, farm: SimId, owner: PlayerId) {
-    let Some(entity) = world.get_resource::<SimIndex>().and_then(|i| i.entity(farm)) else { return };
-    let step = world.get_resource::<super::SimClock>().map_or(0, |c| c.step);
+    let Some(entity) = world
+        .get_resource::<SimIndex>()
+        .and_then(|i| i.entity(farm))
+    else {
+        return;
+    };
+    let step = world
+        .get_resource::<super::SimClock>()
+        .map_or(0, |c| c.step);
     let queued = world.get_resource::<Reseeds>().map_or(0, |r| r.of(owner));
     if queued > 0 {
         if let Some(mut r) = world.get_resource_mut::<Reseeds>() {
             r.0.insert(owner, queued - 1);
         }
-        tracing::debug!(step, farm = farm.0, owner = owner.0, left = queued - 1, "farm reseeded");
+        tracing::debug!(
+            step,
+            farm = farm.0,
+            owner = owner.0,
+            left = queued - 1,
+            "farm reseeded"
+        );
         return grow(world, entity);
     }
     tracing::debug!(step, farm = farm.0, owner = owner.0, "farm ran out");
-    let Some((b, at)) = world.query::<(&SimBuilding, &Transform)>().get(entity).map(|(b, t)| (b.clone(), t.position)) else { return };
+    let Some((b, at)) = world
+        .query::<(&SimBuilding, &Transform)>()
+        .get(entity)
+        .map(|(b, t)| (b.clone(), t.position))
+    else {
+        return;
+    };
     let cells = world.get_resource::<gizmo::rts::PlacementGrid>().map(|g| {
-        g.footprint_at(at, ((b.footprint.x / CELL_SIZE).round() as u32, (b.footprint.y / CELL_SIZE).round() as u32))
+        g.footprint_at(
+            at,
+            (
+                (b.footprint.x / CELL_SIZE).round() as u32,
+                (b.footprint.y / CELL_SIZE).round() as u32,
+            ),
+        )
     });
     if let Some(cells) = cells {
         super::building::free_ground(world, &b, cells);
     }
-    world.get_resource_mut::<SimIndex>().expect("sim::setup").remove(farm);
+    world
+        .get_resource_mut::<SimIndex>()
+        .expect("sim::setup")
+        .remove(farm);
     if let Some(e) = world.live(entity) {
         world.despawn(e);
     }
@@ -85,9 +130,18 @@ pub(super) fn run_out(world: &mut World, farm: SimId, owner: PlayerId) {
 /// Takes away the field of `farm` (destroyed): nothing grows on rubble.
 pub(super) fn remove_field(world: &mut World, farm: SimId) {
     let field = {
-        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let Some(index) = world.get_resource::<SimIndex>() else {
+            return;
+        };
         let nodes = world.query::<&SimResource>();
-        let found = index.iter().find(|(_, e)| nodes.get(*e).is_some_and(|n| n.farm.is_some_and(|(f, _)| f == farm))).map(|(_, e)| e);
+        let found = index
+            .iter()
+            .find(|(_, e)| {
+                nodes
+                    .get(*e)
+                    .is_some_and(|n| n.farm.is_some_and(|(f, _)| f == farm))
+            })
+            .map(|(_, e)| e);
         found
     };
     if let Some(e) = field {
@@ -96,17 +150,43 @@ pub(super) fn remove_field(world: &mut World, farm: SimId) {
 }
 
 /// Queues `count` reseeds at `player`'s `mill`, paying a farm's price for each.
-pub(super) fn queue(world: &mut World, player: PlayerId, mill: SimId, count: u32) -> Result<(), Refused> {
-    let entity = world.get_resource::<SimIndex>().and_then(|i| i.entity(mill)).ok_or(Refused::NotAMill)?;
+pub(super) fn queue(
+    world: &mut World,
+    player: PlayerId,
+    mill: SimId,
+    count: u32,
+) -> Result<(), Refused> {
+    let entity = world
+        .get_resource::<SimIndex>()
+        .and_then(|i| i.entity(mill))
+        .ok_or(Refused::NotAMill)?;
     let price = {
-        let data = world.get_resource::<GameData>().expect("sim::setup inserts the GameData");
-        let b = world.query::<&SimBuilding>().get(entity).filter(|b| b.owner == player).ok_or(Refused::NotAMill)?.kind.clone();
+        let data = world
+            .get_resource::<GameData>()
+            .expect("sim::setup inserts the GameData");
+        let b = world
+            .query::<&SimBuilding>()
+            .get(entity)
+            .filter(|b| b.owner == player)
+            .ok_or(Refused::NotAMill)?
+            .kind
+            .clone();
         if !data.buildings.get(&b).is_some_and(|d| d.reseeds) {
             return Err(Refused::NotAMill);
         }
-        let farm = data.buildings.values().find(|d| d.field.is_some()).ok_or(Refused::NotAMill)?.id.clone();
+        let farm = data
+            .buildings
+            .values()
+            .find(|d| d.field.is_some())
+            .ok_or(Refused::NotAMill)?
+            .id
+            .clone();
         let one = super::modifiers::exact_price(world, player, &farm);
-        Stock { food: one.food * u64::from(count), wood: one.wood * u64::from(count), gold: one.gold * u64::from(count) }
+        Stock {
+            food: one.food * u64::from(count),
+            wood: one.wood * u64::from(count),
+            gold: one.gold * u64::from(count),
+        }
     };
     if world.query::<&Construction>().get(entity).is_some() {
         return Err(Refused::NotBuilt);

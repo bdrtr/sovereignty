@@ -19,7 +19,10 @@ use std::sync::LazyLock;
 use gizmo::prelude::*;
 
 /// Each language the game speaks, with its table; English, the first, is the fallback.
-const TABLES: [(&str, &str); 2] = [("en", include_str!("../assets/locale/en.json")), ("tr", include_str!("../assets/locale/tr.json"))];
+const TABLES: [(&str, &str); 2] = [
+    ("en", include_str!("../assets/locale/en.json")),
+    ("tr", include_str!("../assets/locale/tr.json")),
+];
 
 /// The languages it speaks, by their codes.
 pub const LANGUAGES: [&str; 2] = [TABLES[0].0, TABLES[1].0];
@@ -37,7 +40,11 @@ pub fn locale(language: &str) -> Locale {
         }
     }
     locale.set_fallback(TABLES[0].0);
-    let language = if LANGUAGES.contains(&language) { language } else { TABLES[0].0 };
+    let language = if LANGUAGES.contains(&language) {
+        language
+    } else {
+        TABLES[0].0
+    };
     locale.set_language(language);
     locale
 }
@@ -46,12 +53,19 @@ pub fn locale(language: &str) -> Locale {
 /// for none — from this frame, every word on screen being written each frame. A world without the
 /// player's settings (a test, the bench) keeps the language it has.
 pub fn follow(world: &mut World) {
-    let Some(asked) = world.get_resource::<crate::prefs::Prefs>().map(|p| p.language.clone()) else { return };
+    let Some(asked) = world
+        .get_resource::<crate::prefs::Prefs>()
+        .map(|p| p.language.clone())
+    else {
+        return;
+    };
     let wanted: &str = match asked.as_deref() {
         Some(l) if LANGUAGES.contains(&l) => l,
         _ => system(),
     };
-    let speaking = world.get_resource::<Locale>().map(|l| l.language().to_string());
+    let speaking = world
+        .get_resource::<Locale>()
+        .map(|l| l.language().to_string());
     if speaking.as_deref() == Some(wanted) {
         return;
     }
@@ -68,7 +82,10 @@ pub fn follow(world: &mut World) {
 /// The system's language, if the game speaks it; else English.
 pub fn system() -> &'static str {
     let wanted = Locale::system_language();
-    LANGUAGES.into_iter().find(|l| wanted.as_deref() == Some(*l)).unwrap_or(LANGUAGES[0])
+    LANGUAGES
+        .into_iter()
+        .find(|l| wanted.as_deref() == Some(*l))
+        .unwrap_or(LANGUAGES[0])
 }
 
 /// `f` under the world's language, or English.
@@ -140,13 +157,20 @@ pub fn name(world: &World, kind: Kind, id: &str, english: &str) -> String {
 
 /// An age's name: "Kingdom Age".
 pub fn age(world: &World, age: crate::data::Age) -> String {
-    name(world, Kind::Age, &format!("{age:?}").to_lowercase(), &format!("{age:?} Age"))
+    name(
+        world,
+        Kind::Age,
+        &format!("{age:?}").to_lowercase(),
+        &format!("{age:?} Age"),
+    )
 }
 
 /// The data's one-line description of the `kind` with `id`, whose English (the data's) is
 /// `english`: another language has it under `desc.<kind>.<id>`.
 pub fn described(world: &World, kind: Kind, id: &str, english: &str) -> String {
-    with(world, |l| translated(l, &format!("desc.{}.{id}", kind.key()), english))
+    with(world, |l| {
+        translated(l, &format!("desc.{}.{id}", kind.key()), english)
+    })
 }
 
 fn named(locale: &Locale, kind: Kind, id: &str, english: &str) -> String {
@@ -203,7 +227,11 @@ pub fn list(world: &World, items: &[String]) -> String {
     match items {
         [] => String::new(),
         [one] => one.clone(),
-        [rest @ .., last] => text_with(world, "list.and", &[("rest", &rest.join(", ")), ("last", last)]),
+        [rest @ .., last] => text_with(
+            world,
+            "list.and",
+            &[("rest", &rest.join(", ")), ("last", last)],
+        ),
     }
 }
 

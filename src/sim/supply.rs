@@ -26,16 +26,25 @@ gizmo::core::impl_component!(OutOfSupply);
 
 /// Whether `player`'s army is in supply at `at`.
 pub fn supplied(regions: &Regions, player: PlayerId, at: Vec2) -> bool {
-    regions.at(at).map(|id| regions.get(id)).is_some_and(|r| r.owner == Some(player) && (r.linked || r.home))
+    regions
+        .at(at)
+        .map(|id| regions.get(id))
+        .is_some_and(|r| r.owner == Some(player) && (r.linked || r.home))
 }
 
 pub(super) fn step(world: &mut World) {
-    let Some(regions) = world.get_resource::<Regions>().map(|r| r.clone()) else { return };
+    let Some(regions) = world.get_resource::<Regions>().map(|r| r.clone()) else {
+        return;
+    };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     let changes: Vec<(Entity, bool)> = {
-        let Some(data) = world.get_resource::<GameData>() else { return };
+        let Some(data) = world.get_resource::<GameData>() else {
+            return;
+        };
         let exempt = &data.rules.supply.exempt;
-        let army = |d: &crate::data::UnitDef| d.water.is_none() && d.attack.is_some() && !d.tags.iter().any(|t| exempt.contains(t));
+        let army = |d: &crate::data::UnitDef| {
+            d.water.is_none() && d.attack.is_some() && !d.tags.iter().any(|t| exempt.contains(t))
+        };
         let marked = world.query::<&OutOfSupply>();
         world
             .query::<(Entity, &SimUnit, &Transform, &Combat)>()
@@ -59,8 +68,15 @@ pub(super) fn step(world: &mut World) {
 /// Whether `unit` has been out of supply longer than the rules allow: it strikes weaker and no
 /// building heals it.
 pub fn cut_off(world: &World, unit: Entity) -> bool {
-    let Some(out) = world.query::<&OutOfSupply>().get(unit).copied() else { return false };
-    let Some(after) = world.get_resource::<GameData>().map(|d| d.rules.supply.after) else { return false };
+    let Some(out) = world.query::<&OutOfSupply>().get(unit).copied() else {
+        return false;
+    };
+    let Some(after) = world
+        .get_resource::<GameData>()
+        .map(|d| d.rules.supply.after)
+    else {
+        return false;
+    };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     step.saturating_sub(out.since) >= (after * HZ as f32).round() as u64
 }
@@ -68,7 +84,9 @@ pub fn cut_off(world: &World, unit: Entity) -> bool {
 /// The factor on `unit`'s strikes: the rules' while it is cut off, 1 otherwise.
 pub fn attack_factor(world: &World, unit: Entity) -> f32 {
     if cut_off(world, unit) {
-        world.get_resource::<GameData>().map_or(1.0, |d| d.rules.supply.attack)
+        world
+            .get_resource::<GameData>()
+            .map_or(1.0, |d| d.rules.supply.attack)
     } else {
         1.0
     }

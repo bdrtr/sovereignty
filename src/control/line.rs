@@ -40,7 +40,10 @@ pub fn cancel(world: &mut World) {
 
 /// Which store a line being given waits for: [`LOAD`] or [`UNLOAD`]; `None` when none is.
 pub fn stage(world: &World) -> Option<u32> {
-    world.get_resource::<ArmedCommand>().and_then(|a| a.0).filter(|c| *c == LOAD || *c == UNLOAD)
+    world
+        .get_resource::<ArmedCommand>()
+        .and_then(|a| a.0)
+        .filter(|c| *c == LOAD || *c == UNLOAD)
 }
 
 /// Whether `code`, an armed command's, is one of the line's.
@@ -51,7 +54,12 @@ pub fn is_line(code: u32) -> bool {
 /// A pick of `picked` (a building's id, or nothing that is one) for the line's `code` step, with
 /// `units` selected. The second store makes the line: its command. Until then the next pick is
 /// armed again — the same step after a pick that was not a store, the next one after the first.
-pub fn pick(world: &mut World, code: u32, units: Vec<SimId>, picked: Option<SimId>) -> Option<CommandKind> {
+pub fn pick(
+    world: &mut World,
+    code: u32,
+    units: Vec<SimId>,
+    picked: Option<SimId>,
+) -> Option<CommandKind> {
     let store = picked.filter(|&id| is_store(world, id));
     let from = world.get_resource::<LineDraft>().and_then(|d| d.from);
     let (next, out) = match (code, store) {
@@ -60,12 +68,24 @@ pub fn pick(world: &mut World, code: u32, units: Vec<SimId>, picked: Option<SimI
             (Some(UNLOAD), None)
         }
         (UNLOAD, Some(store)) => match from.filter(|&f| f != store) {
-            Some(from) => (None, Some(CommandKind::Haul { units, from, to: Some(store) })),
+            Some(from) => (
+                None,
+                Some(CommandKind::Haul {
+                    units,
+                    from,
+                    to: Some(store),
+                }),
+            ),
             None => (Some(UNLOAD), None),
         },
         (code, _) => (Some(code), None),
     };
-    tracing::debug!(code, store = store.map(|s| s.0), done = out.is_some(), "haul line pick");
+    tracing::debug!(
+        code,
+        store = store.map(|s| s.0),
+        done = out.is_some(),
+        "haul line pick"
+    );
     world.insert_resource(ArmedCommand(next));
     if next.is_none() {
         world.remove_resource::<LineDraft>();
@@ -75,10 +95,15 @@ pub fn pick(world: &mut World, code: u32, units: Vec<SimId>, picked: Option<SimI
 
 /// Whether `id` is one of the viewer's finished buildings that takes goods in.
 fn is_store(world: &World, id: SimId) -> bool {
-    let Some(e) = world.get_resource::<SimIndex>().and_then(|i| i.entity(id)) else { return false };
+    let Some(e) = world.get_resource::<SimIndex>().and_then(|i| i.entity(id)) else {
+        return false;
+    };
     let viewer = world.get_resource::<Viewer>().map(|v| v.player);
     world.query::<&Construction>().get(e).is_none()
-        && world.query::<&SimBuilding>().get(e).is_some_and(|b| Some(b.owner) == viewer && !b.accepts.is_empty())
+        && world
+            .query::<&SimBuilding>()
+            .get(e)
+            .is_some_and(|b| Some(b.owner) == viewer && !b.accepts.is_empty())
 }
 
 #[cfg(test)]
@@ -91,12 +116,19 @@ mod tests {
     /// A started duel for the viewer, with two camps of theirs and one ox cart.
     fn duel() -> (World, Vec<SimId>, SimId, SimId) {
         let mut world = World::new();
-        let data = crate::data::GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        let data = crate::data::GameData::load(&crate::data::default_dir())
+            .expect("repository data loads");
         let scenario = Scenario::test_duel();
         sim::setup(&mut world, data, &scenario).expect("the duel sets up");
         world.insert_resource(Viewer { player: ME });
-        let base = scenario.players.iter().find(|p| p.player == ME).expect("the viewer plays").base;
-        let camp = sim::raise_for_test(&mut world, "lumber_camp", ME, base + Vec2::new(-20.0, 16.0));
+        let base = scenario
+            .players
+            .iter()
+            .find(|p| p.player == ME)
+            .expect("the viewer plays")
+            .base;
+        let camp =
+            sim::raise_for_test(&mut world, "lumber_camp", ME, base + Vec2::new(-20.0, 16.0));
         let mine = sim::raise_for_test(&mut world, "mining_camp", ME, base + Vec2::new(20.0, 16.0));
         let cart = sim::spawn_for_test(&mut world, "ox_cart", ME, base + Vec2::new(0.0, 14.0));
         (world, vec![cart], camp, mine)
@@ -109,15 +141,30 @@ mod tests {
         assert_eq!(stage(&world), Some(LOAD));
         // Nothing that is a store: still waiting for the first.
         assert_eq!(pick(&mut world, LOAD, units.clone(), None), None);
-        assert_eq!(pick(&mut world, LOAD, units.clone(), Some(units[0])), None, "a cart is no store");
+        assert_eq!(
+            pick(&mut world, LOAD, units.clone(), Some(units[0])),
+            None,
+            "a cart is no store"
+        );
         assert_eq!(stage(&world), Some(LOAD));
         assert_eq!(pick(&mut world, LOAD, units.clone(), Some(camp)), None);
         assert_eq!(stage(&world), Some(UNLOAD));
         // The same store again is no line.
         assert_eq!(pick(&mut world, UNLOAD, units.clone(), Some(camp)), None);
         assert_eq!(stage(&world), Some(UNLOAD));
-        assert_eq!(pick(&mut world, UNLOAD, units.clone(), Some(mine)), Some(CommandKind::Haul { units, from: camp, to: Some(mine) }));
-        assert_eq!((stage(&world), world.get_resource::<LineDraft>().is_some()), (None, false), "done");
+        assert_eq!(
+            pick(&mut world, UNLOAD, units.clone(), Some(mine)),
+            Some(CommandKind::Haul {
+                units,
+                from: camp,
+                to: Some(mine)
+            })
+        );
+        assert_eq!(
+            (stage(&world), world.get_resource::<LineDraft>().is_some()),
+            (None, false),
+            "done"
+        );
     }
 
     #[test]
@@ -126,6 +173,9 @@ mod tests {
         start(&mut world);
         pick(&mut world, LOAD, units, Some(camp));
         cancel(&mut world);
-        assert_eq!((stage(&world), world.get_resource::<LineDraft>().is_some()), (None, false));
+        assert_eq!(
+            (stage(&world), world.get_resource::<LineDraft>().is_some()),
+            (None, false)
+        );
     }
 }

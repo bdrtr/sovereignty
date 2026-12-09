@@ -78,25 +78,52 @@ pub const SAMPLE_MINUTES: u64 = 5;
 /// its map (a template in turn, the index its seed).
 pub fn pairing(data: &GameData, index: u32) -> Option<(String, [String; 2])> {
     let nations: Vec<&String> = data.nations.keys().collect();
-    let pairs: Vec<[String; 2]> = nations.iter().flat_map(|a| nations.iter().filter(move |b| *b != a).map(move |b| [(*a).clone(), (*b).clone()])).collect();
+    let pairs: Vec<[String; 2]> = nations
+        .iter()
+        .flat_map(|a| {
+            nations
+                .iter()
+                .filter(move |b| *b != a)
+                .map(move |b| [(*a).clone(), (*b).clone()])
+        })
+        .collect();
     let templates: Vec<&String> = data.maps.templates.keys().collect();
     if pairs.is_empty() || templates.is_empty() {
         return None;
     }
     let pair = pairs[index as usize % pairs.len()].clone();
-    let template = templates[(index as usize / pairs.len() + index as usize) % templates.len()].clone();
+    let template =
+        templates[(index as usize / pairs.len() + index as usize) % templates.len()].clone();
     Some((template, pair))
 }
 
 /// Plays the `index`th match to its end or `minutes`, its computer players at `difficulty` (the
 /// default if none), and records it: what happened, and its replay (watched from the first seat).
-pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>) -> Result<(MatchRecord, sim::replay::MatchReplay), String> {
-    let (template, nations) = pairing(data, index).ok_or("the data has fewer than two nations or no map template")?;
+pub fn play(
+    data: &GameData,
+    index: u32,
+    minutes: u32,
+    difficulty: Option<&str>,
+) -> Result<(MatchRecord, sim::replay::MatchReplay), String> {
+    let (template, nations) =
+        pairing(data, index).ok_or("the data has fewer than two nations or no map template")?;
     let seed = u64::from(index) + 1;
-    let map = MapChoice::Made { template: template.clone(), size: SIZE.into(), seed };
-    let scenario = map.scenario(data).map_err(|e| e.to_string())?.with_nations(&nations);
+    let map = MapChoice::Made {
+        template: template.clone(),
+        size: SIZE.into(),
+        seed,
+    };
+    let scenario = map
+        .scenario(data)
+        .map_err(|e| e.to_string())?
+        .with_nations(&nations);
     let seats: Vec<PlayerId> = scenario.players.iter().map(|p| p.player).collect();
-    let settings = MatchSettings { raids: false, computers: seats.clone(), difficulty: difficulty.map(str::to_string), ..MatchSettings::of(data) };
+    let settings = MatchSettings {
+        raids: false,
+        computers: seats.clone(),
+        difficulty: difficulty.map(str::to_string),
+        ..MatchSettings::of(data)
+    };
     let scenario = scenario.with_settings(settings);
     let mut world = World::new();
     sim::setup(&mut world, data.clone(), &scenario).map_err(|e| e.to_string())?;
@@ -109,10 +136,16 @@ pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>)
     let mut points_at: Vec<Vec<u32>> = vec![Vec::new(); seats.len()];
     let last = u64::from(minutes) * 60 * u64::from(HZ);
     let mut step = 0;
-    while step < last && world.get_resource::<Outcome>().is_none_or(|o| o.winner.is_none()) {
+    while step < last
+        && world
+            .get_resource::<Outcome>()
+            .is_none_or(|o| o.winner.is_none())
+    {
         crate::ai::think(&mut world);
         sim::step(&mut world);
-        step = world.get_resource::<SimClock>().map_or(step + 1, |c| c.step);
+        step = world
+            .get_resource::<SimClock>()
+            .map_or(step + 1, |c| c.step);
         if step.is_multiple_of(u64::from(HZ)) {
             let minute = step as f32 / (60 * HZ) as f32;
             for (i, &p) in seats.iter().enumerate() {
@@ -125,13 +158,18 @@ pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>)
                 let regions = world.get_resource::<sim::region::Regions>();
                 let sovereignty = world.get_resource::<sim::sovereignty::Sovereignty>();
                 for (i, &p) in seats.iter().enumerate() {
-                    held[i].push(regions.as_ref().map_or(0, |r| r.list.iter().filter(|g| g.owner == Some(p)).count() as u8));
+                    held[i].push(regions.as_ref().map_or(0, |r| {
+                        r.list.iter().filter(|g| g.owner == Some(p)).count() as u8
+                    }));
                     points_at[i].push(sovereignty.as_ref().map_or(0, |s| s.of(p).max(0.0) as u32));
                 }
             }
         }
     }
-    let outcome = world.get_resource::<Outcome>().map(|o| o.clone()).unwrap_or_default();
+    let outcome = world
+        .get_resource::<Outcome>()
+        .map(|o| o.clone())
+        .unwrap_or_default();
     let points = world.get_resource::<sim::sovereignty::Sovereignty>();
     let personalities = world.get_resource::<crate::ai::AiPlayers>();
     let players = seats
@@ -140,7 +178,10 @@ pub fn play(data: &GameData, index: u32, minutes: u32, difficulty: Option<&str>)
         .map(|(i, &p)| PlayerRecord {
             seat: p.0,
             nation: nations[i].clone(),
-            personality: personalities.as_ref().and_then(|a| a.0.get(&p)).map_or_else(String::new, |a| a.personality.clone()),
+            personality: personalities
+                .as_ref()
+                .and_then(|a| a.0.get(&p))
+                .map_or_else(String::new, |a| a.personality.clone()),
             ages: ages[i].clone(),
             points: points.as_ref().map_or(0.0, |s| s.of(p)),
             held: held[i].clone(),
@@ -205,12 +246,21 @@ pub fn run(night: &Night) -> bool {
     });
     let mut records = records.into_inner().expect("a match thread panicked");
     records.sort_by_key(|r| r.index);
-    tracing::info!(matches = records.len(), seconds = began.elapsed().as_secs(), "night run over");
+    tracing::info!(
+        matches = records.len(),
+        seconds = began.elapsed().as_secs(),
+        "night run over"
+    );
     let summary = report::Summary::of(&records);
     match write(&night.out, &records, &summary.markdown(night.minutes)) {
         Ok(file) => {
             println!("\n{}", summary.markdown(night.minutes));
-            println!("sovereignty --night: {} matches in {} s → {}", records.len(), began.elapsed().as_secs(), file.display());
+            println!(
+                "sovereignty --night: {} matches in {} s → {}",
+                records.len(),
+                began.elapsed().as_secs(),
+                file.display()
+            );
             let outside = summary.outside_gate();
             if !outside.is_empty() {
                 tracing::warn!(?outside, "nations outside the gate's 40–60% win rate");
@@ -225,10 +275,21 @@ pub fn run(night: &Night) -> bool {
 }
 
 /// Writes `replay`, match `r`'s, to `replays/` in `out`; a replay that cannot be written fails the run.
-fn keep(out: &Path, r: &MatchRecord, replay: &sim::replay::MatchReplay, failed: &std::sync::atomic::AtomicBool) {
+fn keep(
+    out: &Path,
+    r: &MatchRecord,
+    replay: &sim::replay::MatchReplay,
+    failed: &std::sync::atomic::AtomicBool,
+) {
     let dir = out.join("replays");
     let path = dir.join(format!("{:03}-{}.ron", r.index, r.template));
-    let written = sim::replay::to_text(replay).map_err(|e| e.to_string()).and_then(|text| std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, text)).map_err(|e| e.to_string()));
+    let written = sim::replay::to_text(replay)
+        .map_err(|e| e.to_string())
+        .and_then(|text| {
+            std::fs::create_dir_all(&dir)
+                .and_then(|()| std::fs::write(&path, text))
+                .map_err(|e| e.to_string())
+        });
     if let Err(error) = written {
         tracing::error!(path = %path.display(), %error, "the night match's replay could not be written");
         failed.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -237,19 +298,36 @@ fn keep(out: &Path, r: &MatchRecord, replay: &sim::replay::MatchReplay, failed: 
 
 /// One match, as a line on the console.
 fn line(r: &MatchRecord) -> String {
-    let who = |p: &PlayerRecord| format!("{} ({}, {})", p.nation, p.personality, p.ages.last().map_or("Tribal".into(), |a| format!("{:?}", a.0)));
+    let who = |p: &PlayerRecord| {
+        format!(
+            "{} ({}, {})",
+            p.nation,
+            p.personality,
+            p.ages
+                .last()
+                .map_or("Tribal".into(), |a| format!("{:?}", a.0))
+        )
+    };
     let players: Vec<String> = r.players.iter().map(who).collect();
     let end = match (r.winner, &r.how) {
         (Some(w), Some(how)) => format!("seat {w} by {how}"),
         _ => "no winner".into(),
     };
-    format!("match {:3} {:8} seed {:3}: {} — {end} at {:.1} min", r.index, r.template, r.seed, players.join(" vs "), r.minutes)
+    format!(
+        "match {:3} {:8} seed {:3}: {} — {end} at {:.1} min",
+        r.index,
+        r.template,
+        r.seed,
+        players.join(" vs "),
+        r.minutes
+    )
 }
 
 /// Writes `records` to `matches.ron` in `out`, and `report` to `report.md`; says the report's file.
 fn write(out: &Path, records: &[MatchRecord], report: &str) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(out)?;
-    let text = ron::ser::to_string_pretty(records, ron::ser::PrettyConfig::default()).map_err(std::io::Error::other)?;
+    let text = ron::ser::to_string_pretty(records, ron::ser::PrettyConfig::default())
+        .map_err(std::io::Error::other)?;
     std::fs::write(out.join("matches.ron"), text)?;
     let file = out.join("report.md");
     std::fs::write(&file, report)?;

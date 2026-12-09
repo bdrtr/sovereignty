@@ -50,7 +50,11 @@ fn setup_steps(attack: &Attack) -> u32 {
 /// Whether `unit` is set up to shoot with `attack`.
 pub(super) fn ready(world: &World, unit: Entity, attack: &Attack) -> bool {
     let need = setup_steps(attack);
-    need == 0 || world.query::<&Deploy>().get(unit).is_some_and(|d| d.steps >= need && d.held.is_none())
+    need == 0
+        || world
+            .query::<&Deploy>()
+            .get(unit)
+            .is_some_and(|d| d.steps >= need && d.held.is_none())
 }
 
 /// One step of setting `unit` up, standing in reach of its target.
@@ -79,13 +83,21 @@ pub(super) fn forget(world: &mut World, unit: Entity) {
 /// anything moves.
 pub(super) fn step(world: &mut World) {
     let engines: Vec<Entity> = {
-        let Some(index) = world.get_resource::<SimIndex>() else { return };
+        let Some(index) = world.get_resource::<SimIndex>() else {
+            return;
+        };
         let deployed = world.query::<&Deploy>();
-        index.iter().filter(|(_, e)| deployed.get(*e).is_some_and(|d| d.steps > 0)).map(|(_, e)| e).collect()
+        index
+            .iter()
+            .filter(|(_, e)| deployed.get(*e).is_some_and(|d| d.steps > 0))
+            .map(|(_, e)| e)
+            .collect()
     };
     for unit in engines {
         let wants = world.query::<&NavAgent>().get(unit).and_then(|a| a.target);
-        let Some(mut d) = world.query::<&Deploy>().get(unit).copied() else { continue };
+        let Some(mut d) = world.query::<&Deploy>().get(unit).copied() else {
+            continue;
+        };
         if wants.is_none() && d.held.is_none() {
             continue;
         }
@@ -97,7 +109,10 @@ pub(super) fn step(world: &mut World) {
         }
         d.steps -= 1;
         if d.steps == 0 {
-            if let (Some(to), Some(mut agent)) = (d.held.take(), world.query_mut::<&mut NavAgent>().get_mut(unit)) {
+            if let (Some(to), Some(mut agent)) = (
+                d.held.take(),
+                world.query_mut::<&mut NavAgent>().get_mut(unit),
+            ) {
                 agent.set_target(to);
             }
         }
@@ -109,9 +124,22 @@ pub(super) fn step(world: &mut World) {
 
 /// A shot of `owner`'s that landed at `at` on `target`: every other enemy unit within its
 /// splash's radius of `at` (body included) takes the attack too.
-pub(super) fn splash(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, target: Option<Entity>, splash: &Splash) {
+pub(super) fn splash(
+    world: &mut World,
+    owner: PlayerId,
+    from: SimId,
+    at: Vec3,
+    target: Option<Entity>,
+    splash: &Splash,
+) {
     let struck: Vec<Entity> = {
-        let (Some(grid), Some(index), Some(data)) = (world.get_resource::<UnitGrid>(), world.get_resource::<SimIndex>(), world.get_resource::<GameData>()) else { return };
+        let (Some(grid), Some(index), Some(data)) = (
+            world.get_resource::<UnitGrid>(),
+            world.get_resource::<SimIndex>(),
+            world.get_resource::<GameData>(),
+        ) else {
+            return;
+        };
         let units = world.query::<&SimUnit>();
         let ground = Vec3::new(at.x, 0.0, at.z);
         grid.0
@@ -137,14 +165,33 @@ pub(super) fn splash(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, 
 /// `target` was struck already: every other enemy unit whose body comes within the attack's reach
 /// (its range and the two bodies, as a blow's) inside a cone of its `cone` degrees takes it too.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn cone(world: &mut World, owner: PlayerId, from: SimId, at: Vec3, toward: Vec3, target: Entity, attack: &Attack, by: &[String]) {
+pub(super) fn cone(
+    world: &mut World,
+    owner: PlayerId,
+    from: SimId,
+    at: Vec3,
+    toward: Vec3,
+    target: Entity,
+    attack: &Attack,
+    by: &[String],
+) {
     let Some(degrees) = attack.cone else { return };
     let ahead = Vec3::new(toward.x - at.x, 0.0, toward.z - at.z).normalize_or(Vec3::Z);
     let half = (degrees * 0.5).to_radians().cos();
     let struck: Vec<Entity> = {
-        let (Some(grid), Some(index), Some(data)) = (world.get_resource::<UnitGrid>(), world.get_resource::<SimIndex>(), world.get_resource::<GameData>()) else { return };
+        let (Some(grid), Some(index), Some(data)) = (
+            world.get_resource::<UnitGrid>(),
+            world.get_resource::<SimIndex>(),
+            world.get_resource::<GameData>(),
+        ) else {
+            return;
+        };
         let units = world.query::<&SimUnit>();
-        let own = index.entity(from).and_then(|e| units.get(e)).and_then(|u| data.unit(&u.kind)).map_or(0.0, |u| u.radius);
+        let own = index
+            .entity(from)
+            .and_then(|e| units.get(e))
+            .and_then(|u| data.unit(&u.kind))
+            .map_or(0.0, |u| u.radius);
         grid.0
             .within(at, attack.range + own + MAX_AURA_RADIUS)
             .into_iter()

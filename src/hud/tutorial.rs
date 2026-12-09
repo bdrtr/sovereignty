@@ -18,7 +18,10 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, Text, TextAnchor};
 use gizmo::ui::{BorderColor, ButtonBundle, PositionType, Style};
 
-use super::{button, clicked, command_grid, label, node, place, pointed_at, raise, set_fill, set_icon, set_text, thick_panel, Button, Fonts, Room, BUTTON_FILL, HOVER, OVER};
+use super::{
+    button, clicked, command_grid, label, node, place, pointed_at, raise, set_fill, set_icon,
+    set_text, thick_panel, Button, Fonts, Room, BUTTON_FILL, HOVER, OVER,
+};
 use crate::control::grid::Action;
 use crate::data::tutorial::Button as GridButton;
 use crate::lang;
@@ -101,7 +104,10 @@ impl Tips {
         let stay = button(world, fonts.body, 15.0);
         let arrow = node(world, Vec4::ZERO, 0.0);
         let edge = world.spawn_bundle(ButtonBundle {
-            style: Style { position_type: PositionType::Absolute, ..Default::default() },
+            style: Style {
+                position_type: PositionType::Absolute,
+                ..Default::default()
+            },
             background_color: gizmo::ui::BackgroundColor(Vec4::ZERO),
             ..Default::default()
         });
@@ -117,21 +123,48 @@ impl Tips {
         world.add_component(ring, BorderColor(GOLD));
         world.add_component(ring, gizmo::ui::BorderRadius::all(5.0));
         raise(world, &[arrow, edge, ring], OVER);
-        Self { panel, chapter, title, words, progress, next, stay, arrow, edge, ring, stayed: false, passed: None }
+        Self {
+            panel,
+            chapter,
+            title,
+            words,
+            progress,
+            next,
+            stay,
+            arrow,
+            edge,
+            ring,
+            stayed: false,
+            passed: None,
+        }
     }
 
     /// Shows the step in a `room` whose top `top` pixels the strip holds: the card at the
     /// left under the strip where the `beside` pixels left of the sovereignty bar hold it, else
     /// under what stands in the middle (`under`: the bar and the attack's words). What its buttons
     /// asked.
-    pub(super) fn update(&mut self, world: &mut World, room: Room, top: f32, beside: f32, under: f32) -> Option<Asked> {
+    pub(super) fn update(
+        &mut self,
+        world: &mut World,
+        room: Room,
+        top: f32,
+        beside: f32,
+        under: f32,
+    ) -> Option<Asked> {
         // A step done: a chime; the last: the brass call.
         let passed = tutorial::passed(world).map(|(n, _)| n);
         let waits = tutorial::shown(world).is_some_and(|s| s.waits);
         if let (Some(now), Some((before, read))) = (passed, self.passed) {
             if now > before && !read {
                 let done = tutorial::shown(world).is_some_and(|s| s.done);
-                crate::sound::cue(world, if done { crate::sound::Cue::Fanfare } else { crate::sound::Cue::Chime });
+                crate::sound::cue(
+                    world,
+                    if done {
+                        crate::sound::Cue::Fanfare
+                    } else {
+                        crate::sound::Cue::Chime
+                    },
+                );
             }
         }
         self.passed = passed.map(|n| (n, waits));
@@ -143,24 +176,42 @@ impl Tips {
         let inner = width - 2.0 * PAD;
 
         // The words, wrapped, and how tall they stand.
-        let words = s.as_ref().map_or(String::new(), |s| lang::text(world, &s.words));
+        let words = s
+            .as_ref()
+            .map_or(String::new(), |s| lang::text(world, &s.words));
         set_text(world, self.words, &words);
         if let Some(mut t) = world.query_mut::<&mut Text>().get_mut(self.words) {
             if t.max_width != Some(inner) {
                 t.max_width = Some(inner);
             }
         }
-        let measured = world.get_resource::<gizmo::ui::ContentMeasure>().map(|m| m.0.clone()).and_then(|m| m(world, self.words)).map(|size| size.y);
+        let measured = world
+            .get_resource::<gizmo::ui::ContentMeasure>()
+            .map(|m| m.0.clone())
+            .and_then(|m| m(world, self.words))
+            .map(|size| size.y);
         let words_height = measured.unwrap_or_else(|| guessed_height(&words, inner));
         let progress = s.as_ref().and_then(|s| s.progress);
         let buttons = s.as_ref().is_some_and(|s| s.waits || s.done);
-        let button_height = if touch { BUTTON_HEIGHT.1 } else { BUTTON_HEIGHT.0 };
+        let button_height = if touch {
+            BUTTON_HEIGHT.1
+        } else {
+            BUTTON_HEIGHT.0
+        };
         let height = PAD
             + CHAPTER_LINE
             + TITLE_LINE
             + words_height
-            + if progress.is_some() { PROGRESS_LINE } else { 0.0 }
-            + if buttons { BUTTON_GAP + button_height } else { 0.0 }
+            + if progress.is_some() {
+                PROGRESS_LINE
+            } else {
+                0.0
+            }
+            + if buttons {
+                BUTTON_GAP + button_height
+            } else {
+                0.0
+            }
             + PAD;
 
         // The card.
@@ -169,20 +220,61 @@ impl Tips {
         let size = Vec2::new(width, height);
         place(world, self.panel, at, size, visible);
         let mut y = at.y + PAD;
-        place(world, self.chapter, Vec2::new(at.x + PAD, y), Vec2::new(inner, CHAPTER_LINE), visible);
+        place(
+            world,
+            self.chapter,
+            Vec2::new(at.x + PAD, y),
+            Vec2::new(inner, CHAPTER_LINE),
+            visible,
+        );
         let (number, of) = s.as_ref().map_or((0, 0), |s| s.chapter);
-        let chapter = if s.as_ref().is_some_and(|s| s.done) { String::new() } else { lang::text_with(world, "tutorial.chapter", &[("n", &number.to_string()), ("of", &of.to_string())]) };
+        let chapter = if s.as_ref().is_some_and(|s| s.done) {
+            String::new()
+        } else {
+            lang::text_with(
+                world,
+                "tutorial.chapter",
+                &[("n", &number.to_string()), ("of", &of.to_string())],
+            )
+        };
         set_text(world, self.chapter, &chapter);
         y += CHAPTER_LINE;
-        place(world, self.title, Vec2::new(at.x + PAD, y), Vec2::new(inner, TITLE_LINE), visible);
-        let title = s.as_ref().map_or(String::new(), |s| lang::text(world, &s.title));
+        place(
+            world,
+            self.title,
+            Vec2::new(at.x + PAD, y),
+            Vec2::new(inner, TITLE_LINE),
+            visible,
+        );
+        let title = s
+            .as_ref()
+            .map_or(String::new(), |s| lang::text(world, &s.title));
         set_text(world, self.title, &title);
         y += TITLE_LINE;
-        place(world, self.words, Vec2::new(at.x + PAD, y), Vec2::new(inner, words_height), visible);
+        place(
+            world,
+            self.words,
+            Vec2::new(at.x + PAD, y),
+            Vec2::new(inner, words_height),
+            visible,
+        );
         y += words_height;
-        place(world, self.progress, Vec2::new(at.x + PAD, y + 4.0), Vec2::new(inner, PROGRESS_LINE - 4.0), visible && progress.is_some());
+        place(
+            world,
+            self.progress,
+            Vec2::new(at.x + PAD, y + 4.0),
+            Vec2::new(inner, PROGRESS_LINE - 4.0),
+            visible && progress.is_some(),
+        );
         let (have, need) = progress.unwrap_or_default();
-        let counted = lang::text_with(world, "tutorial.progress", &[("have", &lang::thousands(world, have.min(need))), ("need", &lang::thousands(world, need))]);
+        let counted = lang::text_with(
+            world,
+            "tutorial.progress",
+            &[
+                ("have", &lang::thousands(world, have.min(need))),
+                ("need", &lang::thousands(world, need)),
+            ],
+        );
         set_text(world, self.progress, &counted);
 
         // Next, or at the end the main menu and staying.
@@ -193,12 +285,41 @@ impl Tips {
         let stay_at = Vec2::new(right - BUTTON - BUTTON_GAP, row);
         let mut asked = None;
         for ((b, text), place_at, shown_here, key) in [
-            (self.next, next_at, visible && buttons, if done { "menu.main_menu" } else { "tutorial.next" }),
+            (
+                self.next,
+                next_at,
+                visible && buttons,
+                if done {
+                    "menu.main_menu"
+                } else {
+                    "tutorial.next"
+                },
+            ),
             (self.stay, stay_at, visible && done, "tutorial.stay"),
         ] {
-            place(world, b, place_at, Vec2::new(BUTTON, button_height), shown_here);
-            place(world, text, place_at, Vec2::new(BUTTON, button_height), shown_here);
-            set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
+            place(
+                world,
+                b,
+                place_at,
+                Vec2::new(BUTTON, button_height),
+                shown_here,
+            );
+            place(
+                world,
+                text,
+                place_at,
+                Vec2::new(BUTTON, button_height),
+                shown_here,
+            );
+            set_fill(
+                world,
+                b,
+                if pointed_at(world, b) {
+                    HOVER
+                } else {
+                    BUTTON_FILL
+                },
+            );
             let words = lang::text(world, key);
             set_text(world, text, &words);
         }
@@ -217,28 +338,73 @@ impl Tips {
 
         // The arrow.
         let side = if touch { TOUCH_ARROW } else { ARROW };
-        let clock = world.get_resource::<SimClock>().map_or(0.0, |c| c.step as f32 + c.alpha()) / HZ as f32;
+        let clock = world
+            .get_resource::<SimClock>()
+            .map_or(0.0, |c| c.step as f32 + c.alpha())
+            / HZ as f32;
         let wave = (clock * BOBS * std::f32::consts::TAU).sin() * 0.5 + 0.5;
         let bob = wave * BOB;
         let targets = s.map(|s| s.targets).unwrap_or_default();
         let pointing = targets.iter().find_map(|t| aim(world, room, top, side, t));
         let (over, ring, edge) = match pointing {
-            Some(Aim::Over(p)) => (Some((p - Vec2::new(0.0, side / 2.0 + ARROW_GAP + bob), std::f32::consts::FRAC_PI_2)), None, None),
-            Some(Aim::Under(p)) => (Some((p + Vec2::new(0.0, side / 2.0 + ARROW_GAP + bob), -std::f32::consts::FRAC_PI_2)), None, None),
-            Some(Aim::Button(b_at, b_size)) => (Some((Vec2::new(b_at.x + b_size.x / 2.0, b_at.y - side / 2.0 - ARROW_GAP - bob), std::f32::consts::FRAC_PI_2)), Some((b_at, b_size)), None),
+            Some(Aim::Over(p)) => (
+                Some((
+                    p - Vec2::new(0.0, side / 2.0 + ARROW_GAP + bob),
+                    std::f32::consts::FRAC_PI_2,
+                )),
+                None,
+                None,
+            ),
+            Some(Aim::Under(p)) => (
+                Some((
+                    p + Vec2::new(0.0, side / 2.0 + ARROW_GAP + bob),
+                    -std::f32::consts::FRAC_PI_2,
+                )),
+                None,
+                None,
+            ),
+            Some(Aim::Button(b_at, b_size)) => (
+                Some((
+                    Vec2::new(
+                        b_at.x + b_size.x / 2.0,
+                        b_at.y - side / 2.0 - ARROW_GAP - bob,
+                    ),
+                    std::f32::consts::FRAC_PI_2,
+                )),
+                Some((b_at, b_size)),
+                None,
+            ),
             Some(Aim::Edge(centre, turn, ground)) => (None, None, Some((centre, turn, ground))),
             None => (None, None, None),
         };
         let shown_arrow = visible && !done;
         let (centre, turn) = over.unwrap_or_default();
-        place(world, self.arrow, centre - Vec2::splat(side / 2.0), Vec2::splat(side), shown_arrow && over.is_some());
+        place(
+            world,
+            self.arrow,
+            centre - Vec2::splat(side / 2.0),
+            Vec2::splat(side),
+            shown_arrow && over.is_some(),
+        );
         turn_to(world, self.arrow, turn);
         let (edge_at, edge_turn, ground) = edge.unwrap_or((Vec2::ZERO, 0.0, Vec2::ZERO));
-        place(world, self.edge, edge_at - Vec2::splat(side / 2.0), Vec2::splat(side), shown_arrow && edge.is_some());
+        place(
+            world,
+            self.edge,
+            edge_at - Vec2::splat(side / 2.0),
+            Vec2::splat(side),
+            shown_arrow && edge.is_some(),
+        );
         turn_to(world, self.edge, edge_turn);
         let (ring_at, ring_size) = ring.unwrap_or_default();
         let around = Vec2::splat(RING + RING_GAP);
-        place(world, self.ring, ring_at - around, ring_size + 2.0 * around, shown_arrow && ring.is_some());
+        place(
+            world,
+            self.ring,
+            ring_at - around,
+            ring_size + 2.0 * around,
+            shown_arrow && ring.is_some(),
+        );
         if let Some(mut b) = world.query_mut::<&mut BorderColor>().get_mut(self.ring) {
             let glow = GOLD.truncate().extend(0.55 + 0.45 * wave);
             if b.0 != glow {
@@ -246,7 +412,11 @@ impl Tips {
             }
         }
         if shown_arrow && edge.is_some() && clicked(world, self.edge) {
-            tracing::debug!(x = ground.x, z = ground.y, "the learner follows the tutorial's arrow");
+            tracing::debug!(
+                x = ground.x,
+                z = ground.y,
+                "the learner follows the tutorial's arrow"
+            );
             if let Some(mut camera) = world.get_resource_mut::<RtsCamera>() {
                 camera.look_at(ground);
             }
@@ -257,12 +427,25 @@ impl Tips {
     /// The step's words while they show, whether the arrow points, and whether at a button of the
     /// command grid, ringed (for `--test`).
     pub(super) fn showing(&self, world: &World) -> Option<(String, bool, bool)> {
-        let shows = |e: Entity| world.query::<&gizmo::ui::Node>().get(e).is_some_and(|n| n.visible && n.size.min_element() > 0.0);
+        let shows = |e: Entity| {
+            world
+                .query::<&gizmo::ui::Node>()
+                .get(e)
+                .is_some_and(|n| n.visible && n.size.min_element() > 0.0)
+        };
         if !shows(self.panel) {
             return None;
         }
-        let words = world.query::<&Text>().get(self.words).map(|t| t.content.clone()).unwrap_or_default();
-        Some((words, shows(self.arrow) || shows(self.edge), shows(self.ring)))
+        let words = world
+            .query::<&Text>()
+            .get(self.words)
+            .map(|t| t.content.clone())
+            .unwrap_or_default();
+        Some((
+            words,
+            shows(self.arrow) || shows(self.edge),
+            shows(self.ring),
+        ))
     }
 
     /// The Next button, while it shows (for `--test`).
@@ -288,7 +471,8 @@ enum Aim {
 fn aim(world: &World, room: Room, top: f32, side: f32, target: &Target) -> Option<Aim> {
     let window = room.size;
     match target {
-        Target::Button(b) => command_grid::button_box(world, window, |a| does(b, a)).map(|(at, size)| Aim::Button(at, size)),
+        Target::Button(b) => command_grid::button_box(world, window, |a| does(b, a))
+            .map(|(at, size)| Aim::Button(at, size)),
         Target::Ground(ground) => {
             let point = Vec3::new(ground.x, top_at(world, *ground) + HEAD_ROOM, ground.y);
             let p = match gizmo::pointer::world_to_screen(world, point) {
@@ -300,9 +484,14 @@ fn aim(world: &World, room: Room, top: f32, side: f32, target: &Target) -> Optio
             };
             let inside = p.x >= 0.0 && p.x <= window.x && p.y >= top && p.y <= window.y;
             if inside {
-                return Some(if p.y - side - ARROW_GAP - BOB < top { Aim::Under(p) } else { Aim::Over(p) });
+                return Some(if p.y - side - ARROW_GAP - BOB < top {
+                    Aim::Under(p)
+                } else {
+                    Aim::Over(p)
+                });
             }
-            super::attack::edge(window, top, side, p).map(|(centre, turn)| Aim::Edge(centre, turn, *ground))
+            super::attack::edge(window, top, side, p)
+                .map(|(centre, turn)| Aim::Edge(centre, turn, *ground))
         }
     }
 }
@@ -313,7 +502,13 @@ fn top_at(world: &World, ground: Vec2) -> f32 {
     let views = world.query::<(&gizmo::rts::Selectable, &Transform)>();
     let top = views
         .iter()
-        .map(|(s, t)| (s.height * 2.0, s.radius, Vec2::new(t.position.x, t.position.z).distance(ground)))
+        .map(|(s, t)| {
+            (
+                s.height * 2.0,
+                s.radius,
+                Vec2::new(t.position.x, t.position.z).distance(ground),
+            )
+        })
         .filter(|(_, radius, away)| *away <= radius.max(1.0))
         .min_by(|a, b| a.2.total_cmp(&b.2))
         .map_or(0.0, |(top, _, _)| top);
@@ -344,7 +539,10 @@ fn turn_to(world: &mut World, e: Entity, turn: f32) {
 /// them out: headless).
 fn guessed_height(words: &str, width: f32) -> f32 {
     let per_line = (width / (WORDS_PX * LETTER)).max(1.0);
-    let lines: f32 = words.split('\n').map(|l| (l.chars().count() as f32 / per_line).ceil().max(1.0)).sum();
+    let lines: f32 = words
+        .split('\n')
+        .map(|l| (l.chars().count() as f32 / per_line).ceil().max(1.0))
+        .sum();
     lines * WORDS_LINE
 }
 
@@ -354,11 +552,29 @@ mod tests {
 
     #[test]
     fn a_button_of_the_grid_is_the_tutorials_by_what_it_does() {
-        assert!(does(&GridButton::Build("house".into()), &Action::Place("house".into())));
-        assert!(!does(&GridButton::Build("house".into()), &Action::Place("mill".into())));
-        assert!(does(&GridButton::Page(crate::data::BuildMenu::Economy), &Action::Page(Some(crate::data::BuildMenu::Economy))));
-        assert!(!does(&GridButton::Page(crate::data::BuildMenu::Economy), &Action::Page(None)), "back to the pages is not a page");
-        assert!(does(&GridButton::Advance, &Action::Advance) && !does(&GridButton::Line, &Action::Advance));
+        assert!(does(
+            &GridButton::Build("house".into()),
+            &Action::Place("house".into())
+        ));
+        assert!(!does(
+            &GridButton::Build("house".into()),
+            &Action::Place("mill".into())
+        ));
+        assert!(does(
+            &GridButton::Page(crate::data::BuildMenu::Economy),
+            &Action::Page(Some(crate::data::BuildMenu::Economy))
+        ));
+        assert!(
+            !does(
+                &GridButton::Page(crate::data::BuildMenu::Economy),
+                &Action::Page(None)
+            ),
+            "back to the pages is not a page"
+        );
+        assert!(
+            does(&GridButton::Advance, &Action::Advance)
+                && !does(&GridButton::Line, &Action::Advance)
+        );
     }
 
     #[test]
@@ -366,7 +582,14 @@ mod tests {
         let one = guessed_height("Short.", 300.0);
         assert_eq!(one, WORDS_LINE);
         let long = "word ".repeat(40);
-        assert!(guessed_height(&long, 300.0) >= 4.0 * WORDS_LINE, "200 letters at about 37 a line");
-        assert_eq!(guessed_height("a\nb", 300.0), 2.0 * WORDS_LINE, "a line break is a line");
+        assert!(
+            guessed_height(&long, 300.0) >= 4.0 * WORDS_LINE,
+            "200 letters at about 37 a line"
+        );
+        assert_eq!(
+            guessed_height("a\nb", 300.0),
+            2.0 * WORDS_LINE,
+            "a line break is a line"
+        );
     }
 }

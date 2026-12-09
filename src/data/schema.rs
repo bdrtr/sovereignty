@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// The five ages, in order: `Age::Kingdom > Age::Tribal`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, serde::Serialize,
+)]
 pub enum Age {
     Tribal,
     Kingdom,
@@ -18,7 +20,9 @@ pub enum Age {
 }
 
 /// The three resources.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, serde::Serialize,
+)]
 pub enum Resource {
     Food,
     Wood,
@@ -413,7 +417,9 @@ impl BuildingDef {
     /// building, else dry land.
     pub fn footing(&self) -> gizmo::rts::Footing {
         if let Some(span) = self.span {
-            gizmo::rts::Footing::Across { longest: (span / crate::grid::CELL_SIZE).floor() as u32 }
+            gizmo::rts::Footing::Across {
+                longest: (span / crate::grid::CELL_SIZE).floor() as u32,
+            }
         } else if self.shore {
             gizmo::rts::Footing::Shore
         } else {
@@ -881,7 +887,11 @@ pub enum Effect {
     /// Multiplies a stat of everything carrying a tag: `Multiply(tag: "villager", stat: Speed, by: 1.1)`.
     Multiply { tag: String, stat: Stat, by: f32 },
     /// Adds to a stat of everything carrying a tag.
-    Add { tag: String, stat: Stat, amount: f32 },
+    Add {
+        tag: String,
+        stat: Stat,
+        amount: f32,
+    },
     /// Makes a unit, building or technology available from `age`, earlier than its own (the
     /// Mongols' ox cart in the Tribal Age).
     Unlock { id: String, age: Age },

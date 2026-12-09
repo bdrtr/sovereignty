@@ -57,14 +57,24 @@ fn filled(r: &crate::sim::region::Region) -> Ring {
 pub(super) fn update(world: &mut World) {
     // A clean picture has none: what was drawn before it was asked for is taken away.
     if world.get_resource::<super::Clean>().is_some() {
-        for e in world.remove_resource::<RegionsView>().and_then(|v| v.drawn).map(|(_, es)| es).unwrap_or_default() {
+        for e in world
+            .remove_resource::<RegionsView>()
+            .and_then(|v| v.drawn)
+            .map(|(_, es)| es)
+            .unwrap_or_default()
+        {
             if let Some(e) = world.live(e) {
                 world.despawn(e);
             }
         }
         return;
     }
-    let Some(owners) = world.get_resource::<Regions>().map(|r| r.list.iter().map(filled).collect::<Vec<_>>()) else { return };
+    let Some(owners) = world
+        .get_resource::<Regions>()
+        .map(|r| r.list.iter().map(filled).collect::<Vec<_>>())
+    else {
+        return;
+    };
     let mut view = world.remove_resource::<RegionsView>().unwrap_or_default();
     if view.drawn.as_ref().map(|(o, _)| o) != Some(&owners) {
         for e in view.drawn.take().map(|(_, es)| es).unwrap_or_default() {
@@ -79,11 +89,22 @@ pub(super) fn update(world: &mut World) {
 }
 
 fn draw(world: &mut World) -> Vec<Entity> {
-    let Some(regions) = world.get_resource::<Regions>().map(|r| r.clone()) else { return Vec::new() };
-    let Some((radius, players)) = world.get_resource::<GameData>().map(|d| (d.rules.regions.flag_radius, d.palette.players.clone())) else { return Vec::new() };
+    let Some(regions) = world.get_resource::<Regions>().map(|r| r.clone()) else {
+        return Vec::new();
+    };
+    let Some((radius, players)) = world
+        .get_resource::<GameData>()
+        .map(|d| (d.rules.regions.flag_radius, d.palette.players.clone()))
+    else {
+        return Vec::new();
+    };
     let half = regions.half_extent();
     let flat = super::ground::heights(world);
-    let line = |width: f32| Ribbon { lift: LIFT, skirt: 0.0, ..Ribbon::new(width) };
+    let line = |width: f32| Ribbon {
+        lift: LIFT,
+        skirt: 0.0,
+        ..Ribbon::new(width)
+    };
     // Linear colours, as the unlit material takes them.
     let mut parts: Vec<(Vec4, Vec<gizmo::renderer::renderer::Vertex>)> = Vec::new();
     // Each border once: the edges of each region's cell that are not on the map's edge, taken from
@@ -100,7 +121,12 @@ fn draw(world: &mut World) -> Vec<Entity> {
                 continue;
             }
             // The neighbour across this edge: the centre as near the edge's middle as this one.
-            let neighbour = centres.iter().enumerate().filter(|(j, _)| *j != i).min_by(|x, y| x.1.distance(mid).total_cmp(&y.1.distance(mid))).map(|(j, _)| j);
+            let neighbour = centres
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .min_by(|x, y| x.1.distance(mid).total_cmp(&y.1.distance(mid)))
+                .map(|(j, _)| j);
             if neighbour.is_some_and(|j| j > i) {
                 borders.extend(ribbon_data(&[a, b], &line(BORDER_WIDTH), &flat));
             }
@@ -116,7 +142,10 @@ fn draw(world: &mut World) -> Vec<Entity> {
             // Clockwise from the north as seen from above: north is −z, east +x.
             let start = d as f32 / DASHES as f32;
             let dash: Vec<Vec2> = (0..=DASH_SEGMENTS)
-                .map(|k| (start + k as f32 / DASH_SEGMENTS as f32 * DASH_FILL / DASHES as f32) * std::f32::consts::TAU)
+                .map(|k| {
+                    (start + k as f32 / DASH_SEGMENTS as f32 * DASH_FILL / DASHES as f32)
+                        * std::f32::consts::TAU
+                })
                 .map(|a| r.centre + Vec2::new(a.sin(), -a.cos()) * radius)
                 .collect();
             let whose = if d < full { side } else { None };
@@ -127,11 +156,15 @@ fn draw(world: &mut World) -> Vec<Entity> {
                     by_side.len() - 1
                 }
             };
-            by_side[at].1.extend(ribbon_data(&dash, &line(RING_WIDTH), &flat));
+            by_side[at]
+                .1
+                .extend(ribbon_data(&dash, &line(RING_WIDTH), &flat));
         }
     }
     for (side, vertices) in by_side {
-        let colour = side.map_or(linear(UNHELD), |p| super::albedo(players[usize::from(p.0) % players.len()].colour));
+        let colour = side.map_or(linear(UNHELD), |p| {
+            super::albedo(players[usize::from(p.0) % players.len()].colour)
+        });
         parts.push((colour, vertices));
     }
     parts
@@ -157,7 +190,12 @@ fn linear(c: Vec4) -> Vec4 {
 /// The region about `centre` as a convex polygon: the map's square, `half` metres either side of
 /// its middle, cut by the half-plane nearer `centre` than each of the other `centres`.
 fn voronoi_cell(centre: Vec2, centres: &[Vec2], half: f32) -> Vec<Vec2> {
-    let mut poly = vec![Vec2::new(-half, -half), Vec2::new(half, -half), Vec2::new(half, half), Vec2::new(-half, half)];
+    let mut poly = vec![
+        Vec2::new(-half, -half),
+        Vec2::new(half, -half),
+        Vec2::new(half, half),
+        Vec2::new(-half, half),
+    ];
     for &other in centres.iter().filter(|o| **o != centre) {
         // Keep the points p with (p - mid) · (other - centre) <= 0.
         let (mid, n) = ((centre + other) * 0.5, other - centre);
@@ -185,10 +223,15 @@ mod tests {
     #[test]
     fn a_clean_picture_has_no_borders_or_rings() {
         let mut world = gizmo::prelude::World::new();
-        let data = crate::data::GameData::load(&crate::data::default_dir()).expect("repository data loads");
-        crate::sim::setup(&mut world, data, &crate::sim::Scenario::test_duel()).expect("the duel sets up");
+        let data = crate::data::GameData::load(&crate::data::default_dir())
+            .expect("repository data loads");
+        crate::sim::setup(&mut world, data, &crate::sim::Scenario::test_duel())
+            .expect("the duel sets up");
         update(&mut world);
-        let drawn = world.get_resource::<RegionsView>().and_then(|v| v.drawn.as_ref().map(|(_, es)| es.clone())).expect("drawn");
+        let drawn = world
+            .get_resource::<RegionsView>()
+            .and_then(|v| v.drawn.as_ref().map(|(_, es)| es.clone()))
+            .expect("drawn");
         assert!(!drawn.is_empty());
         world.insert_resource(super::super::Clean);
         update(&mut world);
@@ -198,11 +241,17 @@ mod tests {
 
     #[test]
     fn a_cell_is_the_square_cut_halfway_to_each_other_centre() {
-        let cell = voronoi_cell(Vec2::new(-10.0, 0.0), &[Vec2::new(-10.0, 0.0), Vec2::new(10.0, 0.0)], 20.0);
+        let cell = voronoi_cell(
+            Vec2::new(-10.0, 0.0),
+            &[Vec2::new(-10.0, 0.0), Vec2::new(10.0, 0.0)],
+            20.0,
+        );
         let xs: Vec<f32> = cell.iter().map(|p| p.x).collect();
         assert!(xs.iter().all(|x| (-20.0..=0.0001).contains(x)), "{cell:?}");
         assert_eq!(cell.len(), 4);
-        assert!(cell.iter().any(|p| p.x.abs() < 1e-4 && (p.y - 20.0).abs() < 1e-4));
+        assert!(cell
+            .iter()
+            .any(|p| p.x.abs() < 1e-4 && (p.y - 20.0).abs() < 1e-4));
     }
 
     #[test]
@@ -213,11 +262,15 @@ mod tests {
         for &c in &centres {
             let cell = voronoi_cell(c, &centres, 80.0);
             // Shoelace.
-            let a: f32 = (0..cell.len()).map(|k| cell[k].perp_dot(cell[(k + 1) % cell.len()])).sum::<f32>() * 0.5;
+            let a: f32 = (0..cell.len())
+                .map(|k| cell[k].perp_dot(cell[(k + 1) % cell.len()]))
+                .sum::<f32>()
+                * 0.5;
             assert!(a > 0.0);
             area += a;
             // Inside: on the inner side of every edge (wound counter-clockwise).
-            assert!((0..cell.len()).all(|k| (cell[(k + 1) % cell.len()] - cell[k]).perp_dot(c - cell[k]) >= -1e-3));
+            assert!((0..cell.len())
+                .all(|k| (cell[(k + 1) % cell.len()] - cell[k]).perp_dot(c - cell[k]) >= -1e-3));
         }
         assert!((area - 160.0 * 160.0).abs() < 1.0, "{area}");
     }

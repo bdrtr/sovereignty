@@ -14,6 +14,8 @@ Komnenian army and its people (design document: nation variants of the common un
 - **Uniform.** An army that lived on into the Industrial Age: the rifleman in a purple kepi with
   a gilded band and a gilded cross at its front; the dragoon in a steel helmet with a gilded brim
   under the porphyry crest. The coat keeps its tails.
+- **Priest.** The Orthodox priest: the black *kalimavkion*, a long beard, the gilded
+  *epitrachelion* with porphyry crosses, a gilded cross on his staff.
 
     blender --background --factory-startup --python tools/blender/units_byzantine.py -- [name ...]
 
@@ -124,8 +126,26 @@ def uniform(b, z, mounted):
     b.box((0.28, 0.14, 0.03), (0, -0.2, z - 0.06), HAIR, rot=(-15, 0, 0))  # its peak
 
 
-BYZANTINE = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, belt=BELT,
-                  nation="byzantine")
+def cleric(b):
+    """The Orthodox priest: the black *kalimavkion*, a cylinder widening to its flat top, and a
+    long dark beard; the gilded *epitrachelion* down his front with two porphyry crosses; a gilded
+    cross on his staff."""
+    with b.bone("head"):
+        b.cylinder(0.165, 0.3, (0, 0, 2.3), IRON, segments=8, top=0.19)
+        b.cylinder(0.2, 0.03, (0, 0, 2.46), IRON, segments=8)  # its rim at the top
+        b.box((0.24, 0.12, 0.34), (0, -0.13, 1.9), HAIR)  # the beard
+    with b.bone("spine"):
+        b.box((0.2, 0.05, 0.9), (0, -0.15, 1.35), GOLD)
+        for z in (1.15, 1.5):
+            b.box((0.1, 0.06, 0.03), (0, -0.17, z), CREST)
+            b.box((0.03, 0.06, 0.1), (0, -0.17, z), CREST)
+    with b.bone("upper_arm.R"):
+        b.box((0.04, 0.04, 0.34), (-0.38, 0, 2.72), GOLD)
+        b.box((0.22, 0.04, 0.04), (-0.38, 0, 2.78), GOLD)
+
+
+BYZANTINE = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, cleric=cleric,
+                  belt=BELT, nation="byzantine")
 
 
 if __name__ == "__main__":

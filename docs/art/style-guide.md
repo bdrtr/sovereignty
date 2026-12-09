@@ -402,7 +402,7 @@ game's camera; the lean-to alone reads as a table until it stands against a wall
 **A nation's dress** (`blockout.Dress`) puts its headgear, shields, cloth and banner on the common
 units' bodies, skeletons and clips: the common unit recipes take a dress, and `COMMON` is the grey
 boxes' own. Each nation's is in `tools/blender/units_<nation>.py`, which hands it to
-`tools/blender/dressed.py`: the eighteen units of `blockout.DRESSED` built into
+`tools/blender/dressed.py`: the twenty-one units of `blockout.DRESSED` built into
 `assets/models/<nation>/` (where the game finds them for an owner of that nation) and a sheet of
 every unit beside its common self, `docs/art/<nation>-units.png`.
 
@@ -444,6 +444,25 @@ of riflemen is told by its player first and its nation second.
 
 Known faults: the *fes*'s tassel and the English plume fall behind and barely show from in front;
 the Byzantine crest is thin from in front, as on the medieval helmet.
+
+![The priest, the heavy cavalry and the armoured cavalry beside their common selves: the Ottomans, Byzantium, England, the Mongols](dressed-priest-cavalry.png)
+
+**The priest and the heavy horse** (2026-12-09). The heavy and the armoured cavalry take the
+nation's helmet, shield and plume as the other riders do (their shield was a plate in the owner's
+colour whatever the nation); the caparison stays the owner's colour. The priest has a hook of his
+own, `cleric(b)`: his headgear, what he wears over his robe and the head of his staff; his robe to
+the ankle stays the owner's colour, and the dress's robe is not put under it.
+
+| nation | priest |
+|---|---|
+| Ottomans | the imam: a great white *sarık* round a white cap, a short beard, a dark *cübbe* open over the robe, an ochre sash, a plain staff with a turned knob |
+| Byzantium | the Orthodox priest: the black *kalimavkion*, a long beard, the gilded *epitrachelion* with two porphyry crosses, a gilded cross on his staff |
+| England | a bishop: the white mitre banded in gold, the gilded stole, the crozier's gilded crook |
+| Mongols | a lama: the yellow crested hat, a red shawl over the left shoulder, a gilded point on his staff |
+
+Known faults: from the camera's height the beards hide under the headgear; the lama's hat reads as
+a golden helmet more than as felt; England's heavy cavalry wears the great helm as every English
+rider does.
 
 ![The nations' ships, a nation to a row: Ottomans, Byzantium, England, Mongols](nation-ships.png)
 

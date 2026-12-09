@@ -248,6 +248,14 @@ def _coat_tails(b: Builder, z):
     b.box((0.44, 0.24, 0.34), (0, 0.02, z + 0.86), PLAYER)
 
 
+def _cleric(b: Builder):
+    # A gilded stole down the priest's front and a gilded ball on his staff; his head bare.
+    with b.bone("spine"):
+        b.box((0.14, 0.05, 0.8), (0, -0.15, 1.4), "gold_trim")
+    with b.bone("upper_arm.R"):
+        b.ball(0.1, (-0.38, 0, 2.6), "gold_trim")
+
+
 @dataclass(frozen=True)
 class Dress:
     """What a nation's units wear over the shared bodies (design document: nation variants of the
@@ -261,8 +269,10 @@ class Dress:
     figure standing on its feet, built in the `hips` bone; `banner(b, x, top)`: what a standard
     bearer carries on a pole at `x` whose top is at `top`, facing the way he faces (±Y);
     `uniform(b, z, mounted)`: the Industrial Age soldier's headgear, on foot or mounted;
-    `tails(b, z)`: what hangs below his coat on foot, built in the `hips` bone; `belt`: the swatch
-    of belts and sashes."""
+    `tails(b, z)`: what hangs below his coat on foot, built in the `hips` bone; `cleric(b)`: the
+    priest's headgear, what he wears over his robe and the head of his staff, each in the bone it
+    rides on (the staff, in `upper_arm.R`, stands at x -0.38 with its top at z 2.6); `belt`: the
+    swatch of belts and sashes."""
     cap: Callable = _cone_cap
     helmet: Callable = lambda b, z, size: _cone_cap(b, z, size, "steel")  # noqa: E731
     bare: Callable = _nothing
@@ -272,6 +282,7 @@ class Dress:
     banner: Callable = _square_banner
     uniform: Callable = _shako
     tails: Callable = _coat_tails
+    cleric: Callable = _cleric
     belt: str = "dark_timber"
     #: The atlas the dressed model samples: a nation's own swatches are only in its atlas.
     nation: str | None = None
@@ -561,21 +572,21 @@ def heavy_cavalry(b, d: Dress = COMMON):
         b.box((0.8, 2.1, 0.95), (0, 0.05, 1.35), PLAYER)  # caparison
     rider(b, tunic="steel", helmet="steel", d=d)
     with b.bone("rider.upper_arm.L"):
-        b.box((0.07, 0.5, 0.7), (0.4, -0.1, 2.5), PLAYER)  # shield
+        d.shield(b, (0.4, -0.1, 2.5), (0.07, 0.5, 0.7))
     with b.bone("rider.upper_arm.R"):  # the lance, rigid with the rider's right arm
         b.cylinder(0.045, 3.6, (-0.38, -1.3, 2.45), "raw_wood", rot=(80, 0, 0))
 
 
 def priest(b, d: Dress = COMMON):
-    # A figure in a robe to the ankle in the owner's colour, a gilded stole, a staff in the right hand.
-    human(b, tunic=PLAYER, d=d)
+    # A figure in a robe to the ankle in the owner's colour, a staff in the right hand; the dress
+    # gives his headgear, what he wears over the robe and the head of his staff (the common: a
+    # gilded stole and a gilded ball). Not the dress's robe: his own reaches the ground.
+    human(b, tunic=PLAYER)
     with b.bone("hips"):
         b.cylinder(0.34, 1.0, (0, 0, 0.55), PLAYER, top=0.26, segments=8)  # the robe's skirt
-    with b.bone("spine"):
-        b.box((0.14, 0.05, 0.8), (0, -0.15, 1.4), "gold_trim")  # stole
     with b.bone("upper_arm.R"):  # the staff, rigid with the right arm
         b.cylinder(0.03, 2.6, (-0.38, 0, 1.3), "raw_wood")
-        b.ball(0.1, (-0.38, 0, 2.6), "gold_trim")
+    d.cleric(b)
 
 
 # --- the siege engines (design document, sections 5 and 11): every nation's. Each is skinned to
@@ -1185,7 +1196,8 @@ def build_ship(name: str, r: Rigging = COMMON_RIGGING):
 #: The units that take a dress: the ones whose people a nation clothes.
 DRESSED = ("villager", "scout", "militia", "spearman", "pikeman", "swordsman", "long_swordsman",
            "archer", "crossbowman", "light_cavalry", "cavalry_company", "standard_bearer",
-           "halberdier", "guard", "heavy_crossbowman", "elite_light_cavalry", "rifleman", "dragoon")
+           "halberdier", "guard", "heavy_crossbowman", "elite_light_cavalry", "rifleman", "dragoon",
+           "heavy_cavalry", "armoured_cavalry", "priest")
 
 
 # --- the four tribal-age buildings (design document, section 4: "Kabile" look) ---------------------

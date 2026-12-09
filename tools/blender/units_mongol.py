@@ -15,6 +15,8 @@
 - **Uniform.** The Bogd Khan's soldiers, after 1911: the rifleman and the dragoon in the red
   *malgai* with a brass badge on its fur brim; on foot the *deel* and its sash below the coat in
   place of its tails.
+- **Priest.** A lama: the yellow crested hat, a red shawl over the left shoulder, a gilded point
+  on his staff.
 
     blender --background --factory-startup --python tools/blender/units_mongol.py -- [name ...]
 
@@ -37,6 +39,7 @@ HAIR = "horsehair"
 SASH = "ger_door"
 STEEL = "steel"
 IRON = "iron"
+YELLOW = "thatch"
 
 
 def cap(b, z, size, swatch):
@@ -106,8 +109,22 @@ def uniform(b, z, mounted):
     b.box((0.08, 0.03, 0.08), (0, -0.29, z - 0.03), "gold_trim")
 
 
-MONGOL = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, tails=robe, belt=SASH,
-               nation="mongol")
+def cleric(b):
+    """A lama: the yellow crested hat, its crest leaning forward from the back of the crown; a red
+    shawl over the left shoulder, across the robe; a gilded point on his staff."""
+    with b.bone("head"):
+        b.dome(0.21, (0, 0, 2.12), YELLOW, rise=0.2)
+        crest = [(-0.14, 0.0), (0.18, 0.0), (0.12, 0.12), (-0.05, 0.25), (-0.22, 0.34), (-0.2, 0.2)]
+        b.prism(crest, 0.12, (0, 0, 2.27), YELLOW, turn=90)
+    with b.bone("spine"):
+        b.box((0.16, 0.3, 0.95), (0, 0, 1.42), RED, rot=(0, 28, 0))  # the shawl
+    with b.bone("upper_arm.R"):
+        b.ball(0.06, (-0.38, 0, 2.6), "gold_trim")
+        b.cylinder(0.07, 0.22, (-0.38, 0, 2.73), "gold_trim", segments=6, top=0.0)
+
+
+MONGOL = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, tails=robe,
+               cleric=cleric, belt=SASH, nation="mongol")
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ units).
 - **Uniform.** The Victorian line: the rifleman in the white foreign-service helmet, a tall cork
   dome with its peaks sloping before and behind, a brass spike; the dragoon in a brass helmet with a
   white plume falling from its spike. The coat keeps its tails.
+- **Priest.** A bishop: the white mitre banded in gold, the gilded stole, the crozier.
 
     blender --background --factory-startup --python tools/blender/units_england.py -- [name ...]
 
@@ -129,8 +130,24 @@ def uniform(b, z, mounted):
     b.cylinder(0.025, 0.14, (0, 0, z + 0.35), BRASS, segments=4, top=0.0)  # the spike
 
 
-ENGLAND = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, belt=LEATHER,
-                nation="england")
+def cleric(b):
+    """A bishop: the white *mitre*, pointed, banded in gold at its foot and up its middle; the gilded
+    stole; the crozier's gilded crook over his staff."""
+    with b.bone("head"):
+        b.prism([(-0.16, 0.0), (0.16, 0.0), (0.16, 0.2), (0.0, 0.4), (-0.16, 0.2)], 0.3, (0, 0, 2.18), CROSS)
+        b.box((0.34, 0.32, 0.05), (0, 0, 2.21), BRASS)  # the band at its foot
+        b.box((0.05, 0.32, 0.3), (0, 0, 2.33), BRASS)  # and up its middle
+    with b.bone("spine"):
+        b.box((0.14, 0.05, 0.8), (0, -0.15, 1.4), BRASS)  # the stole
+    with b.bone("upper_arm.R"):
+        b.ball(0.06, (-0.38, 0, 2.6), BRASS)  # the knop
+        b.box((0.05, 0.05, 0.3), (-0.38, 0, 2.75), BRASS)  # the crook: up,
+        b.box((0.22, 0.05, 0.05), (-0.29, 0, 2.9), BRASS)  # over,
+        b.box((0.05, 0.05, 0.14), (-0.2, 0, 2.84), BRASS)  # and down
+
+
+ENGLAND = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, cleric=cleric,
+                belt=LEATHER, nation="england")
 
 
 if __name__ == "__main__":

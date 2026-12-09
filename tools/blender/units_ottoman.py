@@ -10,6 +10,8 @@ shields and cloth (design document: nation variants of the common units).
 - **Banner.** The *sancak*: a long swallow-tailed flag in the owner's colour under a gilded *alem*.
 - **Uniform.** The rifleman and the dragoon of the Tanzimat army wear the crimson *fes* with its
   black tassel, on foot and mounted; the coat keeps its tails.
+- **Priest.** The imam: a great white *sarık* round a white cap, a short beard, a dark *cübbe* open
+  over the robe, an ochre sash, a plain staff.
 
     blender --background --factory-startup --python tools/blender/units_ottoman.py -- [name ...]
 
@@ -32,6 +34,8 @@ GOLD = "gold_trim"
 STEEL = "steel"
 IRON = "iron"
 FEZ = "berry"
+BEARD = "dark_timber"
+CUBBE = "dark_timber"
 
 
 def turban(b, z, radius=0.22):
@@ -104,8 +108,24 @@ def uniform(b, z, mounted):
     b.box((0.05, 0.05, 0.24), (0, 0.085, z + 0.17), IRON, rot=(28, 0, 0))  # the tassel
 
 
-OTTOMAN = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, belt=SASH,
-                nation="ottoman")
+def cleric(b):
+    """The imam: a great white *sarık* wound round a white cap, a short dark beard, a dark *cübbe*
+    open over the robe, an ochre sash; a plain staff with a turned knob."""
+    with b.bone("head"):
+        turban(b, 2.2, 0.26)
+        b.cylinder(0.15, 0.14, (0, 0, 2.33), TURBAN, segments=8, top=0.12)  # the cap's crown
+        b.box((0.2, 0.1, 0.18), (0, -0.14, 1.97), BEARD)
+    with b.bone("spine"):
+        for x in (-0.17, 0.17):
+            b.box((0.14, 0.3, 0.85), (x, 0, 1.38), CUBBE)  # the cübbe's open fronts
+    with b.bone("hips"):
+        b.cylinder(0.275, 0.1, (0, 0, 1.03), SASH, segments=8)
+    with b.bone("upper_arm.R"):
+        b.cylinder(0.05, 0.1, (-0.38, 0, 2.63), BEARD, segments=6, top=0.03)
+
+
+OTTOMAN = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, uniform=uniform, cleric=cleric,
+                belt=SASH, nation="ottoman")
 
 
 if __name__ == "__main__":

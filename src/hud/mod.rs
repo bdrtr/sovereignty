@@ -26,8 +26,10 @@
 //! for what is chosen or under way; icons of `assets/ui/icons/`; Noto Sans to read, in bold for
 //! headings (`assets/fonts/`).
 //!
-//! Layers: the panels and what is on them (0), what marks a picture on them — a badge (1) — and
-//! what opens over the HUD — a tooltip, the controls, the match's end (2) — with its marks (3).
+//! Layers: what floats over the world where a thing stands — a store's counter, as the engine's
+//! health bars — under the panels (-1), the panels and what is on them (0), what marks a picture on
+//! them — a badge (1) — and what opens over the HUD — a tooltip, the controls, the match's end (2) —
+//! with its marks (3).
 
 mod attack;
 mod banner;
@@ -96,6 +98,7 @@ const SHADOW: BoxShadow = BoxShadow { color: Vec4::new(0.0, 0.0, 0.0, 0.35), off
 const RADIUS: f32 = 10.0;
 const BUTTON_RADIUS: f32 = 6.0;
 /// The layers (module documentation); what opens over the HUD has its marks over it again.
+const OVER_WORLD: ZIndex = ZIndex(-1);
 const MARKS: ZIndex = ZIndex(1);
 const OVER: ZIndex = ZIndex(2);
 const OVER_MARKS: ZIndex = ZIndex(3);

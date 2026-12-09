@@ -54,6 +54,8 @@ impl StoreCounters {
             .collect();
         while self.shown.len() < on_screen.len() {
             let pair = (panel(world), label(world, self.fonts.body, 15.0, TextAnchor::Center));
+            // Under the panels: a store behind the strip must not show its counter over it.
+            super::raise(world, &[pair.0, pair.1], super::OVER_WORLD);
             self.shown.push(pair);
         }
         for (i, &(panel, text)) in self.shown.iter().enumerate() {

@@ -10,6 +10,8 @@ use gizmo::prelude::*;
 use gizmo::rts::{SelectMode, Selection};
 use sovereignty::app;
 use sovereignty::control::quick::{self, Quick};
+use sovereignty::lang;
+use sovereignty::prefs::{Kept, Prefs};
 use sovereignty::sim::SimUnit;
 use sovereignty::view::camera::RtsCamera;
 use sovereignty::view::{SimView, Viewer};
@@ -51,6 +53,11 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
         app::build_scene(s, files.take().expect("the scene is built once"), &start, None);
     })?
     .add_plugin(gizmo::ui::UiPlugin);
+    // The game as it ships, in the system's language: not the settings this machine's player kept
+    // (and nothing written back to them).
+    run.world.remove_resource::<Kept>();
+    run.world.insert_resource(Prefs::default());
+    lang::follow(&mut run.world);
     if take.hud {
         let width = take.width as f32;
         run.world.insert_resource(DisplayScale::from_window(width, width, PHONE_DENSITY));

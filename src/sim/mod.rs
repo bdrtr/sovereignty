@@ -186,7 +186,7 @@ pub use haul::{ends as route_ends, Hauler};
 pub use worker::{Task, Worker};
 pub use ids::{SimId, SimIndex};
 pub use resource::SimResource;
-pub use scenario::{MapChoice, MapNode, PlacedUnit, PlayerStart, Scenario, SetupError, START_SPACING};
+pub use scenario::{MapChoice, MapNode, PlacedBuilding, PlacedUnit, PlayerStart, Scenario, SetupError, START_SPACING};
 pub use unit::{PrevPosition, SimUnit};
 
 use crate::data::{GameData, ResourceDef};
@@ -299,6 +299,15 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
             unit::spawn(world, def, start.player, at);
         }
     }
+    // The buildings the scenario puts on the map beyond the bases', finished (checked by
+    // `Scenario::validate`); one whose ground is taken is left out.
+    for placed in &scenario.buildings {
+        let def = data.buildings.get(&placed.kind).expect("checked by Scenario::validate");
+        match building::spawn(world, def, placed.player, Vec3::new(placed.at.x, 0.0, placed.at.y)) {
+            Ok((_, entity)) => construction::stands(world, entity),
+            Err(blocked) => tracing::warn!(building = %placed.kind, player = placed.player.0, ?blocked, "a scenario's building could not stand; left out"),
+        }
+    }
     // The water's nodes (fish): in the sea, on a map that has one, and in a river.
     for nodes in &rules.sea_nodes {
         let def = data.resources.get(&nodes.kind).expect("checked by GameData::load");
@@ -328,10 +337,19 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
             None => resource::spawn(world, def, at),
         };
     }
-    // The units the scenario puts on the map beyond the bases' (checked by `Scenario::validate`).
+    // The units the scenario puts on the map beyond the bases' (checked by `Scenario::validate`); a
+    // wagon on its owner's rails, the piece nearest where it was put, or left out without any.
     for placed in &scenario.units {
         let def = data.unit(&placed.kind).expect("checked by Scenario::validate");
-        unit::spawn(world, def, placed.player, Vec3::new(placed.at.x, 0.0, placed.at.y));
+        let rail = def.rails.then(|| rails::nearest(world, placed.player, placed.at));
+        if rail == Some(None) {
+            tracing::warn!(unit = %placed.kind, player = placed.player.0, "a scenario's wagon has no rails of its owner's to run on; left out");
+            continue;
+        }
+        let id = unit::spawn(world, def, placed.player, Vec3::new(placed.at.x, 0.0, placed.at.y));
+        if let (Some(Some(cell)), Some(e)) = (rail, world.get_resource::<SimIndex>().and_then(|i| i.entity(id))) {
+            rails::put_on(world, placed.player, e, cell);
+        }
     }
     world.insert_resource(stocks);
     Ok(())

@@ -100,11 +100,20 @@ pub fn platform(world: &World, building: Entity) -> Option<Cell> {
 /// platform. False when the building has none: the unit cannot come out.
 pub(super) fn board(world: &mut World, owner: PlayerId, unit: Entity, building: Entity) -> bool {
     let Some(cell) = platform(world, building) else { return false };
+    put_on(world, owner, unit, cell)
+}
+
+/// Puts `unit`, a unit on rails of `owner`'s, on their rails at `cell`: a wagon come out at a
+/// platform, or one a scenario puts on the map. False when `cell` is not on their network.
+pub(super) fn put_on(world: &mut World, owner: PlayerId, unit: Entity, cell: Cell) -> bool {
     let Some((id, kind)) = world.query::<&SimUnit>().get(unit).map(|u| (u.id, u.kind.clone())) else { return false };
     let speed = super::modifiers::unit_speed(world, owner, &kind).unwrap_or(0.0);
     let gap = world.get_resource::<GameData>().map_or(0.0, |d| d.rules.rail_gap);
     let mut rails = world.remove_resource::<Rails>().unwrap_or_default();
-    let net = rails.nets.get(&owner).expect("a platform is on the owner's network").clone();
+    let Some(net) = rails.nets.get(&owner).filter(|n| n.has(cell)).cloned() else {
+        world.insert_resource(rails);
+        return false;
+    };
     let traffic = rails.traffic.entry(owner).or_insert_with(|| RailTraffic::new(gap));
     traffic.add(&net, id.0, cell, speed);
     let at = net.centre_of(cell);
@@ -150,16 +159,18 @@ pub(super) fn send(world: &mut World, unit: Entity, cell: Cell) -> bool {
 /// Sends `unit` (on rails) toward world `(x, z)` `to`: to its owner's rail cell nearest it.
 pub(super) fn send_toward(world: &mut World, unit: Entity, to: Vec2) {
     let Some(owner) = world.query::<&SimUnit>().get(unit).map(|u| u.owner) else { return };
-    let nearest = world.get_resource::<Rails>().and_then(|r| {
-        let net = r.nets.get(&owner)?;
-        net.cells().min_by(|&a, &b| {
-            let d = |c: Cell| Vec2::new(net.centre_of(c).x, net.centre_of(c).z).distance_squared(to);
-            d(a).total_cmp(&d(b)).then(a.cmp(&b))
-        })
-    });
-    if let Some(cell) = nearest {
+    if let Some(cell) = nearest(world, owner, to) {
         send(world, unit, cell);
     }
+}
+
+/// `owner`'s rail cell nearest world `(x, z)` `to`; none without rails.
+pub(super) fn nearest(world: &World, owner: PlayerId, to: Vec2) -> Option<Cell> {
+    let net = world.get_resource::<Rails>()?.nets.get(&owner)?.clone();
+    net.cells().min_by(|&a, &b| {
+        let d = |c: Cell| Vec2::new(net.centre_of(c).x, net.centre_of(c).z).distance_squared(to);
+        d(a).total_cmp(&d(b)).then(a.cmp(&b))
+    })
 }
 
 /// Whether `unit` (on rails) stands at `cell`.

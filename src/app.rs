@@ -434,6 +434,10 @@ pub enum Start {
     Replay(Box<sim::replay::MatchReplay>),
     /// In the tutorial.
     Tutorial,
+    /// A match only to be looked at (`src/bin/showcase`): its players ordered by what the caller
+    /// sends, seen by no player ([`Viewer::ONLOOKER`]), the picture clean ([`view::Clean`]): no
+    /// HUD, no bars, no regions' lines. No replay is kept of it.
+    Showcase(Box<Scenario>),
 }
 
 /// How many pixels a frame in the browser is drawn with, at most (the page stretches it over the
@@ -482,7 +486,7 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
     crate::lang::follow(scene.world);
     crate::sound::want(scene.world);
     // A match started with the scene: what the world holds now is the run's (`session`).
-    if matches!(start, Start::Now(..) | Start::Replay(_) | Start::Tutorial) {
+    if matches!(start, Start::Now(..) | Start::Replay(_) | Start::Tutorial | Start::Showcase(_)) {
         session::begin(scene.world, fonts, &default_map());
     }
     match start {
@@ -498,6 +502,16 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
                 Ok(()) => hud::spawn(scene.world, fonts, &map),
                 // Checked before the window opened: never, but said if so.
                 Err(e) => tracing::error!(%e, "the replay could not start"),
+            }
+        }
+        Start::Showcase(scenario) => {
+            start_match_against(scene.world, files, scenario, Opponents::Nobody).expect("the scenario was validated against this data");
+            sim::replay::finish(scene.world);
+            scene.world.insert_resource(Viewer::ONLOOKER);
+            scene.world.insert_resource(view::Clean);
+            // Nothing is selected in it: no bars over anything.
+            if let Some(mut style) = scene.world.get_resource_mut::<gizmo::rts::RtsStyle>() {
+                style.bars = gizmo::rts::BarMode::Selected;
             }
         }
         Start::Tutorial => match start_tutorial(scene.world, files) {

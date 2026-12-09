@@ -406,3 +406,29 @@ fn a_locomotive_hauls_four_hundred_a_trip_and_burns_five_wood_each() {
     let rate = (last.1 - g0) as f32 / ((last.0 - s0) as f32 / HZ as f32);
     assert!((20.0..=24.0).contains(&rate), "{rate} gold a second");
 }
+
+/// A scenario puts wagons on the map: one beside its owner's rails stands on the piece nearest and
+/// runs along them when sent; one whose owner has no rails is left out.
+#[test]
+fn a_scenarios_wagon_stands_on_its_owners_rails() {
+    let data = GameData::load(&crate::data::default_dir()).expect("repository data loads").as_documented();
+    let mut scenario = Scenario::test_duel();
+    scenario.buildings = (0..PIECES).map(|i| PlacedBuilding { player: ME, kind: "wagon_rail".into(), at: Vec2::new(-9.0 + 2.0 * i as f32, 11.0) }).collect();
+    scenario.units = vec![
+        PlacedUnit { player: ME, kind: "horse_wagon".into(), at: Vec2::new(-9.0, 14.0) },
+        PlacedUnit { player: PlayerId(1), kind: "horse_wagon".into(), at: Vec2::new(0.0, 14.0) },
+    ];
+    let mut world = World::new();
+    setup(&mut world, data, &scenario).expect("it sets up");
+    let wagons: Vec<SimId> = world.query::<&SimUnit>().iter().filter(|u| u.kind == "horse_wagon").map(|u| u.id).collect();
+    assert_eq!(wagons.len(), 1, "the second player's, with no rails, left out");
+    let e = entity(&world, wagons[0]);
+    let cell = |world: &World, at: Vec2| world.get_resource::<PlacementGrid>().unwrap().cell_at(Vec3::new(at.x, 0.0, at.y));
+    let at = |world: &World| world.query::<&Transform>().get(e).unwrap().position;
+    let first = cell(&world, Vec2::new(-9.0, 11.0));
+    assert_eq!(world.get_resource::<PlacementGrid>().unwrap().cell_at(at(&world)), first, "on the piece nearest where it was put");
+    order(&mut world, CommandKind::Move { units: wagons.clone(), to: Vec2::new(9.0, 11.0) });
+    run(&mut world, 10 * HZ);
+    let last = cell(&world, Vec2::new(9.0, 11.0));
+    assert_eq!(world.get_resource::<PlacementGrid>().unwrap().cell_at(at(&world)), last, "run along the rails to the other end");
+}

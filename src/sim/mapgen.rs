@@ -579,6 +579,6 @@ impl<'a> Maker<'a> {
             .map(|(i, base)| PlayerStart { player: PlayerId(i as u8), base: *base, nation: Scenario::NATION.into() })
             .collect();
         let map = MapSpec { size: self.size.size, sea: self.sea, river: self.river, islands: self.islands, regions: Cow::Owned(self.regions), hills: Cow::Owned(self.hills), template: None };
-        Scenario { map, players, nodes: self.nodes, settings: None, units: Vec::new() }
+        Scenario { map, players, nodes: self.nodes, settings: None, units: Vec::new(), buildings: Vec::new() }
     }
 }

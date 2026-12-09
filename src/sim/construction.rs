@@ -196,6 +196,15 @@ pub fn speedup(builders: u32, exponent: f32) -> u64 {
     (f64::from(builders).powf(f64::from(exponent)) * MICRO as f64).round() as u64
 }
 
+/// What a building standing finished does to the ground: a farm's field grows, a road is paved, a
+/// bridge opens its crossing, a rail joins its owner's network.
+pub(super) fn stands(world: &mut World, entity: Entity) {
+    super::farm::grow(world, entity);
+    super::roads::pave(world, entity);
+    super::bridge::open(world, entity);
+    super::rails::lay(world, entity);
+}
+
 fn finish(world: &mut World, id: SimId, entity: Entity) {
     world.remove_component::<Construction>(entity);
     world.remove_component::<super::packing::SettingUp>(entity);
@@ -203,10 +212,7 @@ fn finish(world: &mut World, id: SimId, entity: Entity) {
     let (kind, owner) = world.query::<&SimBuilding>().get(entity).map_or((String::new(), 0), |b| (b.kind.clone(), b.owner.0));
     tracing::debug!(step, building = %kind, owner, id = id.0, "building finished");
     super::stats::count(world, PlayerId(owner), |r| r.built += 1);
-    super::farm::grow(world, entity);
-    super::roads::pave(world, entity);
-    super::bridge::open(world, entity);
-    super::rails::lay(world, entity);
+    stands(world, entity);
     let builders: Vec<Entity> =
         world.query::<(Entity, &Worker)>().iter().filter(|(_, w)| w.task == Task::Build(id)).map(|(e, _)| e).collect();
     // On to the next of the owner's foundations close by (the rest of a fence), else to gather.

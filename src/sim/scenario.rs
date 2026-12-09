@@ -35,6 +35,10 @@ pub enum SetupError {
     UnknownUnit(String),
     /// A unit put on the map for no player of the scenario, or off it.
     UnitAstray(String),
+    /// A building put on the map of a kind not in `buildings.ron`, or one with no footprint.
+    UnknownBuilding(String),
+    /// A building put on the map for no player of the scenario, or off it.
+    BuildingAstray(String),
 }
 
 impl std::fmt::Display for SetupError {
@@ -47,6 +51,8 @@ impl std::fmt::Display for SetupError {
             SetupError::Settings(e) => e.fmt(f),
             SetupError::UnknownUnit(u) => write!(f, "a unit \"{u}\" is put on the map, which is not in units.ron"),
             SetupError::UnitAstray(u) => write!(f, "a unit \"{u}\" is put on the map off it, or for no player of the match"),
+            SetupError::UnknownBuilding(b) => write!(f, "a building \"{b}\" is put on the map, which is not in buildings.ron or has no footprint"),
+            SetupError::BuildingAstray(b) => write!(f, "a building \"{b}\" is put on the map off it, or for no player of the match"),
         }
     }
 }
@@ -69,6 +75,10 @@ pub struct Scenario {
     /// Units standing on the map from the start, beyond the bases' (the tutorial's band).
     #[serde(default)]
     pub units: Vec<PlacedUnit>,
+    /// Buildings standing on the map from the start, finished, beyond the bases' (a showcase's
+    /// walls and rails).
+    #[serde(default)]
+    pub buildings: Vec<PlacedBuilding>,
 }
 
 /// A unit a scenario puts on the map.
@@ -78,6 +88,16 @@ pub struct PlacedUnit {
     /// Id in `data/units.ron`.
     pub kind: String,
     /// World `(x, z)`.
+    pub at: Vec2,
+}
+
+/// A building a scenario puts on the map, finished.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PlacedBuilding {
+    pub player: PlayerId,
+    /// Id in `data/buildings.ron`.
+    pub kind: String,
+    /// World `(x, z)` of its centre (snapped to the cells its footprint covers).
     pub at: Vec2,
 }
 
@@ -137,6 +157,7 @@ impl Scenario {
             nodes: Vec::new(),
             settings: None,
             units: Vec::new(),
+            buildings: Vec::new(),
         }
     }
 
@@ -152,6 +173,7 @@ impl Scenario {
             nodes: Vec::new(),
             settings: None,
             units: Vec::new(),
+            buildings: Vec::new(),
         }
     }
 
@@ -167,6 +189,7 @@ impl Scenario {
             nodes: Vec::new(),
             settings: None,
             units: Vec::new(),
+            buildings: Vec::new(),
         }
     }
 
@@ -222,6 +245,14 @@ impl Scenario {
             }
             if !seen.contains(&u.player) || u.at.abs().max_element() > half {
                 return Err(SetupError::UnitAstray(u.kind.clone()));
+            }
+        }
+        for b in &self.buildings {
+            if data.buildings.get(&b.kind).is_none_or(|d| d.footprint.is_none()) {
+                return Err(SetupError::UnknownBuilding(b.kind.clone()));
+            }
+            if !seen.contains(&b.player) || b.at.abs().max_element() > half {
+                return Err(SetupError::BuildingAstray(b.kind.clone()));
             }
         }
         Ok(())
@@ -428,6 +459,32 @@ mod tests {
         let old = ron::to_string(&Scenario::test_duel()).expect("a scenario is written").replace(",units:[]", "");
         assert!(!old.contains("units:"), "{old}");
         assert_eq!(ron::from_str::<Scenario>(&old).expect("and read").units, Vec::new());
+    }
+
+    #[test]
+    fn buildings_a_scenario_puts_on_the_map_stand_finished_and_one_astray_is_refused() {
+        let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        let placed = |player: u8, kind: &str, at: Vec2| PlacedBuilding { player: PlayerId(player), kind: kind.into(), at };
+        let mut scenario = Scenario::test_duel();
+        // A wall of three pieces, and a rail of four the first player's network is made of.
+        scenario.buildings = (0..3).map(|i| placed(1, "stone_wall", Vec2::new(-4.0 + 2.0 * i as f32, 0.0))).collect();
+        scenario.buildings.extend((0..4).map(|i| placed(0, "wagon_rail", Vec2::new(-5.0 + 2.0 * i as f32, 20.0))));
+        scenario.validate(&data).expect("on the map, for the scenario's players");
+        let mut world = gizmo::prelude::World::new();
+        crate::sim::setup(&mut world, data.clone(), &scenario).expect("it sets up");
+        let walls = world.query::<(gizmo::prelude::Entity, &crate::sim::SimBuilding)>();
+        let walls: Vec<_> = walls.iter().filter(|(_, b)| b.kind == "stone_wall").map(|(e, b)| (e, b.owner)).collect();
+        assert_eq!(walls.len(), 3);
+        assert!(walls.iter().all(|&(e, owner)| owner == PlayerId(1) && world.query::<&crate::sim::construction::Construction>().get(e).is_none()), "standing, not foundations");
+        let rails = world.get_resource::<crate::sim::Rails>().expect("set up");
+        assert_eq!(rails.of(PlayerId(0)).map(|n| n.cells().count()), Some(4), "the rail's pieces joined the network");
+
+        let with = |building: PlacedBuilding| Scenario { buildings: vec![building], ..Scenario::test_duel() };
+        assert_eq!(with(placed(1, "pyramid", Vec2::ZERO)).validate(&data), Err(SetupError::UnknownBuilding("pyramid".into())));
+        assert_eq!(with(placed(5, "house", Vec2::ZERO)).validate(&data), Err(SetupError::BuildingAstray("house".into())), "no fifth player");
+        assert_eq!(with(placed(0, "house", Vec2::new(0.0, -500.0))).validate(&data), Err(SetupError::BuildingAstray("house".into())), "off the map");
+        let old = ron::to_string(&Scenario::test_duel()).expect("a scenario is written").replace(",buildings:[]", "");
+        assert_eq!(ron::from_str::<Scenario>(&old).expect("one written before there were any is read").buildings, Vec::new());
     }
 
     #[test]

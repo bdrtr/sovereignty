@@ -55,6 +55,15 @@ fn filled(r: &crate::sim::region::Region) -> Ring {
 }
 
 pub(super) fn update(world: &mut World) {
+    // A clean picture has none: what was drawn before it was asked for is taken away.
+    if world.get_resource::<super::Clean>().is_some() {
+        for e in world.remove_resource::<RegionsView>().and_then(|v| v.drawn).map(|(_, es)| es).unwrap_or_default() {
+            if let Some(e) = world.live(e) {
+                world.despawn(e);
+            }
+        }
+        return;
+    }
     let Some(owners) = world.get_resource::<Regions>().map(|r| r.list.iter().map(filled).collect::<Vec<_>>()) else { return };
     let mut view = world.remove_resource::<RegionsView>().unwrap_or_default();
     if view.drawn.as_ref().map(|(o, _)| o) != Some(&owners) {
@@ -172,6 +181,20 @@ fn voronoi_cell(centre: Vec2, centres: &[Vec2], half: f32) -> Vec<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_clean_picture_has_no_borders_or_rings() {
+        let mut world = gizmo::prelude::World::new();
+        let data = crate::data::GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        crate::sim::setup(&mut world, data, &crate::sim::Scenario::test_duel()).expect("the duel sets up");
+        update(&mut world);
+        let drawn = world.get_resource::<RegionsView>().and_then(|v| v.drawn.as_ref().map(|(_, es)| es.clone())).expect("drawn");
+        assert!(!drawn.is_empty());
+        world.insert_resource(super::super::Clean);
+        update(&mut world);
+        assert!(drawn.iter().all(|&e| world.live(e).is_none()), "taken away");
+        assert!(world.get_resource::<RegionsView>().is_none());
+    }
 
     #[test]
     fn a_cell_is_the_square_cut_halfway_to_each_other_centre() {

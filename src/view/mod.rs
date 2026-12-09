@@ -69,6 +69,16 @@ pub struct Viewer {
     pub player: PlayerId,
 }
 
+/// A clean picture (a resource): what the ground shows only to play by — the regions' borders and
+/// their flag points' rings — not drawn. A showcase's.
+pub struct Clean;
+
+impl Viewer {
+    /// Eyes that play no side: the whole map in sight, no fog over it (the sight has no grid of
+    /// theirs), nothing on it theirs to select or order (a showcase's).
+    pub const ONLOOKER: Viewer = Viewer { player: PlayerId(u8::MAX) };
+}
+
 /// How fast the match on the screen plays (a resource while a replay is watched): `speed` times
 /// the frame's time in steps — a replay's ×1, ×2, ×4 ([`PACES`]) — or none while `paused`. A
 /// presentation fact: a step is the same step at any pace.

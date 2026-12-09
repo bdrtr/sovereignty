@@ -131,8 +131,13 @@ fn soften(fog: &mut FogOfWar) {
 /// Brings the fog and what it hides up to date with the viewer's sight.
 pub fn update(world: &mut World) {
     let Some(me) = viewer(world) else { return };
-    // The fog's texture.
-    if world.get_resource::<FogOfWar>().is_none() {
+    let Some(players) = world.get_resource::<Sight>().map(|s| s.0.players()) else { return };
+    // The fog's texture; eyes with no sight grid of their own (an onlooker's) see the whole map,
+    // with no fog over it.
+    let sighted = usize::from(me.0) < players;
+    if !sighted {
+        world.remove_resource::<FogOfWar>();
+    } else if world.get_resource::<FogOfWar>().is_none() {
         let mut fog = FogOfWar::new([0.0; 2], [1.0; 2], 1, 1);
         fog.floor = FLOOR;
         world.insert_resource(fog);
@@ -140,11 +145,8 @@ pub fn update(world: &mut World) {
     if world.get_resource::<Remembered>().is_none() {
         world.insert_resource(Remembered::default());
     }
-    {
-        let Some(sight) = world.get_resource::<Sight>() else { return };
-        if usize::from(me.0) >= sight.0.players() {
-            return;
-        }
+    if sighted {
+        let sight = world.get_resource::<Sight>().expect("read above");
         if let Some(mut fog) = world.get_resource_mut::<FogOfWar>() {
             if gizmo::rts::sight_to_fog_of_war(&sight.0, usize::from(me.0), SHADES, &mut fog) {
                 soften(&mut fog);
@@ -251,6 +253,17 @@ mod tests {
     fn hidden(world: &World, id: SimId) -> bool {
         let (view, _) = crate::view::view_of(world, id).expect("it has a view");
         world.query::<&IsHidden>().get(view).is_some()
+    }
+
+    #[test]
+    fn an_onlooker_sees_every_unit_with_no_fog() {
+        let mut world = duel();
+        world.insert_resource(Viewer::ONLOOKER);
+        let (enemy, e) = first(&world, THEM, "scout");
+        stand(&mut world, e, Vec2::new(-40.0, 0.0));
+        frame(&mut world);
+        assert!(!hidden(&world, enemy), "in no one's sight, and drawn");
+        assert!(world.get_resource::<FogOfWar>().is_none(), "nothing drawn over the map");
     }
 
     #[test]

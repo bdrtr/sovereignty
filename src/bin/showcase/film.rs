@@ -1,0 +1,207 @@
+//! Filming a scene: its match built with no window, the camera flown along the scene's path, each
+//! frame read back and handed to `ffmpeg`.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+
+use gizmo::core::window::{DisplayScale, SafeArea};
+use gizmo::prelude::*;
+use gizmo::rts::{SelectMode, Selection};
+use sovereignty::app;
+use sovereignty::control::quick::{self, Quick};
+use sovereignty::sim::SimUnit;
+use sovereignty::view::camera::RtsCamera;
+use sovereignty::view::{SimView, Viewer};
+
+use crate::scenes::{Key, Scene};
+
+/// How the scenes are filmed.
+pub struct Take {
+    pub width: u32,
+    pub height: u32,
+    /// Frames a second of film.
+    pub fps: u32,
+    /// A film as well as the stills.
+    pub film: bool,
+    /// As the scene's first player plays it on a phone, rather than seen by no one: their fog,
+    /// their HUD at the phone's scale with their army selected, the game's own strategy camera
+    /// following the path's focus (the store's screenshots).
+    pub hud: bool,
+}
+
+/// Frame pixels to a logical one with `hud`: a phone of 2400 × 1080 at 2.75 shows 873 × 393
+/// logical pixels; this frame's 1920 × 1080 at 2.2 shows 873 × 491.
+const PHONE_DENSITY: f32 = 2.2;
+
+/// The match's time a frame of the lead plays, seconds: no more than the clock takes in one frame
+/// (`sim::clock::MAX_STEPS_PER_FRAME` steps), so none is dropped.
+const LEAD_DT: f32 = 0.2;
+
+/// Plays `scene` and writes its film and stills into `out`; the files written, the film first.
+/// Fails on an error logged while it played, as `--test` does: a showcase shows the game working.
+pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+    let errors_before = gizmo::core::logger::errors_logged().unwrap_or(0);
+    let files = app::load_data()?;
+    let scenario = (scene.scenario)(files.get())?;
+    scenario.validate(files.get())?;
+    let start = if take.hud { app::Start::Now(Box::new(scenario), app::Opponents::Nobody) } else { app::Start::Showcase(Box::new(scenario)) };
+    let mut files = Some(files);
+    let mut run = gizmo::simple::GpuFrames::new(take.width, take.height, |s, _| {
+        app::build_scene(s, files.take().expect("the scene is built once"), &start, None);
+    })?
+    .add_plugin(gizmo::ui::UiPlugin);
+    if take.hud {
+        let width = take.width as f32;
+        run.world.insert_resource(DisplayScale::from_window(width, width, PHONE_DENSITY));
+        run.world.insert_resource(SafeArea::default());
+        run.world.insert_resource(sovereignty::hud::TouchScreen);
+    } else {
+        // The camera is the scene's: without the player's strategy camera nothing moves it but the
+        // path.
+        run.world.remove_resource::<RtsCamera>();
+    }
+    let look = |world: &mut World, t: f32| if take.hud { follow(world, scene.keys, t) } else { place(world, scene.keys, t) };
+    let mut direct = (scene.direct)();
+    let mut played = 0.0;
+    while played < scene.lead {
+        direct(&mut run.world);
+        look(&mut run.world, 0.0);
+        run.frame(LEAD_DT, app::frame);
+        played += LEAD_DT;
+    }
+    if take.hud {
+        choose(&mut run.world, scene.chosen);
+    }
+    let length = scene.keys.last().map_or(0.0, |k| k.t);
+    let frames = (length * take.fps as f32).round() as u32;
+    let name = if take.hud { format!("{}-hud", scene.name) } else { scene.name.to_string() };
+    let mut film = if take.film { Some(Film::open(out.join(format!("{name}.mp4")), take)?) } else { None };
+    let mut stills = scene.stills.iter().copied().peekable();
+    let mut written = Vec::new();
+    for i in 0..frames {
+        let t = i as f32 / take.fps as f32;
+        direct(&mut run.world);
+        look(&mut run.world, t);
+        run.frame(scene.pace / take.fps as f32, app::frame);
+        let still = stills.next_if(|&s| t >= s).is_some();
+        if film.is_none() && !still {
+            continue;
+        }
+        let pixels = run.capture();
+        if pixels.is_empty() {
+            return Err("the frame could not be read back".into());
+        }
+        if let Some(film) = &mut film {
+            film.add(&pixels)?;
+        }
+        if still {
+            let path = out.join(format!("{name}-{}.png", written.len() + 1));
+            picture(&path, take, &pixels)?;
+            written.push(path);
+        }
+    }
+    if let Some(film) = film {
+        written.insert(0, film.finish()?);
+    }
+    let errors = gizmo::core::logger::errors_logged().unwrap_or(0) - errors_before;
+    if errors > 0 {
+        return Err(format!("{errors} error(s) logged while it played").into());
+    }
+    Ok(written)
+}
+
+/// Selects the viewer's units of the `kinds` given, or with none their army.
+fn choose(world: &mut World, kinds: &[&str]) {
+    if kinds.is_empty() {
+        quick::perform(world, Quick::Army);
+        return;
+    }
+    let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
+    let chosen: Vec<Entity> = {
+        let units = world.query::<&SimUnit>();
+        world
+            .query::<(Entity, &SimView)>()
+            .iter()
+            .filter(|(_, v)| units.get(v.sim).is_some_and(|u| u.owner == viewer && kinds.contains(&u.kind.as_str())))
+            .map(|(e, _)| e)
+            .collect()
+    };
+    if let Some(mut selection) = world.get_resource_mut::<Selection>() {
+        selection.apply(&chosen, SelectMode::Replace);
+    }
+}
+
+/// Turns the player's strategy camera to the focus of the scene's path at film second `t`, from
+/// its own height and tilt.
+fn follow(world: &mut World, keys: &[Key], t: f32) {
+    let focus = Key::at(keys, t).focus;
+    if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
+        camera.look_at(Vec2::new(focus.0, focus.1));
+        camera.apply(world);
+        world.insert_resource(camera);
+    }
+}
+
+/// Puts the world's primary camera where the scene's path has it at film second `t`.
+fn place(world: &mut World, keys: &[Key], t: f32) {
+    let k = Key::at(keys, t);
+    let (tilt, yaw) = (k.tilt.to_radians(), k.yaw.to_radians());
+    let rotation = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-tilt);
+    let forward = rotation * Vec3::new(0.0, 0.0, -1.0);
+    let eye = Vec3::new(k.focus.0, 0.0, k.focus.1) - forward * (k.height / tilt.sin());
+    let Some(camera) = world.query::<(Entity, &Camera)>().iter().find(|(_, c)| c.primary).map(|(e, _)| e) else { return };
+    if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(camera) {
+        t.position = eye;
+        t.rotation = rotation;
+    }
+}
+
+/// A film being written: `ffmpeg` reading frames of RGBA on its standard input.
+struct Film {
+    ffmpeg: Child,
+    path: PathBuf,
+}
+
+impl Film {
+    fn open(path: PathBuf, take: &Take) -> std::io::Result<Self> {
+        let size = format!("{}x{}", take.width, take.height);
+        let fps = take.fps.to_string();
+        let ffmpeg = Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-r", &fps, "-i", "-"])
+            .args(["-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"])
+            .arg(&path)
+            .stdin(Stdio::piped())
+            .spawn()?;
+        Ok(Self { ffmpeg, path })
+    }
+
+    fn add(&mut self, pixels: &[u8]) -> std::io::Result<()> {
+        self.ffmpeg.stdin.as_mut().expect("opened with a pipe").write_all(pixels)
+    }
+
+    fn finish(mut self) -> std::io::Result<PathBuf> {
+        drop(self.ffmpeg.stdin.take());
+        let status = self.ffmpeg.wait()?;
+        if !status.success() {
+            return Err(std::io::Error::other(format!("ffmpeg ended with {status}")));
+        }
+        Ok(self.path)
+    }
+}
+
+/// One frame of RGBA written as a PNG at `path`, by `ffmpeg`.
+fn picture(path: &Path, take: &Take, pixels: &[u8]) -> std::io::Result<()> {
+    let size = format!("{}x{}", take.width, take.height);
+    let mut ffmpeg = Command::new("ffmpeg")
+        .args(["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-i", "-", "-frames:v", "1"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()?;
+    ffmpeg.stdin.take().expect("opened with a pipe").write_all(pixels)?;
+    let status = ffmpeg.wait()?;
+    if !status.success() {
+        return Err(std::io::Error::other(format!("ffmpeg ended with {status}")));
+    }
+    Ok(())
+}

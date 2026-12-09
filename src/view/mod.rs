@@ -7,7 +7,8 @@
 //! the simulation runs at 20 Hz. A building going up rises out of the ground as its work is done,
 //! and carries a health bar; so does a wounded unit. A unit that dies leaves its view lying on the
 //! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it): a model plays its death,
-//! a box tips over, and in its last moments it sinks into the ground. A model's clip keeps to what
+//! a box tips over, and in its last moments it sinks into the ground. A resource node shows what is
+//! taken from it, and a tree worked out falls and leaves a stump ([`nodes`]). A model's clip keeps to what
 //! the simulation does — a walk to the unit's speed, a blow to its strike — and a hit jolts it
 //! ([`motion`]). Ships ride a swell, and one that is lost goes down by the head ([`fleet`]).
 //! Arrows fly as thin
@@ -26,6 +27,7 @@ mod fire;
 mod fleet;
 mod models;
 mod motion;
+mod nodes;
 mod placeholder;
 mod logistics;
 mod roads;
@@ -237,11 +239,18 @@ pub fn sync(world: &mut World, dt: f32) {
                     effects::burst(world, ground, effects::Burst::Landed { wet });
                 }
             }
-            world.despawn_recursive(e);
+            // A tree worked out falls where it is seen; anything else just goes.
+            let shown = world.query::<&gizmo::core::component::IsHidden>().get(view).is_none();
+            if shown && nodes::falls(world, view) {
+                nodes::fell(world, view, id.0);
+            } else {
+                world.despawn_recursive(e);
+            }
         }
         tracing::trace!(id = id.0, "view removed");
     }
     effects::update(world);
+    nodes::update(world, dt);
     fire::update(world);
     stacks::update(world);
     trails::update(world);
@@ -274,7 +283,7 @@ pub fn sync(world: &mut World, dt: f32) {
                         show_building_state(world, sim, view);
                     }
                 }
-                Shown::Resource(_) => {}
+                Shown::Resource(r) => nodes::show(world, view, &r, at, dt),
                 Shown::Projectile(rotation) => {
                     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
                         t.position = at;
@@ -460,7 +469,10 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
             let look = models::Look::building(world, sim, b);
             models::attach(world, root, &look, ring, models::Moves::Still)
         }
-        Shown::Resource(r) => models::attach(world, root, &models::Look::plain(&r.kind, r.id), None, models::Moves::Still),
+        Shown::Resource(r) => {
+            nodes::attach(world, root, r);
+            models::attach(world, root, &models::Look::plain(&r.kind, r.id), None, models::Moves::Still)
+        }
         Shown::Projectile(_) => false,
     };
     if modelled {

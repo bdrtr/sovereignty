@@ -147,7 +147,8 @@ Faults, looked at in the game:
 
 A Redmi Note 12 Pro held sideways (1428 × 642 frame pixels, 1.64 per dp, a camera hole of 80 px at
 the left), drawn without the phone by `cargo run --release --bin phone_shot -- out.png` (its
-`--frame`, `--density`, `--safe` give another phone; `--settings` the match settings). How the HUD
+`--frame`, `--density`, `--safe` give another phone; `--settings` the match settings; `--mouse` a
+computer's screen, its roomy layouts). How the HUD
 fits a phone (`src/hud/mod.rs`, `room`):
 - **The safe area.** Every panel is laid out in what the system leaves uncovered — clear of the
   camera hole, the rounded corners, a navigation bar. The world is still drawn under them.
@@ -159,7 +160,8 @@ fits a phone (`src/hud/mod.rs`, `room`):
   down to the corner; its keys' letters are not shown, nor F1's hint on the strip.
 - **The match settings** take the compact layout: buttons three to a row, four on a screen wide
   enough to keep each 236 px (a phone held sideways, 1164 × 524), each saying its own name; the
-  nation's sheet and Start along the bottom. The sheet shows as many of the nation's things as fit
+  map's preview, the nation's sheet and Start along the bottom (the preview as tall as the strip,
+  none where the strip is under 72 px). The sheet shows as many of the nation's things as fit
   whole, a page at a time: its last line says how many more ("› 4 more"), a tap on it turns to
   them, and on the last page ("› From the start") back. Three to a row on a phone left the sheet
   four lines, a nation's name and two of its things (2026-12-09); four leave it nine, six
@@ -213,10 +215,23 @@ test map's size and seed are its own and shown dimmed. The sheet at the right is
 player's nation does, or the nation of the player button under the pointer. Start makes the map;
 one that cannot be made is said above Start, and the screen stays.
 
+**The map's preview** (2026-12-09, the owner's wish: "oyun girişinde haritaların ön gösterimi
+olmalı"; `src/hud/map_preview.rs`) stands over the sheet: the map picked, made as the match would
+make it, drawn 200 px square the way the minimap draws a match — the same ground (the terrain
+swatches, the water's two depths, lighter up a hill) — with a thin light line where two regions
+meet, each player's start region washed in their colour, the forests as dark clusters, gold mines
+gold (a rich region's larger), berry bushes, game and fish as small dots, and each base a square of
+its player's colour in a white rim. It is made again whenever the map, its size or its seed
+changes, so a seed can be chosen by looking; a map that cannot be made leaves it dark. 240 px
+across in the roomy layout, at the top of the right column; the sheet under it pages as the
+compact one does.
+
 Faults: a click only moves forward (a long list, the maps, goes round to come back); the seed is
 a number to click through, not to type; 2 v 2 is played every one for themselves until teams come
-(phase 8); with two players the panel is half empty under them, and the sheet
-runs well past its text.
+(phase 8); with two players the panel is half empty under them; the preview shows what the map
+lays, not what each base is given (its own wood, gold and food round it are the rules', laid when
+the match starts among its buildings), so a start region looks bare, and a test map, which lays
+nothing of its own, shows only its ground.
 
 ## The settings menu (phase 7, 2026-12-08)
 

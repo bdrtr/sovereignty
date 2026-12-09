@@ -476,6 +476,10 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
         Ok(image) => scene.world.insert_resource(image),
         Err(error) => tracing::error!(%error, "the minimap's image was refused: there is no minimap"),
     }
+    match hud::map_preview::PreviewImage::load(scene.renderer) {
+        Ok(image) => scene.world.insert_resource(image),
+        Err(error) => tracing::error!(%error, "the map preview's image was refused: the match settings show no map"),
+    }
     scene.world.insert_resource(icons);
     if cfg!(target_os = "android") {
         scene.world.insert_resource(hud::TouchScreen);

@@ -39,6 +39,7 @@ mod describe;
 mod haul_line;
 mod help;
 pub mod main_menu;
+pub mod map_preview;
 pub mod match_setup;
 pub mod minimap;
 mod sovereignty_bar;

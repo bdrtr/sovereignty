@@ -1,4 +1,4 @@
-//! `phone_shot <out.png> [--frame W H] [--density D] [--safe L T R B] [--select home|idle|none] [--settings | --menu]`:
+//! `phone_shot <out.png> [--frame W H] [--density D] [--safe L T R B] [--select home|idle|none] [--settings | --menu] [--mouse]`:
 //! the test duel drawn with no window as a phone shows it, and a picture of it — to look at the
 //! HUD's phone layout (its scale, its safe area, the touch screen's folded grid) without a phone.
 //!
@@ -6,7 +6,8 @@
 //! pixels per logical one, and a camera hole covering 80 frame pixels at the left; a touch screen
 //! first, as on Android. A finger taps the ground first; then the town center is selected (`home`),
 //! a villager (`idle`) or nothing. `--settings` shows the match settings instead, as the phone's
-//! game opens; `--menu` the main menu, as a computer's or the browser's does. The game is as it
+//! game opens; `--menu` the main menu, as a computer's or the browser's does. `--mouse` takes the
+//! touch screen away: a computer's screen, its roomy layouts. The game is as it
 //! ships, in the system's language (`LANG`), not with the settings this machine's player kept.
 
 use gizmo::core::input::touch::TouchPhase;
@@ -23,7 +24,7 @@ fn main() {
     gizmo::core::logger::install_console_subscriber();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(out) = args.first().filter(|a| !a.starts_with("--")).cloned() else {
-        eprintln!("usage: phone_shot <out.png> [--frame W H] [--density D] [--safe L T R B] [--select home|idle|none] [--settings | --menu]");
+        eprintln!("usage: phone_shot <out.png> [--frame W H] [--density D] [--safe L T R B] [--select home|idle|none] [--settings | --menu] [--mouse]");
         std::process::exit(2);
     };
     let after = |flag: &str, n: usize| -> Option<Vec<f32>> {
@@ -73,7 +74,9 @@ fn main() {
     // factor of `density` would give.
     run.world.insert_resource(DisplayScale::from_window(frame[0], frame[0], density));
     run.world.insert_resource(SafeArea { left: safe[0], top: safe[1], right: safe[2], bottom: safe[3] });
-    run.world.insert_resource(sovereignty::hud::TouchScreen);
+    if !flag("--mouse") {
+        run.world.insert_resource(sovereignty::hud::TouchScreen);
+    }
     app::as_shipped(&mut run.world);
     for i in 0..=FRAMES + 2 {
         match i {

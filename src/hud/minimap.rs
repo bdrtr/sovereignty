@@ -103,7 +103,7 @@ pub(super) fn spawn(world: &mut World, window: Vec2, map: &MapSpec) {
     let node = gizmo::rts::minimap_spawn(world, image, area, at, size);
     // (in the safe area, as the HUD's panels are)
     world.add_component(node, gizmo::ui::SafeAreaRoot);
-    let ground = ground(world, map);
+    let ground = ground(world.get_resource::<GameData>().as_deref(), map, world.get_resource::<HeightField>().map(|f| f.clone()));
     if let Some(mut minimap) = world.get_resource_mut::<gizmo::rts::Minimap>() {
         minimap.canvas_mut().set_base(ground);
     }
@@ -111,12 +111,11 @@ pub(super) fn spawn(world: &mut World, window: Vec2, map: &MapSpec) {
     world.insert_resource(Painted(None));
 }
 
-/// The ground's colour at a point: the terrain swatches, the water's by its depth, lighter up a
-/// hill.
-fn ground(world: &World, map: &MapSpec) -> impl FnMut(Vec2) -> [u8; 4] + use<> {
-    let swatch = |name: &str| world.get_resource::<GameData>().and_then(|d| d.palette.terrain.iter().find(|s| s.name == name).map(|s| s.colour)).unwrap_or(Colour { r: 126, g: 138, b: 90 });
+/// The ground's colour at a point: the terrain swatches of `data`'s palette, the water's by its
+/// depth, lighter up a hill of `field`. The match settings' map preview paints its ground so too.
+pub(super) fn ground(data: Option<&GameData>, map: &MapSpec, field: Option<HeightField>) -> impl FnMut(Vec2) -> [u8; 4] + use<> {
+    let swatch = |name: &str| data.and_then(|d| d.palette.terrain.iter().find(|s| s.name == name).map(|s| s.colour)).unwrap_or(Colour { r: 126, g: 138, b: 90 });
     let (grass, shallow, deep) = (swatch("grass"), swatch("shallow_water"), swatch("deep_water"));
-    let field = world.get_resource::<HeightField>().map(|f| f.clone());
     let map = map.clone();
     move |p: Vec2| {
         let c = match map.surface_at(p.x, p.y) {

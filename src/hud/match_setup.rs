@@ -14,7 +14,7 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{backdrop, button, clicked, describe, inset, label, panel, place, pointed_at, set_fill, set_text, Button, BUTTON_FILL, HOVER};
+use super::{backdrop, button, clicked, describe, inset, label, map_preview, panel, place, pointed_at, set_fill, set_text, Button, BUTTON_FILL, HOVER};
 use crate::data::{Age, GameData};
 use crate::lang::{self, Kind};
 use crate::sim::settings::MatchSettings;
@@ -53,6 +53,13 @@ const LINE: f32 = 16.5;
 const FIXED: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.25);
 /// How wide a letter of the 16 px face is, about: how many fit across the sheet.
 const LETTER: f32 = 6.6;
+/// The map's preview: as wide as it may be in the roomy layout, the least it is shown at in the
+/// compact one, and the gap between it and the nation's sheet.
+const PREVIEW_MOST: f32 = 240.0;
+const PREVIEW_LEAST: f32 = 72.0;
+const PREVIEW_GAP: f32 = 12.0;
+/// How far the preview's frame stands out round its picture.
+const PREVIEW_FRAME: f32 = 4.0;
 /// The test maps offered, by their names in `Scenario::MAPS`; the player reads each as
 /// `setup.test_map.<name>`.
 const TEST_MAPS: [&str; 3] = ["duel", "coast", "river"];
@@ -156,6 +163,10 @@ pub struct MatchSetup {
     /// The nation the sheet shows and the first of its things on it: a sheet too short for all of
     /// them shows them a page at a time, the next at a tap on it.
     page: (usize, usize),
+    /// The map's preview, its frame and its picture (none without the preview's image), and the
+    /// map it shows.
+    preview: Option<(Entity, Entity)>,
+    previewed: Option<MapChoice>,
     error: Entity,
     start: Button,
     back: Button,
@@ -246,11 +257,18 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
     world.add_component(sheet, gizmo::ui::Interaction::default());
     world.add_component(sheet, gizmo::ui::Clicked::default());
     let about = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
+    // (the frame first, so the picture lies over it)
+    let preview = if world.get_resource::<map_preview::PreviewImage>().is_some() {
+        let frame = inset(world);
+        map_preview::spawn(world).map(|picture| (frame, picture))
+    } else {
+        None
+    };
     let error = label(world, fonts.body, 16.0, TextAnchor::Center);
     let start = button(world, fonts.heading, 22.0);
     let back = button(world, fonts.heading, 20.0);
     tracing::info!(maps = options.maps.len(), nations = options.nations.len(), "match settings shown");
-    world.insert_resource(MatchSetup { backdrop, panel, title, rows, players_title, players, sheet, about, page: (0, 0), error, start, back, options, picked });
+    world.insert_resource(MatchSetup { backdrop, panel, title, rows, players_title, players, sheet, about, page: (0, 0), preview, previewed: None, error, start, back, options, picked });
 }
 
 impl Options {
@@ -478,8 +496,21 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
         let nation = setup.options.nations.get(setup.picked.nations[i]).map_or(String::new(), |(id, name)| lang::name(world, Kind::Nation, id, name));
         set_text(world, text, &say(&who, &nation));
     }
-    // What the nation does: all of it, or in the compact layout as many lines as fit, a page at a
-    // time, the last line saying what a tap on the sheet shows next.
+    // The map picked, drawn small; made again only when the map, its size or its seed changes.
+    if let Some((frame, picture)) = setup.preview {
+        let shown = layout.preview();
+        let (p_at, p_size) = shown.unwrap_or_default();
+        place(world, frame, p_at - Vec2::splat(PREVIEW_FRAME), p_size + Vec2::splat(2.0 * PREVIEW_FRAME), shown.is_some());
+        place(world, picture, p_at, p_size, shown.is_some());
+        let map = setup.picked.map(&setup.options);
+        if setup.previewed.as_ref() != Some(&map) {
+            let scenario = map.scenario(data).ok();
+            map_preview::show(world, data, scenario.as_ref());
+            setup.previewed = Some(map);
+        }
+    }
+    // What the nation does, as many lines as fit, a page at a time, the last line saying what a
+    // tap on the sheet shows next.
     let (sheet_at, sheet_size) = layout.sheet();
     place(world, setup.sheet, sheet_at, sheet_size, sheet_size.y > 2.0 * LINE);
     place(world, setup.about, sheet_at + Vec2::new(12.0, 10.0), (sheet_size - Vec2::new(24.0, 20.0)).max(Vec2::ZERO), sheet_size.y > 2.0 * LINE);
@@ -487,7 +518,7 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
         setup.page = (shown_nation, 0);
     }
     let about = setup.options.nations.get(shown_nation).map_or(String::new(), |(id, name)| {
-        let lines = layout.compact.then(|| ((sheet_size.y - 20.0) / LINE).max(0.0) as usize);
+        let lines = Some(((sheet_size.y - 20.0) / LINE).max(0.0) as usize);
         let things = describe::nation(world, data, id);
         let from = setup.page.1.min(things.len());
         let (mut text, next) = sheet_text(&lang::name(world, Kind::Nation, id, name), &things, ((sheet_size.x - 24.0) / LETTER) as usize, lines, from);
@@ -561,6 +592,7 @@ fn close(world: &mut World, setup: MatchSetup) {
     for (name, (b, t)) in setup.players {
         nodes.extend([name, b, t]);
     }
+    nodes.extend(setup.preview.map(|(frame, picture)| [frame, picture]).into_iter().flatten());
     for e in nodes {
         world.despawn(e);
     }
@@ -666,16 +698,39 @@ impl Layout {
         if self.compact { Vec2::new(self.at.x, self.cells_bottom()) } else { Vec2::new(self.at.x, self.start().0.y - 30.0) }
     }
 
-    /// The nation's sheet: at the right, or in the compact layout beside Start at the bottom.
-    fn sheet(&self) -> (Vec2, Vec2) {
+    /// The room the map's preview and the nation's sheet share: the column at the right, or in the
+    /// compact layout the strip beside Start at the bottom.
+    fn room(&self) -> (Vec2, Vec2) {
         let (at, size) = (self.at, self.size);
         if self.compact {
             let top = self.cells_bottom() + 28.0;
-            let sheet_at = Vec2::new(at.x + PAD, top);
-            return (sheet_at, Vec2::new(self.back().0.x - CELL_GAP - sheet_at.x, at.y + size.y - PAD - top).max(Vec2::ZERO));
+            let room_at = Vec2::new(at.x + PAD, top);
+            return (room_at, Vec2::new(self.back().0.x - CELL_GAP - room_at.x, at.y + size.y - PAD - top).max(Vec2::ZERO));
         }
-        let sheet_at = Vec2::new(at.x + PAD + NAME + VALUE + PAD, at.y + 72.0);
-        (sheet_at, Vec2::new(at.x + size.x - PAD - sheet_at.x, at.y + size.y - START.y - 2.0 * PAD - sheet_at.y).max(Vec2::ZERO))
+        let room_at = Vec2::new(at.x + PAD + NAME + VALUE + PAD, at.y + 72.0);
+        (room_at, Vec2::new(at.x + size.x - PAD - room_at.x, at.y + size.y - START.y - 2.0 * PAD - room_at.y).max(Vec2::ZERO))
+    }
+
+    /// The map's preview, square: at the top of the right column, or in the compact layout at the
+    /// left of the strip, as tall as it — none where the strip is too low for one to be read.
+    fn preview(&self) -> Option<(Vec2, Vec2)> {
+        let (at, size) = self.room();
+        if self.compact {
+            let side = size.y.min(size.x / 2.0);
+            return (side >= PREVIEW_LEAST).then(|| (at, Vec2::splat(side)));
+        }
+        let side = size.x.min(PREVIEW_MOST).min(size.y / 2.0);
+        (side > 0.0).then(|| (at + Vec2::new((size.x - side) / 2.0, 0.0), Vec2::splat(side)))
+    }
+
+    /// The nation's sheet: under the map's preview, or in the compact layout beside it.
+    fn sheet(&self) -> (Vec2, Vec2) {
+        let (at, size) = self.room();
+        match (self.preview(), self.compact) {
+            (Some((_, p)), true) => (at + Vec2::new(p.x + PREVIEW_GAP, 0.0), Vec2::new(size.x - p.x - PREVIEW_GAP, size.y).max(Vec2::ZERO)),
+            (Some((_, p)), false) => (at + Vec2::new(0.0, p.y + PREVIEW_GAP), Vec2::new(size.x, size.y - p.y - PREVIEW_GAP).max(Vec2::ZERO)),
+            (None, _) => (at, size),
+        }
     }
 }
 
@@ -690,8 +745,17 @@ mod tests {
     fn a_wide_phone_lays_four_to_a_row_and_the_sheet_gets_nine_lines() {
         let phone = Layout::new(Vec2::new(1164.0, 524.0), true, 2);
         assert_eq!(phone.columns, 4);
-        let (_, sheet) = phone.sheet();
+        let (sheet_at, sheet) = phone.sheet();
         assert_eq!(((sheet.y - 20.0) / LINE) as usize, 9, "{sheet}");
+        // The map's preview at the strip's left, as tall as the sheet, the sheet beside it.
+        let (preview_at, preview) = phone.preview().expect("a phone shows the map");
+        assert_eq!(preview.y, sheet.y);
+        assert!(preview_at.x + preview.x < sheet_at.x && sheet.x > 400.0, "{preview_at} {preview} {sheet_at} {sheet}");
+        // A desktop's: the preview at the top of the right column, the sheet under it.
+        let desk = Layout::new(Vec2::new(1920.0, 1080.0), false, 2);
+        let ((preview_at, preview), (sheet_at, sheet)) = (desk.preview().unwrap(), desk.sheet());
+        assert_eq!(preview, Vec2::splat(PREVIEW_MOST));
+        assert!(preview_at.y + preview.y < sheet_at.y && ((sheet.y - 20.0) / LINE) as usize >= 12, "{preview_at} {preview} {sheet_at} {sheet}");
         let tablet = Layout::new(Vec2::new(1024.0, 768.0), true, 2);
         assert_eq!(tablet.columns, 3);
         assert!(tablet.cell_width() >= CELL_LEAST, "{}", tablet.cell_width());

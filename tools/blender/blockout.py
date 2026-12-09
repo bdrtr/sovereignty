@@ -227,6 +227,10 @@ def _nothing(*_args):
     pass
 
 
+def _square_banner(b: Builder, x, top):
+    b.box((0.9, 0.04, 0.6), (x - 0.47, 0, top - 0.4), PLAYER)
+
+
 @dataclass(frozen=True)
 class Dress:
     """What a nation's units wear over the shared bodies (design document: nation variants of the
@@ -237,13 +241,16 @@ class Dress:
     a soldier's, on foot or mounted (`size` = the common cone's radius, height, top radius);
     `bare(b, z)`: on a head the common model leaves bare; `shield(b, loc, size)`: a shield on the
     left arm, `size` the common plate's; `plume(b, loc)`; `robe(b, z)`: cloth below the tunic of a
-    figure standing on its feet, built in the `hips` bone; `belt`: the swatch of belts and sashes."""
+    figure standing on its feet, built in the `hips` bone; `banner(b, x, top)`: what a standard
+    bearer carries on a pole at `x` whose top is at `top`, facing the way he faces (±Y);
+    `belt`: the swatch of belts and sashes."""
     cap: Callable = _cone_cap
     helmet: Callable = lambda b, z, size: _cone_cap(b, z, size, "steel")  # noqa: E731
     bare: Callable = _nothing
     shield: Callable = _plate_shield
     plume: Callable = _plume
     robe: Callable = _nothing
+    banner: Callable = _square_banner
     belt: str = "dark_timber"
     #: The atlas the dressed model samples: a nation's own swatches are only in its atlas.
     nation: str | None = None
@@ -479,7 +486,7 @@ def standard_bearer(b, d: Dress = COMMON):
         d.bare(b, 2.2)
     with b.bone("upper_arm.R"):  # the banner pole, rigid with the right arm
         b.cylinder(0.035, 3.8, (-0.38, 0, 1.9), "raw_wood")
-        b.box((0.9, 0.04, 0.6), (-0.85, 0, 3.4), PLAYER)
+        d.banner(b, -0.38, 3.8)
 
 
 def swordsman(b, d: Dress = COMMON):

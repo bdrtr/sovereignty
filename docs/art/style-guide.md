@@ -365,18 +365,33 @@ a market cross, a well, a heraldic banner in the player colour, oak, elm, hedge,
 a hay cart. Known faults: as the Byzantine gables, a thatch shows mostly its front slope from the
 game's camera; the lean-to alone reads as a table until it stands against a wall.
 
-![The common units and their Ottoman dress, in pairs](ottoman-units.png)
+**A nation's dress** (`blockout.Dress`) puts its headgear, shields, cloth and banner on the common
+units' bodies, skeletons and clips: the common unit recipes take a dress, and `COMMON` is the grey
+boxes' own. Each nation's is in `tools/blender/units_<nation>.py`, which hands it to
+`tools/blender/dressed.py`: the sixteen units of `blockout.DRESSED` built into
+`assets/models/<nation>/` (where the game finds them for an owner of that nation) and a sheet of
+every unit beside its common self, `docs/art/<nation>-units.png`.
 
-**A nation's dress** (`blockout.Dress`) puts its headgear, shields and cloth on the common units'
-bodies, skeletons and clips: the common unit recipes take a dress, and `COMMON` is the grey
-boxes' own. The Ottomans' (`tools/blender/units_ottoman.py`, twelve units into
-`assets/models/ottoman/`): the felt *külah* wound with a white *sarık* for workers and archers, a
-turban on heads the common model leaves bare, the *çiçak* — a pointed steel helmet with a turban
-round its brim, a nasal and a mail drop — for soldiers, the round domed *kalkan* with a gilded rim
-and boss, a kaftan's skirt in the owner's colour with an ochre sash, and the *sorguç* in place of
-the plume. The game draws a unit in its owner's nation's dress when the nation has one for its
-kind. Known faults: the worker's *külah* is small enough to read as a knob from afar; the
-standard bearer still carries the common square banner.
+| nation | worker, archer | soldier's helmet | bare head | shield | cloth | plume | banner |
+|---|---|---|---|---|---|---|---|
+| Ottomans | the felt *külah* wound with a white *sarık* | the *çiçak*: pointed, a turban round its brim, a nasal, mail at the nape | a turban, a red crown | the round domed *kalkan*, gilded rim and boss | a kaftan's skirt in the owner's colour, an ochre sash | the *sorguç*: a jewel and a white feather | the *sancak*: long, swallow-tailed, under a gilded *alem* |
+| Byzantium | the round *pilos*: the owner's colour; felt banded in porphyry | the conical *spangenhelm*: gilded band and knob, mail at the nape and the cheeks | dark hair, a purple fillet | the almond *skoutarion*: a gilded cross, rim and boss | a tunic's skirt hemmed in gold, a porphyry belt | a dark-red crest arched front to back | the *labarum*: a square banner from a crossbar, a gilded cross |
+| England | a straw hat banded in the owner's colour; the green hood with its cape | on foot the *kettle hat*; mounted the flat-topped *great helm* with its eye slit | a bowl of brown hair | the *heater*: a white cross, a steel rim | a linen skirt, a leather belt | a fan crest in the owner's colour | a square heraldic banner, a white cross, a lance head |
+| Mongols | the *malgai*: a peaked crown (the owner's colour; red) in an upturned fur brim | a steel bowl under a spike and a red tuft, hide flaps at the nape and ears | shaven, two black braids | small and round: wicker bound in hide, an iron boss | the *deel* to the shin, trimmed down the front, an orange sash | a black horsehair tassel | the *tuğ*: black horsehair under a gilded point, a pennant |
+
+![The common units and their Ottoman dress, in pairs](ottoman-units.png)
+![The common units and their Byzantine dress, in pairs](byzantine-units.png)
+![The common units and their English dress, in pairs](england-units.png)
+![The common units and their Mongol dress, in pairs](mongol-units.png)
+
+Each was looked at through the game camera, a few units at a time, before it was built: the
+Byzantine helmet's gilded band first stood out round it like a halo, the archer's felt cap had a
+brim that read as a straw hat, and the Mongol braids were two balls that read as ear muffs; all
+three were redrawn. Known faults: the worker's *külah* is small enough to read as a knob from
+afar; seen from in front, the shields on the left arm are edge-on, as the common plate is, so a
+nation's shield reads only from the side; England's great helm goes on every rider, the light
+cavalry's too (a rider's helmet is one hook, whatever the unit); the Byzantine crest and the
+Mongol tassel are thin from in front.
 
 ![The nations' ships, a nation to a row: Ottomans, Byzantium, England, Mongols](nation-ships.png)
 

@@ -7,12 +7,12 @@ shields and cloth (design document: nation variants of the common units).
 - **Shield.** The round *kalkan*, domed, a gilded rim and boss, its field in the owner's colour.
 - **Cloth.** A kaftan's skirt in the owner's colour below the tunic, an ochre sash at the waist;
   the long swordsman's plume is the *sorguç*, a jewel and a white feather at the helmet's front.
+- **Banner.** The *sancak*: a long swallow-tailed flag in the owner's colour under a gilded *alem*.
 
     blender --background --factory-startup --python tools/blender/units_ottoman.py -- [name ...]
 
-builds each dressed unit through the whole pipeline (build_models.build_one: skinned, animated,
-checked, exported) into assets/models/ottoman/, where the game finds it for an Ottoman owner, and
-renders the common and the Ottoman side by side (docs/art/ottoman-units.png). Exits 1 if any fails.
+builds each dressed unit into assets/models/ottoman/ and renders the common and the Ottoman side by
+side (docs/art/ottoman-units.png): `dressed.run`.
 """
 
 import sys
@@ -20,9 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import blockout  # noqa: E402
-import build_models  # noqa: E402
-import sov  # noqa: E402
+import dressed  # noqa: E402
 from blockout import PLAYER, Dress  # noqa: E402
 
 TURBAN = "whitewash"
@@ -85,32 +83,18 @@ def robe(b, z):
     b.box((0.5, 0.3, 0.12), (0, 0, z + 1.04), SASH)
 
 
-OTTOMAN = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, belt=SASH, nation="ottoman")
+def banner(b, x, top):
+    """The *sancak*: a long flag in the owner's colour, its fly cut into two tails, a gilded ball
+    (the *alem*) over the pole."""
+    length, depth = 1.2, 0.62
+    b.box((0.5, 0.04, depth), (x - 0.27, 0, top - 0.42), PLAYER)
+    for z, tilt in ((top - 0.27, 5), (top - 0.57, -5)):
+        b.box((length - 0.45, 0.04, depth * 0.4), (x - 0.5 - (length - 0.45) / 2, 0, z), PLAYER, rot=(0, tilt, 0))
+    b.ball(0.09, (x, 0, top + 0.08), GOLD)
 
 
-def render(names, out: Path):
-    """The common and the Ottoman of each unit, in pairs, through the game camera."""
-    import sheet
-
-    scene = sov.reset_scene()
-    objs = []
-    for name in names:
-        for d in (blockout.COMMON, OTTOMAN):
-            obj = blockout.build_unit(name, d)
-            obj.name = f"{name}_{d.nation or 'common'}"
-            objs.append(obj)
-    sheet.render_sheet(scene, objs, out, per_row=8)
-
-
-def main():
-    names = sov.args() or list(blockout.DRESSED)
-    prints = build_models.footprints()
-    failed = [n for n in names if not build_models.build_one(n, prints, make=lambda n: blockout.build_unit(n, OTTOMAN), folder="ottoman", kind="unit")]
-    render(names, sov.REPO / "docs/art/ottoman-units.png")
-    print(f"built {len(names) - len(failed)} of {len(names)}" + (f"; failed: {', '.join(failed)}" if failed else ""))
-    if failed:
-        sys.exit(1)
+OTTOMAN = Dress(cap=cap, helmet=helmet, bare=bare, shield=shield, plume=plume, robe=robe, banner=banner, belt=SASH, nation="ottoman")
 
 
 if __name__ == "__main__":
-    main()
+    dressed.run(OTTOMAN)

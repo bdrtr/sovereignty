@@ -4,7 +4,10 @@
 
 Run as a script it renders a filmstrip per unit — a row per clip, six poses across it — to
 docs/art/<unit>-animations.png, for looking at. `build_models.py` uses `skin` and `animate` to put
-each unit's clips into its .glb.
+each unit's clips into its .glb. With `--motion` it writes instead what the game needs to play the
+clips in step with the match (`assets/models/motion.ron`, [`motion`]):
+
+    blender --background --factory-startup --python tools/blender/animations.py -- --motion
 
 | unit | skeleton | clips |
 |---|---|---|
@@ -157,6 +160,25 @@ def steady_right_arm(clips):
         out[name] = (frames, bones, body)
     return out
 
+
+#: A healer at work: the left hand held out over the hurt, rising and falling in a slow blessing,
+#: the staff kept upright in the right (rigid with the arm, a swing would plant its foot ahead), the
+#: head and back bowed toward them.
+HEAL = (48, {
+    "upper_arm.L": swing((0, 65), (24, 95), (48, 65)),
+    "forearm.L": swing((0, 10), (24, 0), (48, 10)),
+    "spine": bend((0, 6), (24, 10), (48, 6)),
+    "head": bend((0, 10), (24, 4), (48, 10)),
+}, [])
+
+#: A standard bearer standing: the banner swayed slowly from side to side over the ranks, the
+#: body leaning against its weight. The pole is rigid with the right arm, so the arm's sideways
+#: turn (about its own Z) carries the banner a third of a metre each way at the top.
+WAVE = (64, {
+    "upper_arm.R": turn(2, (0, -5), (32, 5), (64, -5)),
+    "spine": turn(2, (0, 2), (32, -2), (64, 2)),
+    "upper_arm.L": swing((0, 0), (32, 2), (64, 0)),
+}, [])
 
 #: The spear is rigid with the right arm, so the arm swung back brings the point over and forward:
 #: lowered at the ready, it drives forward with a lunge of the body and comes back.
@@ -381,7 +403,7 @@ UNITS = {
     "scout": ("mounted", SCOUT),
     "swordsman": ("human", {**HUMAN, "attack": SLASH}),
     # The banner pole stands in the right hand: the arm kept steady, as the spearman's.
-    "standard_bearer": ("human", steady_right_arm(HUMAN)),
+    "standard_bearer": ("human", {**steady_right_arm(HUMAN), "idle": WAVE}),
     "caravan": ("horse", HORSE),
     # The upgrade lines play the clips of the tier below.
     "spearman": ("human", {**steady_right_arm(HUMAN), "attack": THRUST}),
@@ -399,8 +421,9 @@ UNITS = {
     # The horse walks; the wagon, rigid with its back, as the ox cart's.
     "horse_wagon": ("horse", {**HORSE, "unload": UNLOAD}),
     "heavy_cavalry": ("mounted", MOUNTED),
-    # The staff stands in the right hand, the arm kept steady; a healer has no attack clip.
-    "priest": ("human", steady_right_arm(HUMAN)),
+    # The staff stands in the right hand, the arm kept steady; a healer has no attack clip, but
+    # one to heal with.
+    "priest": ("human", {**steady_right_arm(HUMAN), "heal": HEAL}),
     "ram": ("ram", RAM),
     "mangonel": ("mangonel", MANGONEL),
     "cannon": ("cannon", CANNON),
@@ -424,6 +447,66 @@ UNITS = {
     # The ships, each on her own skeleton (rigs.SHIP).
     **{ship: (ship, ship_clips(ship)) for ship in blockout.SHIPS},
 }
+
+
+#: The frame each attack clip's blow lands on, or its shot leaves at: the game plays an attack so
+#: that this frame meets the simulation's strike — the wind-up before it, the recovery after
+#: (src/view/models.rs).
+STRIKES = [
+    (THRUST, 11), (SHOOT, 24), (SLASH, 15),
+    (MOUNTED["attack"], 12), (MOUNTED_SHOOT["attack"], 24), (SCOUT["attack"], 12),
+    (RAM["attack"], 50), (MANGONEL["attack"], 12), (CANNON["attack"], 8),
+]
+
+#: Legs, metres from the joint the clips swing them about to the ground: a person's hip (rigs.HUMAN,
+#: 1.0 m), a horse's shoulder and hip (rigs.HORSE, 1.3 m, its hoof 0.15 m up).
+LEG = {"human": 1.0, "mounted": 1.15, "horse": 1.15}
+
+#: Units drawn larger than their skeleton (blockout: the ox cart and the horse wagon at 1.3).
+SCALE = {"ox_cart": 1.3, "horse_wagon": 1.3}
+
+#: The wheels a siege engine's or an engine's walk turns once a cycle, radius in metres
+#: (blockout._wheels, units_special, the locomotive's driving wheels).
+WHEEL = {"ram": 0.42, "mangonel": 0.4, "cannon": 0.6, "shahi_cannon": 0.6, "greek_fire_siphon": 0.6,
+         "field_gun": 0.6, "steam_locomotive": 0.42}
+
+
+def ground_speed(unit, clip):
+    """How fast `unit` goes over the ground as its clip `clip` (a walk or a carry) plays at its own
+    pace, metres a second: a leg of length l swung ±a covers 2·l·sin a a step, two steps a cycle; a
+    wheel of radius r, 2πr a turn, one turn a cycle. None for what has no feet or wheels (a ship,
+    whose oars are not on the ground)."""
+    skeleton, clips = UNITS[unit]
+    frames, bones, _ = clips[clip]
+    seconds = frames / FPS
+    if unit in WHEEL:
+        return 2 * math.pi * WHEEL[unit] / seconds
+    leg = LEG.get(skeleton)
+    swung = bones.get("thigh.L") or bones.get("front_upper.L")
+    if leg is None or not swung:
+        return None
+    reach = max(abs(rot[0]) for _, rot in swung)
+    return 2 * 2 * leg * SCALE.get(unit, 1.0) * math.sin(math.radians(reach)) / seconds
+
+
+def motion():
+    """Per unit, what the game plays its clips by: `walk` and `carry`, the ground speed each clip
+    is drawn for (m/s; the game plays it faster or slower as the unit goes); `attack`, the second its
+    blow lands and the clip's length (s)."""
+    out = {}
+    for unit, (_, clips) in UNITS.items():
+        entry = {}
+        for clip in ("walk", "carry"):
+            speed = ground_speed(unit, clip) if clip in clips else None
+            if speed:
+                entry[clip] = round(speed, 3)
+        if "attack" in clips:
+            frame = next((f for c, f in STRIKES if c is clips["attack"]), None)
+            if frame is None:
+                raise SystemExit(f"{unit}: its attack clip has no strike frame in STRIKES")
+            entry["attack"] = [round(frame / FPS, 4), round(clips["attack"][0] / FPS, 4)]
+        out[unit] = entry
+    return out
 
 
 def skin(mesh, rig):
@@ -571,6 +654,17 @@ def filmstrip(unit, out: Path, columns=6):
 
 
 def main():
+    if "--motion" in sov.args():
+        path = sov.REPO / "assets/models/motion.ron"
+        units = motion()
+
+        def fields(entry):
+            return ", ".join(f"{k}: ({v[0]}, {v[1]})" if isinstance(v, list) else f"{k}: {v}" for k, v in sorted(entry.items()))
+
+        lines = [f'    "{u}": ({fields(units[u])}),' for u in sorted(units)]
+        path.write_text("// Written by tools/blender/animations.py --motion: do not edit.\n{\n" + "\n".join(lines) + "\n}\n")
+        print(f"wrote {path}")
+        return
     for unit in sov.args() or list(UNITS):
         filmstrip(unit, sov.REPO / f"docs/art/{unit.replace('_', '-')}-animations.png")
 

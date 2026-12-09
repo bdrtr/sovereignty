@@ -544,7 +544,8 @@ real models keep the clips and gain their elbows and knees):
 | light cavalry | `idle`, `walk` — a trot, legs in diagonal pairs — `attack` — the rider's spear driven down and forward — `death` — the horse goes over on its side |
 | scout | the light cavalry's, but `attack` is a blow of the fist (it carries no spear) |
 | swordsman | `idle`, `walk`, `death`, `attack` — a cut: the sword raised back over the shoulder, brought down and across, the body turning into it |
-| standard bearer | `idle`, `walk` (the banner arm held steady), `death` |
+| standard bearer | `idle` — the banner swayed slowly from side to side over the ranks, the body leaning against its weight — `walk` (the banner arm held steady), `death` |
+| priest | `idle`, `walk` (the staff arm held steady), `death`, `heal` — the left hand held out over the hurt, rising and falling in a slow blessing, the back and head bowed toward them, the staff upright |
 | caravan | the horse's `idle`, `walk`, `death`, without a rider; the load rides on its back |
 | ox cart, horse wagon | the horse's clips, the ox or the horse before a cart rigid with its back, and `unload` |
 | the ships | each on her own skeleton (`rigs.SHIP`: `hull`, a `mast.<i>` per mast with its sails and flag, an `oar.<L\|R>.<i>` per oar turning at its oarlock): `idle` — the masts swaying with the swell, the oars held level out of the water; `walk` — the sails full, the masts leaning forward, both banks rowing together, a stroke in two seconds (blades in forward, pulled aft, lifted, carried forward); `death` — the masts going over the side, the oars trailing. Riding the swell and going down by the head are the view's (`src/view/fleet.rs`) |
@@ -555,13 +556,29 @@ A spear is rigid with the arm and reaches above the shoulder, so the arm swings 
 to come forward: on the grey box the striking arm points behind the body. The real models hold the
 weapon in the hand (`prop.R`) and bend the elbow instead.
 
+**Played in step with the match** (`src/view/motion.rs`, 2026-12-09). A clip is drawn at one pace;
+the game plays it at the match's:
+
+- A walk (a carry, a wheel's turn) plays as fast as the unit goes over the ground, so feet and wheels
+  do not slide: the ground a clip covers comes from the clip — a leg of length *l* swung ±*a* covers
+  2·*l*·sin *a* a step, a wheel 2π*r* a turn — and `animations.py --motion` writes it, with the frame
+  of each attack's blow, to `assets/models/motion.ron` (written, never edited: run it again after
+  changing a walk or an attack, and add a new attack clip's blow frame to `animations.STRIKES`).
+- An attack is wound to the simulation's strike: its blow frame on the step the blow is struck or
+  the shot loosed, the wind-up before it, the recovery after, the clip's first pose (the ready
+  stance) between two strikes. A clip longer than the strikes are apart plays faster to fit.
+- A looping clip starts at a point of each unit's own, so an army does not breathe or walk in step.
+- A hit knocks the body back for 0.3 s whatever it plays; a ship (no attack clip) heels back a
+  few degrees as it fires. A body sinks into the ground in its last 1.5 s before it is taken away.
+
 ![The villager's clips, six poses each, seen from the left (it faces left)](villager-animations.png)
 ![The militia's clips](militia-animations.png)
 ![The archer's clips](archer-animations.png)
 ![The light cavalry's clips](light-cavalry-animations.png)
 ![The scout's clips](scout-animations.png)
 ![The swordsman's clips — seen from its shield side, the shield hides most of the cut](swordsman-animations.png)
-![The standard bearer's clips](standard-bearer-animations.png)
+![The standard bearer's clips — the sheet cuts the banner at its top](standard-bearer-animations.png)
+![The priest's clips](priest-animations.png)
 ![The caravan's clips](caravan-animations.png)
 ![The ram's clips](ram-animations.png)
 ![The mangonel's clips](mangonel-animations.png)

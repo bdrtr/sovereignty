@@ -42,6 +42,17 @@ pub(super) fn step(world: &mut World) {
     }
 }
 
+/// The unit `healer` (a simulation entity) is mending, if it is one standing at the work: whom
+/// [`step`] mends next. Read only, for the view, which plays a healer at work.
+pub fn mending(world: &World, healer: Entity) -> Option<Entity> {
+    let id = world.query::<&SimUnit>().get(healer)?.id;
+    if world.query::<&NavAgent>().get(healer).is_some_and(|a| a.target.is_some()) {
+        return None;
+    }
+    let data = world.get_resource::<GameData>()?;
+    patient(world, &data, id, healer)
+}
+
 /// The nearest hurt unit of the healer's side within its range, ties by id.
 fn patient(world: &World, data: &GameData, id: SimId, healer: Entity) -> Option<Entity> {
     let (owner, kind, at) = world.query::<(&SimUnit, &Transform)>().get(healer).map(|(u, t)| (u.owner, u.kind.clone(), t.position))?;

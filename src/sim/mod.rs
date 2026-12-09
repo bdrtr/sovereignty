@@ -174,6 +174,7 @@ pub use construction::{Construction, Refused};
 pub use victory::{Outcome, Victory};
 pub use notice::{Notice, NoticeKind, Notices};
 pub use health::Health;
+pub use heal::mending;
 pub use production::{Job, ProductionQueue, Rally};
 pub use modifiers::Modifiers;
 pub use tech::{Researched, Standing};

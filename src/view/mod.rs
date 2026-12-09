@@ -7,7 +7,9 @@
 //! the simulation runs at 20 Hz. A building going up rises out of the ground as its work is done,
 //! and carries a health bar; so does a wounded unit. A unit that dies leaves its view lying on the
 //! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it): a model plays its death,
-//! a box tips over. Ships ride a swell, and one that is lost goes down by the head ([`fleet`]).
+//! a box tips over, and in its last moments it sinks into the ground. A model's clip keeps to what
+//! the simulation does — a walk to the unit's speed, a blow to its strike — and a hit jolts it
+//! ([`motion`]). Ships ride a swell, and one that is lost goes down by the head ([`fleet`]).
 //! Arrows fly as thin
 //! shafts with a short trail, and riders, siege and carts raise dust as they move ([`trails`]); a
 //! blow or an arrow that lands throws sparks, and dust rises where a unit falls, a building is
@@ -21,6 +23,7 @@ mod effects;
 mod fire;
 mod fleet;
 mod models;
+mod motion;
 mod placeholder;
 mod logistics;
 mod roads;
@@ -136,7 +139,13 @@ gizmo::core::impl_component!(UnitView);
 #[derive(Clone, Copy, Debug)]
 struct Corpse {
     until: u64,
+    /// Whether it sinks into the ground before it goes (a body does; a wreck goes down on its own).
+    sinks: bool,
 }
+
+/// The last seconds of a body on the ground, in which it sinks out of sight, and how far, metres.
+const SINK_SECONDS: f32 = 1.5;
+const SINK_DEPTH: f32 = 1.2;
 gizmo::core::impl_component!(Corpse);
 
 /// How tall a foundation stands before any work is done, as a share of the finished building.
@@ -205,7 +214,7 @@ pub fn sync(world: &mut World, dt: f32) {
                 if let Some(at) = at.filter(|_| shown) {
                     effects::burst(world, at, effects::Burst::Sank);
                 }
-                leave(world, view, now + fleet::WRECK_SECONDS * u64::from(HZ));
+                leave(world, view, now + fleet::WRECK_SECONDS * u64::from(HZ), false);
             } else {
                 if let Some(at) = at.filter(|_| shown) {
                     effects::burst(world, at, effects::Burst::Fell);
@@ -221,6 +230,7 @@ pub fn sync(world: &mut World, dt: f32) {
     fire::update(world);
     stacks::update(world);
     trails::update(world);
+    sink_bodies(world, now, dt);
     let buried: Vec<Entity> = world.query::<(Entity, &Corpse)>().iter().filter(|(_, c)| c.until <= now).map(|(e, _)| e).collect();
     for e in buried {
         if let Some(e) = world.live(e) {
@@ -284,6 +294,7 @@ pub fn sync(world: &mut World, dt: f32) {
     ground::update(world);
     fog::update(world);
     models::update(world, dt);
+    motion::update(world, dt);
 }
 
 /// A unit's health bar, kept up to date (the overlays draw it while it is selected or hurt).
@@ -306,18 +317,30 @@ fn fall(world: &mut World, view: Entity, until: u64) {
         t.scale = Vec3::new(1.0, 1.0, 0.6);
         t.position.y = 0.25;
     }
-    leave(world, view, until);
+    leave(world, view, until, true);
+}
+
+/// Bodies in their last [`SINK_SECONDS`] go down into the ground, so a body is not there one
+/// frame and gone the next.
+fn sink_bodies(world: &mut World, now: u64, dt: f32) {
+    let sink_steps = (SINK_SECONDS * HZ as f32) as u64;
+    let sinking: Vec<Entity> = world.query::<(Entity, &Corpse)>().iter().filter(|(_, c)| c.sinks && c.until.saturating_sub(now) < sink_steps).map(|(e, _)| e).collect();
+    for e in sinking {
+        if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(e) {
+            t.position.y -= SINK_DEPTH / SINK_SECONDS * dt;
+        }
+    }
 }
 
 /// A dead unit's view stops being something the player can select or command, and is kept until
-/// the step `until`.
-fn leave(world: &mut World, view: Entity, until: u64) {
+/// the step `until`; a body (`sinks`) goes into the ground before then.
+fn leave(world: &mut World, view: Entity, until: u64, sinks: bool) {
     world.remove_component::<Selectable>(view);
     world.remove_component::<HealthBar>(view);
     world.remove_component::<RingColour>(view);
     world.remove_component::<SimView>(view);
     world.remove_component::<UnitView>(view);
-    world.add_component(view, Corpse { until });
+    world.add_component(view, Corpse { until, sinks });
 }
 
 /// A view: a root on the ground the player can select, with its placeholder body as children.

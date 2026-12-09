@@ -9,7 +9,8 @@
 //! simulation's and stay as they were. A unit's or a building's takes its owner's colour on the part
 //! named `player_colour` (the material the art pipeline leaves white for that). A unit's, each
 //! frame, also turns toward where the unit is going — or, standing, toward what it works or fights —
-//! and plays the clip the simulation's state calls for: working → `chop`, `gather` or `build`; fighting → `attack`; moving → `walk`; else `idle`. A
+//! and plays the clip the simulation's state calls for: working → `chop`, `gather` or `build`;
+//! healing → `heal`; fighting → `attack`; moving → `walk`; else `idle`. A
 //! dead unit plays `death` once and lies as it ends. A building going up rises with its view's
 //! root, as the box did.
 //!
@@ -219,6 +220,28 @@ pub(super) struct ModelBody {
     damage: u8,
 }
 
+impl ModelBody {
+    /// Whether it is a unit's, which turns and plays clips.
+    pub(super) fn plays(&self) -> bool {
+        self.moves == Moves::Plays
+    }
+
+    /// The model's own root, under the view's.
+    pub(super) fn body(&self) -> Entity {
+        self.body
+    }
+
+    /// Which way it faces, radians about Y from +Z.
+    pub(super) fn heading(&self) -> f32 {
+        self.heading
+    }
+
+    /// The clip it plays.
+    pub(super) fn clip(&self) -> Option<&'static str> {
+        self.clip
+    }
+}
+
 /// How a view's model moves: a building or a node not at all; a unit turns to face its way and
 /// plays its clips.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -230,6 +253,12 @@ pub(super) enum Moves {
 /// The kind a view's model is of: a building upgraded into another kind changes model.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ModelKind(String);
+
+impl ModelKind {
+    pub(super) fn name(&self) -> &str {
+        &self.0
+    }
+}
 gizmo::core::impl_component!(ModelKind);
 gizmo::core::impl_component!(ModelBody);
 
@@ -439,12 +468,16 @@ pub(super) fn update(world: &mut World, dt: f32) {
     }
 }
 
-/// Where a standing unit's work is: the node it gathers, the site it builds, what it fights.
+/// Where a standing unit's work is: the node it gathers, the site it builds, whom it heals, what
+/// it fights.
 fn work_of(world: &World, sim: Entity) -> Option<Vec3> {
     let target = match world.query::<&Worker>().get(sim).map(|w| w.task.clone()) {
         Some(Task::Gathering(node)) | Some(Task::ToNode(node)) => Some(node),
         Some(Task::Build(site)) => Some(site),
-        _ => world.query::<&Combat>().get(sim).and_then(|c| c.target),
+        _ => match crate::sim::mending(world, sim) {
+            Some(patient) => return world.query::<&Transform>().get(patient).map(|t| t.position),
+            None => world.query::<&Combat>().get(sim).and_then(|c| c.target),
+        },
     }?;
     let entity = world.get_resource::<SimIndex>()?.entity(target)?;
     world.query::<&Transform>().get(entity).map(|t| t.position)
@@ -474,6 +507,9 @@ fn clip_for(world: &World, sim: Entity, moving: bool) -> &'static str {
             Task::Build(_) => "build",
             _ => "idle",
         };
+    }
+    if crate::sim::mending(world, sim).is_some() {
+        return "heal";
     }
     if world.query::<&Combat>().get(sim).is_some_and(|c| c.target.is_some()) {
         return "attack";

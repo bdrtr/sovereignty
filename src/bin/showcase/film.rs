@@ -68,7 +68,7 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
         // path.
         run.world.remove_resource::<RtsCamera>();
     }
-    let look = |world: &mut World, t: f32| if take.hud { follow(world, scene.keys, t) } else { place(world, scene.keys, t) };
+    let look = |world: &mut World, t: f32| if take.hud { follow(world, scene.keys, t, scene.hud_south) } else { place(world, scene.keys, t) };
     let mut direct = (scene.direct)();
     let mut played = 0.0;
     while played < scene.lead {
@@ -140,11 +140,11 @@ fn choose(world: &mut World, kinds: &[&str]) {
 }
 
 /// Turns the player's strategy camera to the focus of the scene's path at film second `t`, from
-/// its own height and tilt.
-fn follow(world: &mut World, keys: &[Key], t: f32) {
+/// its own height and tilt, `south` metres south of it.
+fn follow(world: &mut World, keys: &[Key], t: f32, south: f32) {
     let focus = Key::at(keys, t).focus;
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
-        camera.look_at(Vec2::new(focus.0, focus.1));
+        camera.look_at(Vec2::new(focus.0, focus.1 + south));
         camera.apply(world);
         world.insert_resource(camera);
     }

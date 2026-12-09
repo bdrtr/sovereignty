@@ -9,6 +9,8 @@ Sovereignty is free and open source, and it is the showcase of the [Gizmo](https
 engine: ships that float on the engine's own physics, walls that shatter, deterministic replays, a
 3D scene in the browser. It is planned for PC (Windows, Linux, macOS), Android and the web.
 
+![A battle on the steppe, a fleet going down, a wall breached, a locomotive: the engine's showcase](docs/art/showcase.jpg)
+
 **Status:** in development, not yet released — phase 7 of the roadmap's 8 (content, the Industrial
 Age, polish). Five ages, four nations, five maps, a tutorial, computer opponents at four
 difficulties, replays, Turkish and English are in; multiplayer is the phase after. The design and

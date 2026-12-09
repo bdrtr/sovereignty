@@ -27,6 +27,10 @@ pub struct Scene {
     pub stills: &'static [f32],
     /// What the first player has selected in a take with the HUD, by kind; none: their army.
     pub chosen: &'static [&'static str],
+    /// How far south of the path's focus the player's camera looks in a take with the HUD,
+    /// metres: the phone's panels cover the screen's lower half, so what is filmed is put higher
+    /// (7 m: a quarter of the screen, from the camera's starting 30 m, tilted 55°, 35° across).
+    pub hud_south: f32,
 }
 
 /// Gives a scene's orders, through the command queue, as the match plays.
@@ -111,6 +115,7 @@ pub fn all() -> Vec<Scene> {
             keys: &BATTLE_PATH,
             stills: &[2.0, 11.0, 16.0, 23.0],
             chosen: &[],
+            hud_south: 5.0,
         },
         Scene {
             name: "ships",
@@ -122,6 +127,7 @@ pub fn all() -> Vec<Scene> {
             keys: &SHIPS_PATH,
             stills: &[3.0, 14.0, 22.0, 28.0],
             chosen: &[],
+            hud_south: 7.0,
         },
         Scene {
             name: "wall",
@@ -133,6 +139,7 @@ pub fn all() -> Vec<Scene> {
             keys: &WALL_PATH,
             stills: &[4.0, 11.0, 18.0, 25.0],
             chosen: &[],
+            hud_south: 3.0,
         },
         Scene {
             name: "locomotive",
@@ -144,6 +151,7 @@ pub fn all() -> Vec<Scene> {
             keys: &RAILWAY_PATH,
             stills: &[1.0, 3.2, 5.9, 13.5],
             chosen: &["steam_locomotive"],
+            hud_south: 7.0,
         },
     ]
 }

@@ -12,7 +12,8 @@ ALSA_CONFIG_PATH=$PWD/target/null-asound.conf ./target/release/showcase all
 Each scene is a match set up to be looked at: a scenario puts its armies, walls, rails and
 houses on the map (`Scenario::buildings` stand finished, a wagon is put on its owner's rails), and
 a director sends the sides their orders through the command queue, as a player's would be. No
-window is opened and no replay kept. Nobody's sight is drawn (`Viewer::ONLOOKER`: no fog, every
+window is opened, no replay kept, and the settings this machine's player kept are not read: the
+game as it ships. Nobody's sight is drawn (`Viewer::ONLOOKER`: no fog, every
 side shown), nor the regions' borders and rings (`view::Clean`), nor a bar over anything. The
 camera flies a path of keys (a Catmull-Rom curve through focus, height, tilt and turn). The
 frames go to `ffmpeg` (H.264, CRF 18) as `target/showcase/<scene>.mp4`, 1920 × 1080 at 30 a
@@ -34,8 +35,10 @@ the development machine. `ffmpeg` must be on the path.
 `--hud` plays a scene as its first player sees it on a phone: their fog, their HUD at a phone's
 scale (`DisplayScale` 2.2: 873 × 491 logical pixels, a 2400 × 1080 phone's 873 × 393 a little
 taller), what the scene names selected (its army by default; the engines in `locomotive`), and
-the game's strategy camera following the path's focus from its own height. It writes
-`<scene>-hud.mp4` and `<scene>-hud-<n>.png`. The language is the system's, as on the game's first
+the game's strategy camera following the path's focus from its own height, a few metres south
+of it (the scene's `hud_south`), as the phone's panels cover the lower half. It writes
+`<scene>-hud.mp4` and `<scene>-hud-<n>.png`; `tools/ui/store.py` makes the store's pictures of
+them (`docs/store/`). The language is the system's, as on the game's first
 run: `LANG=en_US.UTF-8` or `LANG=tr_TR.UTF-8` picks one.
 
 ## Faults

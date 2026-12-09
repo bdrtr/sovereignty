@@ -1004,7 +1004,8 @@ def telegraph_tower(b):
 
 def star_fort(b):
     # A fort in the manner of the land walls: brick banded in stone, grassed on top, a diamond
-    # bastion at each corner with its gun; the gate between two marble towers under a round arch;
+    # bastion at each corner with its gun; the gate under a round arch between two towers of the
+    # land walls, brick coursed in stone, a window each, their parapets crenellated;
     # inside, a little cross-in-square chapel under its dome, the barracks under tile, the owner's
     # labarum; 14 x 14 m.
     half = 4.4
@@ -1014,8 +1015,15 @@ def star_fort(b):
         b.prism(kit.round_arch(1.0, 1.4, 4), 0.06, (0, -0.02, 0), kit.DARK)
         b.prism(kit.arch_ring(0.5, 0.75, 1.4, 4), 0.07, (0, -0.03, 0), kit.MARBLE)
     for x in (-1.5, 1.5):
-        b.box((1.3, 1.9, 3.6), (x, -half, 1.8), kit.MARBLE)
-        b.box((1.5, 2.1, 0.25), (x, -half, 3.72), kit.STONE)
+        b.box((1.3, 1.9, 3.6), (x, -half, 1.8), kit.BRICK)
+        for z in (0.9, 1.9, 2.9):
+            b.box((1.36, 1.96, 0.18), (x, -half, z), kit.STONE)  # its courses of stone
+        b.box((1.5, 2.1, 0.22), (x, -half, 3.71), kit.STONE)  # its parapet's walk
+        for (mx, my) in ((-0.5, -0.9), (0.0, -0.9), (0.5, -0.9), (-0.5, 0.9), (0.5, 0.9)):
+            b.box((0.3, 0.3, 0.4), (x + mx, -half + my, 4.02), kit.STONE)  # merlons
+        with b.at((x, -half - 0.96, 0)):
+            b.prism(kit.round_arch(0.36, 2.1, 4), 0.04, (0, 0, 0), kit.DARK)  # a window
+            b.prism(kit.arch_ring(0.18, 0.28, 2.1, 4), 0.05, (0, -0.01, 0), kit.MARBLE)
     b.box((1.9, 1.7, 0.2), (0, -half, 2.9), kit.STONE)
     with b.at((-1.7, 0.6, 0)):  # the chapel
         block(b, 2.6, 2.6)

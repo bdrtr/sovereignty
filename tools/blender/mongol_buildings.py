@@ -877,7 +877,7 @@ def star_fort(b):
         with b.at((x, y, 0)):
             ger(b, r, 1.3, 0.9, roof=roof, segments=12, n=6)
             stovepipe(b, 0.16, 0.1, 2.2, 1.3)
-    with b.at((1.7, -1.4, 0)):
+    with b.at((2.4, -1.2, 0)):  # aside, clear of the lookout's roof from the camera
         brick_hall(b, 2.0, 1.6, windows=1)
     banner(b, -1.2, -1.6)
 

@@ -193,7 +193,8 @@ a bastioned trace (four curtains, a diamond bastion with its gun at each corner,
 - **Byzantium:** a banded factory under tile with an arched hall door, a two-storey office with a
   hanging over its door, a stack banded in stone, amphorae, the labarum. The telegraph tower an
   octagonal brick tower banded in stone under a tile cone. The star fort in brick with a stone band,
-  its gate between two marble towers, a domed chapel and a barracks inside.
+  its gate between two towers of the land walls (brick coursed in stone, a window each, a
+  crenellated parapet), a domed chapel and a barracks inside.
 - **England:** a cotton mill of three brick floors of sashes with a stair tower and its weathervane,
   an engine house and a square chimney, cotton bales in the yard. The telegraph tower a brick tower
   carrying a shutter telegraph (six shutters, two open). The star fort in grey stone grassed on top,
@@ -207,9 +208,10 @@ a bastioned trace (four curtains, a diamond bastion with its gun at each corner,
 Each nation's factory and foundry smoke from their own stacks: `src/view/stacks.rs` looks a
 stack's top up by the model drawn (`TOPS`, measured on the exported models; a test fails when a
 breathing model has no entry). Before this the four nations' foundries smoked where the shared
-foundry's chimneys stand. Known faults: the Byzantine fort's gate towers are bare marble blocks; the
-Mongol fort's lookout roof and its powder store's crowd one another seen from the camera; the
-English telegraph tower is the plainest of the four.
+foundry's chimneys stand. The Byzantine fort's gate towers were first bare marble blocks and the
+Mongol powder store stood right behind the gate's lookout, its roof crowding the lookout's from the
+camera; the towers were redrawn after the land walls and the store moved aside (2026-12-10). Known
+fault: the English telegraph tower is the plainest of the four.
 
 ![Damaged states: whole, below 66%, below 33%](ottoman-damage.png)
 
@@ -462,9 +464,11 @@ the ankle stays the owner's colour, and the dress's robe is not put under it.
 | England | a bishop: the white mitre banded in gold, the gilded stole, the crozier's gilded crook |
 | Mongols | a lama: the yellow crested hat, a red shawl over the left shoulder, a gilded point on his staff |
 
-Known faults: from the camera's height the beards hide under the headgear; the lama's hat reads as
-a golden helmet more than as felt; England's heavy cavalry wears the great helm as every English
-rider does.
+Known faults: from the camera's height the beards hide under the headgear; England's heavy cavalry
+wears the great helm as every English rider does. The lama's hat first read as a golden helmet; its
+crest was made taller and curved forward and the lappets added, but in the thatch swatch it still
+reads as dull gold: a brighter yellow would come near the yellow player's colour (`#F1D85F`), so
+none was added.
 
 ![The nations' ships, a nation to a row: Ottomans, Byzantium, England, Mongols](nation-ships.png)
 

@@ -110,12 +110,15 @@ def uniform(b, z, mounted):
 
 
 def cleric(b):
-    """A lama: the yellow crested hat, its crest leaning forward from the back of the crown; a red
-    shawl over the left shoulder, across the robe; a gilded point on his staff."""
+    """A lama: the yellow crested hat, its tall crest of wool curving forward from the back of the
+    crown, its lappets hanging to the shoulders; a red shawl over the left shoulder, across the
+    robe; a gilded point on his staff."""
     with b.bone("head"):
-        b.dome(0.21, (0, 0, 2.12), YELLOW, rise=0.2)
-        crest = [(-0.14, 0.0), (0.18, 0.0), (0.12, 0.12), (-0.05, 0.25), (-0.22, 0.34), (-0.2, 0.2)]
-        b.prism(crest, 0.12, (0, 0, 2.27), YELLOW, turn=90)
+        b.dome(0.2, (0, 0.01, 2.14), YELLOW, rise=0.16)
+        crest = [(-0.12, 0.0), (0.2, 0.0), (0.16, 0.16), (0.0, 0.34), (-0.2, 0.48), (-0.24, 0.3)]
+        b.prism(crest, 0.16, (0, 0, 2.24), YELLOW, turn=90)
+        for x in (-0.2, 0.2):
+            b.box((0.06, 0.16, 0.42), (x, 0.04, 1.98), YELLOW)  # the lappets
     with b.bone("spine"):
         b.box((0.16, 0.3, 0.95), (0, 0, 1.42), RED, rot=(0, 28, 0))  # the shawl
     with b.bone("upper_arm.R"):

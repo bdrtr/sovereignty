@@ -19,14 +19,15 @@
 //! small that a 64 px button is under the 48 dp a finger needs ([`TOUCH_LEAST`]). The room is the
 //! screen's safe area: every panel is a `SafeAreaRoot`, clear of a phone's camera hole and rounded
 //! corners. On a touch screen the command grid folds away while it has nothing in it, and its keys'
-//! letters are not shown. The look (design document, section 10; `docs/art/ui.md`): panels of dark wood, lighter
-//! at the top, edged in brass with a dark line inside it, a soft shadow under them and a brass
-//! fitting on each corner (`assets/ui/frame/`, `tools/ui/frame.py`); what explains something on
-//! parchment in ink; icons of `assets/ui/icons/`; Noto Sans to read, Noto Serif for headings
-//! (`assets/fonts/`).
+//! letters are not shown. The look (`docs/art/ui.md`, "The glass look"; the owner's wish of
+//! 2026-12-09 over the design document's wood and brass): panels of frosted glass — the scene
+//! behind them blurred, a dark tint lighter at the top, a faint white hairline round them, rounded,
+//! a soft shadow under them; what explains something on thicker glass; light text, a gold accent
+//! for what is chosen or under way; icons of `assets/ui/icons/`; Noto Sans to read, in bold for
+//! headings (`assets/fonts/`).
 //!
-//! Layers: the panels and what is on them (0), their fittings (1), and what opens over the HUD — a
-//! tooltip, the controls, the match's end (2) — with its fittings (3).
+//! Layers: the panels and what is on them (0), what marks a picture on them — a badge (1) — and
+//! what opens over the HUD — a tooltip, the controls, the match's end (2) — with its marks (3).
 
 mod attack;
 mod banner;
@@ -59,40 +60,47 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, Text, TextAnchor};
 use gizmo::renderer::sprite::{SpriteFilter, SpriteImageId};
 use gizmo::renderer::text::FontId;
-use gizmo::ui::{BackgroundColor, BackgroundGradient, BorderColor, BorderRadius, BoxShadow, Display, NodeBundle, Outline, PositionType, Style, UiRect, Val, ZIndex};
+use gizmo::ui::{BackdropBlur, BackgroundColor, BackgroundGradient, BorderColor, BorderRadius, BoxShadow, Display, NodeBundle, PositionType, Style, UiRect, Val, ZIndex};
 
 /// The least room the HUD is laid out in, layout pixels: on a screen of fewer logical pixels (a
 /// phone held sideways has about 870 × 390) the whole interface is drawn smaller until this fits.
 const ROOM: Vec2 = Vec2::new(1024.0, 600.0);
 
-// The UI takes linear colours; these are the wireframe's sRGB hex values, converted.
-/// Dark wood `#3a2a1c`, the panels' fill (design document, section 10).
-const WOOD: Vec4 = Vec4::new(0.0423, 0.0232, 0.0116, 0.94);
-/// Brass `#b08d57`, their edge.
-const BRASS: Vec4 = Vec4::new(0.43415, 0.2664, 0.0953, 1.0);
-/// Parchment `#e8dcc0`, the text.
-const PARCHMENT: Vec4 = Vec4::new(0.8070, 0.7157, 0.5271, 1.0);
-/// Ink `#2b2118`, a slot's fill, and the text on parchment.
-const INK: Vec4 = Vec4::new(0.0242, 0.0152, 0.0091, 1.0);
-/// A panel's wood at its top `#4a3524` and its bottom `#2a1d12`: lit from above.
-const WOOD_TOP: Vec4 = Vec4::new(0.0685, 0.0356, 0.0185, 0.95);
-const WOOD_BOTTOM: Vec4 = Vec4::new(0.0232, 0.0123, 0.0060, 0.95);
-/// A button's ink under the pointer.
-const HOVER: Vec4 = Vec4::new(0.0742, 0.0467, 0.0242, 1.0);
-/// The dark line just inside a panel's brass.
-const INLAY: Vec4 = Vec4::new(0.0090, 0.0050, 0.0025, 0.85);
+// The UI takes linear colours; these are sRGB hex values, converted.
+/// A panel's glass, `#283040` at its top to `#141922` at its bottom: lit from above, the blurred
+/// scene ([`BLUR`]) showing through.
+const GLASS_TOP: Vec4 = Vec4::new(0.0212, 0.0296, 0.0513, 0.62);
+const GLASS_BOTTOM: Vec4 = Vec4::new(0.0070, 0.0097, 0.0160, 0.74);
+/// Thicker glass, `#1f2632` to `#11151c`, for what opens over the HUD and what explains something:
+/// the HUD under it would read through the usual.
+const THICK_TOP: Vec4 = Vec4::new(0.0137, 0.0194, 0.0319, 0.90);
+const THICK_BOTTOM: Vec4 = Vec4::new(0.0056, 0.0075, 0.0116, 0.95);
+/// How far the scene behind a panel is blurred, pixels (a Gaussian's deviation).
+const BLUR: f32 = 14.0;
+/// The faint white hairline round a panel and a button.
+const EDGE: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.14);
+/// The text, `#eef1f5`.
+const TEXT: Vec4 = Vec4::new(0.8550, 0.8796, 0.9131, 1.0);
+/// The accent, gold `#e2b85c`: what is chosen, lit or under way.
+const ACCENT: Vec4 = Vec4::new(0.7605, 0.4793, 0.1070, 1.0);
+/// A button's fill `#2a3242`; under the pointer `#3b4659`; pressed, or a setting that is on,
+/// `#6b5426`, the accent darkened.
+const BUTTON_FILL: Vec4 = Vec4::new(0.0232, 0.0319, 0.0545, 0.80);
+const HOVER: Vec4 = Vec4::new(0.0437, 0.0612, 0.0999, 0.90);
+const PRESSED: Vec4 = Vec4::new(0.1470, 0.0887, 0.0194, 0.92);
+/// A recess in the glass: a bar's track, a portrait's box.
+const WELL: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.30);
 /// Under a panel.
-const SHADOW: BoxShadow = BoxShadow { color: Vec4::new(0.0, 0.0, 0.0, 0.5), offset: Vec2::new(0.0, 3.0), blur: 8.0, spread: 0.0 };
-/// A fitting's size on screen, and how far it reaches out past its panel's corner, pixels.
-const FITTING: f32 = 36.0;
-const OVERHANG: f32 = 4.0;
-/// The layers (module documentation); what opens over the HUD has its fittings over it again.
-const FITTINGS: ZIndex = ZIndex(1);
+const SHADOW: BoxShadow = BoxShadow { color: Vec4::new(0.0, 0.0, 0.0, 0.35), offset: Vec2::new(0.0, 6.0), blur: 24.0, spread: 0.0 };
+/// A panel's corners, and a button's, pixels.
+const RADIUS: f32 = 10.0;
+const BUTTON_RADIUS: f32 = 6.0;
+/// The layers (module documentation); what opens over the HUD has its marks over it again.
+const MARKS: ZIndex = ZIndex(1);
 const OVER: ZIndex = ZIndex(2);
-const OVER_FITTINGS: ZIndex = ZIndex(3);
+const OVER_MARKS: ZIndex = ZIndex(3);
 
-/// The HUD's two faces: Noto Sans for what is read, Noto Serif for headings (design document,
-/// section 10). Each falls back to the system's face, then to the engine's built-in one, so the
+/// The HUD's two faces: Noto Sans for what is read, and in bold for headings. Each falls back to the system's face, then to the engine's built-in one, so the
 /// HUD always has letters.
 #[derive(Clone, Copy, Debug)]
 pub struct Fonts {
@@ -104,7 +112,7 @@ impl Fonts {
     /// No faces: for a run that draws nothing.
     pub const NONE: Self = Self { body: FontId::UNRESOLVED, heading: FontId::UNRESOLVED };
 
-    /// `assets/fonts/NotoSans-Regular.ttf` and `NotoSerif-Bold.ttf` from `dir`.
+    /// `assets/fonts/NotoSans-Regular.ttf` and `NotoSans-Bold.ttf` from `dir`.
     pub fn load(renderer: &mut gizmo::renderer::Renderer, dir: &Path) -> Self {
         let mut fallback = None;
         let mut face = |renderer: &mut gizmo::renderer::Renderer, file: &str| match renderer.load_font_file(dir.join(file)) {
@@ -119,7 +127,7 @@ impl Fonts {
             }
         };
         let body = face(renderer, "NotoSans-Regular.ttf");
-        let heading = face(renderer, "NotoSerif-Bold.ttf");
+        let heading = face(renderer, "NotoSans-Bold.ttf");
         Self { body, heading }
     }
 }
@@ -204,7 +212,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, map: &crate::sim::map::MapSpec) {
     let sovereignty = sovereignty_bar::SovereigntyBar::spawn(world, fonts);
     let notice = notice::NoticeLine::spawn(world, fonts);
     let cursor = cursor::Cursor::spawn(world);
-    let data_error = world.spawn_bundle((Text::pinned("", fonts.body, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(PARCHMENT),));
+    let data_error = world.spawn_bundle((Text::pinned("", fonts.body, 18.0, TextAnchor::TopLeft, Vec2::new(12.0, 52.0)).with_color(TEXT),));
     let stores = stores::StoreCounters::spawn(fonts);
     let line_cost = placing::LineCost::spawn(world, fonts);
     let confirm = placing::Confirm::spawn(world, fonts);
@@ -393,7 +401,8 @@ fn touch_first(world: &World) -> bool {
 
 // --- building blocks ------------------------------------------------------------------------------
 
-/// A node placed in window pixels, `fill` behind it, an optional brass `edge` width around it.
+/// A node placed in window pixels, `fill` behind it, an optional `edge` of the hairline round it,
+/// pixels wide.
 fn node(world: &mut World, fill: Vec4, edge: f32) -> Entity {
     let e = world.spawn_bundle(NodeBundle {
         style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(edge)), ..Default::default() },
@@ -401,60 +410,62 @@ fn node(world: &mut World, fill: Vec4, edge: f32) -> Entity {
         ..Default::default()
     });
     if edge > 0.0 {
-        world.add_component(e, BorderColor(BRASS));
+        world.add_component(e, BorderColor(EDGE));
     }
     world.add_component(e, gizmo::ui::SafeAreaRoot);
     e
 }
 
-/// A panel: dark wood lighter at the top, `edge` pixels of brass round it with a dark line inside
-/// that, slightly rounded, a shadow under it.
-fn panel(world: &mut World, edge: f32) -> Entity {
-    let e = node(world, WOOD, edge);
-    world.add_component(e, BackgroundGradient::vertical(WOOD_TOP, WOOD_BOTTOM));
-    world.add_component(e, BorderRadius::all(3.0));
-    world.add_component(e, SHADOW);
-    if edge > 0.0 {
-        world.add_component(e, Outline { color: INLAY, width: 1.0, offset: -edge - 1.0 });
-    }
-    e
-}
-
-/// A box of parchment edged in brass, for what explains something; its text is ink
-/// ([`ink_label`]).
-fn parchment(world: &mut World) -> Entity {
-    let e = node(world, PARCHMENT_FILL, 1.5);
-    world.add_component(e, BackgroundGradient::vertical(PARCHMENT_FILL, PARCHMENT_SHADE));
-    world.add_component(e, BorderRadius::all(2.0));
+/// A panel of frosted glass: the scene behind it blurred, tinted dark and lighter at the top, the
+/// hairline round it, rounded, a shadow under it.
+fn panel(world: &mut World) -> Entity {
+    let e = node(world, GLASS_BOTTOM, 1.0);
+    world.add_component(e, BackgroundGradient::vertical(GLASS_TOP, GLASS_BOTTOM));
+    world.add_component(e, BackdropBlur(BLUR));
+    world.add_component(e, BorderRadius::all(RADIUS));
     world.add_component(e, SHADOW);
     e
 }
 
-/// Parchment `#e8dcc0` a little lighter at the top, `#d6c6a0` at the bottom.
-const PARCHMENT_FILL: Vec4 = Vec4::new(0.8070, 0.7157, 0.5271, 0.97);
-const PARCHMENT_SHADE: Vec4 = Vec4::new(0.6724, 0.5647, 0.3515, 0.97);
+/// A panel of thicker glass: a page over the HUD, or a box that explains something.
+fn thick_panel(world: &mut World) -> Entity {
+    let e = panel(world);
+    world.remove_component::<BackgroundGradient>(e);
+    world.add_component(e, BackgroundGradient::vertical(THICK_TOP, THICK_BOTTOM));
+    e
+}
 
-/// A text node in ink, for parchment.
-fn ink_label(world: &mut World, font: FontId, size: f32, anchor: TextAnchor) -> Entity {
-    let e = label(world, font, size, anchor);
-    if let Some(mut t) = world.query_mut::<&mut Text>().get_mut(e) {
-        t.color = INK;
-    }
+/// The screens before a match stand on: a deep slate, `#1d2635` a little above the middle
+/// darkening to `#07090d` at the edges. Placed over the whole window by its screen.
+fn backdrop(world: &mut World) -> Entity {
+    let e = node(world, BACKDROP_EDGE, 0.0);
+    world.add_component(e, BackgroundGradient::radial(Vec2::new(0.5, 0.42), BACKDROP_MIDDLE, BACKDROP_EDGE));
+    e
+}
+
+const BACKDROP_MIDDLE: Vec4 = Vec4::new(0.0123, 0.0194, 0.0356, 1.0);
+const BACKDROP_EDGE: Vec4 = Vec4::new(0.0021, 0.0027, 0.0040, 1.0);
+
+/// A recess in a panel, for a block of words on it (a nation's sheet): darker, the hairline
+/// round it. Clear glass: frosted on its panel's layer, it would show the scene through the panel.
+fn inset(world: &mut World) -> Entity {
+    let e = node(world, WELL, 1.0);
+    world.add_component(e, BorderRadius::all(BUTTON_RADIUS));
     e
 }
 
 /// A small dark badge with a number or a key on it, to sit on an icon's corner: over the icon (on
-/// the fittings' layer), so its letters read on any picture.
+/// the marks' layer), so its letters read on any picture.
 fn badge(world: &mut World, font: FontId, size: f32) -> Entity {
     let e = label(world, font, size, TextAnchor::Center);
     set_fill(world, e, BADGE);
-    world.add_component(e, BorderRadius::all(3.0));
-    world.add_component(e, FITTINGS);
+    world.add_component(e, BorderRadius::all(4.0));
+    world.add_component(e, MARKS);
     e
 }
 
 /// A badge's fill.
-const BADGE: Vec4 = Vec4::new(0.0150, 0.0090, 0.0050, 0.85);
+const BADGE: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.62);
 
 /// Places badge `e`, showing `text`, in the bottom-right corner of the box at `at`, `size` across.
 fn place_badge(world: &mut World, e: Entity, at: Vec2, size: Vec2, text: &str, shown: bool) {
@@ -470,59 +481,32 @@ fn raise(world: &mut World, nodes: &[Entity], layer: ZIndex) {
     }
 }
 
-/// The four brass fittings on a panel's corners, over it.
-struct Fittings([Entity; 4]);
-
-impl Fittings {
-    /// For a panel of the HUD; `over`, for one that opens over it (module documentation).
-    fn spawn(world: &mut World, over: bool) -> Self {
-        Self(std::array::from_fn(|i| {
-            let e = node(world, Vec4::ZERO, 0.0);
-            set_icon(world, e, Some(CORNER));
-            if let Some(mut s) = world.query_mut::<&mut Sprite>().get_mut(e) {
-                // The drawing is the top-left corner's: mirrored for the others.
-                s.flip_x = i % 2 == 1;
-                s.flip_y = i >= 2;
-            }
-            world.add_component(e, if over { OVER_FITTINGS } else { FITTINGS });
-            e
-        }))
-    }
-
-    /// On the corners of the box at `at`, `size` across; smaller on a box too low or too narrow
-    /// for two of them to keep apart.
-    fn place(&self, world: &mut World, at: Vec2, size: Vec2, shown: bool) {
-        let fitting = FITTING.min((size.min_element() + 2.0 * OVERHANG) / 2.0);
-        let far = at + size - Vec2::splat(fitting - OVERHANG);
-        let near = at - Vec2::splat(OVERHANG);
-        let corners = [near, Vec2::new(far.x, near.y), Vec2::new(near.x, far.y), far];
-        for (&e, corner) in self.0.iter().zip(corners) {
-            place(world, e, corner, Vec2::splat(fitting), shown);
-        }
-    }
-}
-
-/// The fitting's drawing, `assets/ui/frame/corner@64.png`, among the icons.
-const CORNER: &str = "corner";
-
-/// A button with a label on it, brass-edged ink: `(button, label)`.
+/// A button with a label on it: `(button, label)`.
 type Button = (Entity, Entity);
 
 fn button(world: &mut World, font: FontId, size: f32) -> Button {
     (bare_button(world), label(world, font, size, TextAnchor::Center))
 }
 
-/// A button with nothing on it, brass-edged ink: for an icon.
+/// A button with nothing on it, for an icon: a lighter pane, the hairline round it.
 fn bare_button(world: &mut World) -> Entity {
     let b = world.spawn_bundle(gizmo::ui::ButtonBundle {
-        style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(1.5)), ..Default::default() },
-        background_color: BackgroundColor(INK),
+        style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(1.0)), ..Default::default() },
+        background_color: BackgroundColor(BUTTON_FILL),
         ..Default::default()
     });
-    world.add_component(b, BorderColor(BRASS));
-    world.add_component(b, BorderRadius::all(3.0));
+    world.add_component(b, BorderColor(EDGE));
+    world.add_component(b, BorderRadius::all(BUTTON_RADIUS));
     world.add_component(b, gizmo::ui::SafeAreaRoot);
     b
+}
+
+/// Frosts button `b`, one that stands on the scene rather than on a panel: what is behind it
+/// blurred, as behind a panel. (One on a panel stays clear: the blur of its layer is taken before
+/// its first frosted box, so it would show the scene through the panel.)
+fn frost(world: &mut World, b: Entity) {
+    world.add_component(b, BackdropBlur(BLUR));
+    world.add_component(b, SHADOW);
 }
 
 /// Whether the player is on the touch screen: the last pointer was a finger. Nothing hovers
@@ -546,7 +530,7 @@ fn clicked(world: &World, e: Entity) -> bool {
 /// A text node: `size` pixel letters, anchored as `anchor` in its box.
 fn label(world: &mut World, font: FontId, size: f32, anchor: TextAnchor) -> Entity {
     let e = node(world, Vec4::ZERO, 0.0);
-    world.add_component(e, Text::screen("", font, size, Vec2::ZERO).with_anchor(anchor).with_color(PARCHMENT));
+    world.add_component(e, Text::screen("", font, size, Vec2::ZERO).with_anchor(anchor).with_color(TEXT));
     e
 }
 
@@ -588,9 +572,9 @@ fn set_icon(world: &mut World, e: Entity, name: Option<&str>) {
 }
 
 /// The light behind an icon on a button, added to its fill at the centre and fading out to its
-/// corners: the painted icons' dark outlines are lost on bare ink at a phone's size
+/// corners: the painted icons' dark outlines are lost on a bare dark button at a phone's size
 /// (`docs/art/icons.md`, "On a phone"). The empty slots stay unlit.
-const BACKLIGHT: Vec4 = Vec4::new(0.114, 0.065, 0.025, 0.0);
+const BACKLIGHT: Vec4 = Vec4::new(0.060, 0.064, 0.072, 0.0);
 
 /// Fills button `e` with `fill`, lit behind its icon ([`BACKLIGHT`]) when it shows one.
 fn set_button_fill(world: &mut World, e: Entity, fill: Vec4, icon: bool) {

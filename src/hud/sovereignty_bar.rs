@@ -8,7 +8,7 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{label, node, panel, place, set_fill, set_text, Fittings, PARCHMENT};
+use super::{label, node, panel, place, set_fill, set_text, TEXT};
 use crate::data::GameData;
 use crate::lang;
 use crate::sim::sovereignty::{rate, Sovereignty};
@@ -29,7 +29,6 @@ const PAD: f32 = 9.0;
 
 pub(super) struct SovereigntyBar {
     panel: Entity,
-    fittings: Fittings,
     /// Per player: the line's track and its fill.
     lines: Vec<(Entity, Entity)>,
     /// The warning's mark across the lines: made after them, so it is drawn over them.
@@ -41,9 +40,9 @@ pub(super) struct SovereigntyBar {
 
 impl SovereigntyBar {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let panel = panel(world, 2.0);
+        let panel = panel(world);
         let text = label(world, fonts.body, 14.0, TextAnchor::Center);
-        Self { panel, fittings: Fittings::spawn(world, false), lines: Vec::new(), warn: None, text, bottom: TOP }
+        Self { panel, lines: Vec::new(), warn: None, text, bottom: TOP }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
@@ -51,15 +50,15 @@ impl SovereigntyBar {
         let viewer = world.get_resource::<Viewer>().map(|v| v.player);
         let shown = viewer.is_some() && !players.is_empty();
         while self.lines.len() < players.len() {
-            // A faint parchment track, so the target's length reads on the dark wood.
-            let track = node(world, PARCHMENT * Vec4::new(1.0, 1.0, 1.0, 0.2), 0.0);
+            // A faint track, so the target's length reads on the dark glass.
+            let track = node(world, TEXT * Vec4::new(1.0, 1.0, 1.0, 0.2), 0.0);
             let fill = node(world, Vec4::ONE, 0.0);
             self.lines.push((track, fill));
             if let Some(old) = self.warn.take() {
                 world.despawn(old);
             }
         }
-        let warn = *self.warn.get_or_insert_with(|| node(world, PARCHMENT, 0.0));
+        let warn = *self.warn.get_or_insert_with(|| node(world, TEXT, 0.0));
         let (target, warn_at, colours) = world
             .get_resource::<GameData>()
             .map(|d| (d.rules.sovereignty.target, d.rules.sovereignty.warn_at, d.palette.players.iter().map(|p| p.colour.linear()).collect::<Vec<_>>()))
@@ -71,7 +70,6 @@ impl SovereigntyBar {
         let tall = bars + CAPTION;
         self.bottom = if shown { at.y + tall } else { TOP };
         place(world, self.panel, at, Vec2::new(WIDTH, tall), shown);
-        self.fittings.place(world, at, Vec2::new(WIDTH, tall), shown);
         let length = WIDTH - 2.0 * INSET;
         let top = at.y + (bars - (players.len() as f32 * (LINE + GAP) - GAP)) / 2.0 + 2.0;
         for (i, (track, fill)) in self.lines.clone().into_iter().enumerate() {

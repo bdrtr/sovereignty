@@ -1,6 +1,7 @@
-"""The settings' button (roadmap phase 7, "Ayarlar menüsü"): a cog in the panels' brass, eight
-teeth round a dark hub, outlined in the wood's dark and lit from the top left as the rest of the
-HUD is. It sits at the strip's right end; on a phone it hangs a little below it.
+"""The settings' button (roadmap phase 7, "Ayarlar menüsü"): a flat cog in the HUD's light text
+colour, eight softly rounded teeth round a hole, a faint shade to its lower right — drawn for the
+glass look (docs/art/ui.md, "The glass look"). It sits at the strip's right end; on a phone it
+hangs a little below it.
 
 Drawn as vector shapes on a 128-unit square:
 
@@ -8,7 +9,7 @@ Drawn as vector shapes on a 128-unit square:
     assets/ui/frame/settings.png       128 px
     assets/ui/frame/settings@64.png    64 px, what the HUD loads
 
-and a sheet of it at the HUD's sizes, on the strip's wood and on its ink button
+and a sheet of it at the HUD's sizes, on the strip's glass and on its button
 (docs/art/settings-button.png).
 
     python3 tools/ui/gear.py
@@ -27,13 +28,14 @@ REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "assets/ui/frame"
 SHEET = REPO / "docs/art/settings-button.png"
 
-BRASS_LIGHT, BRASS, BRASS_DARK, OUTLINE = "#e6c98f", "#b08d57", "#6f5229", "#24180e"
-INK, WOOD_TOP, WOOD_BOTTOM = "#2b2118", "#4a3524", "#2a1d12"
+# The HUD's text colour, a shade of it to the lower right, and the glass and a button on it.
+LIGHT, SHADE = "#eef1f5", "#b9c2cf"
+BUTTON, EDGE, GLASS_TOP, GLASS_BOTTOM = "#2a3242", "#4a5263", "#283040", "#141922"
 
 CENTRE = 64
 TEETH = 8
 # The teeth's tips and roots, the hub's ring, the hole.
-TIP, ROOT, HUB, HOLE = 54, 41, 24, 13
+TIP, ROOT, HUB, HOLE = 54, 41, 24, 16
 # How much of each tooth's share of the circle its tip and its root take.
 TIP_SHARE, ROOT_SHARE = 0.28, 0.5
 
@@ -60,17 +62,13 @@ def svg():
     body = cog() + " " + hole
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="{BRASS_LIGHT}"/>
-      <stop offset="0.45" stop-color="{BRASS}"/>
-      <stop offset="1" stop-color="{BRASS_DARK}"/>
+    <linearGradient id="light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0.3" stop-color="{LIGHT}"/>
+      <stop offset="1" stop-color="{SHADE}"/>
     </linearGradient>
   </defs>
-  <path d="{body}" fill-rule="evenodd" transform="translate(3,4)" fill="#000" opacity="0.45" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
-  <path d="{body}" fill-rule="evenodd" fill="none" stroke="{OUTLINE}" stroke-width="10" stroke-linejoin="round"/>
-  <path d="{body}" fill-rule="evenodd" fill="url(#brass)" stroke="{BRASS_DARK}" stroke-width="2" stroke-linejoin="round"/>
-  <circle cx="{CENTRE}" cy="{CENTRE}" r="{HUB}" fill="none" stroke="{BRASS_DARK}" stroke-width="3" opacity="0.8"/>
-  <path d="M {CENTRE - HUB + 4},{CENTRE - 6} A {HUB - 4},{HUB - 4} 0 0,1 {CENTRE + 6},{CENTRE - HUB + 4}" fill="none" stroke="{BRASS_LIGHT}" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+  <path d="{body}" fill-rule="evenodd" transform="translate(0,3)" fill="#000" opacity="0.30" stroke="#000" stroke-width="7" stroke-linejoin="round"/>
+  <path d="{body}" fill-rule="evenodd" fill="url(#light)" stroke="url(#light)" stroke-width="7" stroke-linejoin="round"/>
 </svg>
 """
 
@@ -81,14 +79,14 @@ def render(svg_path, px):
 
 
 def sheet(cog_image):
-    """The button as the HUD draws it — on ink, at 40 px in the strip and 56 on a phone — and the
-    bare cog large, on the strip's wood."""
-    img = Image.new("RGBA", (420, 150), WOOD_BOTTOM)
-    strip = Image.new("RGBA", (420, 44), WOOD_TOP)
+    """The button as the HUD draws it — at 40 px in the strip and 56 on a phone — and the bare cog
+    large, on the strip's glass."""
+    img = Image.new("RGBA", (420, 150), GLASS_BOTTOM)
+    strip = Image.new("RGBA", (420, 44), GLASS_TOP)
     img.alpha_composite(strip, (0, 0))
     for x, side, y in ((20, 40, 2), (90, 56, 6)):
-        button = Image.new("RGBA", (side, side), BRASS)
-        button.alpha_composite(Image.new("RGBA", (side - 4, side - 4), INK), (2, 2))
+        button = Image.new("RGBA", (side, side), EDGE)
+        button.alpha_composite(Image.new("RGBA", (side - 2, side - 2), BUTTON), (1, 1))
         icon = cog_image.resize((side - 6, side - 6), Image.LANCZOS)
         button.alpha_composite(icon, (3, 3))
         img.alpha_composite(button, (x, y))

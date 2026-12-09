@@ -36,7 +36,52 @@ column of four 48 dp buttons does not fit between the top strip and the grid.
 - **The phone's bottom panels take 43% of the height** (168 of 390 dp), because three rows of 48 dp
   buttons need 152 dp: the grid folds away while nothing is selected (HUD v0).
 
+## The glass look (phase 7, 2026-12-09)
+
+![The glass HUD in a 948 px wide window, the tutorial's first step](glass-hud.png)
+
+The owner asked for the old style to give way to frosted glass and a modern look (2026-12-09), over
+the design document's section 10 and HUD v1 below, whose layout still holds. Every box is built in
+`src/hud/mod.rs`:
+
+- **Panels** are frosted glass: what is behind them blurred (the engine's `BackdropBlur`, a 14 px
+  deviation), tinted `#283040` at 62 % at the top to `#141922` at 74 % at the bottom, a 1 px white
+  hairline at 14 % round them, 10 px corners and a soft shadow (black at 35 %, 6 px down, 24 px
+  wide). No fittings on the corners.
+- **Thick glass**, `#1f2632` at 90 % to `#11151c` at 95 %, for what opens over the HUD (the
+  settings, the technology page, the statistics) and what explains something (a tooltip, a notice,
+  the tutorial's card, the carriers' line): the HUD under it would read through the usual.
+- **Buttons** are `#2a3242` at 80 %, the hairline, 6 px corners; under the pointer `#3b4659`;
+  pressed, or a setting in force (the stance, repeat, the replay's speed, the logistics view),
+  `#6b5426`, the accent darkened. The quick buttons stand on the scene and are frosted themselves.
+  An empty command slot is a faint recess, black at 20 %, its hairline at 5 %.
+- **Text** is `#eef1f5`; headings are Noto Sans Bold (the serif is gone,
+  `assets/fonts/NotoSans-Bold.ttf`). The **accent**, gold `#e2b85c`, marks what is chosen or under
+  way: the nations' motifs, the technology page's tab, a research's bar; a slider fills with it
+  darkened.
+- **A block of words on a panel** — a nation's sheet in the match settings — is a clear recess,
+  black at 30 %: a frosted box on its panel's layer would show the scene through the panel (the
+  engine blurs a layer once, right before its first frosted box).
+- **The main menu** is a deep slate lit a little above the middle (`#1d2635` to `#07090d`), the
+  title white, the motifs gold; the browser's loading page matches it (`web/index.html`). The cog
+  is redrawn flat and light (`tools/ui/gear.py`).
+- **Layers** as before, the fittings' place now the badges' only: the panels 0, the badges 1, what
+  opens over the HUD 2, its badges 3.
+
+Found on the way, in the engine: the UI painted its trees in `Entity` order, which puts a recycled
+id (a higher generation) after every fresh one, so a screen spawned after another was taken off had
+its first nodes over its later ones — the match settings' panel over its own Start and Back. Gizmo
+paints them in spawn order now (the allocator's birth numbers).
+
+Faults: the icons are still the painted ones, warm and detailed beside the flat glass; the attack's
+red dart and the tutorial's arrow are still outlined for the wood; every layer with a frosted box
+costs a blur of the frame (in a match the HUD's, and a tooltip's or a page's over it), not yet
+measured on a phone; the glass takes nothing of the player's colour.
+
 ## HUD v1 — the final look (phase 5, 2026-12-06)
+
+*Its look was replaced by [the glass look](#the-glass-look-phase-7-2026-12-09) on 2026-12-09: the
+wood, the brass and its fittings, the parchment and the serif below are gone; the layout holds.*
 
 ![The HUD v1 in a 948 px wide window, a town center selected](hud-v1.png)
 
@@ -49,9 +94,8 @@ HUD draws it (`src/hud/mod.rs`):
   them. Each large panel — the sovereignty bar, the selection panel, the command grid, the
   minimap's frame, the controls, the match's end, the match settings — has a **brass fitting** on
   each corner, 36 px (smaller on a panel too low for two), reaching 4 px past it. The fitting is
-  drawn by `tools/ui/frame.py` (`assets/ui/frame/corner.svg`, one corner, mirrored for the others):
-
-  ![One panel with its fittings](hud-frame.png)
+  drawn by `tools/ui/frame.py` (`assets/ui/frame/corner.svg`, one corner, mirrored for the
+  others; both removed with the glass look).
 
 - **Parchment** `#e8dcc0` shading to `#d6c6a0`, its text in ink `#2b2118`, is for what explains
   something: the command grid's tooltip, why an order did not happen, what a nation does.
@@ -157,27 +201,27 @@ sovereignty target (3,000, 6,000, 9,000 or off, and 8,000 with the Industrial Ag
 the starting age, the population cap, and each player's nation, one row each. Every value is a
 button; a click moves it on to the next, round again after the last. Turning the Industrial Age on
 or off brings the target to that one's default (8,000 or 6,000), and a start in it back an age. A
-test map's size and seed are its own and shown dimmed. The parchment at the right is what the
+test map's size and seed are its own and shown dimmed. The sheet at the right is what the
 player's nation does, or the nation of the player button under the pointer. Start makes the map;
 one that cannot be made is said above Start, and the screen stays.
 
 Faults: a click only moves forward (a long list, the maps, goes round to come back); the seed is
 a number to click through, not to type; 2 v 2 is played every one for themselves until teams come
-(phase 8); with two players the panel is half empty under them, and the parchment
+(phase 8); with two players the panel is half empty under them, and the sheet
 runs well past its text.
 
 ## The settings menu (phase 7, 2026-12-08)
 
-The player's own settings (`src/hud/settings.rs`, kept by `src/prefs.rs`): a brass cog at the
+The player's own settings (`src/hud/settings.rs`, kept by `src/prefs.rs`): a cog at the
 window's top right — the strip's right end in a match, alone on the match settings screen; 40 px,
 56 on a touch screen, hanging below the strip — or F9 opens a panel over everything, the screen
 behind it dimmed. Two columns: the sound's five sliders (all sound, music, effects, interface,
 voices), and the graphics quality (Low, Medium, High), the language (the system's, English,
 Türkçe), the camera's speed (a slider, ×0.5 to ×2) and edge panning (on, off); then "Controls
 (F1)", which opens the controls panel (in a match, with a keyboard), and Close. A slider is the
-grid's ink filled with darkened brass to its value, its value written over it; every other value
-is a button that a click moves on. Its panel is the HUD's wood made opaque, as what is behind it
-read through. The cog is drawn by `tools/ui/gear.py` (`assets/ui/frame/settings.svg`):
+button filled with the darkened accent to its value, its value written over it; every other value
+is a button that a click moves on. Its panel is thick glass over the veil, as what is behind it
+read through the usual. The cog is drawn by `tools/ui/gear.py` (`assets/ui/frame/settings.svg`):
 
 ![The cog at the strip's 40 px, a phone's 56 px, and large](settings-button.png)
 
@@ -193,11 +237,11 @@ on the desktop "Quit", asking again while a match is played.
 ## The technology page (phase 7, 2026-12-09)
 
 The owner asked for the improvements by category, as a tree (`src/hud/techs.rs`): F2, or the
-research button left of the cog, opens a page over the match below the strip, the HUD's wood made
-opaque (the minimap, on its own layer, put away meanwhile). Tabs for the villagers' four build
+research button left of the cog, opens a page of thick glass over the match below the strip (the
+minimap, on its own layer, put away meanwhile). Tabs for the villagers' four build
 menus; on each, a row per building that researches something the viewer's nation may have, a
 column per age, each technology's icon in its building's row and its age's column, the cheaper
-first, a brass line along the row joining them. Researched: a dark green fill, its edge lit;
+first, a faint line along the row joining them. Researched: a green fill, its edge gold;
 being researched: lit, a bar of how far along its foot; open now: as the command grid's; waiting
 for one it requires: half dimmed; for a later age: dimmed, its edge faint. The pointer on one
 shows the command grid's tooltip and a line on where it stands. The buttons shrink to fit the
@@ -211,9 +255,9 @@ straight through the ages and does not draw what a technology requires (the tool
 ## The main menu and the match's end (phase 7, 2026-12-08)
 
 The window opens on the main menu (`src/hud/main_menu.rs`): the design document's title,
-"Sovereignty" alone, in the heading face in light brass (`#e6c98f`), the four nations' banner
-motifs under it in the same brass (`assets/ui/motifs/`, `tools/ui/motifs.py`), and a column of
-buttons on the dark wood: Play (the match settings, which now have a Back), Tutorial, Replays (on
+"Sovereignty" alone, in the heading face in white, the four nations' banner motifs under it in
+the accent's gold (`assets/ui/motifs/`, `tools/ui/motifs.py`), and a column of buttons on a deep
+slate: Play (the match settings, which now have a Back), Tutorial, Replays (on
 the desktop, where they are kept), Settings, and Quit (on the desktop). The game's version sits small
 at the bottom right; the settings' cog stays at the top right.
 
@@ -229,7 +273,7 @@ for it.)
 The match's end now has two buttons under its words: Statistics and Main menu. The statistics
 (`src/hud/statistics.rs`, counted by `src/sim/stats.rs`) are a column a player — their motif in
 their colour, "You" or their colour's name, their nation, how their match went — and a row a
-count, every other row darker: sovereignty points, the time each age was reached, units trained,
+count, every other row a little lighter: sovereignty points, the time each age was reached, units trained,
 enemy units killed, units lost, buildings built, enemy buildings destroyed, buildings lost, food,
 wood and gold gathered, gold from trade and taxes. Close (or Escape) goes back to the end's
 banner. Main menu — there, on the statistics, or in the settings menu while a replay is watched —
@@ -237,15 +281,14 @@ takes the match off the world and opens the main menu again.
 
 ![The statistics after a match given up at 0:13, in Turkish](match-statistics.png)
 
-Faults: a dark player colour's motif (the blue's) reads weakly on the wood; the menu's wood is
-plain, with no picture behind it; a match still played is left only by surrendering (F10); the
+Faults: the menu's slate is plain, with no picture behind it; a match still played is left only by surrendering (F10); the
 replays' times are UTC.
 
 ## The tutorial's tips and arrow (phase 7, 2026-12-08)
 
 While the tutorial is played (`src/tutorial.rs` follows it, `data/tutorial.ron` is its six
-chapters, `src/hud/tutorial.rs` shows it), a tip stands at the top left: parchment in ink with the
-panels' brass fittings, as everything that explains — the chapter's number small, its title in the
+chapters, `src/hud/tutorial.rs` shows it), a tip stands at the top left on thick glass, as
+everything that explains — the chapter's number small, its title in the
 heading face, the step's words wrapped under it, how far along the step is ("4 / 6") in the heading
 face, and Next on a step that is only read. It is 360 px wide (400 on a touch screen) and as tall
 as its words; where the window is too narrow to hold it beside the sovereignty bar it stands under

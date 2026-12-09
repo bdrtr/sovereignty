@@ -1,11 +1,11 @@
 //! While a haul line is being given ([`crate::control::line`]), what the next click or tap picks —
-//! the store the carriers load at, then the one they unload at — on parchment under the
+//! the store the carriers load at, then the one they unload at — on thick glass under the
 //! sovereignty bar, with a Cancel button beside it.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{button, clicked, ink_label, parchment, place, pointed_at, set_fill, set_text, touch_first, Button, INK, OVER};
+use super::{button, clicked, label, place, pointed_at, set_fill, set_text, thick_panel, touch_first, Button, BUTTON_FILL, OVER, PRESSED};
 use crate::control::line;
 
 const WIDTH: f32 = 420.0;
@@ -15,7 +15,6 @@ const HEIGHT: f32 = 64.0;
 const TOP: f32 = 136.0;
 const CANCEL: Vec2 = Vec2::new(120.0, HEIGHT);
 const GAP: f32 = 8.0;
-const PRESSED: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 
 pub(super) struct HaulLine {
     panel: Entity,
@@ -25,8 +24,8 @@ pub(super) struct HaulLine {
 
 impl HaulLine {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let panel = parchment(world);
-        let text = ink_label(world, fonts.body, 17.0, TextAnchor::Center);
+        let panel = thick_panel(world);
+        let text = label(world, fonts.body, 17.0, TextAnchor::Center);
         let cancel = button(world, fonts.heading, 18.0);
         super::raise(world, &[panel, text], OVER);
         Self { panel, text, cancel }
@@ -51,7 +50,7 @@ impl HaulLine {
         let cancel_at = Vec2::new(left + WIDTH + GAP, TOP);
         place(world, self.cancel.0, cancel_at, CANCEL, shown);
         place(world, self.cancel.1, cancel_at, CANCEL, shown);
-        set_fill(world, self.cancel.0, if pointed_at(world, self.cancel.0) { PRESSED } else { INK });
+        set_fill(world, self.cancel.0, if pointed_at(world, self.cancel.0) { PRESSED } else { BUTTON_FILL });
         if shown && clicked(world, self.cancel.0) {
             line::cancel(world);
         }

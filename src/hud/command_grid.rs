@@ -1,15 +1,15 @@
 //! The command grid at the bottom right: the selection's commands as 64 px buttons, each with its
 //! icon and its key. A click does what the key does (`control::grid`). What the stock cannot pay
-//! for is drawn dim; the button under the pointer says above the panel, on parchment, what it is —
+//! for is drawn dim; the button under the pointer says above the panel, on thick glass, what it is —
 //! name, cost, what it is for and what it does ([`super::describe`]). A slot with nothing in it is
 //! a faint recess, so the buttons stand out.
 
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
-use gizmo::ui::{BackgroundColor, BorderColor, BorderRadius, ButtonBundle, PositionType, Style, UiRect, Val};
+use gizmo::ui::BorderColor;
 
-use super::{badge, ink_label, panel, parchment, place, place_badge, raise, set_button_fill, set_icon, set_text, Fittings, BRASS, HOVER, INK, OVER};
+use super::{badge, bare_button, label, panel, place, place_badge, raise, set_button_fill, set_icon, set_text, thick_panel, BUTTON_FILL, EDGE, HOVER, OVER, PRESSED};
 use super::describe;
 use crate::control::grid::{self, Action, Grid, Slot};
 use crate::data::GameData;
@@ -19,16 +19,14 @@ const GAP: f32 = 6.0;
 const PAD: f32 = 12.0;
 /// The panel's size: four buttons across, three down.
 pub(super) const WIDTH: f32 = 4.0 * BUTTON + 3.0 * GAP + 2.0 * PAD;
-/// Its gap from the window's right and bottom edges, so its fittings show whole.
+/// Its gap from the window's right and bottom edges.
 pub(super) const MARGIN: f32 = 8.0;
 pub(super) const HEIGHT: f32 = 3.0 * BUTTON + 2.0 * GAP + 2.0 * PAD;
-/// The fill of a slot whose setting is on (repeat mode, the stance in force).
-const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 /// An icon the stock cannot pay for is drawn at this brightness.
 const DIM: Vec4 = Vec4::new(0.25, 0.25, 0.25, 0.6);
-/// An empty slot: a faint recess in the wood, its brass worn.
-const EMPTY: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.22);
-const EMPTY_EDGE: Vec4 = Vec4::new(0.43415, 0.2664, 0.0953, 0.22);
+/// An empty slot: a faint recess in the glass, its hairline fainter.
+const EMPTY: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.20);
+const EMPTY_EDGE: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.05);
 /// A tooltip line's height and the tooltip's width, pixels.
 const TIP_LINE: f32 = 21.0;
 const TIP_WIDTH: f32 = 460.0;
@@ -37,7 +35,6 @@ const TIP_CHARS: usize = 50;
 
 pub(super) struct Panel {
     panel: Entity,
-    fittings: Fittings,
     buttons: Vec<(Entity, Entity)>,
     tip_panel: Entity,
     tip: Entity,
@@ -45,25 +42,17 @@ pub(super) struct Panel {
 
 impl Panel {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let panel = panel(world, 2.0);
+        let panel = panel(world);
         let buttons = (0..12)
             .map(|_| {
-                let b = world.spawn_bundle(ButtonBundle {
-                    style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(1.5)), ..Default::default() },
-                    background_color: BackgroundColor(INK),
-                    ..Default::default()
-                });
-                world.add_component(b, BorderColor(BRASS));
-                world.add_component(b, BorderRadius::all(3.0));
-                world.add_component(b, gizmo::ui::SafeAreaRoot);
-                (b, badge(world, fonts.body, 13.0))
+                // (the setting in force is lit as a pressed button is)
+                (bare_button(world), badge(world, fonts.body, 13.0))
             })
             .collect();
-        let fittings = Fittings::spawn(world, false);
-        let tip_panel = parchment(world);
-        let tip = ink_label(world, fonts.body, 16.0, TextAnchor::TopLeft);
+        let tip_panel = thick_panel(world);
+        let tip = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
         raise(world, &[tip_panel, tip], OVER);
-        Self { panel, fittings, buttons, tip_panel, tip }
+        Self { panel, buttons, tip_panel, tip }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
@@ -73,7 +62,6 @@ impl Panel {
         let letters = !super::touch_first(world);
         let at = Vec2::new(window.x - WIDTH - MARGIN, window.y - HEIGHT - MARGIN);
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown);
-        self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), shown);
         let mut clicked: Option<Slot> = None;
         let mut tip: Option<String> = None;
         for (i, (button, key)) in self.buttons.iter().enumerate() {
@@ -92,13 +80,13 @@ impl Panel {
             // (under a finger, only while pressed: nothing hovers there)
             let hovered = super::pointed_at(world, *button);
             let fill = match &slot {
-                Some(s) if s.on => ON,
+                Some(s) if s.on => PRESSED,
                 Some(_) if hovered => HOVER,
-                Some(_) => INK,
+                Some(_) => BUTTON_FILL,
                 None => EMPTY,
             };
             set_button_fill(world, *button, fill, slot.is_some());
-            let edge = if slot.is_some() { BRASS } else { EMPTY_EDGE };
+            let edge = if slot.is_some() { EDGE } else { EMPTY_EDGE };
             if let Some(mut b) = world.query_mut::<&mut BorderColor>().get_mut(*button) {
                 if b.0 != edge {
                     b.0 = edge;

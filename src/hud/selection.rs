@@ -12,7 +12,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 use gizmo::rts::Selection;
 
-use super::{badge, label, node, panel, place, place_badge, set_fill, set_icon, set_text, Fittings, INK};
+use super::{badge, label, node, panel, place, place_badge, set_fill, set_icon, set_text, WELL};
 use crate::data::{GameData, Resource};
 use crate::lang::{self, Kind};
 use crate::sim::production::job_steps;
@@ -39,7 +39,6 @@ const HURT: Vec4 = Vec4::new(0.5210, 0.0331, 0.0194, 1.0);
 
 pub(super) struct Panel {
     panel: Entity,
-    fittings: Fittings,
     portrait: Entity,
     name: Entity,
     health_back: Entity,
@@ -64,16 +63,15 @@ struct Shown {
 
 impl Panel {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let panel = panel(world, 2.0);
-        let portrait = node(world, INK, 1.5);
+        let panel = panel(world);
+        let portrait = node(world, WELL, 1.0);
         let name = label(world, fonts.heading, 20.0, TextAnchor::CenterLeft);
-        let health_back = node(world, INK, 0.0);
+        let health_back = node(world, WELL, 0.0);
         let health_fill = node(world, HEALTHY, 0.0);
         let health_text = label(world, fonts.body, 14.0, TextAnchor::CenterLeft);
         let status = label(world, fonts.body, 15.0, TextAnchor::CenterLeft);
-        let slots = (0..SLOTS).map(|_| (node(world, INK, 1.0), badge(world, fonts.body, 13.0))).collect();
-        let fittings = Fittings::spawn(world, false);
-        Self { panel, fittings, portrait, name, health_back, health_fill, health_text, status, slots }
+        let slots = (0..SLOTS).map(|_| (node(world, WELL, 1.0), badge(world, fonts.body, 13.0))).collect();
+        Self { panel, portrait, name, health_back, health_fill, health_text, status, slots }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
@@ -83,7 +81,6 @@ impl Panel {
         let (x, width) = span(window);
         let at = Vec2::new(x, window.y - HEIGHT - 8.0);
         place(world, self.panel, at, Vec2::new(width, HEIGHT), visible);
-        self.fittings.place(world, at, Vec2::new(width, HEIGHT), visible);
         place(world, self.portrait, at + Vec2::new(12.0, 36.0), Vec2::splat(PORTRAIT), visible && s.portrait.is_some());
         set_icon(world, self.portrait, s.portrait.as_deref());
         let inside = width - TEXT - 12.0;

@@ -5,7 +5,7 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{ink_label, parchment, place, raise, set_text, OVER};
+use super::{label, place, raise, set_text, thick_panel, OVER};
 use crate::data::{Age, GameData};
 use crate::lang;
 use crate::sim::economy::Shortfall;
@@ -29,8 +29,8 @@ pub(super) struct NoticeLine {
 
 impl NoticeLine {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        // On parchment: it explains something.
-        let (panel, text) = (parchment(world), ink_label(world, fonts.body, 17.0, TextAnchor::Center));
+        // On thick glass: it explains something.
+        let (panel, text) = (thick_panel(world), label(world, fonts.body, 17.0, TextAnchor::Center));
         raise(world, &[panel, text], OVER);
         Self { panel, text, heard: None }
     }

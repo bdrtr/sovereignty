@@ -10,9 +10,8 @@ use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 
-use gizmo::ui::BackgroundGradient;
 
-use super::{button, clicked, label, node, panel, place, pointed_at, raise, set_fill, set_icon, set_text, Button, Fittings, Fonts, HOVER, INK, OVER, WOOD_BOTTOM, WOOD_TOP};
+use super::{button, clicked, label, node, place, pointed_at, raise, set_fill, set_icon, set_text, thick_panel, Button, Fonts, BUTTON_FILL, HOVER, OVER};
 use crate::data::{Age, GameData, Resource};
 use crate::lang::{self, Kind};
 use crate::sim::economy::MICRO;
@@ -36,8 +35,8 @@ const ROW: (f32, f32) = (24.0, 16.0);
 const BUTTONS: (f32, f32) = (44.0, 64.0);
 const BUTTON: f32 = 200.0;
 const MOTIF: f32 = 40.0;
-/// Every other row, darker.
-const STRIPE: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.28);
+/// Every other row, a little lighter.
+const STRIPE: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.04);
 const SHUT_KEY: &str = "escape";
 
 /// A row of the record.
@@ -151,7 +150,6 @@ struct Head {
 
 pub(super) struct StatsPanel {
     panel: Entity,
-    fittings: Fittings,
     title: Entity,
     stripes: Vec<Entity>,
     names: Vec<Entity>,
@@ -165,10 +163,7 @@ pub(super) struct StatsPanel {
 
 impl StatsPanel {
     pub(super) fn spawn(world: &mut World, fonts: Fonts) -> Self {
-        let panel = panel(world, 3.0);
-        // Wood all through: the battle under it would read through the HUD's usual panel.
-        world.remove_component::<BackgroundGradient>(panel);
-        world.add_component(panel, BackgroundGradient::vertical(WOOD_TOP.truncate().extend(1.0), WOOD_BOTTOM.truncate().extend(1.0)));
+        let panel = thick_panel(world);
         let title = label(world, fonts.heading, 26.0, TextAnchor::Center);
         let stripes: Vec<Entity> = (0..MOST_ROWS).map(|_| node(world, STRIPE, 0.0)).collect();
         let names: Vec<Entity> = (0..MOST_ROWS).map(|_| label(world, fonts.body, 15.0, TextAnchor::CenterLeft)).collect();
@@ -184,7 +179,7 @@ impl StatsPanel {
         nodes.extend(heads.iter().flat_map(|h| [h.motif, h.who, h.nation]));
         nodes.extend(cells.iter().flatten());
         raise(world, &nodes, OVER);
-        Self { panel, fittings: Fittings::spawn(world, true), title, stripes, names, heads, cells, close, leave, open: false }
+        Self { panel, title, stripes, names, heads, cells, close, leave, open: false }
     }
 
     /// Lays the record out over the match while open; what its buttons asked.
@@ -205,7 +200,6 @@ impl StatsPanel {
         let size = Vec2::new(2.0 * PAD + NAMES + players.len() as f32 * COLUMN, fixed + rows.len() as f32 * row);
         let at = ((window - size) / 2.0).max(Vec2::ZERO);
         place(world, self.panel, at, size, shown);
-        self.fittings.place(world, at, size, shown);
         place(world, self.title, at, Vec2::new(size.x, TITLE), shown);
         let words = lang::text(world, "stats.title");
         set_text(world, self.title, &words);
@@ -256,7 +250,7 @@ impl StatsPanel {
         for ((b, text), x, key, what) in [(self.close, left, "stats.close", Asked::Close), (self.leave, left + BUTTON + PAD, "menu.main_menu", Asked::Leave)] {
             place(world, b, Vec2::new(x, y), Vec2::new(BUTTON, buttons), shown);
             place(world, text, Vec2::new(x, y), Vec2::new(BUTTON, buttons), shown);
-            set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
+            set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
             let words = lang::text(world, key);
             set_text(world, text, &words);
             if shown && clicked(world, b) {

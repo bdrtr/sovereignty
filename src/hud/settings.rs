@@ -20,18 +20,17 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 use gizmo::ui::{Slider, ZIndex};
 
-use gizmo::ui::BackgroundGradient;
 
-use super::{bare_button, button, clicked, label, node, panel, place, pointed_at, raise, set_fill, set_icon, set_text, Button, Fittings, Fonts, HOVER, INK, WOOD_BOTTOM, WOOD_TOP};
+use super::{bare_button, button, clicked, label, node, place, pointed_at, raise, set_fill, set_icon, set_text, thick_panel, Button, Fonts, BUTTON_FILL, HOVER};
 use crate::lang;
 use crate::prefs::{self, Graphics, Prefs, CAMERA_SPEEDS};
 
 /// The keys that open it and shut it.
 const KEY: &str = "f9";
 const SHUT: &str = "escape";
-/// Over everything the HUD opens, its fittings over it again.
+/// Over everything the HUD opens; the cog over it again.
 const MENU: ZIndex = ZIndex(4);
-const MENU_FITTINGS: ZIndex = ZIndex(5);
+const MENU_TOP: ZIndex = ZIndex(5);
 /// The cog's drawing, `assets/ui/frame/settings@64.png` (`tools/ui/gear.py`).
 const COG: &str = "settings";
 
@@ -49,9 +48,9 @@ const ROW_TOUCH: (f32, f32) = (64.0, 6.0);
 /// The width of Close and the buttons beside it.
 const CLOSE: f32 = 180.0;
 /// The veil over the screen behind the open menu.
-const VEIL: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.55);
-/// A slider's fill: the brass, darkened under its words.
-const FILL: Vec4 = Vec4::new(0.2171, 0.1332, 0.0477, 1.0);
+const VEIL: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.45);
+/// A slider's fill: the accent, darkened under its words.
+const FILL: Vec4 = Vec4::new(0.1470, 0.0887, 0.0194, 0.92);
 
 /// What a row sets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,7 +166,6 @@ pub struct SettingsMenu {
     cog: Entity,
     veil: Entity,
     panel: Entity,
-    fittings: Fittings,
     title: Entity,
     rows: Vec<(Setting, Entity, Button)>,
     close: Button,
@@ -192,13 +190,9 @@ pub fn spawn(world: &mut World, fonts: Fonts) {
     let cog = bare_button(world);
     set_icon(world, cog, Some(COG));
     // (over the veil too: it shuts the menu it opened)
-    raise(world, &[cog], MENU_FITTINGS);
+    raise(world, &[cog], MENU_TOP);
     let veil = node(world, VEIL, 0.0);
-    let panel = panel(world, 2.0);
-    // Wood all through: what is under it would read through the HUD's usual panel.
-    world.remove_component::<BackgroundGradient>(panel);
-    world.add_component(panel, BackgroundGradient::vertical(WOOD_TOP.truncate().extend(1.0), WOOD_BOTTOM.truncate().extend(1.0)));
-    let fittings = Fittings::spawn(world, true);
+    let panel = thick_panel(world);
     let title = label(world, fonts.heading, 24.0, TextAnchor::Center);
     let mut nodes = vec![veil, panel, title];
     let prefs = prefs::get(world);
@@ -220,8 +214,7 @@ pub fn spawn(world: &mut World, fonts: Fonts) {
     let quit = button(world, fonts.body, 18.0);
     nodes.extend([close.0, close.1, leave.0, leave.1, quit.0, quit.1]);
     raise(world, &nodes, MENU);
-    raise(world, &fittings.0, MENU_FITTINGS);
-    world.insert_resource(SettingsMenu { cog, veil, panel, fittings, title, rows, close, leave, quit, armed: None, leaving: false, open: false });
+    world.insert_resource(SettingsMenu { cog, veil, panel, title, rows, close, leave, quit, armed: None, leaving: false, open: false });
 }
 
 /// Opens the menu: the main menu's Settings.
@@ -257,7 +250,7 @@ pub fn update(world: &mut World) {
     let (key, shut) = (just(KEY), just(SHUT));
     let (cog_at, cog_size) = super::strip::menu_box(window, touch);
     place(world, menu.cog, cog_at, cog_size, true);
-    set_fill(world, menu.cog, if menu.open || pointed_at(world, menu.cog) { HOVER } else { INK });
+    set_fill(world, menu.cog, if menu.open || pointed_at(world, menu.cog) { HOVER } else { BUTTON_FILL });
     if key || clicked(world, menu.cog) || (menu.open && (shut || clicked(world, menu.close.0))) {
         menu.open = !menu.open;
         menu.armed = None;
@@ -273,7 +266,6 @@ pub fn update(world: &mut World) {
     let open = menu.open;
     place(world, menu.veil, Vec2::ZERO, window, open);
     place(world, menu.panel, at, size, open);
-    menu.fittings.place(world, at, size, open);
     place(world, menu.title, at, Vec2::new(size.x, TITLE), open);
     let title = lang::text(world, "settings.title");
     set_text(world, menu.title, &title);
@@ -310,10 +302,10 @@ pub fn update(world: &mut World) {
                         s.value = level;
                     }
                 }
-                set_fill(world, b, INK);
+                set_fill(world, b, BUTTON_FILL);
             }
             None => {
-                set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
+                set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
                 if clicked(world, b) {
                     match setting {
                         Setting::Controls => show_controls = true,
@@ -348,7 +340,7 @@ pub fn update(world: &mut World) {
         if there {
             b_at.x += CLOSE + GAP;
         }
-        set_fill(world, b, if pointed_at(world, b) || menu.armed == Some(b) { HOVER } else { INK });
+        set_fill(world, b, if pointed_at(world, b) || menu.armed == Some(b) { HOVER } else { BUTTON_FILL });
         let words = lang::text(world, if menu.armed == Some(b) { sure } else { key });
         set_text(world, text, &words);
         if shown && b != menu.close.0 && clicked(world, b) {

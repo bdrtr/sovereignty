@@ -53,7 +53,7 @@ impl StoreCounters {
             .filter(|(p, _)| p.x > 0.0 && p.y > 0.0 && p.x < window.x && p.y < window.y)
             .collect();
         while self.shown.len() < on_screen.len() {
-            let pair = (panel(world, 1.0), label(world, self.fonts.body, 15.0, TextAnchor::Center));
+            let pair = (panel(world), label(world, self.fonts.body, 15.0, TextAnchor::Center));
             self.shown.push(pair);
         }
         for (i, &(panel, text)) in self.shown.iter().enumerate() {

@@ -6,7 +6,7 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{button, clicked, label, panel, place, pointed_at, raise, set_fill, set_text, Button, Fittings, HOVER, INK, OVER};
+use super::{button, clicked, label, panel, place, pointed_at, raise, set_fill, set_text, Button, BUTTON_FILL, HOVER, OVER};
 use crate::data::GameData;
 use crate::lang;
 use crate::sim::{Outcome, PlayerId, SimClock, Victory, HZ};
@@ -32,7 +32,6 @@ pub(super) enum Asked {
 
 pub(super) struct Banner {
     panel: Entity,
-    fittings: Fittings,
     title: Entity,
     line: Entity,
     kept_line: Entity,
@@ -46,14 +45,14 @@ pub(super) struct Banner {
 
 impl Banner {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let panel = panel(world, 3.0);
+        let panel = panel(world);
         let title = label(world, fonts.heading, 44.0, TextAnchor::Center);
         let line = label(world, fonts.body, 18.0, TextAnchor::Center);
         let kept_line = label(world, fonts.body, 15.0, TextAnchor::Center);
         let statistics = button(world, fonts.body, 18.0);
         let leave = button(world, fonts.body, 18.0);
         raise(world, &[panel, title, line, kept_line, statistics.0, statistics.1, leave.0, leave.1], OVER);
-        Self { panel, fittings: Fittings::spawn(world, true), title, line, kept_line, statistics, leave, kept: String::new(), ended: None }
+        Self { panel, title, line, kept_line, statistics, leave, kept: String::new(), ended: None }
     }
 
     /// Says the match's end, unless `hidden` (the statistics are open over it); what its buttons
@@ -73,7 +72,6 @@ impl Banner {
         let size = Vec2::new(WIDTH, row + buttons + PAD);
         let at = Vec2::new((window.x - WIDTH) / 2.0, (window.y * 0.28).min(window.y - size.y).max(0.0));
         place(world, self.panel, at, size, visible);
-        self.fittings.place(world, at, size, visible);
         place(world, self.title, at + Vec2::new(0.0, 18.0), Vec2::new(WIDTH, 64.0), visible);
         place(world, self.line, at + Vec2::new(0.0, 88.0), Vec2::new(WIDTH, 32.0), visible);
         place(world, self.kept_line, at + Vec2::new(0.0, WORDS), Vec2::new(WIDTH, KEPT_HEIGHT - 10.0), visible && kept);
@@ -86,7 +84,7 @@ impl Banner {
         for ((b, text), x, key, what) in [(self.statistics, left, "banner.statistics", Asked::Statistics), (self.leave, left + BUTTON + BUTTON_GAP, "menu.main_menu", Asked::Leave)] {
             place(world, b, Vec2::new(x, at.y + row), Vec2::new(BUTTON, buttons), visible);
             place(world, text, Vec2::new(x, at.y + row), Vec2::new(BUTTON, buttons), visible);
-            set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
+            set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
             let words = lang::text(world, key);
             set_text(world, text, &words);
             if visible && clicked(world, b) {

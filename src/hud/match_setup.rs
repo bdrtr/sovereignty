@@ -3,7 +3,7 @@
 //! is played, the sovereignty target or none, whether a wonder wins, the age everyone starts in,
 //! the population cap, the computer players' difficulty (a gathering advantage said beside its
 //! name: section 12, "oyuncuya açıkça bildirilir"), and every player's nation. Each is a button showing its value; a click moves it on to the next. What a nation does
-//! is on parchment at the right: the player's, or that of the player whose button is under the
+//! is in a recess at the right: the player's, or that of the player whose button is under the
 //! pointer. Start makes the map and the match; a map that cannot be made is said on the panel.
 //! Back returns to the main menu ([`super::main_menu`]).
 //!
@@ -14,7 +14,7 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{button, clicked, describe, ink_label, label, panel, parchment, place, pointed_at, set_fill, set_text, Button, Fittings, HOVER, INK};
+use super::{backdrop, button, clicked, describe, inset, label, panel, place, pointed_at, set_fill, set_text, Button, BUTTON_FILL, HOVER};
 use crate::data::{Age, GameData};
 use crate::lang::{self, Kind};
 use crate::sim::settings::MatchSettings;
@@ -40,11 +40,11 @@ const COLUMNS: usize = 3;
 const CELL_HEIGHT: f32 = 64.0;
 const CELL_GAP: f32 = 8.0;
 const CELLS_TOP: f32 = 64.0;
-/// The ink's line on the parchment, about: how many of the nation's lines the compact sheet holds.
+/// A line on the nation's sheet, about: how many of the nation's lines the compact sheet holds.
 const LINE: f32 = 19.0;
 /// A button that cannot change (a test map's size and seed).
 const FIXED: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.25);
-/// How wide a letter of the 16 px face is, about: how many fit across the parchment.
+/// How wide a letter of the 16 px face is, about: how many fit across the sheet.
 const LETTER: f32 = 6.6;
 /// The test maps offered, by their names in `Scenario::MAPS`; the player reads each as
 /// `setup.test_map.<name>`.
@@ -136,8 +136,8 @@ enum MapKind {
 
 /// The settings panel (a resource while it is shown).
 pub struct MatchSetup {
+    backdrop: Entity,
     panel: Entity,
-    fittings: Fittings,
     title: Entity,
     /// Per setting: its name and its button.
     rows: Vec<(Setting, Entity, Button)>,
@@ -220,19 +220,19 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
         nations: std::array::from_fn(|i| (first + i) % n),
         difficulty: options.default_difficulty,
     };
-    let panel = panel(world, 3.0);
+    let backdrop = backdrop(world);
+    let panel = panel(world);
     let title = label(world, fonts.heading, 32.0, TextAnchor::Center);
     let rows = SETTINGS.iter().map(|&(setting, _)| (setting, label(world, fonts.body, 17.0, TextAnchor::CenterLeft), button(world, fonts.body, 17.0))).collect();
     let players_title = label(world, fonts.heading, 21.0, TextAnchor::CenterLeft);
     let players = (0..MOST_PLAYERS).map(|_| (label(world, fonts.body, 17.0, TextAnchor::CenterLeft), button(world, fonts.body, 17.0))).collect();
-    let sheet = parchment(world);
-    let about = ink_label(world, fonts.body, 16.0, TextAnchor::TopLeft);
+    let sheet = inset(world);
+    let about = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
     let error = label(world, fonts.body, 16.0, TextAnchor::Center);
     let start = button(world, fonts.heading, 22.0);
     let back = button(world, fonts.heading, 20.0);
-    let fittings = Fittings::spawn(world, false);
     tracing::info!(maps = options.maps.len(), nations = options.nations.len(), "match settings shown");
-    world.insert_resource(MatchSetup { panel, fittings, title, rows, players_title, players, sheet, about, error, start, back, options, picked });
+    world.insert_resource(MatchSetup { backdrop, panel, title, rows, players_title, players, sheet, about, error, start, back, options, picked });
 }
 
 impl Options {
@@ -411,8 +411,8 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
     let playing = setup.picked.players(&setup.options);
     let layout = Layout::new(window, super::touch_first(world) || window.y < HEIGHT + 2.0 * MARGIN, playing);
     let (at, size) = (layout.at, layout.size);
+    place(world, setup.backdrop, Vec2::ZERO, window, true);
     place(world, setup.panel, at, size, true);
-    setup.fittings.place(world, at, size, true);
     place(world, setup.title, at + Vec2::new(0.0, 14.0), Vec2::new(size.x, 44.0), true);
     let words = lang::text(world, "setup.title");
     set_text(world, setup.title, &words);
@@ -426,7 +426,7 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
         place(world, b, b_at, b_size, true);
         place(world, text, b_at, b_size, true);
         let changes = setup.picked.changes(setting, &setup.options);
-        set_fill(world, b, if !changes { FIXED } else if hovered(world, b) { HOVER } else { INK });
+        set_fill(world, b, if !changes { FIXED } else if hovered(world, b) { HOVER } else { BUTTON_FILL });
         if changes && clicked(world, b) {
             setup.picked.next(setting, &setup.options);
             tracing::debug!(?setting, value = setup.picked.shown(world, setting, &setup.options), "match setting changed");
@@ -450,7 +450,7 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
         place(world, b, b_at, b_size, here);
         place(world, text, b_at, b_size, here);
         let over = here && hovered(world, b);
-        set_fill(world, b, if over { HOVER } else { INK });
+        set_fill(world, b, if over { HOVER } else { BUTTON_FILL });
         if here && clicked(world, b) {
             setup.picked.nations[i] = (setup.picked.nations[i] + 1) % setup.options.nations.len().max(1);
         }
@@ -479,12 +479,12 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
     let coming = world.get_resource::<crate::view::PacksComing>().filter(|c| c.waiting()).map(|c| c.fraction());
     let words = coming.map_or_else(|| lang::text(world, "setup.start"), |f| lang::text_with(world, "setup.loading", &[("percent", &format!("{:.0}", f * 100.0))]));
     set_text(world, text, &words);
-    set_fill(world, b, if coming.is_none() && hovered(world, b) { HOVER } else { INK });
+    set_fill(world, b, if coming.is_none() && hovered(world, b) { HOVER } else { BUTTON_FILL });
     let (back, back_text) = setup.back;
     let (back_at, back_size) = layout.back();
     place(world, back, back_at, back_size, true);
     place(world, back_text, back_at, back_size, true);
-    set_fill(world, back, if hovered(world, back) { HOVER } else { INK });
+    set_fill(world, back, if hovered(world, back) { HOVER } else { BUTTON_FILL });
     let words = lang::text(world, "menu.back");
     set_text(world, back_text, &words);
     if clicked(world, back) {
@@ -518,8 +518,7 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
 
 /// Takes the panel off the screen.
 fn close(world: &mut World, setup: MatchSetup) {
-    let mut nodes = vec![setup.panel, setup.title, setup.players_title, setup.sheet, setup.about, setup.error, setup.start.0, setup.start.1, setup.back.0, setup.back.1];
-    nodes.extend(setup.fittings.0);
+    let mut nodes = vec![setup.backdrop, setup.panel, setup.title, setup.players_title, setup.sheet, setup.about, setup.error, setup.start.0, setup.start.1, setup.back.0, setup.back.1];
     for (_, name, (b, t)) in setup.rows {
         nodes.extend([name, b, t]);
     }
@@ -531,7 +530,7 @@ fn close(world: &mut World, setup: MatchSetup) {
     }
 }
 
-/// What a nation does, on parchment `letters` wide: its name, then each thing it does, cut between
+/// What a nation does, on a sheet `letters` wide: its name, then each thing it does, cut between
 /// words. With `lines`, only the things that fit in that many lines whole.
 fn sheet_text(name: &str, things: &[String], letters: usize, lines: Option<usize>) -> String {
     let mut out = vec![name.to_string(), String::new()];
@@ -616,7 +615,7 @@ impl Layout {
         if self.compact { Vec2::new(self.at.x, self.cells_bottom()) } else { Vec2::new(self.at.x, self.start().0.y - 30.0) }
     }
 
-    /// The nation's parchment: at the right, or in the compact layout beside Start at the bottom.
+    /// The nation's sheet: at the right, or in the compact layout beside Start at the bottom.
     fn sheet(&self) -> (Vec2, Vec2) {
         let (at, size) = (self.at, self.size);
         if self.compact {

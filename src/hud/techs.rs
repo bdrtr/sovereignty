@@ -15,9 +15,9 @@
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
-use gizmo::ui::{BackgroundGradient, BorderColor, ZIndex};
+use gizmo::ui::{BorderColor, ZIndex};
 
-use super::{bare_button, button, clicked, ink_label, label, node, panel, parchment, place, pointed_at, raise, set_button_fill, set_fill, set_icon, set_text, Button, Fittings, Fonts, BRASS, HOVER, INK, OVER, OVER_FITTINGS, WOOD_BOTTOM, WOOD_TOP};
+use super::{bare_button, button, clicked, label, node, place, pointed_at, raise, set_button_fill, set_fill, set_icon, set_text, thick_panel, Button, Fonts, ACCENT, BUTTON_FILL, EDGE, HOVER, OVER, OVER_MARKS};
 use crate::data::{Age, BuildMenu, GameData, TechDef};
 use crate::lang::{self, Kind};
 use crate::sim::tech::{self, Standing};
@@ -62,12 +62,12 @@ const TIP_LINE: f32 = 21.0;
 const TIP_WIDTH: f32 = 430.0;
 const TIP_CHARS: usize = 46;
 
-/// A researched one's fill and edge, the bar, the line along a row, every other row.
-const RESEARCHED: Vec4 = Vec4::new(0.055, 0.085, 0.030, 1.0);
-const LIT: Vec4 = Vec4::new(0.86, 0.62, 0.24, 1.0);
-const PROGRESS: Vec4 = Vec4::new(0.86, 0.62, 0.24, 1.0);
-const TRACK: Vec4 = Vec4::new(0.43415, 0.2664, 0.0953, 0.7);
-const STRIPE: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.25);
+/// A researched one's fill, green `#2f7a4f` in the glass; the line along a row; a later age's
+/// hairline, fainter; every other row, a little lighter.
+const RESEARCHED: Vec4 = Vec4::new(0.0284, 0.1946, 0.0782, 0.55);
+const TRACK: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.22);
+const FAINT: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.06);
+const STRIPE: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.04);
 /// How an icon is drawn: as it is, waiting for another (half dimmed), for a later age (dimmed).
 const FULL: Vec4 = Vec4::ONE;
 const HALF: Vec4 = Vec4::new(0.6, 0.6, 0.6, 0.85);
@@ -98,7 +98,6 @@ pub(super) struct TechPage {
     /// In the strip, beside the cog.
     opener: Entity,
     panel: Entity,
-    fittings: Fittings,
     title: Entity,
     close: Button,
     tabs: Vec<Button>,
@@ -114,23 +113,19 @@ impl TechPage {
     pub(super) fn spawn(world: &mut World, fonts: Fonts) -> Self {
         let opener = bare_button(world);
         set_icon(world, opener, Some(super::RESEARCH));
-        let panel = panel(world, 2.0);
-        // Wood all through: the HUD under it would read through the usual panel.
-        world.remove_component::<BackgroundGradient>(panel);
-        world.add_component(panel, BackgroundGradient::vertical(WOOD_TOP.truncate().extend(1.0), WOOD_BOTTOM.truncate().extend(1.0)));
+        let panel = thick_panel(world);
         let title = label(world, fonts.heading, 22.0, TextAnchor::CenterLeft);
         let close = button(world, fonts.body, 17.0);
         let tabs: Vec<Button> = PAGES.iter().map(|_| button(world, fonts.body, 17.0)).collect();
         let heads: Vec<(Entity, Entity)> = AGES.iter().map(|_| (node(world, Vec4::ZERO, 0.0), label(world, fonts.heading, 15.0, TextAnchor::CenterLeft))).collect();
-        let tip_panel = parchment(world);
-        let tip = ink_label(world, fonts.body, 16.0, TextAnchor::TopLeft);
+        let tip_panel = thick_panel(world);
+        let tip = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
         let mut under = vec![panel, title, close.0, close.1];
         under.extend(tabs.iter().flat_map(|t| [t.0, t.1]));
         under.extend(heads.iter().flat_map(|h| [h.0, h.1]));
         raise(world, &under, OVER);
         raise(world, &[tip_panel, tip], TIP);
-        let fittings = Fittings::spawn(world, true);
-        Self { fonts, open: false, tab: 0, opener, panel, fittings, title, close, tabs, heads, rows: Vec::new(), slots: Vec::new(), tip_panel, tip }
+        Self { fonts, open: false, tab: 0, opener, panel, title, close, tabs, heads, rows: Vec::new(), slots: Vec::new(), tip_panel, tip }
     }
 
     /// At least `rows` rows and `slots` places.
@@ -141,8 +136,8 @@ impl TechPage {
             self.rows.push(row);
         }
         while self.slots.len() < slots {
-            let slot = Slot { button: bare_button(world), bar: node(world, PROGRESS, 0.0) };
-            raise(world, &[slot.button, slot.bar], OVER_FITTINGS);
+            let slot = Slot { button: bare_button(world), bar: node(world, ACCENT, 0.0) };
+            raise(world, &[slot.button, slot.bar], OVER_MARKS);
             self.slots.push(slot);
         }
     }
@@ -158,7 +153,7 @@ impl TechPage {
         let touch = super::touch_first(world);
         let (opener_at, opener_size) = super::strip::techs_box(window, touch);
         place(world, self.opener, opener_at, opener_size, true);
-        set_button_fill(world, self.opener, if self.open || pointed_at(world, self.opener) { HOVER } else { INK }, true);
+        set_button_fill(world, self.opener, if self.open || pointed_at(world, self.opener) { HOVER } else { BUTTON_FILL }, true);
         if key || clicked(world, self.opener) || (self.open && (clicked(world, self.close.0) || (shut && !super::settings::is_open(world)))) {
             self.open = !self.open;
             tracing::debug!(open = self.open, "technology page");
@@ -187,14 +182,13 @@ impl TechPage {
         let at = Vec2::new((window.x - width) / 2.0, top);
         let size = Vec2::new(width, (window.y - top - MARGIN).max(0.0));
         place(world, self.panel, at, size, open);
-        self.fittings.place(world, at, size, open);
         place(world, self.title, at + Vec2::new(PAD, 4.0), Vec2::new(width / 2.0, TITLE), open);
         let title = lang::text(world, "techs.title");
         set_text(world, self.title, &title);
         let close_at = at + Vec2::new(width - PAD - CLOSE.x, (TITLE - CLOSE.y) / 2.0 + 4.0);
         place(world, self.close.0, close_at, CLOSE, open);
         place(world, self.close.1, close_at, CLOSE, open);
-        set_fill(world, self.close.0, if pointed_at(world, self.close.0) { HOVER } else { INK });
+        set_fill(world, self.close.0, if pointed_at(world, self.close.0) { HOVER } else { BUTTON_FILL });
         let words = lang::text(world, "settings.close");
         set_text(world, self.close.1, &words);
         let mut chosen = None;
@@ -202,9 +196,9 @@ impl TechPage {
             let tab_at = at + Vec2::new(PAD + i as f32 * (TAB.x + GAP), TITLE + 4.0);
             place(world, *b, tab_at, TAB, open);
             place(world, *text, tab_at, TAB, open);
-            set_fill(world, *b, if i == self.tab || pointed_at(world, *b) { HOVER } else { INK });
+            set_fill(world, *b, if i == self.tab || pointed_at(world, *b) { HOVER } else { BUTTON_FILL });
             if let Some(mut edge) = world.query_mut::<&mut BorderColor>().get_mut(*b) {
-                let want = if i == self.tab { LIT } else { BRASS };
+                let want = if i == self.tab { ACCENT } else { EDGE };
                 if edge.0 != want {
                     edge.0 = want;
                 }
@@ -342,11 +336,11 @@ fn show_tech(world: &mut World, slot: &Slot, def: &TechDef, standing: Standing, 
     place(world, slot.button, at, Vec2::splat(size), shown);
     set_icon(world, slot.button, Some(&def.id));
     let (fill, edge, tint) = match standing {
-        Standing::Researched => (RESEARCHED, LIT, FULL),
-        Standing::Researching(_) | Standing::Queued => (HOVER, LIT, FULL),
-        Standing::Open => (if pointed_at(world, slot.button) { HOVER } else { INK }, BRASS, FULL),
-        Standing::Waits => (INK, BRASS, HALF),
-        Standing::Later(_) => (INK, TRACK, DIM),
+        Standing::Researched => (RESEARCHED, ACCENT, FULL),
+        Standing::Researching(_) | Standing::Queued => (HOVER, ACCENT, FULL),
+        Standing::Open => (if pointed_at(world, slot.button) { HOVER } else { BUTTON_FILL }, EDGE, FULL),
+        Standing::Waits => (BUTTON_FILL, EDGE, HALF),
+        Standing::Later(_) => (BUTTON_FILL, FAINT, DIM),
     };
     set_button_fill(world, slot.button, fill, true);
     if let Some(mut b) = world.query_mut::<&mut BorderColor>().get_mut(slot.button) {

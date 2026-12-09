@@ -5,7 +5,7 @@ use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{label, panel, place, raise, set_text, Fittings, OVER};
+use super::{label, panel, place, raise, set_text, OVER};
 use crate::sim::Outcome;
 
 const ASK: &str = "f10";
@@ -15,17 +15,16 @@ const HEIGHT: f32 = 110.0;
 
 pub(super) struct Surrender {
     panel: Entity,
-    fittings: Fittings,
     text: Entity,
     asking: bool,
 }
 
 impl Surrender {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let panel = panel(world, 2.0);
+        let panel = panel(world);
         let text = label(world, fonts.body, 18.0, TextAnchor::Center);
         raise(world, &[panel, text], OVER);
-        Self { panel, fittings: Fittings::spawn(world, true), text, asking: false }
+        Self { panel, text, asking: false }
     }
 
     pub(super) fn update(&mut self, world: &mut World, window: Vec2) {
@@ -43,7 +42,6 @@ impl Surrender {
         }
         let at = Vec2::new((window.x - WIDTH) / 2.0, (window.y - HEIGHT) / 2.0);
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), self.asking);
-        self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), self.asking);
         place(world, self.text, at, Vec2::new(WIDTH, HEIGHT), self.asking);
         if self.asking {
             let words = crate::lang::text(world, "surrender.ask");

@@ -7,19 +7,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sovereignty</title>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #1c120b; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e13; }
     /* The engine adds its canvas to the body. `touch-action: none`: or the browser takes a finger
        for a page pan or a pinch-zoom, and the game never hears it. */
     canvas { display: block; outline: none; touch-action: none; }
     #loading {
       position: fixed; inset: 0; display: flex; flex-direction: column; gap: 1.2rem;
       align-items: center; justify-content: center; padding: 1rem; text-align: center;
-      color: #dccdaa; font: 15px Georgia, "Noto Serif", serif;
+      color: #eef1f5; font: 15px "Noto Sans", system-ui, sans-serif;
+      background: radial-gradient(circle at 50% 42%, #1d2635, #07090d);
     }
-    #loading h1 { margin: 0; font-weight: normal; letter-spacing: .3em; color: #b08a4a; font-size: 1.9rem; }
-    #bar { width: min(26rem, 80vw); height: .7rem; border: 1px solid #b08a4a; background: #2c2118; }
-    #fill { height: 100%; width: 0; background: #b08a4a; transition: width .15s linear; }
-    #what { min-height: 1.3em; color: #a89878; white-space: pre-line; }
+    #loading h1 { margin: 0; font-weight: 700; letter-spacing: .2em; color: #eef1f5; font-size: 1.9rem; }
+    #bar { width: min(26rem, 80vw); height: .45rem; border: 1px solid rgba(255,255,255,.14); border-radius: 1rem; background: rgba(42,50,66,.8); overflow: hidden; }
+    #fill { height: 100%; width: 0; background: #e2b85c; transition: width .15s linear; }
+    #what { min-height: 1.3em; color: #a3adbb; white-space: pre-line; }
     #loading.failed #what { color: #e0705a; }
     #loading.failed #bar { display: none; }
   </style>

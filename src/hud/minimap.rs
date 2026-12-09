@@ -67,18 +67,17 @@ impl MinimapImage {
 /// The step it was last painted at (a resource).
 struct Painted(Option<u64>);
 
-/// Its frame, a HUD panel with its fittings (a resource).
-struct Frame(Entity, super::Fittings);
+/// Its frame, a HUD panel (a resource).
+struct Frame(Entity);
 
 impl Frame {
     fn place(&self, world: &mut World, at: Vec2, size: Vec2) {
         let (at, size) = (at - FRAME, size + 2.0 * FRAME);
         super::place(world, self.0, at, size, true);
-        self.1.place(world, at, size, true);
     }
 }
 
-/// How far its wooden frame stands out round it, pixels.
+/// How far its glass frame stands out round it, pixels.
 const FRAME: f32 = 8.0;
 
 /// Where it stands in a window of `window` pixels: its top-left and size.
@@ -99,7 +98,7 @@ pub(super) fn spawn(world: &mut World, window: Vec2, map: &MapSpec) {
     let area = MinimapArea::centred(Vec2::splat(map.size), SIZE, SIZE).expect("a map has a size");
     let (at, size) = rect(window);
     // The frame first, so the picture lies over it.
-    let frame = Frame(super::panel(world, 3.0), super::Fittings::spawn(world, false));
+    let frame = Frame(super::panel(world));
     frame.place(world, at, size);
     let node = gizmo::rts::minimap_spawn(world, image, area, at, size);
     // (in the safe area, as the HUD's panels are)

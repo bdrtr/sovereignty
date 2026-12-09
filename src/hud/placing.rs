@@ -13,7 +13,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 use gizmo::rts::{PlacementGrid, Placing, RtsTouch};
 
-use super::{button, clicked, describe, label, panel, place, pointed_at, set_fill, set_text, touch_first, Button, INK};
+use super::{button, clicked, describe, label, panel, place, pointed_at, set_fill, set_text, touch_first, Button, BUTTON_FILL, PRESSED};
 use crate::data::{Cost, GameData};
 
 const WIDTH: f32 = 230.0;
@@ -26,7 +26,7 @@ pub(super) struct LineCost {
 
 impl LineCost {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        Self { panel: panel(world, 1.0), text: label(world, fonts.body, 15.0, TextAnchor::Center) }
+        Self { panel: panel(world), text: label(world, fonts.body, 15.0, TextAnchor::Center) }
     }
 
     pub(super) fn update(&self, world: &mut World, room: super::Room) {
@@ -65,8 +65,6 @@ fn line_cost(world: &World) -> Option<String> {
 /// A button's size and the gap between the two, and above the command grid.
 const BUTTON: Vec2 = Vec2::new(150.0, 64.0);
 const GAP: f32 = 10.0;
-/// A pressed button's fill.
-const PRESSED: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 
 /// The touch screen's two buttons while placing: put it down (or lay the line), and give up.
 pub(super) struct Confirm {
@@ -96,7 +94,7 @@ impl Confirm {
         for ((b, text), at, on) in [(self.yes, yes_at, ready), (self.no, no_at, shown.is_some())] {
             place(world, b, at, BUTTON, on);
             place(world, text, at, BUTTON, on);
-            set_fill(world, b, if pointed_at(world, b) { PRESSED } else { INK });
+            set_fill(world, b, if pointed_at(world, b) { PRESSED } else { BUTTON_FILL });
         }
         if ready && clicked(world, self.yes.0) {
             if let Some(mut touch) = world.get_resource_mut::<RtsTouch>() {

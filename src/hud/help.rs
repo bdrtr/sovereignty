@@ -5,7 +5,7 @@ use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
-use super::{label, panel, place, raise, set_text, Fittings, OVER};
+use super::{label, panel, place, raise, set_text, OVER};
 
 const KEY: &str = "f1";
 const WIDTH: f32 = 700.0;
@@ -16,7 +16,6 @@ const PAD: f32 = 18.0;
 pub(super) struct Help {
     hint: Entity,
     panel: Entity,
-    fittings: Fittings,
     text: Entity,
     open: bool,
 }
@@ -24,10 +23,10 @@ pub(super) struct Help {
 impl Help {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
         let hint = label(world, fonts.body, 15.0, TextAnchor::CenterRight);
-        let panel = panel(world, 2.0);
+        let panel = panel(world);
         let text = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
         raise(world, &[panel, text], OVER);
-        Self { hint, panel, fittings: Fittings::spawn(world, true), text, open: false }
+        Self { hint, panel, text, open: false }
     }
 
     /// Opens the panel, as F1 would: the settings menu's "Controls".
@@ -53,7 +52,6 @@ impl Help {
         let size = Vec2::new(WIDTH, controls.lines().count() as f32 * LINE + 2.0 * PAD);
         let at = ((window - size) / 2.0).max(Vec2::ZERO);
         place(world, self.panel, at, size, self.open);
-        self.fittings.place(world, at, size, self.open);
         place(world, self.text, at + Vec2::new(20.0, PAD), size - Vec2::new(40.0, 2.0 * PAD), self.open);
     }
 }

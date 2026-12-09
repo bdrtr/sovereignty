@@ -15,7 +15,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, Text, TextAnchor};
 use gizmo::ui::{ButtonBundle, PositionType, Style};
 
-use super::{clicked, label, panel, place, raise, set_icon, set_text, Fittings, Room, OVER};
+use super::{clicked, label, panel, place, raise, set_icon, set_text, Room, OVER};
 use crate::control::quick::{self, Quick};
 use crate::view::alerts::{Alert, Alerts};
 use crate::view::camera::RtsCamera;
@@ -45,7 +45,6 @@ const ARROW_ICON: &str = "alert_arrow";
 
 pub(super) struct AttackWarning {
     panel: Entity,
-    fittings: Fittings,
     text: Entity,
     arrow: Entity,
     /// The alerts seen so far, to tell a new one.
@@ -56,7 +55,7 @@ pub(super) struct AttackWarning {
 
 impl AttackWarning {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let panel = panel(world, 2.0);
+        let panel = panel(world);
         world.add_component(panel, gizmo::ui::BorderColor(ALARM_EDGE));
         let text = label(world, fonts.heading, 22.0, TextAnchor::Center);
         if let Some(mut t) = world.query_mut::<&mut Text>().get_mut(text) {
@@ -74,7 +73,7 @@ impl AttackWarning {
             s.anchor = Vec2::splat(0.5);
         }
         raise(world, &[panel, text, arrow], OVER);
-        Self { panel, fittings: Fittings::spawn(world, true), text, arrow, seen: 0, said: None }
+        Self { panel, text, arrow, seen: 0, said: None }
     }
 
     /// `top`: the bottom of what stands at the top of the screen (the sovereignty bar): the words
@@ -99,7 +98,6 @@ impl AttackWarning {
         let at = Vec2::new((window.x - WIDTH) / 2.0, top + GAP);
         let size = Vec2::new(WIDTH, HEIGHT);
         place(world, self.panel, at, size, said.is_some());
-        self.fittings.place(world, at, size, said.is_some());
         place(world, self.text, at, size, said.is_some());
         let words = crate::lang::text(world, if said.is_some_and(|(_, base)| base) { "attack.base" } else { "attack.elsewhere" });
         set_text(world, self.text, &words);

@@ -8,7 +8,7 @@ use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
 use super::command_grid::{MARGIN, WIDTH};
-use super::{button, clicked, label, panel, place, pointed_at, set_fill, set_text, Button, Fittings, HOVER, INK};
+use super::{button, clicked, label, panel, place, pointed_at, set_fill, set_text, Button, BUTTON_FILL, HOVER, PRESSED};
 use crate::lang;
 use crate::sim::replay::Watching;
 use crate::sim::{SimClock, HZ};
@@ -20,12 +20,9 @@ pub(super) const HEIGHT: f32 = 140.0;
 const PAD: f32 = 12.0;
 const BUTTON_HEIGHT: f32 = 44.0;
 const GAP: f32 = 6.0;
-/// The speed it plays at, or the pause while paused.
-const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 
 pub(super) struct ReplayPanel {
     panel: Entity,
-    fittings: Fittings,
     title: Entity,
     state: Entity,
     /// ×1, ×2, ×4, then the pause.
@@ -34,11 +31,11 @@ pub(super) struct ReplayPanel {
 
 impl ReplayPanel {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let panel = panel(world, 2.0);
+        let panel = panel(world);
         let title = label(world, fonts.heading, 20.0, TextAnchor::TopLeft);
         let state = label(world, fonts.body, 15.0, TextAnchor::TopLeft);
         let buttons = (0..=PACES.len()).map(|_| button(world, fonts.body, 18.0)).collect();
-        Self { panel, fittings: Fittings::spawn(world, false), title, state, buttons }
+        Self { panel, title, state, buttons }
     }
 
     pub(super) fn update(&self, world: &mut World, window: Vec2) {
@@ -46,7 +43,6 @@ impl ReplayPanel {
         let shown = watching.is_some();
         let at = Vec2::new(window.x - WIDTH - MARGIN, window.y - HEIGHT - MARGIN);
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown);
-        self.fittings.place(world, at, Vec2::new(WIDTH, HEIGHT), shown);
         let inner = WIDTH - 2.0 * PAD;
         place(world, self.title, at + Vec2::splat(PAD), Vec2::new(inner, 28.0), shown);
         place(world, self.state, at + Vec2::new(PAD, PAD + 32.0), Vec2::new(inner, 60.0), shown);
@@ -91,11 +87,11 @@ impl ReplayPanel {
             };
             set_text(world, *l, &text);
             let fill = if on {
-                ON
+                PRESSED
             } else if pointed_at(world, *b) {
                 HOVER
             } else {
-                INK
+                BUTTON_FILL
             };
             set_fill(world, *b, fill);
         }

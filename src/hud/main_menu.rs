@@ -1,6 +1,6 @@
 //! The main menu, the window's first screen (roadmap, phase 7: "Ana menü"; the design document's
 //! title: "Sovereignty" alone, no subtitle): the title in the heading face over the four nations'
-//! banner motifs in brass, and a column of buttons — Play (the match settings), Replays (the
+//! banner motifs in the accent's gold, on a deep slate lit at the middle, and a column of buttons — Play (the match settings), Replays (the
 //! matches kept on this computer, newest first, one to watch), Settings (the settings menu) and,
 //! on the desktop, Quit. The browser and the phone keep no replays, and a page or an app is not
 //! quit from inside it.
@@ -12,9 +12,8 @@ use std::path::PathBuf;
 use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
-use gizmo::ui::BackgroundGradient;
 
-use super::{button, clicked, label, node, panel, place, pointed_at, set_fill, set_icon, set_text, Button, Fittings, Fonts, HOVER, INK, WOOD_BOTTOM, WOOD_TOP};
+use super::{backdrop, button, clicked, label, node, panel, place, pointed_at, set_fill, set_icon, set_text, Button, Fonts, ACCENT, BUTTON_FILL, HOVER, TEXT};
 use crate::data::GameData;
 use crate::lang::{self, Kind};
 use crate::sim::HZ;
@@ -37,8 +36,6 @@ const PAD: f32 = 20.0;
 const LIST_TITLE: f32 = 58.0;
 const LIST_ROW: f32 = 40.0;
 pub const MOST_REPLAYS: usize = 8;
-/// Brass in the light, `#e6c98f`: the title and the motifs.
-const BRASS_LIGHT: Vec4 = Vec4::new(0.7913, 0.5841, 0.2747, 1.0);
 /// The key that goes back from the replays.
 const BACK_KEY: &str = "escape";
 
@@ -109,7 +106,6 @@ pub struct MainMenu {
 /// The replays' panel.
 struct ReplayList {
     panel: Entity,
-    fittings: Fittings,
     title: Entity,
     rows: Vec<Button>,
     /// "None kept yet", or why the one clicked could not be watched.
@@ -146,11 +142,10 @@ impl MainMenu {
 /// Puts the menu on screen: `data`'s nations' motifs, and Replays if this computer keeps them
 /// (`replays`, newest first; `None` where there is no folder for them).
 pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<Vec<KeptReplay>>) {
-    let backdrop = node(world, WOOD_BOTTOM, 0.0);
-    world.add_component(backdrop, BackgroundGradient::vertical(WOOD_TOP.truncate().extend(1.0), WOOD_BOTTOM.truncate().extend(1.0)));
+    let backdrop = backdrop(world);
     let title = label(world, fonts.heading, 72.0, TextAnchor::Center);
     if let Some(mut t) = world.query_mut::<&mut gizmo::renderer::components::Text>().get_mut(title) {
-        t.color = BRASS_LIGHT;
+        t.color = TEXT;
     }
     let motifs = data
         .nations
@@ -159,7 +154,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
             let e = node(world, Vec4::ZERO, 0.0);
             set_icon(world, e, Some(nation));
             if let Some(mut s) = world.query_mut::<&mut Sprite>().get_mut(e) {
-                s.color = BRASS_LIGHT;
+                s.color = ACCENT;
             }
             e
         })
@@ -171,8 +166,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
         r
     });
     let list = ReplayList {
-        panel: panel(world, 3.0),
-        fittings: Fittings::spawn(world, false),
+        panel: panel(world),
         title: label(world, fonts.heading, 28.0, TextAnchor::Center),
         rows: (0..MOST_REPLAYS).map(|_| button(world, fonts.body, 16.0)).collect(),
         said: label(world, fonts.body, 16.0, TextAnchor::Center),
@@ -217,7 +211,7 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
         let at = Vec2::new((window.x - COLUMN) / 2.0, y);
         place(world, b, at, Vec2::new(COLUMN, row), column);
         place(world, text, at, Vec2::new(COLUMN, row), column);
-        set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
+        set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
         let words = lang::text(world, item.key());
         set_text(world, text, &words);
         y += row + gap;
@@ -264,7 +258,6 @@ impl ReplayList {
         let height = LIST_TITLE + listed as f32 * (row + gap) + 28.0 + ROW.0 + 2.0 * PAD;
         let at = ((window - Vec2::new(width, height)) / 2.0).max(Vec2::ZERO);
         place(world, self.panel, at, Vec2::new(width, height), shown);
-        self.fittings.place(world, at, Vec2::new(width, height), shown);
         place(world, self.title, at, Vec2::new(width, LIST_TITLE), shown);
         let words = lang::text(world, "menu.replays");
         set_text(world, self.title, &words);
@@ -275,7 +268,7 @@ impl ReplayList {
             place(world, b, b_at, Vec2::new(width - 2.0 * PAD, row), here);
             place(world, text, b_at, Vec2::new(width - 2.0 * PAD, row), here);
             let Some(kept) = kept.get(i).filter(|_| here) else { continue };
-            set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
+            set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
             let words = describe(world, data, kept);
             set_text(world, text, &words);
             if clicked(world, b) {
@@ -294,7 +287,7 @@ impl ReplayList {
         let back_at = at + Vec2::new((width - COLUMN) / 2.0, height - PAD - ROW.0);
         place(world, b, back_at, Vec2::new(COLUMN, ROW.0), shown);
         place(world, text, back_at, Vec2::new(COLUMN, ROW.0), shown);
-        set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
+        set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
         let words = lang::text(world, "menu.back");
         set_text(world, text, &words);
         let escape = world.get_resource::<Input>().is_some_and(|i| code_from_name(BACK_KEY).is_some_and(|k| i.is_key_just_pressed(k)));
@@ -338,7 +331,6 @@ pub fn close(world: &mut World) {
     let Some(menu) = world.remove_resource::<MainMenu>() else { return };
     let mut nodes = vec![menu.backdrop, menu.title, menu.version, menu.list.panel, menu.list.title, menu.list.said, menu.list.back.0, menu.list.back.1];
     nodes.extend(menu.motifs);
-    nodes.extend(menu.list.fittings.0);
     for (_, (b, t)) in menu.items {
         nodes.extend([b, t]);
     }

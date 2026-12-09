@@ -43,7 +43,7 @@ fn is_data(rel: &str) -> bool {
 }
 
 /// A file of `assets/` the game loads, but for the models (by its path in `assets/`): the
-/// 64-pixel icons, the HUD's fittings and the nations' motifs (the sizes it draws), the fonts with
+/// 64-pixel icons, the HUD's drawings (the cog, the arrows) and the nations' motifs (the sizes it draws), the fonts with
 /// their licence, the textures, the sound effects (the music, megabytes, is not packed yet).
 fn is_shipped(rel: &str) -> bool {
     let (dir, file) = rel.rsplit_once('/').unwrap_or(("", rel));
@@ -67,10 +67,10 @@ mod tests {
 
     #[test]
     fn only_what_the_game_loads_is_packed() {
-        for kept in ["ui/icons/farm@64.png", "ui/frame/corner@64.png", "ui/motifs/ottoman@64.png", "fonts/NotoSerif-Bold.ttf", "fonts/OFL.txt", "textures/road_rail.png", "audio/sfx/clash_1.ogg"] {
+        for kept in ["ui/icons/farm@64.png", "ui/frame/settings@64.png", "ui/motifs/ottoman@64.png", "fonts/NotoSans-Bold.ttf", "fonts/OFL.txt", "textures/road_rail.png", "audio/sfx/clash_1.ogg"] {
             assert!(is_shipped(kept), "{kept} is packed");
         }
-        for left in ["source/house.blend", "reference/castle.jpg", "ui/icons/farm.png", "ui/frame/corner.svg", "ui/motifs/knot.png", "audio/horn.ogg", "audio/music/ottoman/start.ogg", "models/blockout/tree_2.glb"] {
+        for left in ["source/house.blend", "reference/castle.jpg", "ui/icons/farm.png", "ui/frame/settings.svg", "ui/motifs/knot.png", "audio/horn.ogg", "audio/music/ottoman/start.ogg", "models/blockout/tree_2.glb"] {
             assert!(!is_shipped(left), "{left} is left out of assets.pak");
         }
         // The models' pack, by their paths in `assets/models/`.

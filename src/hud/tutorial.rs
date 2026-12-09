@@ -1,7 +1,7 @@
 //! The tutorial's tips (roadmap, phase 7: "Eğitim görevi" and "Eğitim için vurgu oku ve ipucu kutusu
 //! görselleri"). While a tutorial is played (`crate::tutorial`):
 //!
-//! - a parchment at the top left says the chapter ("Chapter 2 of 6", its title) and the step: what
+//! - a card of thick glass at the top left says the chapter ("Chapter 2 of 6", its title) and the step: what
 //!   to do and why, how far along it is ("40 / 100"), and Next on a step that is only read; in a
 //!   window too narrow to hold it beside the sovereignty bar it stands under the bar;
 //! - a gold arrow points at what the step is about, bobbing: down at a button of the command grid,
@@ -12,13 +12,13 @@
 //!   it) what to select.
 //!
 //! A step done is heard as a chime, the last as the brass call of a new age (`crate::sound`). At
-//! the end the parchment says so and offers the main menu, or staying to play on.
+//! the end the card says so and offers the main menu, or staying to play on.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, Text, TextAnchor};
 use gizmo::ui::{BorderColor, ButtonBundle, PositionType, Style};
 
-use super::{button, clicked, command_grid, ink_label, node, parchment, place, pointed_at, raise, set_fill, set_icon, set_text, Button, Fittings, Fonts, Room, HOVER, INK, OVER};
+use super::{button, clicked, command_grid, label, node, place, pointed_at, raise, set_fill, set_icon, set_text, thick_panel, Button, Fonts, Room, BUTTON_FILL, HOVER, OVER};
 use crate::control::grid::Action;
 use crate::data::tutorial::Button as GridButton;
 use crate::lang;
@@ -26,7 +26,7 @@ use crate::sim::{SimClock, HZ};
 use crate::tutorial::{self, Target};
 use crate::view::camera::RtsCamera;
 
-/// The parchment's width, its padding, and its gap from the window's left and the strip.
+/// The card's width, its padding, and its gap from the window's left and the strip.
 const WIDTH: f32 = 360.0;
 const TOUCH_WIDTH: f32 = 400.0;
 const PAD: f32 = 16.0;
@@ -70,7 +70,6 @@ pub(super) enum Asked {
 
 pub(super) struct Tips {
     panel: Entity,
-    fittings: Fittings,
     chapter: Entity,
     title: Entity,
     words: Entity,
@@ -93,11 +92,11 @@ pub(super) struct Tips {
 
 impl Tips {
     pub(super) fn spawn(world: &mut World, fonts: Fonts) -> Self {
-        let panel = parchment(world);
-        let chapter = ink_label(world, fonts.body, 13.0, TextAnchor::TopLeft);
-        let title = ink_label(world, fonts.heading, 21.0, TextAnchor::TopLeft);
-        let words = ink_label(world, fonts.body, WORDS_PX, TextAnchor::TopLeft);
-        let progress = ink_label(world, fonts.heading, 15.0, TextAnchor::TopLeft);
+        let panel = thick_panel(world);
+        let chapter = label(world, fonts.body, 13.0, TextAnchor::TopLeft);
+        let title = label(world, fonts.heading, 21.0, TextAnchor::TopLeft);
+        let words = label(world, fonts.body, WORDS_PX, TextAnchor::TopLeft);
+        let progress = label(world, fonts.heading, 15.0, TextAnchor::TopLeft);
         let next = button(world, fonts.body, 15.0);
         let stay = button(world, fonts.body, 15.0);
         let arrow = node(world, Vec4::ZERO, 0.0);
@@ -118,10 +117,10 @@ impl Tips {
         world.add_component(ring, BorderColor(GOLD));
         world.add_component(ring, gizmo::ui::BorderRadius::all(5.0));
         raise(world, &[arrow, edge, ring], OVER);
-        Self { panel, fittings: Fittings::spawn(world, false), chapter, title, words, progress, next, stay, arrow, edge, ring, stayed: false, passed: None }
+        Self { panel, chapter, title, words, progress, next, stay, arrow, edge, ring, stayed: false, passed: None }
     }
 
-    /// Shows the step in a `room` whose top `top` pixels the strip holds: the parchment at the
+    /// Shows the step in a `room` whose top `top` pixels the strip holds: the card at the
     /// left under the strip where the `beside` pixels left of the sovereignty bar hold it, else
     /// under what stands in the middle (`under`: the bar and the attack's words). What its buttons
     /// asked.
@@ -164,12 +163,11 @@ impl Tips {
             + if buttons { BUTTON_GAP + button_height } else { 0.0 }
             + PAD;
 
-        // The parchment.
+        // The card.
         let fits = beside - 2.0 * MARGIN >= width;
         let at = Vec2::new(MARGIN, if fits { top } else { under } + MARGIN);
         let size = Vec2::new(width, height);
         place(world, self.panel, at, size, visible);
-        self.fittings.place(world, at, size, visible);
         let mut y = at.y + PAD;
         place(world, self.chapter, Vec2::new(at.x + PAD, y), Vec2::new(inner, CHAPTER_LINE), visible);
         let (number, of) = s.as_ref().map_or((0, 0), |s| s.chapter);
@@ -200,7 +198,7 @@ impl Tips {
         ] {
             place(world, b, place_at, Vec2::new(BUTTON, button_height), shown_here);
             place(world, text, place_at, Vec2::new(BUTTON, button_height), shown_here);
-            set_fill(world, b, if pointed_at(world, b) { HOVER } else { INK });
+            set_fill(world, b, if pointed_at(world, b) { HOVER } else { BUTTON_FILL });
             let words = lang::text(world, key);
             set_text(world, text, &words);
         }

@@ -49,11 +49,11 @@ pub(super) struct Strip {
 
 impl Strip {
     pub(super) fn spawn(world: &mut World, fonts: super::Fonts) -> Self {
-        let strip = panel(world, 0.0);
+        let strip = panel(world);
         if let Some(mut s) = world.query_mut::<&mut gizmo::ui::Style>().get_mut(strip) {
             s.border = UiRect { bottom: Val::Px(2.0), ..UiRect::all(Val::Px(0.0)) };
         }
-        world.add_component(strip, gizmo::ui::BorderColor(super::BRASS));
+        world.add_component(strip, gizmo::ui::BorderColor(super::EDGE));
         world.add_component(strip, BorderRadius::all(0.0));
         let items = ITEMS
             .iter()
@@ -63,9 +63,9 @@ impl Strip {
                 (icon, label(world, fonts.body, 18.0, TextAnchor::CenterLeft))
             })
             .collect();
-        let raid_plaque = panel(world, 1.0);
+        let raid_plaque = panel(world);
         let raid = label(world, fonts.body, 17.0, TextAnchor::Center);
-        let age_plaque = panel(world, 1.0);
+        let age_plaque = panel(world);
         let age = label(world, fonts.heading, 19.0, TextAnchor::CenterRight);
         Self { panel: strip, items, raid, raid_plaque, age, age_plaque }
     }

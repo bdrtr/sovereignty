@@ -6,9 +6,8 @@
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
-use gizmo::ui::{BorderRadius, ButtonBundle, PositionType, Style, UiRect, Val};
 
-use super::{clicked, ink_label, parchment, place, pointed_at, raise, set_button_fill, set_icon, set_text, BRASS, INK, OVER};
+use super::{bare_button, clicked, frost, label, place, pointed_at, raise, set_button_fill, set_icon, set_text, thick_panel, BUTTON_FILL, OVER, PRESSED};
 use crate::control::quick::{self, Quick};
 
 /// A button's side — on a touch screen the grid's, a finger's 48 dp — and the gap between two and
@@ -25,7 +24,6 @@ fn side(world: &World) -> f32 {
 pub(super) fn row(world: &World) -> f32 {
     side(world) + GAP + 4.0
 }
-const ON: Vec4 = Vec4::new(0.1714, 0.1070, 0.0331, 1.0);
 const DIM: Vec4 = Vec4::new(0.3, 0.3, 0.3, 0.6);
 
 /// Each button: what it does, its icon and its tip's key.
@@ -48,20 +46,15 @@ impl QuickButtons {
         let buttons = BUTTONS
             .iter()
             .map(|(_, icon, _)| {
-                let b = world.spawn_bundle(ButtonBundle {
-                    style: Style { position_type: PositionType::Absolute, border: UiRect::all(Val::Px(1.5)), ..Default::default() },
-                    background_color: gizmo::ui::BackgroundColor(INK),
-                    ..Default::default()
-                });
-                world.add_component(b, gizmo::ui::BorderColor(BRASS));
-                world.add_component(b, BorderRadius::all(3.0));
-                world.add_component(b, gizmo::ui::SafeAreaRoot);
+                // (on the scene, not on a panel)
+                let b = bare_button(world);
+                frost(world, b);
                 set_icon(world, b, Some(icon));
                 b
             })
             .collect();
-        let tip_panel = parchment(world);
-        let tip = ink_label(world, fonts.body, 16.0, TextAnchor::Center);
+        let tip_panel = thick_panel(world);
+        let tip = label(world, fonts.body, 16.0, TextAnchor::Center);
         raise(world, &[tip_panel, tip], OVER);
         Self { buttons, tip_panel, tip }
     }
@@ -84,7 +77,7 @@ impl QuickButtons {
                 }
             }
             let pointed = pointed_at(world, b);
-            set_button_fill(world, b, if quick::on(world, what) || pointed { ON } else { INK }, true);
+            set_button_fill(world, b, if quick::on(world, what) || pointed { PRESSED } else { BUTTON_FILL }, true);
             if pointed {
                 tip = Some((label, x + button / 2.0));
             }

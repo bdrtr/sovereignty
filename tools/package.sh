@@ -5,7 +5,7 @@
 #     tools/package.sh            → dist/sovereignty-<os>-<arch>/ and an archive of it
 #                                   (.zip on Windows, .tar.gz elsewhere)
 #
-# Only what the game loads goes in: data/, the models, the interface's icons, fittings and the
+# Only what the game loads goes in: data/, the models, the interface's icons, drawings and the
 # nations' motifs, the textures, the fonts with their licence, the sound effects and the music —
 # not the Blender sources, the references or the docs. The interface's words are built into the
 # binary (src/lang.rs). (The phone's and the browser's packs: src/bin/pack.rs.) Runs on Linux,
@@ -33,7 +33,7 @@ cp -r data "$out/data"
 # The shared models and every nation's own (assets/models/<nation>/).
 mkdir -p "$out/assets/models"
 for d in assets/models/*/; do cp -r "$d" "$out/assets/models/"; done
-# The HUD: the icons, its brass fittings, the nations' motifs — the sizes it draws.
+# The HUD: the icons, its drawings (the cog, the arrows), the nations' motifs — the sizes it draws.
 for d in icons frame motifs; do
     mkdir -p "$out/assets/ui/$d"
     cp assets/ui/$d/*@64.png "$out/assets/ui/$d/"

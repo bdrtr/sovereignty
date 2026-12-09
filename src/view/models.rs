@@ -291,12 +291,14 @@ impl Look {
     }
 }
 
-/// The name of the model `look` is drawn with, without its age or damage: the nation's own
-/// (`ottoman/factory`) or the shared one (`factory`); `None` without the models (headless).
+/// The name of the model `look` is drawn with, without its damage: the nation's own
+/// (`ottoman/factory`) or the shared one (`factory`), and the age it was built for when it is not
+/// the base model (`ottoman/lumber_camp_industrial`); `None` without the models (headless).
 pub(super) fn drawn(world: &World, look: &Look) -> Option<String> {
     let models = world.get_resource::<Models>()?;
     let kind = models.variant(&look.kind, look.variant);
-    Some(models.style(&kind, look.age, look.nation.as_deref()).0)
+    let (name, style) = models.style(&kind, look.age, look.nation.as_deref());
+    Some(styled(&name, style))
 }
 
 /// Gives `root` the model `look` asks for if there is one, moving as `moves` says; false when

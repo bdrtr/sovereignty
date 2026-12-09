@@ -1,10 +1,12 @@
-//! What the Industrial Age breathes out: coal smoke from a finished factory's stack and from a
-//! foundry's two chimneys while it casts or researches, steam from a locomotive's stack and smoke
-//! from a steam frigate's funnel while they move. Only what the viewer sees breathes: their own, and
-//! another player's in sight; a ghost (a building as last seen) does not, so nothing is told of it.
+//! What the Industrial Age breathes out: coal smoke from a finished factory's stack, from a steam
+//! camp's (the sawmill, the steam mill, the pit's engine house) and from a foundry's two chimneys
+//! while it casts or researches, steam from a locomotive's stack and smoke from a steam frigate's
+//! funnel while they move. Only what the viewer sees breathes: their own, and another player's in
+//! sight; a ghost (a building as last seen) does not, so nothing is told of it.
 //!
-//! Each breathes from the stacks of the model it is drawn with: a nation's own factory and foundry
-//! have theirs where its builder put them (`TOPS`, measured on the exported models).
+//! Each breathes from the stacks of the model it is drawn with (`TOPS`, measured on the exported
+//! models): a nation's own factory and foundry have theirs where its builder put them, and a camp
+//! has a stack only in its Industrial model, so it breathes from its owner's Industrial Age on.
 //!
 //! The engine's emitters read their entity's own transform, so each stack is an entity of its own at
 //! a world position, moved with a moving thing every frame. Its particles rise: their share of the
@@ -39,15 +41,19 @@ enum Breath {
     Steam,
 }
 
-/// A kind that breathes, when and what.
+/// A kind that breathes, when and what (if the model it is drawn with has stacks).
 struct Breather {
     kind: &'static str,
     when: When,
     breath: Breath,
 }
 
-const BREATHERS: [Breather; 4] = [
+const BREATHERS: [Breather; 7] = [
     Breather { kind: "factory", when: When::Finished, breath: Breath::Smoke },
+    // A steam camp's engine runs whether or not anyone brings it wood, grain or ore.
+    Breather { kind: "lumber_camp", when: When::Finished, breath: Breath::Smoke },
+    Breather { kind: "mill", when: When::Finished, breath: Breath::Smoke },
+    Breather { kind: "mining_camp", when: When::Finished, breath: Breath::Smoke },
     Breather { kind: "foundry", when: When::Working, breath: Breath::Smoke },
     Breather { kind: "steam_locomotive", when: When::Moving, breath: Breath::Steam },
     Breather { kind: "steam_frigate", when: When::Moving, breath: Breath::Smoke },
@@ -59,9 +65,10 @@ fn breather_of(kind: &str) -> Option<&'static Breather> {
 
 /// The tops of a breathing model's stacks, metres (x to its right, y up, z to its front), measured
 /// on the exported model (`assets/models/`; Blender's `(x, y, z)` is `(x, z, -y)` here, and a
-/// nation's building is centred on its footprint by its bounds): the shared model by its kind, a
-/// nation's own as `<nation>/<kind>`. Each nation's stacks stand where its builder put them.
-const TOPS: [(&str, &[Vec3]); 12] = [
+/// nation's building is centred on its footprint by its bounds), by the model's name as
+/// `models::drawn` gives it: the shared model by its kind, a nation's own as `<nation>/<kind>`, an
+/// age's as `<kind>_<age>`. Each nation's stacks stand where its builder put them.
+const TOPS: [(&str, &[Vec3]); 24] = [
     ("factory", &[Vec3::new(2.7, 9.28, -2.9)]),
     ("ottoman/factory", &[Vec3::new(2.78, 9.85, -2.77)]),
     ("byzantine/factory", &[Vec3::new(2.84, 9.85, -2.97)]),
@@ -72,6 +79,18 @@ const TOPS: [(&str, &[Vec3]); 12] = [
     ("byzantine/foundry", &[Vec3::new(-2.9, 6.82, -2.92), Vec3::new(3.1, 6.82, -2.92)]),
     ("england/foundry", &[Vec3::new(-2.88, 8.75, -2.82), Vec3::new(0.63, 8.75, -2.82)]),
     ("mongol/foundry", &[Vec3::new(-2.6, 6.1, -3.03), Vec3::new(2.6, 6.1, -3.03)]),
+    ("ottoman/lumber_camp_industrial", &[Vec3::new(2.0, 7.75, -2.44)]),
+    ("ottoman/mill_industrial", &[Vec3::new(2.12, 8.25, -2.0)]),
+    ("ottoman/mining_camp_industrial", &[Vec3::new(-2.45, 7.25, -2.19)]),
+    ("byzantine/lumber_camp_industrial", &[Vec3::new(-2.06, 7.75, -2.63)]),
+    ("byzantine/mill_industrial", &[Vec3::new(2.06, 8.25, -2.4)]),
+    ("byzantine/mining_camp_industrial", &[Vec3::new(-2.46, 7.25, -2.19)]),
+    ("england/lumber_camp_industrial", &[Vec3::new(-2.25, 7.75, -2.54)]),
+    ("england/mill_industrial", &[Vec3::new(2.15, 9.75, -2.07)]),
+    ("england/mining_camp_industrial", &[Vec3::new(2.1, 9.75, -2.44)]),
+    ("mongol/lumber_camp_industrial", &[Vec3::new(0.69, 7.25, -2.41)]),
+    ("mongol/mill_industrial", &[Vec3::new(2.1, 7.75, -2.54)]),
+    ("mongol/mining_camp_industrial", &[Vec3::new(-2.54, 7.25, -2.06)]),
     ("steam_locomotive", &[Vec3::new(0.0, 2.8, 1.7)]),
     ("steam_frigate", &[Vec3::new(0.0, 3.5, 0.0)]),
 ];
@@ -204,8 +223,8 @@ fn steam() -> ParticleEmitter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::GameData;
-    use crate::sim::{setup, Job, PlayerId, Scenario, TOWN_CENTER};
+    use crate::data::{Age, GameData};
+    use crate::sim::{setup, Ages, Job, PlayerId, Scenario, TOWN_CENTER};
     use crate::view::Viewer;
 
     fn duel() -> World {
@@ -301,29 +320,30 @@ mod tests {
         assert_eq!(stacks(&world), 0, "stopped, the steam stops");
     }
 
-    /// Every model of a kind that breathes, the shared one and each nation's, has its stacks
-    /// measured; and every measured one is a model that is there.
+    /// What each nation draws for a kind that breathes, from its Industrial Age on, has its stacks
+    /// measured; and every measured model is one that is there.
     #[test]
     fn every_breathing_model_has_its_stacks_measured() {
         let dir = crate::data::root().join("assets/models");
-        let mut found = Vec::new();
-        for folder in std::fs::read_dir(&dir).expect("the models").filter_map(|e| e.ok()).filter(|e| e.path().is_dir()) {
-            let folder = folder.file_name().to_string_lossy().into_owned();
-            for b in &BREATHERS {
-                if dir.join(&folder).join(format!("{}.glb", b.kind)).exists() {
-                    found.push(if folder == "blockout" { b.kind.to_string() } else { format!("{folder}/{}", b.kind) });
-                }
+        let data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
+        let nations: Vec<&str> = data.nations.keys().map(String::as_str).collect();
+        let mut world = World::new();
+        world.insert_resource(super::super::Models::load(&dir, nations.iter().copied()));
+        for b in &BREATHERS {
+            for nation in &nations {
+                let look = super::super::models::Look { kind: b.kind.into(), age: Age::Industrial, nation: Some(nation.to_string()), damage: 0, variant: 0 };
+                let model = super::super::models::drawn(&world, &look).expect("the models are there");
+                assert!(!tops_of(&world, &look).is_empty(), "{model}, drawn for {nation}'s {}, has no stacks measured", b.kind);
             }
         }
-        found.sort();
-        let mut measured: Vec<String> = TOPS.iter().map(|(m, _)| m.to_string()).collect();
-        measured.sort();
-        assert_eq!(found, measured, "the models that breathe, and those whose stacks are measured");
+        for (model, _) in &TOPS {
+            let file = if model.contains('/') { format!("{model}.glb") } else { format!("blockout/{model}.glb") };
+            assert!(dir.join(&file).exists(), "{file} is measured but not there");
+        }
     }
 
-    /// A nation's own factory smokes from its own stack, not the shared model's.
-    #[test]
-    fn a_nations_factory_smokes_from_its_own_stack() {
+    /// A duel of England (the viewer's) and the Mongols, drawn with the models.
+    fn drawn_duel() -> World {
         let mut data = GameData::load(&crate::data::default_dir()).expect("repository data loads");
         data.rules.waves.clear();
         let mut world = World::new();
@@ -331,13 +351,40 @@ mod tests {
         setup(&mut world, data, &Scenario::test_duel().with_nations(&nations)).expect("the duel sets up");
         world.insert_resource(Viewer { player: PlayerId(0) });
         world.insert_resource(super::super::Models::load(&crate::data::root().join("assets/models"), ["england", "mongol"]));
-        let factory = raise(&mut world, "factory", 0);
-        update(&mut world);
+        world
+    }
+
+    /// Where the one stack breathing now is, and where `model` says it is over `building`.
+    fn smoke_and_top(world: &World, building: Entity, model: &str) -> (Vec3, Vec3) {
         let e = *world.get_resource::<Breathing>().unwrap().0.values().next().expect("it smokes");
         let smoke = world.query::<&Transform>().get(e).unwrap().position;
-        let at = world.query::<&Transform>().get(factory).unwrap().position;
-        let own = TOPS.iter().find(|(m, _)| *m == "england/factory").unwrap().1[0];
-        assert!(smoke.distance(at + own) < 1e-4, "from the English mill's square chimney: {smoke:?}, the building at {at:?}");
+        let at = world.query::<&Transform>().get(building).unwrap().position;
+        (smoke, at + TOPS.iter().find(|(m, _)| *m == model).unwrap().1[0])
+    }
+
+    /// A nation's own factory smokes from its own stack, not the shared model's.
+    #[test]
+    fn a_nations_factory_smokes_from_its_own_stack() {
+        let mut world = drawn_duel();
+        let factory = raise(&mut world, "factory", 0);
+        update(&mut world);
+        let (smoke, top) = smoke_and_top(&world, factory, "england/factory");
+        assert!(smoke.distance(top) < 1e-4, "from the English mill's square chimney: {smoke:?}, not {top:?}");
+    }
+
+    /// A camp has a stack only in its Industrial model: it smokes from its owner's Industrial Age
+    /// on.
+    #[test]
+    fn a_camp_smokes_from_its_owners_industrial_age_on() {
+        let mut world = drawn_duel();
+        let camp = raise(&mut world, "lumber_camp", 0);
+        update(&mut world);
+        assert_eq!(stacks(&world), 0, "a tribal lumber camp has no stack");
+        world.get_resource_mut::<Ages>().unwrap().0.insert(PlayerId(0), Age::Industrial);
+        update(&mut world);
+        assert_eq!(stacks(&world), 1, "the steam sawmill's");
+        let (smoke, top) = smoke_and_top(&world, camp, "england/lumber_camp_industrial");
+        assert!(smoke.distance(top) < 1e-4, "from the engine house's stack: {smoke:?}, not {top:?}");
     }
 
     #[test]

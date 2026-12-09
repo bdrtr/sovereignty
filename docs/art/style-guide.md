@@ -171,8 +171,10 @@ nation's own too (below, after the four towns).
   a front door in the owner's colour; the barracks' crenellated gate tower; at the pit, the Cornish
   engine house of grey stone with its stack in the back corner.
 
-Known faults: the camps' stacks do not smoke (`src/view/stacks.rs` breathes from the factory's
-and the foundry's only); the Ottoman sawmill's saw stands under its roof, unseen from the camera; a
+The camps' stacks smoke once they are finished (2026-12-10): a steam camp's engine runs whether
+or not anyone brings it wood, grain or ore, and only the Industrial model has a stack, so a camp
+breathes from its owner's Industrial Age on (`src/view/stacks.rs`, its stacks measured on each
+nation's model). Known faults: the Ottoman sawmill's saw stands under its roof, unseen from the camera; a
 brick block losing its front in a damaged state shows its pale inside.
 
 ![Each nation's Factory, Telegraph Tower and Star Fort: the Ottomans, Byzantium, England, the Mongols](industrial-own-buildings.png)
@@ -527,7 +529,8 @@ earthwork, a gun on each diamond bastion, a barracks and a powder house inside. 
 - The rifleman aims with the archer's draw, as the janissary does.
 
 Smoke and steam are the view's (`src/view/stacks.rs`), at the stack tops these models have: coal smoke
-from a finished factory's stack and from a foundry's two chimneys while it casts or researches, white
+from a finished factory's stack, from a finished Industrial camp's and from a foundry's two chimneys
+while it casts or researches, white
 steam from the locomotive's stack and smoke from the frigate's funnel while they move. The particles
 rise on their own (`ParticleEmitter::gravity_scale` below zero); a burning building's smoke does too
 now (it used to fall back into the roof).

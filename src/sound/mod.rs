@@ -326,6 +326,8 @@ fn heard(world: &World, what: Burst) -> Option<Cue> {
         Burst::Loosed { from, splash } => shot(world, from, splash),
         // Heard as the shot loosed, and as what it hits.
         Burst::Fired { .. } | Burst::Landed { .. } => return None,
+        // (a site's work is heard from its builders' clips: not yet)
+        Burst::Worked => return None,
     })
 }
 

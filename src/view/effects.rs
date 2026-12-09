@@ -83,6 +83,8 @@ pub enum Burst {
     Fired { cannon: bool, toward: Vec3 },
     /// A ball or a stone came down on the ground (`wet`: in the water). Heard as what it hits.
     Landed { wet: bool },
+    /// Builders' work on a site: chips of timber and a little dust off its side. Not heard.
+    Worked,
 }
 
 /// The bursts where the viewer sees since the sound last took them (a resource): each, and where.
@@ -218,6 +220,7 @@ fn emitter(what: Burst) -> ParticleEmitter {
         // Clods of the dry ground and its dust thrown up and falling back; or a plume of water.
         Burst::Landed { wet: false } => (18, Vec4::new(0.42, 0.34, 0.24, 0.9), 3.2, 1.8, 0.9, (1.1, 2.8)),
         Burst::Landed { wet: true } => (16, spray, 4.0, 1.2, 0.9, (1.0, 0.4)),
+        Burst::Worked => (7, chips, 1.6, 1.4, 0.7, (0.9, 0.5)),
         // (drawn by `emitters`, or not at all)
         Burst::Loosed { .. } | Burst::Fired { .. } => (0, dust, 0.0, 0.0, 0.0, (0.0, 0.0)),
     };

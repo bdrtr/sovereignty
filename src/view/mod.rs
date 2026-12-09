@@ -8,7 +8,8 @@
 //! and carries a health bar; so does a wounded unit. A unit that dies leaves its view lying on the
 //! ground for [`CORPSE_SECONDS`] (the simulation has already forgotten it): a model plays its death,
 //! a box tips over, and in its last moments it sinks into the ground. A resource node shows what is
-//! taken from it, and a tree worked out falls and leaves a stump ([`nodes`]). A model's clip keeps to what
+//! taken from it, and a tree worked out falls and leaves a stump ([`nodes`]). A building goes up
+//! inside a scaffold, chips flying from it as it is worked ([`sites`]). A model's clip keeps to what
 //! the simulation does — a walk to the unit's speed, a blow to its strike — and a hit jolts it
 //! ([`motion`]). Ships ride a swell, and one that is lost goes down by the head ([`fleet`]).
 //! Arrows fly as thin
@@ -37,6 +38,7 @@ pub mod ground;
 pub mod regions;
 mod ruin;
 mod scene;
+mod sites;
 mod stacks;
 mod trails;
 mod water;
@@ -251,6 +253,7 @@ pub fn sync(world: &mut World, dt: f32) {
     }
     effects::update(world);
     nodes::update(world, dt);
+    sites::update(world);
     fire::update(world);
     stacks::update(world);
     trails::update(world);

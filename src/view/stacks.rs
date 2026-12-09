@@ -153,20 +153,22 @@ fn smoke() -> ParticleEmitter {
     e
 }
 
-/// Steam: a white plume, dense at the stack, swelling, thinning and drifting off with the smoke's
-/// wind, gone in a second or so. Thick enough that a locomotive at speed (some 18 m/s) leaves one
-/// trail behind it, not a string of balls: its puffs half a metre apart, each half clear, so they
-/// merge.
+/// Steam: a white plume, dense at the stack, billowing up, swelling and thinning, gone in about
+/// two thirds of a second. Thick enough that a locomotive at speed (some 18 m/s) leaves one cloud
+/// behind it, not a string of balls (its puffs half a metre apart, each half clear, so they
+/// merge), and short-lived enough that the cloud is some 11 m, not a ribbon down the line (it
+/// lived 1.1 s, 20 m, before 2026-12-09): a particle is left where it was born, nothing carries
+/// the engine's speed on.
 fn steam() -> ParticleEmitter {
     let mut e = ParticleEmitter::new();
     e.spawn_rate = 40.0;
-    e.initial_velocity = Vec3::new(0.6, 2.4, 0.2);
+    e.initial_velocity = Vec3::new(0.6, 3.6, 0.2);
     e.velocity_randomness = 0.5;
-    e.gravity_scale = -0.06;
-    e.lifespan = 1.1;
-    e.lifespan_randomness = 0.3;
-    e.size_start = 0.7;
-    e.size_end = 3.0;
+    e.gravity_scale = -0.1;
+    e.lifespan = 0.62;
+    e.lifespan_randomness = 0.2;
+    e.size_start = 0.8;
+    e.size_end = 3.4;
     e.color_start = Vec4::new(0.93, 0.93, 0.92, 0.45);
     e.color_end = Vec4::new(0.97, 0.97, 0.97, 0.0);
     e

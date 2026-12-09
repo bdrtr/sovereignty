@@ -39,6 +39,12 @@ const STEERING: f32 = 12.0;
 /// the owner's play (tried 2026-12-01, docs/playtest.md).
 const SEPARATION_RADIUS: f32 = 1.0;
 const SEPARATION_WEIGHT: f32 = 1.5;
+/// A ship keeps this many of its body radii from its own fleet's other ships, centre to centre,
+/// while it sails, and stands aside its body's breadth for one sailing into it: a hull is longer
+/// than its body (the reach its blows count from) is wide. With the soldiers' metre a fleet sent
+/// at one target sailed into one heap of hulls and sails (the showcase's ships, 2026-12-09). Land
+/// units keep the metre: spaced by their bodies the fights change (above), the owner's to weigh.
+const SHIP_SPACING: f32 = 2.5;
 
 /// Puts a unit on the ground at `at` (y is ignored). The world must have been through [`super::setup`].
 pub(super) fn spawn(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3) -> SimId {
@@ -69,8 +75,13 @@ fn body(world: &mut World, def: &UnitDef, owner: PlayerId, at: Vec3, id: SimId) 
     agent.pass_key = Some(super::building::gate_key(owner));
     agent.road_affinity = def.road_affinity.unwrap_or(1.0);
     agent.road_bonus = super::modifiers::road_bonus(world, owner, &def.id);
-    // A ship sails the water its draught allows; everything else walks.
+    // A ship sails the water its draught allows, apart from its fleet's others; everything else
+    // walks.
     agent.travel = def.travel();
+    if def.water.is_some() {
+        agent.radius = def.radius;
+        agent.separation_radius = def.radius * SHIP_SPACING;
+    }
     let entity = world.spawn_bundle((
         Transform::new(at),
         GlobalTransform::default(),

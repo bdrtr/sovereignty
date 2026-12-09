@@ -83,7 +83,7 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
         played += LEAD_DT;
     }
     if take.hud {
-        choose(&mut run.world, scene.chosen);
+        choose(&mut run.world, scene.chosen, scene.keys);
     }
     let length = scene.keys.last().map_or(0.0, |k| k.t);
     let frames = (length * take.fps as f32).round() as u32;
@@ -124,19 +124,25 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
     Ok(written)
 }
 
-/// Selects the viewer's units of the `kinds` given, or with none their army.
-fn choose(world: &mut World, kinds: &[&str]) {
+/// How near one of the path's foci a unit of the kinds a scene names is chosen, metres: the
+/// scene's, not those at the player's base across the map (its starting villagers).
+const CHOSEN_REACH: f32 = 32.0;
+
+/// Selects the viewer's units of the `kinds` given near the path `keys` flies, or with none
+/// their army.
+fn choose(world: &mut World, kinds: &[&str], keys: &[Key]) {
     if kinds.is_empty() {
         quick::perform(world, Quick::Army);
         return;
     }
     let Some(viewer) = world.get_resource::<Viewer>().map(|v| v.player) else { return };
+    let near = |at: Vec3| keys.iter().any(|k| Vec2::new(at.x, at.z).distance(Vec2::new(k.focus.0, k.focus.1)) <= CHOSEN_REACH);
     let chosen: Vec<Entity> = {
-        let units = world.query::<&SimUnit>();
+        let units = world.query::<(&SimUnit, &Transform)>();
         world
             .query::<(Entity, &SimView)>()
             .iter()
-            .filter(|(_, v)| units.get(v.sim).is_some_and(|u| u.owner == viewer && kinds.contains(&u.kind.as_str())))
+            .filter(|(_, v)| units.get(v.sim).is_some_and(|(u, t)| u.owner == viewer && kinds.contains(&u.kind.as_str()) && near(t.position)))
             .map(|(e, _)| e)
             .collect()
     };

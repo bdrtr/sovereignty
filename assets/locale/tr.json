@@ -707,10 +707,12 @@
       "one": "{n} oyuncu",
       "other": "{n} oyuncu"
     },
+    "from_start": "› Baştan",
     "gathers": "{level} (toplama ×{factor})",
     "industrial": "Sanayi Çağı",
     "loading": "Yükleniyor… %{percent}",
     "map": "Harita",
+    "more": "› {n} tane daha",
     "no_map": "Bu harita yapılamadı: {why}. Başka bir tohum dene.",
     "off": "Kapalı",
     "on": "Açık",

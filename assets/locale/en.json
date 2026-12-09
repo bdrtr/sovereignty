@@ -279,10 +279,12 @@
       "one": "{n} player",
       "other": "{n} players"
     },
+    "from_start": "› From the start",
     "gathers": "{level} (gathers ×{factor})",
     "industrial": "Industrial Age",
     "loading": "Loading… {percent}%",
     "map": "Map",
+    "more": "› {n} more",
     "no_map": "This map could not be made: {why}. Try another seed.",
     "off": "Off",
     "on": "On",

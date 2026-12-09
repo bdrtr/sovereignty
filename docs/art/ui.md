@@ -157,8 +157,13 @@ fits a phone (`src/hud/mod.rs`, `room`):
   Cancel, the haul line's Cancel, the match settings.
 - **Folding.** The command grid folds away while it has nothing in it, and the quick buttons come
   down to the corner; its keys' letters are not shown, nor F1's hint on the strip.
-- **The match settings** take the compact layout: buttons three to a row, each saying its own name,
-  the nation's sheet (as many of its lines as fit, whole) and Start along the bottom.
+- **The match settings** take the compact layout: buttons three to a row, four on a screen wide
+  enough to keep each 236 px (a phone held sideways, 1164 × 524), each saying its own name; the
+  nation's sheet and Start along the bottom. The sheet shows as many of the nation's things as fit
+  whole, a page at a time: its last line says how many more ("› 4 more"), a tap on it turns to
+  them, and on the last page ("› From the start") back. Three to a row on a phone left the sheet
+  four lines, a nation's name and two of its things (2026-12-09); four leave it nine, six
+  things to a page: the Ottomans' sixteen are three pages.
 - A touch screen is one of two things: a phone (`hud::TouchScreen`, put in on Android and in a
   browser whose primary pointer is coarse) or a screen last used with a finger. On a phone all of
   the above holds from the first frame (until 2026-12-08 the quick buttons' size, the folding and

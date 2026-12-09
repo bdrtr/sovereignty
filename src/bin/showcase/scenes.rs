@@ -121,7 +121,7 @@ const VILLAGE_PATH: [Key; 5] = [
     key(7.0, (11.0, 1.0), 15.0, 33.0, -18.0),
     key(13.0, (-3.0, 3.0), 22.0, 42.0, 8.0),
     key(19.0, (-12.0, 5.0), 19.0, 40.0, 32.0),
-    key(25.0, (-1.0, -2.0), 32.0, 50.0, 8.0),
+    key(25.0, (5.0, -6.0), 35.0, 50.0, 10.0),
 ];
 
 /// Every scene, in the order `all` films them.
@@ -147,7 +147,7 @@ pub fn all() -> Vec<Scene> {
             lead: 10.0,
             pace: 1.0,
             keys: &VILLAGE_PATH,
-            stills: &[3.0, 10.0, 16.0, 23.0],
+            stills: &[3.0, 10.0, 16.0, 24.5],
             chosen: &["villager"],
             hud: Hud { south: 5.0, height: 30.0 },
         },

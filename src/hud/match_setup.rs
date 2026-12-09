@@ -40,8 +40,15 @@ const COLUMNS: usize = 3;
 const CELL_HEIGHT: f32 = 64.0;
 const CELL_GAP: f32 = 8.0;
 const CELLS_TOP: f32 = 64.0;
+/// The compact layout on a wide screen (a phone's, a browser's): a fourth button to a row where
+/// each is still this wide, the longest words ("Başlangıç çağı: İmparatorluk Çağı", ~195) and a
+/// margin. The row it saves is the nation's sheet's: on a phone of 2400 × 1080 three to a row left
+/// it four lines, the nation's name and two of its things (2026-12-09); four leave it nine.
+const COLUMNS_WIDE: usize = 4;
+const CELL_LEAST: f32 = 236.0;
 /// A line on the nation's sheet, about: how many of the nation's lines the compact sheet holds.
-const LINE: f32 = 19.0;
+/// The 16 px face's lines are 16 apart (measured on a phone's frame, 2026-12-09); a little over.
+const LINE: f32 = 16.5;
 /// A button that cannot change (a test map's size and seed).
 const FIXED: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.25);
 /// How wide a letter of the 16 px face is, about: how many fit across the sheet.
@@ -146,6 +153,9 @@ pub struct MatchSetup {
     players: Vec<(Entity, Button)>,
     sheet: Entity,
     about: Entity,
+    /// The nation the sheet shows and the first of its things on it: a sheet too short for all of
+    /// them shows them a page at a time, the next at a tap on it.
+    page: (usize, usize),
     error: Entity,
     start: Button,
     back: Button,
@@ -191,6 +201,11 @@ impl MatchSetup {
     pub fn back(&self) -> Entity {
         self.back.0
     }
+
+    /// The nation's sheet, a tap on which turns its page, and the words on it.
+    pub fn sheet(&self) -> (Entity, Entity) {
+        (self.sheet, self.about)
+    }
 }
 
 
@@ -227,12 +242,15 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
     let players_title = label(world, fonts.heading, 21.0, TextAnchor::CenterLeft);
     let players = (0..MOST_PLAYERS).map(|_| (label(world, fonts.body, 17.0, TextAnchor::CenterLeft), button(world, fonts.body, 17.0))).collect();
     let sheet = inset(world);
+    // A tap on the sheet turns its page.
+    world.add_component(sheet, gizmo::ui::Interaction::default());
+    world.add_component(sheet, gizmo::ui::Clicked::default());
     let about = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
     let error = label(world, fonts.body, 16.0, TextAnchor::Center);
     let start = button(world, fonts.heading, 22.0);
     let back = button(world, fonts.heading, 20.0);
     tracing::info!(maps = options.maps.len(), nations = options.nations.len(), "match settings shown");
-    world.insert_resource(MatchSetup { backdrop, panel, title, rows, players_title, players, sheet, about, error, start, back, options, picked });
+    world.insert_resource(MatchSetup { backdrop, panel, title, rows, players_title, players, sheet, about, page: (0, 0), error, start, back, options, picked });
 }
 
 impl Options {
@@ -460,14 +478,32 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
         let nation = setup.options.nations.get(setup.picked.nations[i]).map_or(String::new(), |(id, name)| lang::name(world, Kind::Nation, id, name));
         set_text(world, text, &say(&who, &nation));
     }
-    // What the nation does: all of it, or in the compact layout as many lines as fit.
+    // What the nation does: all of it, or in the compact layout as many lines as fit, a page at a
+    // time, the last line saying what a tap on the sheet shows next.
     let (sheet_at, sheet_size) = layout.sheet();
     place(world, setup.sheet, sheet_at, sheet_size, sheet_size.y > 2.0 * LINE);
     place(world, setup.about, sheet_at + Vec2::new(12.0, 10.0), (sheet_size - Vec2::new(24.0, 20.0)).max(Vec2::ZERO), sheet_size.y > 2.0 * LINE);
+    if setup.page.0 != shown_nation {
+        setup.page = (shown_nation, 0);
+    }
     let about = setup.options.nations.get(shown_nation).map_or(String::new(), |(id, name)| {
         let lines = layout.compact.then(|| ((sheet_size.y - 20.0) / LINE).max(0.0) as usize);
         let things = describe::nation(world, data, id);
-        sheet_text(&lang::name(world, Kind::Nation, id, name), &things, ((sheet_size.x - 24.0) / LETTER) as usize, lines)
+        let from = setup.page.1.min(things.len());
+        let (mut text, next) = sheet_text(&lang::name(world, Kind::Nation, id, name), &things, ((sheet_size.x - 24.0) / LETTER) as usize, lines, from);
+        let turn = match next {
+            Some(n) => Some((lang::text_with(world, "setup.more", &[("n", &(things.len() - n).to_string())]), n)),
+            None if from > 0 => Some((lang::text(world, "setup.from_start"), 0)),
+            None => None,
+        };
+        if let Some((words, to)) = turn {
+            text.push('\n');
+            text.push_str(&words);
+            if clicked(world, setup.sheet) {
+                setup.page.1 = to;
+            }
+        }
+        text
     });
     set_text(world, setup.about, &about);
     // Start, and why it did not — or, while the models are still downloading, how far they are.
@@ -530,24 +566,38 @@ fn close(world: &mut World, setup: MatchSetup) {
     }
 }
 
-/// What a nation does, on a sheet `letters` wide: its name, then each thing it does, cut between
-/// words. With `lines`, only the things that fit in that many lines whole.
-fn sheet_text(name: &str, things: &[String], letters: usize, lines: Option<usize>) -> String {
+/// What a nation does, on a sheet `letters` wide: its name, then each thing it does from the
+/// `from`th, cut between words. With `lines`, only the things that fit in that many lines whole,
+/// one of them left for the caller to say there is more (when they do not all fit, or `from` is
+/// past the first): the text, and the first thing left out — unless none fit at all, a sheet too
+/// short to turn.
+fn sheet_text(name: &str, things: &[String], letters: usize, lines: Option<usize>, from: usize) -> (String, Option<usize>) {
     let mut out = vec![name.to_string(), String::new()];
-    for thing in things {
-        let wrapped = super::command_grid::wrap(thing, letters.max(1));
-        if lines.is_some_and(|most| out.len() + wrapped.len() > most) {
+    let wrapped: Vec<Vec<String>> = things.iter().skip(from).map(|t| super::command_grid::wrap(t, letters.max(1))).collect();
+    let all: usize = wrapped.iter().map(Vec::len).sum();
+    let room = lines.map(|most| if from > 0 || out.len() + all > most { most.saturating_sub(1) } else { most });
+    let mut next = None;
+    for (i, lines) in wrapped.into_iter().enumerate() {
+        if room.is_some_and(|most| out.len() + lines.len() > most) {
+            next = (i > 0).then_some(from + i);
             break;
         }
-        out.extend(wrapped);
+        out.extend(lines);
     }
-    out.join("\n")
+    (out.join("\n"), next)
+}
+
+/// A compact button's width, `columns` of them across a panel `wide`.
+fn cell_width(wide: f32, columns: usize) -> f32 {
+    ((wide - 2.0 * PAD - (columns - 1) as f32 * CELL_GAP) / columns as f32).max(0.0)
 }
 
 /// Where the panel's parts go, in a `window` of layout pixels.
 #[derive(Clone, Copy, Debug)]
 struct Layout {
     compact: bool,
+    /// The compact layout's buttons to a row.
+    columns: usize,
     at: Vec2,
     size: Vec2,
     /// How many players' buttons there are.
@@ -558,17 +608,18 @@ impl Layout {
     fn new(window: Vec2, compact: bool, playing: usize) -> Self {
         let most = if compact { window } else { Vec2::new(WIDTH, HEIGHT) };
         let size = most.min(window - Vec2::splat(2.0 * MARGIN)).max(Vec2::ZERO);
-        Self { compact, at: ((window - size) / 2.0).max(Vec2::ZERO), size, playing }
+        let columns = if cell_width(size.x, COLUMNS_WIDE) >= CELL_LEAST { COLUMNS_WIDE } else { COLUMNS };
+        Self { compact, columns, at: ((window - size) / 2.0).max(Vec2::ZERO), size, playing }
     }
 
     /// The compact layout's button width.
     fn cell_width(&self) -> f32 {
-        ((self.size.x - 2.0 * PAD - (COLUMNS - 1) as f32 * CELL_GAP) / COLUMNS as f32).max(0.0)
+        cell_width(self.size.x, self.columns)
     }
 
     /// The bottom of the compact layout's buttons.
     fn cells_bottom(&self) -> f32 {
-        let rows = (SETTINGS.len() + self.playing).div_ceil(COLUMNS);
+        let rows = (SETTINGS.len() + self.playing).div_ceil(self.columns);
         self.at.y + CELLS_TOP + rows as f32 * (CELL_HEIGHT + CELL_GAP)
     }
 
@@ -576,7 +627,7 @@ impl Layout {
     /// (roomy only): `(name's top-left, (button's top-left, its size))`.
     fn cell(&self, i: usize) -> (Option<Vec2>, (Vec2, Vec2)) {
         if self.compact {
-            let (column, row) = ((i % COLUMNS) as f32, (i / COLUMNS) as f32);
+            let (column, row) = ((i % self.columns) as f32, (i / self.columns) as f32);
             let w = self.cell_width();
             let at = self.at + Vec2::new(PAD + column * (w + CELL_GAP), CELLS_TOP + row * (CELL_HEIGHT + CELL_GAP));
             return (None, (at, Vec2::new(w, CELL_HEIGHT)));
@@ -632,12 +683,32 @@ impl Layout {
 mod tests {
     use super::*;
 
+    /// A phone of 2400 × 1080 held sideways is laid out in 1164 × 524 (`hud::fit` at the touch
+    /// screen's least scale): four buttons to a row, and under them a sheet of nine lines, three
+    /// to a row's five. A screen of 4:3 keeps three, each wide enough.
     #[test]
-    fn a_nation_on_a_short_sheet_shows_only_the_things_that_fit_whole() {
+    fn a_wide_phone_lays_four_to_a_row_and_the_sheet_gets_nine_lines() {
+        let phone = Layout::new(Vec2::new(1164.0, 524.0), true, 2);
+        assert_eq!(phone.columns, 4);
+        let (_, sheet) = phone.sheet();
+        assert_eq!(((sheet.y - 20.0) / LINE) as usize, 9, "{sheet}");
+        let tablet = Layout::new(Vec2::new(1024.0, 768.0), true, 2);
+        assert_eq!(tablet.columns, 3);
+        assert!(tablet.cell_width() >= CELL_LEAST, "{}", tablet.cell_width());
+    }
+
+    #[test]
+    fn a_nation_on_a_short_sheet_shows_the_things_that_fit_whole_a_page_at_a_time() {
         let things = ["Siege, gunpowder and strong infantry.".to_string(), "Extra at the start: 50 gold".to_string(), "Own soldier: Janissary, from the Castle".to_string()];
-        assert_eq!(sheet_text("Ottomans", &things, 80, None).lines().count(), 5);
-        // Narrow: the third thing takes two lines, which a sheet of five has not got.
-        assert_eq!(sheet_text("Ottomans", &things, 30, Some(5)), "Ottomans\n\nSiege, gunpowder and strong\ninfantry.\nExtra at the start: 50 gold");
+        assert_eq!(sheet_text("Ottomans", &things, 80, None, 0), (things.iter().fold("Ottomans\n".to_string(), |s, t| s + "\n" + t), None));
+        // Wide enough, a sheet of five holds them all, and no line is kept for turning it.
+        assert_eq!(sheet_text("Ottomans", &things, 80, Some(5), 0).1, None);
+        // Narrow, the first and third take two lines each: the first page holds the first, a line
+        // kept to say there is more; the second the rest, a line kept to say it goes round.
+        assert_eq!(sheet_text("Ottomans", &things, 30, Some(5), 0), ("Ottomans\n\nSiege, gunpowder and strong\ninfantry.".to_string(), Some(1)));
+        assert_eq!(sheet_text("Ottomans", &things, 30, Some(6), 1), ("Ottomans\n\nExtra at the start: 50 gold\nOwn soldier: Janissary, from\nthe Castle".to_string(), None));
+        // A sheet too short for a single thing is not turned.
+        assert_eq!(sheet_text("Ottomans", &things, 30, Some(3), 0).1, None);
     }
 
     fn options() -> (GameData, Options) {

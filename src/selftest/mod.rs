@@ -95,7 +95,7 @@ pub fn run() -> bool {
     let combat = combat(&dir);
     let ten_minutes = ten_minutes(&dir);
     let fifteen = economy_match(&dir);
-    let settings = match_settings(&dir);
+    let settings = match_settings(&dir) && nation_sheet_on_a_phone(&dir);
     let coast = coast::coast(&dir);
     let river = river::river(&dir);
     let rail = rails::rails(&dir);
@@ -1082,6 +1082,68 @@ fn click_node(run: &mut HeadlessFrames, e: Entity) -> bool {
     run.input.on_mouse_button_released(mouse::LEFT);
     run.frame(FRAME_DT, app::frame);
     true
+}
+
+/// The match settings on a phone held sideways (1164 × 393 logical pixels, laid out at the touch
+/// screen's least scale in 1552 × 524): the Ottomans' sheet has more than its eight lines hold,
+/// says so on its last, and turns a page at a tap, round to its first.
+fn nation_sheet_on_a_phone(dir: &Path) -> bool {
+    use crate::hud::match_setup::MatchSetup;
+    let files = match app::load_data_from(dir) {
+        Ok(files) => files,
+        Err(e) => {
+            tracing::error!("{e}");
+            return false;
+        }
+    };
+    let mut world = World::new();
+    world.insert_resource(WindowInfo { width: 1164.0, height: 393.0 });
+    world.insert_resource(crate::hud::TouchScreen);
+    app::set_up_match(&mut world, files, crate::hud::Fonts::NONE, &sim::MapChoice::Test("duel".into()));
+    let mut run = HeadlessFrames::new(world).add_plugin(UiPlugin);
+    run.frame(FRAME_DT, app::frame);
+    run.frame(FRAME_DT, app::frame);
+    let words = |run: &HeadlessFrames| {
+        let about = run.world.get_resource::<MatchSetup>().map(|s| s.sheet().1)?;
+        run.world.query::<&gizmo::renderer::components::Text>().get(about).map(|t| t.content.clone())
+    };
+    for _ in 0..8 {
+        if run.world.get_resource::<MatchSetup>().is_some_and(|s| s.nation(0) == Some("ottoman")) {
+            break;
+        }
+        if !run.world.get_resource::<MatchSetup>().and_then(|s| s.player(0)).is_some_and(|b| click_node(&mut run, b)) {
+            tracing::error!("the player's nation button is not on a phone's screen");
+            return false;
+        }
+    }
+    let first = words(&run).unwrap_or_default();
+    let Some(sheet) = run.world.get_resource::<MatchSetup>().map(|s| s.sheet().0) else {
+        tracing::error!("the match settings are not on a phone's screen");
+        return false;
+    };
+    if !first.lines().last().is_some_and(|l| l.starts_with('›')) {
+        tracing::error!(sheet = first, "the Ottomans' sheet on a phone does not say there is more");
+        return false;
+    }
+    // Tap by tap through its pages, each a page on, to the last and round to the first.
+    let mut page = first.clone();
+    for taps in 1..=8 {
+        let tapped = click_node(&mut run, sheet);
+        // (the sheet's words are written before its tap is read: the page turned to shows a frame on)
+        run.frame(FRAME_DT, app::frame);
+        let next = words(&run).unwrap_or_default();
+        if !tapped || next == page {
+            tracing::error!(taps, page, "a tap on the nation's sheet did not turn it");
+            return false;
+        }
+        if next == first {
+            tracing::info!(pages = taps, "the nation's sheet on a phone turned round");
+            return true;
+        }
+        page = next;
+    }
+    tracing::error!(page, "the nation's sheet did not come round to its first page in eight taps");
+    false
 }
 
 fn match_settings(dir: &Path) -> bool {

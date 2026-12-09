@@ -436,7 +436,8 @@ pub enum Start {
     Tutorial,
     /// A match only to be looked at (`src/bin/showcase`): its players ordered by what the caller
     /// sends, seen by no player ([`Viewer::ONLOOKER`]), the picture clean ([`view::Clean`]): no
-    /// HUD, no bars, no regions' lines. No replay is kept of it.
+    /// HUD, no regions' lines; bars only as the game draws them over what is not whole, nothing
+    /// being selected. No replay is kept of it.
     Showcase(Box<Scenario>),
 }
 
@@ -518,10 +519,6 @@ pub fn build_scene(scene: &mut gizmo::simple::SceneBuilder, files: DataFiles, st
             sim::replay::finish(scene.world);
             scene.world.insert_resource(Viewer::ONLOOKER);
             scene.world.insert_resource(view::Clean);
-            // Nothing is selected in it: no bars over anything.
-            if let Some(mut style) = scene.world.get_resource_mut::<gizmo::rts::RtsStyle>() {
-                style.bars = gizmo::rts::BarMode::Selected;
-            }
         }
         Start::Tutorial => match start_tutorial(scene.world, files) {
             Ok(scenario) => hud::spawn(scene.world, fonts, &scenario.map),

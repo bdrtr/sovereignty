@@ -36,7 +36,7 @@ PHONE_SHOT = REPO / "target/release/phone_shot"
 BOLD = REPO / "assets/fonts/NotoSans-Bold.ttf"
 
 # The screenshots, in the order the store shows them: `<scene>-hud-<still>` of the showcase, or one
-# of the `SCREENS`. Not the match settings: at a phone's scale their panel fills half the screen.
+# of the `SCREENS`. Not the match settings: a page of buttons, it shows nothing of the game.
 SHOTS = ["battle-hud-2", "village-hud-2", "ships-hud-2", "wall-hud-3", "locomotive-hud-3", "battle-hud-3", "menu"]
 # The game's screens before a match, as `phone_shot --<screen>` draws them at the showcase's phone
 # scale.

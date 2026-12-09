@@ -33,6 +33,7 @@ The engine is a path dependency on a checkout beside this repository:
 cargo run --release              # the game
 cargo run --release -- --test    # plays headless and exits 0 or 1 (what CI runs)
 cargo test                       # unit tests
+cargo fmt --all                  # the code's layout (rustfmt.toml; CI checks it)
 ```
 
 Logging goes to stderr; `GIZMO_LOG=info` (or `debug`, `trace`) shows more, `GIZMO_LOG=off` none.

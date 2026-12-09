@@ -25,12 +25,17 @@ jobs:
           path: tools/Gizmo
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
       - name: Install Linux dependencies
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config libwayland-dev libxkbcommon-dev
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: sovereignty
+      # A gate since 2026-12-10, when the tree was formatted in one commit (listed in
+      # .git-blame-ignore-revs). The style is rustfmt.toml's: the defaults, style_edition pinned.
+      - name: Rustfmt check
+        working-directory: sovereignty
+        run: cargo fmt --all --check
       - name: Clippy
         working-directory: sovereignty
         run: cargo clippy --all-targets -- -D warnings

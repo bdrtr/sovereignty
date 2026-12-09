@@ -22,10 +22,16 @@ In-game text in other languages comes through localisation, never hard-coded str
 ## Gates (all must pass before a commit)
 
 ```bash
+cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 cargo build --release && env -u DISPLAY -u WAYLAND_DISPLAY ./target/release/sovereignty --test
 ```
+
+Run `cargo fmt --all` before committing. The style is `rustfmt.toml`'s, as the engine's: the
+defaults, 100 columns, `style_edition` pinned; a hand-laid table keeps its layout under
+`#[rustfmt::skip]`. The whole tree was formatted in one commit, listed in `.git-blame-ignore-revs`;
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone makes `git blame` skip it.
 
 `--test` plays headless and fails on its own checks **or on any error logged during the run**, by
 the engine or the game. To look at a frame:

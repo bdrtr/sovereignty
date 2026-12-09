@@ -155,17 +155,17 @@ What a phone's launcher, the store, a browser tab and the desktop window show (2
 menu's deep slate, lit a little above the middle as the menu and the browser's loading page are.
 At a launcher's size the wreath's leaves floated apart on their own, so here they grow from two
 thin branches inside their ring (the HUD's 64 px icon keeps none: there they read as a wreath
-already).
+already), meeting at the bottom and tied there with a ribbon in the crown's red.
 
 - `docs/store/icon-512.png`: the store's, a full square (the store rounds the corners).
 - `android/res/`: the launcher's adaptive icon (`android/Cargo.toml` names it), the slate
   behind, the wreath in front inside the 66 dp circle every launcher's mask keeps, and a
   monochrome layer for Android 13's themed icons, its crown's red half clear so the arches show.
-- `web/favicon.png` (64 px) and `assets/ui/app-icon.png` (256 px, built into the game for the
-  window).
+- `web/favicon.png` (64 px): the crown alone, filling the square. A tab shows it at 16 px, where
+  the whole emblem was a red spot in a gold ring.
+- `assets/ui/app-icon.png` (256 px, built into the game for the window).
 
-![The icon as the store rounds it, as a round and a squircle launcher cut it, themed, and at 48 and 16 px](app-icon.png)
+![The icon as the store rounds it, as a round and a squircle launcher cut it, themed, at 48 px, and the tab's crown at 16 px](app-icon.png)
 
 Checked on the emulator's launcher (Android 15, a circle): it reads beside the system's apps.
-Faults: at 16 px (a browser tab) the crown is a red spot in a gold ring; the bottom of the wreath is
-open where a real one is tied.
+Fault: the ribbon's ends are small; at 48 px they are a red dot under the wreath.

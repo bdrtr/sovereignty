@@ -8,7 +8,8 @@ Turkish, and the wide pictures that carry the game's name.
 
 Writes into `docs/store/`:
 - `en/<n>.jpg`, `tr/<n>.jpg`: the screenshots, 1920 x 1080 (Google Play: 16:9, at least 1080 px
-  for a game's to be shown large), the HUD at a phone's scale, in each language.
+  for a game's to be shown large; the web page's alike), the HUD at a phone's scale, in each
+  language.
 - `feature-graphic.jpg`: Google Play's 1024 x 500 banner — a still of the battle, the icon's
   wreath and the name on the menu's slate at its left.
 - `social-preview.jpg`: GitHub's 1280 x 640 card, the same composed wider.
@@ -31,11 +32,15 @@ import kit  # noqa: E402
 REPO = kit.REPO
 STORE = REPO / "docs/store"
 SHOWCASE = REPO / "target/release/showcase"
+PHONE_SHOT = REPO / "target/release/phone_shot"
 BOLD = REPO / "assets/fonts/NotoSans-Bold.ttf"
 
-# The screenshots, in the order the store shows them: `<scene>-hud-<still>` of the showcase. None of
-# the ships: from the player's camera they crowd under the panels, and the player's fleet loses.
-SHOTS = ["battle-hud-2", "wall-hud-3", "locomotive-hud-3", "battle-hud-3", "wall-hud-4"]
+# The screenshots, in the order the store shows them: `<scene>-hud-<still>` of the showcase, or one
+# of the `SCREENS`. Not the match settings: at a phone's scale their panel fills half the screen.
+SHOTS = ["battle-hud-2", "village-hud-2", "ships-hud-2", "wall-hud-3", "locomotive-hud-3", "battle-hud-3", "menu"]
+# The game's screens before a match, as `phone_shot --<screen>` draws them at the showcase's phone
+# scale.
+SCREENS = ["settings", "menu"]
 # The wide pictures' still (`--hud` not given: no one's sight, no HUD).
 BANNER = "battle-2"
 LANGUAGES = {"en": "en_US.UTF-8", "tr": "tr_TR.UTF-8"}
@@ -44,9 +49,10 @@ NAME, SLATE = (238, 241, 245), (7, 9, 13)
 
 
 def film(frames):
-    """Films the stills: every scene without the HUD, then with it in each language."""
-    if not SHOWCASE.exists():
-        sys.exit("build it first: cargo build --release --bin showcase")
+    """Films the stills: every scene without the HUD, then with it in each language, and the match
+    settings and the main menu at the same phone's scale."""
+    if not SHOWCASE.exists() or not PHONE_SHOT.exists():
+        sys.exit("build them first: cargo build --release --bin showcase --bin phone_shot")
     env = dict(os.environ, ALSA_CONFIG_PATH=str(REPO / "target/null-asound.conf"))
     takes = [("film", [], None)] + [(lang, ["--hud"], locale) for lang, locale in LANGUAGES.items()]
     for folder, flags, locale in takes:
@@ -54,6 +60,11 @@ def film(frames):
             env.update(LANG=locale, LC_ALL=locale)
         subprocess.run([str(SHOWCASE), "all", "--stills-only", "--out", str(frames / folder), *flags],
                        check=True, env=env, cwd=REPO, stdout=subprocess.DEVNULL)
+        if locale:
+            for screen in SCREENS:
+                subprocess.run([str(PHONE_SHOT), str(frames / folder / f"{screen}.png"), "--frame", "1920", "1080",
+                                "--density", "2.2", "--safe", "0", "0", "0", "0", f"--{screen}"],
+                               check=True, env=env, cwd=REPO, stdout=subprocess.DEVNULL)
 
 
 def screenshots(frames):

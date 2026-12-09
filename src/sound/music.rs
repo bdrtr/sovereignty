@@ -44,8 +44,9 @@ pub(super) fn update(world: &mut World, music: &mut Music) {
     }
 }
 
-/// The nation the viewer plays.
+/// The nation the viewer plays; one who plays no side (a showcase's onlooker) hears the first's.
 fn viewer_nation(world: &World) -> Option<String> {
     let viewer = world.get_resource::<crate::view::Viewer>()?.player;
-    world.get_resource::<crate::sim::Nations>()?.0.get(&viewer).cloned()
+    let nations = world.get_resource::<crate::sim::Nations>()?;
+    nations.0.get(&viewer).or_else(|| nations.0.values().next()).cloned()
 }

@@ -14,7 +14,12 @@
 # one is installed under `target/tools` (once), so the engine's own, which may differ, stays as it is.
 # One-time setup: `rustup target add wasm32-unknown-unknown`.
 #
+# A link to the page shows a preview where it is shared (`docs/store/social-preview.jpg`); the
+# preview needs the picture's whole address, so SITE_URL, where the page will be served, makes it
+# so. Without it the address stays relative, which some sites do not follow.
+#
 #   tools/web-build.sh          → target/web
+#   SITE_URL=https://example.org/sovereignty tools/web-build.sh
 #   tools/web-build.sh serve    # build, then serve it
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -36,7 +41,10 @@ rm -rf "$out"
 mkdir -p "$out"
 # The functions' names stay in (5 MB, 0.24 MB of the download): a panic's trace names them.
 "$bindgen" --target web --no-typescript --out-dir "$out/pkg" target/wasm32-unknown-unknown/web/sovereignty_web.wasm
-cp web/index.html web/favicon.png "$out/"
+cp web/index.html web/favicon.png docs/store/social-preview.jpg "$out/"
+if [ -n "${SITE_URL:-}" ]; then
+    sed -i "s|content=\"social-preview.jpg\"|content=\"${SITE_URL%/}/social-preview.jpg\"|" "$out/index.html"
+fi
 cp target/pack/data.pak target/pack/assets.pak target/pack/models.pak "$out/"
 
 # The module first: the page starts it with the first file it downloaded.

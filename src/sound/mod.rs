@@ -200,17 +200,19 @@ pub fn want(world: &mut World) {
     world.insert_resource(Wanted);
 }
 
-/// Opens the output device and reads the sounds; without a device the game is silent, and says so
-/// once.
+/// Opens the output device, unless the world has its sound already, and reads the sounds; without
+/// a device the game is silent, and says so once.
 fn open(world: &mut World) {
-    let manager = match AudioManager::new() {
-        Ok(m) => m,
-        Err(e) => {
-            tracing::warn!(%e, "no sound: the output device did not open");
-            return;
+    // (a showcase hears into a mix of its own, already there: no device)
+    if world.get_resource::<AudioManager>().is_none() {
+        match AudioManager::new() {
+            Ok(m) => world.insert_resource(m),
+            Err(e) => {
+                tracing::warn!(%e, "no sound: the output device did not open");
+                return;
+            }
         }
-    };
-    world.insert_resource(manager);
+    }
     let root = crate::data::root().join("assets/audio/sfx");
     let mut loaded = 0;
     if let Some(mut audio) = world.get_resource_mut::<AudioManager>() {
@@ -349,11 +351,28 @@ fn shot(world: &World, from: crate::sim::SimId, splash: bool) -> Cue {
 }
 
 /// The ears, left and right: over the point the camera looks at, apart along the screen's
-/// left-to-right (the camera looks north, so east is right).
+/// left-to-right (the strategy camera looks north, so east is right; a flown one has its own).
 fn ears(world: &World) -> Ears {
-    let (focus, height) = world.get_resource::<crate::view::camera::RtsCamera>().map_or((Vec2::ZERO, crate::view::camera::START_HEIGHT), |c| (c.focus, c.height));
-    let (up, apart) = (height * EAR_HEIGHT, height * EAR_SPREAD);
-    ([focus.x - apart, up, focus.y], [focus.x + apart, up, focus.y])
+    let (focus, height, right) = world
+        .get_resource::<crate::view::camera::RtsCamera>()
+        .map(|c| (c.focus, c.height, Vec2::X))
+        .or_else(|| looked_at(world))
+        .unwrap_or((Vec2::ZERO, crate::view::camera::START_HEIGHT, Vec2::X));
+    let (up, apart) = (height * EAR_HEIGHT, right * height * EAR_SPREAD);
+    ([focus.x - apart.x, up, focus.y - apart.y], [focus.x + apart.x, up, focus.y + apart.y])
+}
+
+/// With no strategy camera (a showcase flies its own): where the primary camera looks on the
+/// ground, how high it is, and which way its right is on the ground.
+fn looked_at(world: &World) -> Option<(Vec2, f32, Vec2)> {
+    let cameras = world.query::<(&gizmo::prelude::Camera, &Transform)>();
+    let (_, t) = cameras.iter().find(|(c, _)| c.primary)?;
+    let forward = t.rotation * Vec3::NEG_Z;
+    let right = t.rotation * Vec3::X;
+    let right = Vec2::new(right.x, right.z).try_normalize()?;
+    // (a camera looking up or level sees no ground: heard from straight below it)
+    let ground = if forward.y < -1e-3 { t.position + forward * (t.position.y / -forward.y) } else { t.position };
+    Some((Vec2::new(ground.x, ground.z), t.position.y.max(0.0), right))
 }
 
 #[cfg(test)]

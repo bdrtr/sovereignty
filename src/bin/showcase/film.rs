@@ -1,22 +1,22 @@
 //! Filming a scene: its match built with no window, the camera flown along the scene's path, each
-//! frame read back and handed to `ffmpeg`.
+//! frame read back and handed to `ffmpeg`, and the frame's length of the game's sound with it.
 
-use std::io::Write;
+use std::fs::File;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
+use gizmo::audio::AudioManager;
 use gizmo::core::window::{DisplayScale, SafeArea};
 use gizmo::prelude::*;
 use gizmo::rts::{SelectMode, Selection};
 use sovereignty::app;
 use sovereignty::control::quick::{self, Quick};
-use sovereignty::lang;
-use sovereignty::prefs::{Kept, Prefs};
 use sovereignty::sim::SimUnit;
-use sovereignty::view::camera::RtsCamera;
+use sovereignty::view::camera::{RtsCamera, MAX_HEIGHT, MIN_HEIGHT};
 use sovereignty::view::{SimView, Viewer};
 
-use crate::scenes::{Key, Scene};
+use crate::scenes::{Hud, Key, Scene};
 
 /// How the scenes are filmed.
 pub struct Take {
@@ -40,6 +40,9 @@ const PHONE_DENSITY: f32 = 2.2;
 /// (`sim::clock::MAX_STEPS_PER_FRAME` steps), so none is dropped.
 const LEAD_DT: f32 = 0.2;
 
+/// The film's sound: stereo at this rate, the game's own mix as a device would play it.
+const SOUND_RATE: u32 = 48_000;
+
 /// Plays `scene` and writes its film and stills into `out`; the files written, the film first.
 /// Fails on an error logged while it played, as `--test` does: a showcase shows the game working.
 pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
@@ -53,11 +56,7 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
         app::build_scene(s, files.take().expect("the scene is built once"), &start, None);
     })?
     .add_plugin(gizmo::ui::UiPlugin);
-    // The game as it ships, in the system's language: not the settings this machine's player kept
-    // (and nothing written back to them).
-    run.world.remove_resource::<Kept>();
-    run.world.insert_resource(Prefs::default());
-    lang::follow(&mut run.world);
+    app::as_shipped(&mut run.world);
     if take.hud {
         let width = take.width as f32;
         run.world.insert_resource(DisplayScale::from_window(width, width, PHONE_DENSITY));
@@ -68,13 +67,19 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
         // path.
         run.world.remove_resource::<RtsCamera>();
     }
-    let look = |world: &mut World, t: f32| if take.hud { follow(world, scene.keys, t, scene.hud_south) } else { place(world, scene.keys, t) };
+    // The game hears into a mix of the film's own (`sound` uses it rather than open a device), and
+    // each frame its length of the mix is pulled: the sound in step with the pictures, however
+    // long they took to draw. The lead's is pulled and let go, so what it started has played out.
+    let (audio, mut mix) = AudioManager::offline(2, SOUND_RATE);
+    run.world.insert_resource(audio);
+    let look = |world: &mut World, t: f32| if take.hud { follow(world, scene.keys, t, scene.hud) } else { place(world, scene.keys, t) };
     let mut direct = (scene.direct)();
     let mut played = 0.0;
     while played < scene.lead {
         direct(&mut run.world);
         look(&mut run.world, 0.0);
         run.frame(LEAD_DT, app::frame);
+        mix.pull((SOUND_RATE as f32 * LEAD_DT / scene.pace) as usize);
         played += LEAD_DT;
     }
     if take.hud {
@@ -91,6 +96,7 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
         direct(&mut run.world);
         look(&mut run.world, t);
         run.frame(scene.pace / take.fps as f32, app::frame);
+        let sound = mix.pull(sound_frames(i, take.fps));
         let still = stills.next_if(|&s| t >= s).is_some();
         if film.is_none() && !still {
             continue;
@@ -100,7 +106,7 @@ pub fn shoot(scene: &Scene, take: &Take, out: &Path) -> Result<Vec<PathBuf>, Box
             return Err("the frame could not be read back".into());
         }
         if let Some(film) = &mut film {
-            film.add(&pixels)?;
+            film.add(&pixels, &sound)?;
         }
         if still {
             let path = out.join(format!("{name}-{}.png", written.len() + 1));
@@ -140,11 +146,12 @@ fn choose(world: &mut World, kinds: &[&str]) {
 }
 
 /// Turns the player's strategy camera to the focus of the scene's path at film second `t`, from
-/// its own height and tilt, `south` metres south of it.
-fn follow(world: &mut World, keys: &[Key], t: f32, south: f32) {
+/// its own tilt, where the scene's `hud` puts it.
+fn follow(world: &mut World, keys: &[Key], t: f32, hud: Hud) {
     let focus = Key::at(keys, t).focus;
     if let Some(mut camera) = world.remove_resource::<RtsCamera>() {
-        camera.look_at(Vec2::new(focus.0, focus.1 + south));
+        camera.height = hud.height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+        camera.look_at(Vec2::new(focus.0, focus.1 + hud.south));
         camera.apply(world);
         world.insert_resource(camera);
     }
@@ -164,9 +171,20 @@ fn place(world: &mut World, keys: &[Key], t: f32) {
     }
 }
 
-/// A film being written: `ffmpeg` reading frames of RGBA on its standard input.
+/// How many frames of sound go with film frame `i`: the second's, shared out so that no
+/// fraction is lost whatever the rate.
+fn sound_frames(i: u32, fps: u32) -> usize {
+    let at = |n: u32| (u64::from(n) * u64::from(SOUND_RATE) / u64::from(fps)) as usize;
+    at(i + 1) - at(i)
+}
+
+/// A film being written: `ffmpeg` reading frames of RGBA on its standard input into the pictures
+/// alone, the sound kept beside them as raw samples; the two put together when it is finished.
 struct Film {
     ffmpeg: Child,
+    pictures: PathBuf,
+    sound: BufWriter<File>,
+    sound_path: PathBuf,
     path: PathBuf,
 }
 
@@ -174,17 +192,21 @@ impl Film {
     fn open(path: PathBuf, take: &Take) -> std::io::Result<Self> {
         let size = format!("{}x{}", take.width, take.height);
         let fps = take.fps.to_string();
+        let pictures = path.with_extension("pictures.mp4");
         let ffmpeg = Command::new("ffmpeg")
             .args(["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-r", &fps, "-i", "-"])
-            .args(["-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"])
-            .arg(&path)
+            .args(["-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p"])
+            .arg(&pictures)
             .stdin(Stdio::piped())
             .spawn()?;
-        Ok(Self { ffmpeg, path })
+        let sound_path = path.with_extension("sound.f32");
+        Ok(Self { ffmpeg, pictures, sound: BufWriter::new(File::create(&sound_path)?), sound_path, path })
     }
 
-    fn add(&mut self, pixels: &[u8]) -> std::io::Result<()> {
-        self.ffmpeg.stdin.as_mut().expect("opened with a pipe").write_all(pixels)
+    /// A frame's pixels and its sound, its stereo samples interleaved.
+    fn add(&mut self, pixels: &[u8], sound: &[f32]) -> std::io::Result<()> {
+        self.ffmpeg.stdin.as_mut().expect("opened with a pipe").write_all(pixels)?;
+        sound.iter().try_for_each(|s| self.sound.write_all(&s.to_le_bytes()))
     }
 
     fn finish(mut self) -> std::io::Result<PathBuf> {
@@ -193,6 +215,21 @@ impl Film {
         if !status.success() {
             return Err(std::io::Error::other(format!("ffmpeg ended with {status}")));
         }
+        self.sound.flush()?;
+        let rate = SOUND_RATE.to_string();
+        let status = Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-y", "-i"])
+            .arg(&self.pictures)
+            .args(["-f", "f32le", "-ar", &rate, "-ac", "2", "-i"])
+            .arg(&self.sound_path)
+            .args(["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"])
+            .arg(&self.path)
+            .status()?;
+        if !status.success() {
+            return Err(std::io::Error::other(format!("ffmpeg ended with {status} laying the sound under the pictures")));
+        }
+        std::fs::remove_file(&self.pictures)?;
+        std::fs::remove_file(&self.sound_path)?;
         Ok(self.path)
     }
 }

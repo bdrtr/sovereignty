@@ -1,4 +1,4 @@
-//! `phone_shot <out.png> [--frame W H] [--density D] [--safe L T R B] [--select home|idle|none] [--settings]`:
+//! `phone_shot <out.png> [--frame W H] [--density D] [--safe L T R B] [--select home|idle|none] [--settings | --menu]`:
 //! the test duel drawn with no window as a phone shows it, and a picture of it — to look at the
 //! HUD's phone layout (its scale, its safe area, the touch screen's folded grid) without a phone.
 //!
@@ -6,7 +6,8 @@
 //! pixels per logical one, and a camera hole covering 80 frame pixels at the left; a touch screen
 //! first, as on Android. A finger taps the ground first; then the town center is selected (`home`),
 //! a villager (`idle`) or nothing. `--settings` shows the match settings instead, as the phone's
-//! game opens.
+//! game opens; `--menu` the main menu, as a computer's or the browser's does. The game is as it
+//! ships, in the system's language (`LANG`), not with the settings this machine's player kept.
 
 use gizmo::core::input::touch::TouchPhase;
 use gizmo::core::window::{DisplayScale, SafeArea};
@@ -22,7 +23,7 @@ fn main() {
     gizmo::core::logger::install_console_subscriber();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(out) = args.first().filter(|a| !a.starts_with("--")).cloned() else {
-        eprintln!("usage: phone_shot <out.png> [--frame W H] [--density D] [--safe L T R B] [--select home|idle|none] [--settings]");
+        eprintln!("usage: phone_shot <out.png> [--frame W H] [--density D] [--safe L T R B] [--select home|idle|none] [--settings | --menu]");
         std::process::exit(2);
     };
     let after = |flag: &str, n: usize| -> Option<Vec<f32>> {
@@ -46,12 +47,17 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let settings = args.iter().any(|a| a == "--settings");
+    let flag = |f: &str| args.iter().any(|a| a == f);
+    let (settings, menu) = (flag("--settings"), flag("--menu"));
+    let map = MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: 1 };
     let start = if settings {
-        app::Start::Settings(MapChoice::Made { template: "plateau".into(), size: "1v1".into(), seed: 1 })
+        app::Start::Settings(map)
+    } else if menu {
+        app::Start::Menu(map)
     } else {
         app::Start::Now(Box::new(Scenario::test_duel()), app::Opponents::Nobody)
     };
+    let on_screens = settings || menu;
     let mut files = Some(files);
     let built = gizmo::simple::GpuFrames::new(frame[0] as u32, frame[1] as u32, |scene, _| {
         app::build_scene(scene, files.take().expect("the scene is built once"), &start, None);
@@ -68,12 +74,13 @@ fn main() {
     run.world.insert_resource(DisplayScale::from_window(frame[0], frame[0], density));
     run.world.insert_resource(SafeArea { left: safe[0], top: safe[1], right: safe[2], bottom: safe[3] });
     run.world.insert_resource(sovereignty::hud::TouchScreen);
+    app::as_shipped(&mut run.world);
     for i in 0..=FRAMES + 2 {
         match i {
-            // A finger on open ground: nothing selected (not on the settings, where it would press a
+            // A finger on open ground: nothing selected (not on the menus, where it would press a
             // button).
-            5 if !settings => run.input.on_touch(1, TouchPhase::Started, frame[0] * 0.2, frame[1] * 0.45),
-            6 if !settings => run.input.on_touch(1, TouchPhase::Ended, frame[0] * 0.2, frame[1] * 0.45),
+            5 if !on_screens => run.input.on_touch(1, TouchPhase::Started, frame[0] * 0.2, frame[1] * 0.45),
+            6 if !on_screens => run.input.on_touch(1, TouchPhase::Ended, frame[0] * 0.2, frame[1] * 0.45),
             30 => match select {
                 "home" => quick::perform(&mut run.world, Quick::Home),
                 "idle" => quick::perform(&mut run.world, Quick::Idle),

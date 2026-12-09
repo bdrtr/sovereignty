@@ -440,6 +440,15 @@ pub enum Start {
     Showcase(Box<Scenario>),
 }
 
+/// The game as it ships, after [`build_scene`]: the default settings, in the system's language,
+/// rather than those this machine's player kept, and nothing written back to them (a showcase's
+/// pictures, the phone's).
+pub fn as_shipped(world: &mut World) {
+    world.remove_resource::<crate::prefs::Kept>();
+    world.insert_resource(crate::prefs::Prefs::default());
+    crate::lang::follow(world);
+}
+
 /// How many pixels a frame in the browser is drawn with, at most (the page stretches it over the
 /// canvas). The engine's own is 640 × 360, which blurs every line of the HUD's text; a full HD
 /// frame's worth keeps a laptop's screen sharp and a 4K one from costing four times that.

@@ -11,7 +11,7 @@ Writes:
   `android/res/mipmap-anydpi-v26/ic_launcher.xml`: the launcher's adaptive icon, its layers 108 dp
   square, the wreath inside the 66 dp circle every launcher's mask keeps. The monochrome layer is
   what Android 13's themed icons tint.
-- `web/favicon.png`: the browser tab's, 64 px.
+- `web/favicon.png`: the browser tab's, 64 px: the crown alone, as a tab shows it at 16.
 - `assets/ui/app-icon.png`: the desktop window's, 256 px (built into the game).
 
 Needs rsvg-convert (librsvg) and Pillow, as the HUD's icons do.
@@ -24,6 +24,7 @@ from PIL import ImageChops
 
 import kit
 import orders  # noqa: F401  (registers the drawings)
+from orders import closed_crown
 from registry import ICONS
 
 STORE = kit.REPO / "docs/store"
@@ -51,22 +52,35 @@ STEM = 46
 
 
 def stems():
-    """The wreath's two branches, under its leaves: at the HUD's 64 px the leaves read as a wreath
-    alone; at a launcher's size they float apart without them."""
+    """The wreath's two branches, under its leaves, meeting at the bottom: at the HUD's 64 px the
+    leaves read as a wreath alone; at a launcher's size they float apart without them."""
     out = []
     for side in (-1, 1):
-        a0, a1 = math.pi / 2 + side * 0.22, math.pi / 2 + side * 2.42
+        a0, a1 = math.pi / 2, math.pi / 2 + side * 2.42
         x0, y0 = 64 + STEM * math.cos(a0), 66 + STEM * math.sin(a0)
         x1, y1 = 64 + STEM * math.cos(a1), 66 + STEM * math.sin(a1)
         out.append(kit.stroke(f"M {x0:.1f},{y0:.1f} A {STEM} {STEM} 0 0 {1 if side > 0 else 0} {x1:.1f},{y1:.1f}", kit.GOLD.dark, 3.5))
     return out
 
 
+def tie():
+    """Where the branches meet, tied: a ribbon's two ends hanging from a knot, in the crown's red."""
+    x, y = 64, 66 + STEM
+    tails = [kit.poly([(x + side * 1, y - 1), (x + side * 12, y + 9), (x + side * 9, y + 14), (x + side * 6, y + 10), (x - side * 2, y + 4)], kit.RED.base, 1.5)
+             for side in (-1, 1)]
+    return [tails, kit.ellipse(x, y + 1, 6.5, 5, kit.RED.dark), kit.ellipse(x, y, 4.5, 3.5, kit.RED.base)]
+
+
 def emblem(span):
     """The wreath and crown, scaled to span `span` of the square about its middle. The HUD's icon
     spans 126 of its 128 units, its middle at (64, 66)."""
     scale = span * 128 / 126
-    return kit.place([stems(), ICONS["sovereignty_age"]()], dy=-2 * scale, scale=scale, about=(64, 64))
+    return kit.place([stems(), ICONS["sovereignty_age"](), tie()], dy=-2 * scale, scale=scale, about=(64, 64))
+
+
+def crown():
+    """The crown alone, filling the square: a browser tab's 16 px has no room for the wreath."""
+    return kit.place(closed_crown(orb=True), dy=17, scale=1.0, about=(64, 64))
 
 
 def monochrome(image):
@@ -106,7 +120,7 @@ def write():
         '    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>\n'
         '</adaptive-icon>\n')
     written.append(anydpi / "ic_launcher.xml")
-    kit.render([slate(), emblem(STORE_SPAN)], 64).save(WEB / "favicon.png", optimize=True)
+    kit.render([slate(), crown()], 64).save(WEB / "favicon.png", optimize=True)
     written.append(WEB / "favicon.png")
     kit.render([slate(), emblem(STORE_SPAN)], 256).save(kit.REPO / "assets/ui/app-icon.png", optimize=True)
     written.append(kit.REPO / "assets/ui/app-icon.png")

@@ -46,6 +46,20 @@ fn the_ears_hang_over_the_point_looked_at_left_to_the_west_and_higher_and_wider_
     assert!(high_left[1] > left[1] && high_right[0] - high_left[0] > right[0] - left[0]);
 }
 
+/// With no strategy camera (a showcase's flown camera), the ears hang over the ground the primary
+/// camera looks at, apart along its right: turned to look west, its left ear is to the south.
+#[test]
+fn without_the_strategy_camera_the_ears_follow_the_primary_camera_turned() {
+    let mut world = World::new();
+    let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_4);
+    world.spawn_bundle((Transform::new(Vec3::new(30.0, 20.0, 5.0)).with_rotation(rotation), gizmo::prelude::Camera::new(0.6, 0.1, 500.0, true)));
+    let (left, right) = ears(&world);
+    let middle = Vec2::new((left[0] + right[0]) / 2.0, (left[2] + right[2]) / 2.0);
+    assert!(middle.distance(Vec2::new(10.0, 5.0)) < 1e-3, "over the ground looked at, 20 m west: {middle}");
+    assert!(left[2] > right[2] && (left[0] - right[0]).abs() < 1e-3, "left to the south, looking west: {left:?} {right:?}");
+    assert!((left[1] - 20.0 * EAR_HEIGHT).abs() < 1e-3);
+}
+
 #[test]
 fn a_take_is_one_of_the_cues_files_at_a_pitch_near_its_own() {
     let mut hearing = Hearing { dice: 0x9E37_79B9, ..Default::default() };

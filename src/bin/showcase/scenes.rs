@@ -5,7 +5,7 @@
 use gizmo::prelude::*;
 use sovereignty::data::{Age, GameData};
 use sovereignty::sim::settings::MatchSettings;
-use sovereignty::sim::{Command, CommandKind, CommandQueue, MapChoice, PlacedBuilding, PlacedUnit, PlayerId, Scenario, SimBuilding, SimClock, SimId, SimUnit};
+use sovereignty::sim::{Combat, Command, CommandKind, CommandQueue, MapChoice, MapNode, PlacedBuilding, PlacedUnit, PlayerId, Scenario, SimBuilding, SimClock, SimId, SimResource, SimUnit};
 
 /// A scene of the showcase.
 pub struct Scene {
@@ -27,10 +27,20 @@ pub struct Scene {
     pub stills: &'static [f32],
     /// What the first player has selected in a take with the HUD, by kind; none: their army.
     pub chosen: &'static [&'static str],
-    /// How far south of the path's focus the player's camera looks in a take with the HUD,
-    /// metres: the phone's panels cover the screen's lower half, so what is filmed is put higher
-    /// (7 m: a quarter of the screen, from the camera's starting 30 m, tilted 55°, 35° across).
-    pub hud_south: f32,
+    /// Where the player's camera is in a take with the HUD.
+    pub hud: Hud,
+}
+
+/// The player's strategy camera in a take with the HUD: following the path's focus from its own
+/// tilt, at a height of its range.
+#[derive(Clone, Copy, Debug)]
+pub struct Hud {
+    /// How far south of the path's focus it looks, metres: the phone's panels cover the screen's
+    /// lower half, so what is filmed is put higher (7 m: a quarter of the screen, from 30 m up,
+    /// tilted 55°, 35° across; the farther up, the more).
+    pub south: f32,
+    /// Its height, metres, within the camera's range (`view::camera::MIN_HEIGHT` to `MAX_HEIGHT`).
+    pub height: f32,
 }
 
 /// Gives a scene's orders, through the command queue, as the match plays.
@@ -74,12 +84,15 @@ const BATTLE_PATH: [Key; 5] = [
     key(26.0, (6.0, 0.0), 15.0, 32.0, 50.0),
 ];
 
+/// Over the two lines closing in the middle of the coast, to where the fight is decided (22 s, the
+/// Ottomans down to two ships, which then make off north-east). Looking west, toward the shore:
+/// the map's edge (x 80) is behind the camera, the nearest ground it sees some 13 m short of it.
 const SHIPS_PATH: [Key; 5] = [
     key(0.0, (62.0, 34.0), 16.0, 30.0, 70.0),
-    key(8.0, (62.0, 14.0), 24.0, 38.0, 85.0),
-    key(16.0, (62.0, 0.0), 30.0, 46.0, 95.0),
-    key(24.0, (62.0, -4.0), 20.0, 36.0, 110.0),
-    key(30.0, (60.0, -6.0), 15.0, 30.0, 120.0),
+    key(7.0, (62.0, 16.0), 24.0, 38.0, 80.0),
+    key(13.0, (62.0, 2.0), 30.0, 46.0, 90.0),
+    key(18.0, (63.0, -6.0), 26.0, 42.0, 90.0),
+    key(22.0, (63.0, -12.0), 22.0, 38.0, 95.0),
 ];
 
 const WALL_PATH: [Key; 5] = [
@@ -102,6 +115,15 @@ const RAILWAY_PATH: [Key; 7] = [
     key(14.0, (0.0, 9.0), 34.0, 46.0, 0.0),
 ];
 
+/// Low by the woodcutters, across the town center and the farms, and up over the whole village.
+const VILLAGE_PATH: [Key; 5] = [
+    key(0.0, (21.0, 4.0), 9.0, 26.0, -40.0),
+    key(7.0, (11.0, 1.0), 15.0, 33.0, -18.0),
+    key(13.0, (-3.0, 3.0), 22.0, 42.0, 8.0),
+    key(19.0, (-12.0, 5.0), 19.0, 40.0, 32.0),
+    key(25.0, (-1.0, -2.0), 32.0, 50.0, 8.0),
+];
+
 /// Every scene, in the order `all` films them.
 pub fn all() -> Vec<Scene> {
     vec![
@@ -115,19 +137,31 @@ pub fn all() -> Vec<Scene> {
             keys: &BATTLE_PATH,
             stills: &[2.0, 11.0, 16.0, 23.0],
             chosen: &[],
-            hud_south: 5.0,
+            hud: Hud { south: 5.0, height: 30.0 },
+        },
+        Scene {
+            name: "village",
+            about: "a village at work: wood, gold, farms, a barracks going up",
+            scenario: village,
+            direct: || once(set_to_work),
+            lead: 10.0,
+            pace: 1.0,
+            keys: &VILLAGE_PATH,
+            stills: &[3.0, 10.0, 16.0, 23.0],
+            chosen: &["villager"],
+            hud: Hud { south: 5.0, height: 30.0 },
         },
         Scene {
             name: "ships",
             about: "two fleets close on the coast; the beaten go down",
             scenario: ships,
-            direct: || once(ships_engage),
+            direct: hunt,
             lead: 0.0,
             pace: 2.0,
             keys: &SHIPS_PATH,
-            stills: &[3.0, 14.0, 22.0, 28.0],
-            chosen: &[],
-            hud_south: 7.0,
+            stills: &[3.0, 12.0, 17.0, 21.0],
+            chosen: &["galleon", "galley", "fire_ship", "siege_ship"],
+            hud: Hud { south: 8.0, height: 45.0 },
         },
         Scene {
             name: "wall",
@@ -139,7 +173,7 @@ pub fn all() -> Vec<Scene> {
             keys: &WALL_PATH,
             stills: &[4.0, 11.0, 18.0, 25.0],
             chosen: &[],
-            hud_south: 3.0,
+            hud: Hud { south: 3.0, height: 30.0 },
         },
         Scene {
             name: "locomotive",
@@ -151,7 +185,7 @@ pub fn all() -> Vec<Scene> {
             keys: &RAILWAY_PATH,
             stills: &[1.0, 3.2, 5.9, 13.5],
             chosen: &["steam_locomotive"],
-            hud_south: 7.0,
+            hud: Hud { south: 7.0, height: 30.0 },
         },
     ]
 }
@@ -324,10 +358,98 @@ fn charge_all(world: &mut World) {
     }
 }
 
-// The ships: two fleets of ten, along the coast's deep water, north and south.
+// The village: a town in the middle of the steppe in the Kingdom age, its own wood and gold
+// beside it: woodcutters by the lumber camp to the east, miners at the gold to the north,
+// farmers in the fields round the mill to the west, builders putting up a barracks in front.
+
+/// Where the village's town center stands; the rest is placed from it.
+const VILLAGE: Vec2 = Vec2::new(1.0, 1.0);
+
+/// The village's villagers at work on its resources.
+const VILLAGERS: usize = 18;
+
+/// Where two builders, standing by it, put up a barracks, from the town center: behind the village
+/// to the north-east, out of the camera's way, a third built when the film starts (50 s of work,
+/// some 30 s for two) and finished as it ends.
+const NEW_BARRACKS: Vec2 = Vec2::new(19.0, -19.0);
+
+/// How many build it.
+const BUILDERS: usize = 2;
+
+fn village(data: &GameData) -> Result<Scenario, String> {
+    let mut scenario = made(data, "steppe", 4)?.with_nations(&["byzantine".into(), "ottoman".into()]);
+    scenario.nodes.retain(|n| n.at.length() > 44.0);
+    scenario.settings = Some(settings(data, Age::Kingdom));
+    // (from the town center on odd metres: a footprint of an odd number of cells is centred on
+    // odd metres, a cell's centre, as a node is; one of an even number on even, a cell's corner)
+    let at = |x: f32, z: f32| VILLAGE + Vec2::new(x, z);
+    let mine = |kind: &str, x: f32, z: f32| PlacedBuilding { player: PlayerId(0), kind: kind.into(), at: at(x, z) };
+    scenario.buildings.extend([
+        mine("town_center", 0.0, 0.0),
+        mine("lumber_camp", 16.0, 2.0),
+        mine("mining_camp", 8.0, -16.0),
+        mine("mill", -14.0, 2.0),
+        mine("farm", -20.0, -4.0),
+        mine("farm", -20.0, 2.0),
+        mine("farm", -20.0, 8.0),
+        mine("farm", -14.0, 8.0),
+        mine("farm", -8.0, 8.0),
+        mine("market", -15.0, -15.0),
+        mine("blacksmith", -4.0, -15.0),
+        mine("house", -21.0, -11.0),
+        mine("house", 13.0, -13.0),
+        mine("house", 17.0, -9.0),
+    ]);
+    // A grove east of the lumber camp, ragged at its edge; the gold north of the mining camp.
+    for x in 0..6 {
+        for z in 0..12 {
+            let ragged = (x * 7 + z * 13) % 5 == 0 || x == 0 && z % 3 != 1;
+            if !ragged {
+                scenario.nodes.push(MapNode { kind: "tree".into(), at: at(22.0 + 2.0 * x as f32, -10.0 + 2.0 * z as f32), amount: None });
+            }
+        }
+    }
+    scenario.nodes.extend([at(4.0, -24.0), at(10.0, -24.0)].map(|at| MapNode { kind: "gold_mine".into(), at, amount: None }));
+    // Its people in two rows before the town center, its builders by their site.
+    let villager = |at: Vec2| PlacedUnit { player: PlayerId(0), kind: "villager".into(), at };
+    scenario.units = (0..VILLAGERS).map(|i| villager(at(-8.0 + 2.0 * (i % 9) as f32, 7.0 + 2.0 * (i / 9) as f32))).collect();
+    scenario.units.extend((0..BUILDERS).map(|i| villager(VILLAGE + NEW_BARRACKS + Vec2::new(-6.0, -2.0 * i as f32))));
+    Ok(housed(data, scenario))
+}
+
+/// The village's people to work: those by the barracks' site to put it up, the rest most to the
+/// wood, some to the gold, one to each field.
+fn set_to_work(world: &mut World) {
+    let me = PlayerId(0);
+    let site = VILLAGE + NEW_BARRACKS;
+    let mut villagers: Vec<Thing> = units(world, me).into_iter().filter(|u| u.kind == "villager" && u.at.distance(VILLAGE) < 32.0).collect();
+    villagers.sort_by(|a, b| a.at.distance_squared(site).total_cmp(&b.at.distance_squared(site)));
+    let builders: Vec<SimId> = villagers.drain(..BUILDERS.min(villagers.len())).map(|v| v.id).collect();
+    order(world, me, CommandKind::Build { units: builders, building: "barracks".into(), at: site });
+    let nodes: Vec<Thing> = {
+        let transforms = world.query::<&Transform>();
+        world.query::<(Entity, &SimResource)>().iter().filter_map(|(e, r)| transforms.get(e).map(|t| Thing { id: r.id, kind: r.kind.clone(), at: Vec2::new(t.position.x, t.position.z) })).filter(|n| n.at.distance(VILLAGE) < 30.0).collect()
+    };
+    let (fields, trees, gold) = (of(&nodes, &["farm_field"]), of(&nodes, &["tree"]), of(&nodes, &["gold_mine"]));
+    let people = villagers.iter();
+    // One to a field, and the trees nearest the camp shared out among eight.
+    let mut jobs: Vec<SimId> = fields.iter().map(|f| f.id).collect();
+    let camp = VILLAGE + Vec2::new(16.0, 2.0);
+    let mut near: Vec<&&Thing> = trees.iter().collect();
+    near.sort_by(|a, b| a.at.distance_squared(camp).total_cmp(&b.at.distance_squared(camp)));
+    jobs.extend(near.iter().take(8).map(|t| t.id));
+    jobs.extend(gold.iter().cycle().take(5).map(|g| g.id));
+    for (v, node) in people.zip(jobs) {
+        order(world, me, CommandKind::Gather { units: vec![v.id], node });
+    }
+}
+
+// The ships: two fleets, Byzantium's twelve and the Ottomans' ten, along the coast's deep water,
+// south and north.
 
 fn ships(data: &GameData) -> Result<Scenario, String> {
-    let mut scenario = Scenario::coast_duel().with_nations(&["ottoman".into(), "byzantine".into()]);
+    // (the first player's, Byzantium's fire ships burn the hotter: theirs is the fleet that wins)
+    let mut scenario = Scenario::coast_duel().with_nations(&["byzantine".into(), "ottoman".into()]);
     scenario.settings = Some(settings(data, Age::Sovereignty));
     let columns: [(f32, [&str; 5]); 2] = [(58.0, ["galleon", "galley", "galleon", "fire_ship", "siege_ship"]), (68.0, ["galley", "galleon", "fire_ship", "siege_ship", "galley"])];
     for (player, north) in [(0u8, 1.0f32), (1, -1.0)] {
@@ -338,17 +460,46 @@ fn ships(data: &GameData) -> Result<Scenario, String> {
             }
         }
     }
+    // Byzantium's two more galleons, between its columns: the fight is decided before the film
+    // ends, the Ottoman fleet gone under.
+    scenario.units.extend([38.0, 46.0].map(|z| PlacedUnit { player: PlayerId(0), kind: "galleon".into(), at: Vec2::new(63.0, z) }));
     Ok(housed(data, scenario))
 }
 
-fn ships_engage(world: &mut World) {
-    for (me, them) in [(PlayerId(0), PlayerId(1)), (PlayerId(1), PlayerId(0))] {
-        let (mine, theirs) = (units(world, me), units(world, them));
-        let afloat = |t: &&Thing| t.at.x > 50.0;
-        let mine: Vec<&Thing> = mine.iter().filter(afloat).collect();
-        let theirs: Vec<&Thing> = theirs.iter().filter(afloat).collect();
-        attack_nearest(world, me, &mine, &theirs);
-    }
+/// How often ships standing idle are sent at the nearest enemy, simulation steps (2 s).
+const HUNT_EVERY: u64 = 40;
+
+/// How far an idle ship goes for an enemy, metres: the fight's own, not one fleeing up the coast
+/// out of the camera's sight.
+const HUNT_REACH: f32 = 30.0;
+
+/// Every ship at the nearest enemy ship at the start, and again whenever one stands idle — its
+/// target gone under, no other in its sight (a galleon sees 10 m) — at one within
+/// [`HUNT_REACH`]: the fleets fight it out where the camera looks.
+fn hunt() -> Director {
+    let mut last: Option<u64> = None;
+    Box::new(move |world| {
+        let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+        if last.is_some_and(|l| step < l + HUNT_EVERY) {
+            return;
+        }
+        let first = last.is_none();
+        last = Some(step);
+        let idle: Vec<SimId> = world.query::<(&SimUnit, &Combat)>().iter().filter(|(_, c)| c.target.is_none()).map(|(u, _)| u.id).collect();
+        for (me, them) in [(PlayerId(0), PlayerId(1)), (PlayerId(1), PlayerId(0))] {
+            let (mine, theirs) = (units(world, me), units(world, them));
+            let afloat = |t: &&Thing| t.at.x > 50.0;
+            let theirs: Vec<&Thing> = theirs.iter().filter(afloat).collect();
+            if first {
+                attack_nearest(world, me, &mine.iter().filter(afloat).collect::<Vec<_>>(), &theirs);
+                continue;
+            }
+            for ship in mine.iter().filter(afloat).filter(|t| idle.contains(&t.id)) {
+                let near: Vec<&Thing> = theirs.iter().copied().filter(|t| t.at.distance(ship.at) <= HUNT_REACH).collect();
+                attack_nearest(world, me, &[ship], &near);
+            }
+        }
+    })
 }
 
 // The wall: Byzantium's stone wall across the open ground east of the middle, a gate in it,

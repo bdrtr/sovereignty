@@ -721,6 +721,7 @@ pub fn run_window_then(files: DataFiles, start: Start, stats: Option<FrameStats>
     let mut stats = stats;
     let mut then = Some(then);
     App::<SimpleSceneState>::new("Sovereignty", 1600, 900)
+        .with_icon(include_bytes!("../assets/ui/app-icon.png"))
         .add_plugin(UiPlugin)
         .with_simple_scene(move |scene, _state| {
             let files = files.take().expect("the scene is built once");

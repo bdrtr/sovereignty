@@ -36,7 +36,7 @@ rm -rf "$out"
 mkdir -p "$out"
 # The functions' names stay in (5 MB, 0.24 MB of the download): a panic's trace names them.
 "$bindgen" --target web --no-typescript --out-dir "$out/pkg" target/wasm32-unknown-unknown/web/sovereignty_web.wasm
-cp web/index.html "$out/"
+cp web/index.html web/favicon.png "$out/"
 cp target/pack/data.pak target/pack/assets.pak target/pack/models.pak "$out/"
 
 # The module first: the page starts it with the first file it downloaded.

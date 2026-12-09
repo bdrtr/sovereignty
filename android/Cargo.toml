@@ -33,6 +33,8 @@ apk_name = "sovereignty"
 build_targets = ["aarch64-linux-android"]
 # `data.pak`, `assets.pak` and `models.pak`, written by `cargo run --release --bin pack`.
 assets = "../target/pack"
+# The launcher's icon, drawn by `tools/ui/flat/app_icon.py`.
+resources = "res"
 
 [package.metadata.android.sdk]
 min_sdk_version = 26
@@ -40,6 +42,7 @@ target_sdk_version = 35
 
 [package.metadata.android.application]
 label = "Sovereignty"
+icon = "@mipmap/ic_launcher"
 theme = "@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
 
 [package.metadata.android.application.activity]

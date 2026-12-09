@@ -18,8 +18,9 @@ side shown), nor the regions' borders and rings (`view::Clean`), nor a bar over 
 camera flies a path of keys (a Catmull-Rom curve through focus, height, tilt and turn). The
 frames go to `ffmpeg` (H.264, CRF 18) as `target/showcase/<scene>.mp4`, 1920 × 1080 at 30 a
 second, and four stills a scene as `<scene>-<n>.png`. `--frame W H`, `--fps N`, `--out DIR`
-change that; `--stills-only` writes only the stills. All five take about three minutes on the
-development machine. `ffmpeg` must be on the path.
+change that; `--stills-only` writes only the stills. All five films took 18 minutes on the
+development machine (2026-12-09, other builds running beside it), most of it x264's slow
+preset; the stills alone far less. `ffmpeg` must be on the path.
 
 The films have the game's own sound: the battle where the camera looks, heard from over the
 ground it looks at, and the music (the first side's nation's theme, as nobody plays). The game
@@ -59,4 +60,5 @@ as on the game's first run: `LANG=en_US.UTF-8` or `LANG=tr_TR.UTF-8` picks one.
   string of round puffs), but at speed it trails some 20 m along the line, more a ribbon than a
   cloud.
 - Bars are left out of the films entirely: an army's wounded cannot be told from its whole.
-- The village's barracks goes up behind the town, seen only from the last, highest keys.
+- The village's barracks goes up behind the town, seen only at the top right corner of the last
+  seconds, half out of the frame.

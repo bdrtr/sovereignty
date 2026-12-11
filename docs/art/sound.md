@@ -13,7 +13,8 @@ plays them (`src/sound/`, 2026-12-08):
   a brass call with a new age, a low bell with bad news.
 - **music**: the viewer's nation's, turning with the match — calm, in battle, won or lost
   ([music.md](music.md)).
-- **voice**: none yet (each nation's units in its own language: owner's call on generating them).
+- **voice**: the viewer's own units answering in their nation's language when picked, sent and sent
+  to fight; wired up and scripted (2026-12-11), none recorded yet ([voices.md](voices.md)).
 
 Each channel's level, and all of them together, is the player's: the settings menu's sliders
 (`src/prefs.rs`). By default the music is at 0.45, sfx 0.9, ui 0.7, voice 1.0, all of it 1.0.

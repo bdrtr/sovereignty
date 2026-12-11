@@ -44,7 +44,7 @@ cp assets/textures/*.png "$out/assets/textures/"
 # Its two faces, with their licence.
 mkdir -p "$out/assets/fonts"
 cp assets/fonts/*.ttf assets/fonts/OFL.txt "$out/assets/fonts/"
-# What is heard: the sound effects and each nation's music.
+# What is heard: the sound effects, each nation's music and, once recorded, its units' voices.
 mkdir -p "$out/assets/audio/sfx"
 cp assets/audio/sfx/*.ogg "$out/assets/audio/sfx/"
 for d in assets/audio/music/*/; do
@@ -52,6 +52,9 @@ for d in assets/audio/music/*/; do
     mkdir -p "$out/assets/audio/music/$nation"
     cp "$d"*.ogg "$out/assets/audio/music/$nation/"
 done
+if [ -d assets/audio/voice ]; then
+    cp -r assets/audio/voice "$out/assets/audio/voice"
+fi
 cp ASSETS-LICENSE LICENSE-MIT LICENSE-APACHE "$out/"
 
 cat > "$out/README.txt" <<'TXT'

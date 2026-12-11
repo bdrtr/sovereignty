@@ -52,7 +52,7 @@ Layers, each depending only on those above it (also in `src/lib.rs`):
 | `lang` | the player's language: the interface's words (`assets/locale/*.json`), the names of things | `data`, `prefs` |
 | `sim` | fixed 20 Hz step, command queue, units, map, scenario | `grid`, `data` |
 | `view` | what is drawn: unit views, camera, scene | the above, `sim` read-only |
-| `sound` | what is heard: the battle where it happens (only where the viewer sees), the interface, the music | `prefs`, `data`, `sim` read-only, `view` |
+| `sound` | what is heard: the battle where it happens (only where the viewer sees), the interface, the music, the units' voices | `prefs`, `data`, `sim` read-only, `view` |
 | `ai` | the computer opponents: what they know (their own sight), what they pursue, their orders as commands | `grid`, `data`, `sim` read-only |
 | `tutorial` | the tutorial mission: where the learner is, whether each step's goal holds, what to point at | `data`, `sim` read-only, `view` read-only |
 | `control` | the player's orders (`gizmo::rts`, the command grid) → simulation commands | `sim`, `view`, `lang` |

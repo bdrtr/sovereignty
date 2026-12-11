@@ -15,7 +15,8 @@
 //!   new age, a low bell with bad news (a region lost, a rival near winning) ([`cue`]).
 //! - **The music** (`music`): the viewer's nation's, by how the match goes for them — calm, in
 //!   battle, won or lost ([`music`]).
-//! - `voice` is the units' (each nation's language): none yet.
+//! - **The units** (`voice`): those of the viewer's nation answer them, in its own language, when
+//!   picked and when ordered ([`mod@voice`]). None is recorded yet.
 //!
 //! The sounds are `assets/audio/sfx/<cue>_<n>.ogg`, made by `tools/audio/sfx.py`; each play takes
 //! one of a cue's takes and a slightly different pitch, and a cue does not start again within its
@@ -27,6 +28,7 @@
 //! silent for good, and the Start button is that click.
 
 mod music;
+pub mod voice;
 
 use std::collections::BTreeMap;
 
@@ -221,6 +223,7 @@ struct Hearing {
     /// The channels' levels as last set from the player's settings.
     levels: Option<Volume>,
     music: music::Music,
+    voices: voice::Voices,
 }
 
 impl Hearing {
@@ -311,6 +314,7 @@ pub fn update(world: &mut World, dt: f32) {
         .map(|mut a| std::mem::take(&mut a.0))
         .unwrap_or_default();
     let Some(mut hearing) = world.remove_resource::<Hearing>() else {
+        voice::forget(world);
         return;
     };
     hearing.now += dt;
@@ -324,6 +328,7 @@ pub fn update(world: &mut World, dt: f32) {
         .filter(|(_, what)| matches!(what, Burst::HitUnit | Burst::HitBuilding))
         .count();
     music::update(world, &mut hearing.music, blows, dt);
+    voice::update(world, &mut hearing.voices, dt);
     let volume = world
         .get_resource::<Prefs>()
         .map_or_else(Volume::default, |p| p.volume);

@@ -56,7 +56,8 @@ fn is_data(rel: &str) -> bool {
 
 /// A file of `assets/` the game loads, but for the models and the music (by its path in
 /// `assets/`): the 64-pixel icons, the HUD's drawings (the cog, the arrows) and the nations' motifs
-/// (the sizes it draws), the fonts with their licence, the textures, the sound effects.
+/// (the sizes it draws), the fonts with their licence, the textures, the sound effects and the
+/// units' voices.
 fn is_shipped(rel: &str) -> bool {
     let (dir, file) = rel.rsplit_once('/').unwrap_or(("", rel));
     match dir {
@@ -64,6 +65,7 @@ fn is_shipped(rel: &str) -> bool {
         "textures" => file.ends_with(".png"),
         "fonts" => file.ends_with(".ttf") || file == "OFL.txt",
         "audio/sfx" => file.ends_with(".ogg"),
+        _ if dir.starts_with("audio/voice/") => file.ends_with(".ogg"),
         _ => false,
     }
 }
@@ -92,6 +94,7 @@ mod tests {
             "fonts/OFL.txt",
             "textures/road_rail.png",
             "audio/sfx/clash_1.ogg",
+            "audio/voice/ottoman/rider_sent_1.ogg",
         ] {
             assert!(is_shipped(kept), "{kept} is packed");
         }

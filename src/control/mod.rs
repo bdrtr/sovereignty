@@ -44,10 +44,10 @@ pub fn surrender(world: &mut World) {
 }
 
 /// Queues the frame's orders, and the building it put down, as commands from the viewing player.
-/// Returns how many were queued.
-pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
+/// Returns what was ordered.
+pub fn apply(world: &mut World, frame: &RtsFrame) -> Vec<CommandKind> {
     let Some(player) = world.get_resource::<Viewer>().map(|v| v.player) else {
-        return 0;
+        return Vec::new();
     };
     let step = world.get_resource::<SimClock>().map_or(0, |c| c.step);
     // The haul line's picks first: they arm the next pick, so they need the world mutable.
@@ -56,7 +56,7 @@ pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
         .iter()
         .filter_map(|order| line_pick(world, order))
         .collect();
-    let commands: Vec<Command> = frame
+    let given: Vec<CommandKind> = frame
         .orders
         .iter()
         .filter(|order| !matches!(order.kind, OrderKind::Command(code) if line::is_line(code)))
@@ -64,16 +64,14 @@ pub fn apply(world: &mut World, frame: &RtsFrame) -> usize {
         .chain(lines)
         .chain(frame.placed.and_then(|placed| build(world, &placed)))
         .chain(frame.laid.as_ref().and_then(|laid| build_line(world, laid)))
-        .map(|kind| Command { player, step, kind })
         .collect();
-    let queued = commands.len();
     if let Some(mut queue) = world.get_resource_mut::<CommandQueue>() {
-        for command in commands {
-            tracing::debug!(step, player = player.0, kind = ?command.kind, "player order");
-            queue.push(command);
+        for kind in given.iter().cloned() {
+            tracing::debug!(step, player = player.0, ?kind, "player order");
+            queue.push(Command { player, step, kind });
         }
     }
-    queued
+    given
 }
 
 /// A pick for the haul line being given ([`mod@line`]): its command once the line is whole.

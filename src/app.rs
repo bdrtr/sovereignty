@@ -339,7 +339,8 @@ pub fn frame(world: &mut World, _state: &mut SimpleSceneState, dt: f32, input: &
         .extend(hud::minimap::order(world, &minimap, queued));
     // (a recorded match takes no orders: the selection is only to look)
     if watching.is_none() {
-        control::apply(world, &orders);
+        let given = control::apply(world, &orders);
+        crate::sound::voice::ordered(world, given);
     }
     lap(&mut parts, 0);
     // The match's time this frame, and the engine's clock (the clips, the particles) with it.

@@ -9,7 +9,7 @@
 //! shore nearest that point and, alongside, puts one unit ashore every `landing / capacity`
 //! seconds, each on the land beside it under its own id. A ship that sinks takes its hold with it.
 
-use gizmo::ai::{Mover, NavAgent, NavGrid, Travel};
+use gizmo::ai::{Mover, NavAgent, Travel};
 use gizmo::prelude::*;
 
 use super::garrison::{self, Garrison};
@@ -136,7 +136,7 @@ pub(super) fn board(world: &mut World, player: PlayerId, units: &[Entity], trans
             .query::<&NavAgent>()
             .get(ship)
             .map_or(Travel::ShallowDraught, |a| a.travel);
-        if let Some((water, shore)) = landing_spot(world, travel, centre) {
+        if let Some((water, shore)) = landing_spot(world, travel, ship_at, centre) {
             set_target(world, ship, water);
             meet = Some(shore);
         }
@@ -156,7 +156,7 @@ pub(super) fn board(world: &mut World, player: PlayerId, units: &[Entity], trans
 /// it is to take aboard; else where it stands.
 fn shore_for(world: &World, unit: Entity, ship: Entity, ship_at: Vec3) -> Vec3 {
     let at = position(world, unit);
-    let near_ship = mover(world, unit).map_or(ship_at, |m| march::own_ground(world, m, ship_at));
+    let near_ship = mover(world, unit).map_or(ship_at, |m| march::nearest_open(world, m, ship_at));
     if super::reach::walkable(world, at, near_ship) {
         return near_ship;
     }
@@ -164,7 +164,7 @@ fn shore_for(world: &World, unit: Entity, ship: Entity, ship_at: Vec3) -> Vec3 {
         .query::<&NavAgent>()
         .get(ship)
         .map_or(Travel::ShallowDraught, |a| a.travel);
-    landing_spot(world, travel, at)
+    landing_spot(world, travel, ship_at, at)
         .map(|(_, shore)| shore)
         .filter(|shore| super::reach::walkable(world, at, *shore))
         .unwrap_or(at)
@@ -181,9 +181,10 @@ pub(super) fn land(world: &mut World, units: &[Entity], at: Vec2) -> Vec<Entity>
             .map(|a| a.travel)
             .filter(|t| *t != Travel::Land);
         let point = Vec3::new(at.x, 0.0, at.y);
-        let spot = travel
-            .filter(|_| loaded(world, e))
-            .and_then(|t| landing_spot(world, t, point).or_else(|| landing_far(world, t, point)));
+        let spot = travel.filter(|_| loaded(world, e)).and_then(|t| {
+            let from = position(world, e);
+            landing_spot(world, t, from, point).or_else(|| landing_far(world, t, from, point))
+        });
         match spot {
             Some((water, shore)) => {
                 combat::disengage(world, e);
@@ -285,7 +286,7 @@ fn boarding(world: &mut World) {
                     .query::<&NavAgent>()
                     .get(ship)
                     .map_or(Travel::ShallowDraught, |a| a.travel);
-                if let Some((water, _)) = landing_spot(world, travel, at)
+                if let Some((water, _)) = landing_spot(world, travel, ship_at, at)
                     .filter(|(w, _)| flat(*w).distance(flat(ship_at)) > AT_SPOT)
                 {
                     tracing::debug!(
@@ -401,18 +402,15 @@ fn interval(world: &World, ship: Entity) -> u64 {
     })
 }
 
-/// Where a ship of `travel` lands near `at`: the water it comes to, and the shore beside it.
-fn landing_spot(world: &World, travel: Travel, at: Vec3) -> Option<(Vec3, Vec3)> {
-    let nav = world.get_resource::<NavGrid>()?;
-    let (water, shore) = nav.landing_near(at, travel, LANDING_RINGS)?;
-    Some((nav.grid_to_world(water), nav.grid_to_world(shore)))
+/// Where a ship of `travel`, now at `from`, lands near `at`: the water it comes to, on its own body
+/// of water, and the shore beside it.
+fn landing_spot(world: &World, travel: Travel, from: Vec3, at: Vec3) -> Option<(Vec3, Vec3)> {
+    super::reach::landing(world, travel, from, at, LANDING_RINGS)
 }
 
 /// [`landing_spot`], out to [`FAR_LANDING_RINGS`].
-fn landing_far(world: &World, travel: Travel, at: Vec3) -> Option<(Vec3, Vec3)> {
-    let nav = world.get_resource::<NavGrid>()?;
-    let (water, shore) = nav.landing_near(at, travel, FAR_LANDING_RINGS)?;
-    Some((nav.grid_to_world(water), nav.grid_to_world(shore)))
+fn landing_far(world: &World, travel: Travel, from: Vec3, at: Vec3) -> Option<(Vec3, Vec3)> {
+    super::reach::landing(world, travel, from, at, FAR_LANDING_RINGS)
 }
 
 fn set_target(world: &mut World, unit: Entity, to: Vec3) {

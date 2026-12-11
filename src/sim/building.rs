@@ -272,6 +272,7 @@ pub(super) fn occupy(world: &mut World, cells: CellRect, taken: bool) {
             }
         }
     }
+    super::reach::ground_changed(world);
 }
 
 #[cfg(test)]

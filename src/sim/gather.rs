@@ -78,16 +78,9 @@ pub(super) fn spread(
             .then(a.0.cmp(&b.0))
     });
     let ids = world.query::<&SimUnit>();
-    let mut left: Vec<(Entity, SimId, Vec3, bool)> = workers
+    let mut left: Vec<(Entity, SimId, Vec3)> = workers
         .iter()
-        .filter_map(|&e| {
-            Some((
-                e,
-                ids.get(e)?.id,
-                position(world, e),
-                super::combat::afloat(world, e),
-            ))
-        })
+        .filter_map(|&e| Some((e, ids.get(e)?.id, position(world, e))))
         .collect();
     left.sort_by_key(|w| w.1);
     let mut sent = Vec::with_capacity(left.len());
@@ -100,7 +93,7 @@ pub(super) fn spread(
         let nearest = left
             .iter()
             .enumerate()
-            .filter(|(_, w)| w.3 || super::reach::walkable(world, w.2, to))
+            .filter(|(_, w)| super::reach::can_get_to(world, w.0, to))
             .min_by(|a, b| {
                 a.1 .2
                     .distance(to)
@@ -284,7 +277,7 @@ pub(super) fn to_drop(world: &mut World, unit: Entity, node: Option<SimId>) {
     };
     let at = position(world, unit);
     let afloat = super::combat::afloat(world, unit);
-    let Some((_, centre, building)) = nearest_drop_off(world, owner, resource, at, afloat) else {
+    let Some((_, centre, building)) = nearest_drop_off(world, owner, resource, at, unit) else {
         tracing::debug!(
             owner = owner.0,
             ?resource,
@@ -338,7 +331,6 @@ fn next_node(world: &mut World, unit: Entity) {
     let Some(owner) = world.query::<&SimUnit>().get(unit).map(|u| u.owner) else {
         return;
     };
-    let here = position(world, unit);
     let afloat = super::combat::afloat(world, unit);
     let candidates: Vec<(SimId, Vec3)> = {
         let Some(index) = world.get_resource::<SimIndex>() else {
@@ -353,8 +345,8 @@ fn next_node(world: &mut World, unit: Entity) {
                     .filter(|(n, _)| n.kind == kind && n.open_to(owner))
                     .map(|(_, t)| (id, t.position))
             })
-            // On foot, only what it can walk to: not a node across the sea or the river.
-            .filter(|(_, at)| afloat || super::reach::walkable(world, here, *at))
+            // Only what it can get to: not a node across the sea or the river, nor fish in a lake.
+            .filter(|(_, at)| super::reach::can_get_to(world, unit, *at))
             .collect()
     };
     // Around the old one, the least worked first: workers who emptied a clump's nodes together do
@@ -373,7 +365,7 @@ fn next_node(world: &mut World, unit: Entity) {
     let next = near.or_else(|| {
         let resource = world.query::<&Worker>().get(unit)?.carrying.map(|(r, _)| r);
         let home = resource
-            .and_then(|r| nearest_drop_off(world, owner, r, was, afloat))
+            .and_then(|r| nearest_drop_off(world, owner, r, was, unit))
             .map(|(_, c, _)| c)
             .unwrap_or(was);
         // Farther out, on foot, only in its owner's own regions: not into a rival's base, where it
@@ -413,26 +405,23 @@ fn head_for_drop_off(world: &mut World, unit: Entity) {
         return;
     };
     let from = position(world, unit);
-    if let Some((_, centre, building)) = nearest_drop_off(
-        world,
-        owner,
-        resource,
-        from,
-        super::combat::afloat(world, unit),
-    ) {
+    if let Some((_, centre, building)) = nearest_drop_off(world, owner, resource, from, unit) {
         walk(world, unit, building.stand_spot(centre, from));
     }
 }
 
-/// The owner's nearest finished building that accepts `resource`, by footprint edge distance, ties
-/// by id — for a boat (`afloat`), only one on the shore. A building still going up takes nothing.
+/// The owner's finished building nearest `from` that accepts `resource`, by footprint edge distance,
+/// ties by id, for `unit` to take its load to — one it can get to before any other (not the camp
+/// over the river, with its own bank's farther off), and for a boat only one on the shore. A
+/// building still going up takes nothing.
 fn nearest_drop_off(
     world: &World,
     owner: PlayerId,
     resource: Resource,
     from: Vec3,
-    afloat: bool,
+    unit: Entity,
 ) -> Option<(SimId, Vec3, SimBuilding)> {
+    let afloat = super::combat::afloat(world, unit);
     let index = world.get_resource::<SimIndex>()?;
     let data = world.get_resource::<crate::data::GameData>()?;
     let reached = |b: &SimBuilding| !afloat || data.buildings.get(&b.kind).is_some_and(|d| d.shore);
@@ -443,11 +432,16 @@ fn nearest_drop_off(
         .filter(|(_, e)| sites.get(*e).is_none())
         .filter_map(|(id, e)| buildings.get(e).map(|(b, t)| (id, t.position, b.clone())))
         .filter(|(_, _, b)| b.owner == owner && b.accepts.contains(&resource) && reached(b))
-        .min_by(|a, b| {
-            a.2.distance_to(a.1, from)
-                .total_cmp(&b.2.distance_to(b.1, from))
-                .then(a.0.cmp(&b.0))
+        .map(|(id, at, b)| {
+            let beyond = !super::reach::can_get_to(world, unit, b.stand_spot(at, from));
+            (beyond, b.distance_to(at, from), (id, at, b))
         })
+        .min_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then(a.1.total_cmp(&b.1))
+                .then(a.2 .0.cmp(&b.2 .0))
+        })
+        .map(|(_, _, found)| found)
 }
 
 /// Where a node stands and its radius.

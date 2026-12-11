@@ -53,6 +53,7 @@ pub(super) fn open(world: &mut World, building: Entity) {
             nav.set_surface_world(c, Surface::Ford);
         }
     }
+    super::reach::ground_changed(world);
     tracing::debug!(
         id = b.id.0,
         owner = b.owner.0,
@@ -79,6 +80,7 @@ pub(super) fn close(world: &mut World, building: Entity) {
             nav.set_surface_world(c, s);
         }
     }
+    super::reach::ground_changed(world);
     world.remove_component::<Bridge>(building);
     let on: Vec<(Entity, Vec3)> = world
         .query::<(Entity, &SimUnit, &Transform)>()

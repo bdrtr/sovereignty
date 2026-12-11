@@ -304,6 +304,117 @@ fn a_bridge_goes_only_from_bank_to_bank_as_wide_as_it_is_and_from_the_kingdom_ag
     );
 }
 
+/// The river's one ford under deep water: its banks are two lands.
+fn part_the_banks(world: &mut World) {
+    let mut nav = world.get_resource_mut::<NavGrid>().unwrap();
+    for x in -40..40 {
+        for z in -40..40 {
+            let cell = Vec3::new(x as f32 * 2.0 + 1.0, 0.0, z as f32 * 2.0 + 1.0);
+            if nav.surface_at_world(cell) == Surface::Ford {
+                nav.set_surface_world(cell, Surface::Deep);
+            }
+        }
+    }
+    drop(nav);
+    reach::ground_changed(world);
+}
+
+/// Sent across a river with no crossing, a soldier goes to its bank and waits there, where it used
+/// to stay where it stood; one of the same order already across goes on to the point.
+#[test]
+fn with_no_way_over_a_soldier_goes_to_the_bank_and_the_one_across_goes_on() {
+    let mut world = river();
+    part_the_banks(&mut world);
+    let (here, here_e) = put(&mut world, "militia", 20.0, -24.0);
+    let (across, across_e) = put(&mut world, "militia", 10.0, 24.0);
+    order(
+        &mut world,
+        CommandKind::Move {
+            units: vec![here, across],
+            to: Vec2::new(20.0, 14.0),
+        },
+    );
+    run(&mut world, 30 * HZ);
+    let p = at(&world, here_e);
+    assert_eq!(ground(&world, p), Surface::Land, "dry: {p}");
+    assert!(
+        p.z < middle(p.x) && middle(p.x) - p.z < 8.0 && (p.x - 20.0).abs() < 6.0,
+        "on its own bank, nearest the point: {p}"
+    );
+    assert!(
+        at(&world, across_e).distance(Vec3::new(20.0, 0.0, 14.0)) < 2.0,
+        "the other at the point: {}",
+        at(&world, across_e)
+    );
+}
+
+/// A worker takes its load to a drop-off it can walk to, though one over the river is nearer.
+/// (Until 2026-12-11 it made for the nearer, found no route and stood there with its load.)
+#[test]
+fn a_load_goes_to_the_drop_off_on_the_worker_s_own_bank() {
+    let mut world = river();
+    part_the_banks(&mut world);
+    let home = world
+        .query::<(&SimBuilding, &Transform)>()
+        .iter()
+        .find(|(b, _)| b.owner == ME && b.kind == "town_center")
+        .map(|(_, t)| t.position)
+        .unwrap();
+    let side = (home.z - middle(home.x)).signum();
+    // A tree by the water of that bank, and a lumber camp right over it.
+    let data = world.get_resource::<GameData>().unwrap().clone();
+    let stands = Vec3::new(home.x, 0.0, middle(home.x) + side * 13.0);
+    let tree = resource::spawn(&mut world, &data.resources["tree"], stands);
+    let camp = (4..12)
+        .map(|k| middle(stands.x) - side * 2.0 * k as f32)
+        .find_map(|z| {
+            let at = Vec3::new(stands.x, 0.0, z);
+            building::spawn(&mut world, &data.buildings["lumber_camp"], ME, at).ok()
+        })
+        .expect("room for a camp over the river");
+    let camp = at(&world, camp.1);
+    assert!(
+        camp.distance(stands) < home.distance(stands),
+        "the camp over the river is the nearer: {camp}, {home} from {stands}"
+    );
+    let (villager, _) = put(&mut world, "villager", stands.x, stands.z + side * 3.0);
+    order(
+        &mut world,
+        CommandKind::Gather {
+            units: vec![villager],
+            node: tree,
+        },
+    );
+    let wood = |world: &World| world.get_resource::<Stocks>().unwrap().0[&ME].wood;
+    let before = wood(&world);
+    run(&mut world, 150 * HZ);
+    assert!(wood(&world) > before, "its wood came home");
+}
+
+/// An order given the moment the bridge opens is read by the ground as it then is.
+#[test]
+fn a_bridge_just_open_is_crossed_at_once() {
+    let mut world = river();
+    part_the_banks(&mut world);
+    let (soldier, e) = put(&mut world, "militia", 20.0, -16.0);
+    // Past the first step, which labels every match's ground.
+    run(&mut world, 7);
+    bridge(&mut world, 20.0);
+    order(
+        &mut world,
+        CommandKind::Move {
+            units: vec![soldier],
+            to: Vec2::new(20.0, 16.0),
+        },
+    );
+    run(&mut world, 30 * HZ);
+    assert!(
+        at(&world, e).distance(Vec3::new(20.0, 0.0, 16.0)) < 2.0,
+        "across: {}",
+        at(&world, e)
+    );
+}
+
 /// A granary across the river, joined by stone road and the bridge to the town center: connected.
 #[test]
 fn a_bridge_carries_the_road_network_over_the_river() {

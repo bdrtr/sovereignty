@@ -377,6 +377,7 @@ fn think(world: &mut World, unit: Entity, stats: &mut Stats) {
     let least = attack.min_range.unwrap_or(0.0);
     let striking = reach + def.radius + WEAPON_REACH + DEFAULT_BODY;
     let look = Look {
+        unit,
         owner,
         at,
         least,
@@ -491,6 +492,7 @@ fn think(world: &mut World, unit: Entity, stats: &mut Stats) {
 
 /// What a fighter looks for an enemy with.
 struct Look {
+    unit: Entity,
     owner: PlayerId,
     at: Vec3,
     /// Its least range (a siege engine's).
@@ -506,13 +508,14 @@ struct Look {
 }
 
 impl Look {
-    /// The enemy it takes up within `radius`: the nearest unit on its own side of the shore — on
-    /// foot, one it can walk to ([`super::reach`]): not across a river with no way over, nor on
-    /// another island; else, for one that shoots, the nearest anywhere that it strikes from where
+    /// The enemy it takes up within `radius`: the nearest unit on its own side of the shore that it
+    /// can get to ([`super::reach`]): not across a river with no way over, on another island or, for
+    /// a ship, on another body of water; else, for one that shoots, the nearest anywhere that it strikes from where
     /// it stands; else, with `buildings`, the nearest building — within `radius` from land (one it
     /// can walk to, or strike from here), within reach from a ship that shoots.
     fn find(&self, world: &World, radius: f32, buildings: bool) -> Option<SimId> {
         let Self {
+            unit,
             owner,
             at,
             least,
@@ -522,11 +525,10 @@ impl Look {
             building_reach,
         } = *self;
         let index = world.get_resource::<SimIndex>()?;
-        let walks = |id: SimId| {
-            afloat
-                || index
-                    .entity(id)
-                    .is_none_or(|e| super::reach::walkable(world, at, position(world, e)))
+        let reached = |id: SimId| {
+            index
+                .entity(id)
+                .is_none_or(|e| super::reach::can_get_to(world, unit, position(world, e)))
         };
         let ground = |id: SimId| {
             index
@@ -534,7 +536,7 @@ impl Look {
                 .is_some_and(|e| self::afloat(world, e) == afloat)
         };
         nearest_enemy_where(world, owner, at, least, radius, |id| {
-            ground(id) && walks(id)
+            ground(id) && reached(id)
         })
         .or_else(|| {
             shoots
@@ -561,7 +563,7 @@ impl Look {
                     })
                     .flatten();
             }
-            nearest_enemy_building(world, owner, at, least, radius, walks).or_else(|| {
+            nearest_enemy_building(world, owner, at, least, radius, reached).or_else(|| {
                 shoots
                     .then(|| {
                         nearest_enemy_building(

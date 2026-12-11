@@ -268,7 +268,9 @@ pub fn setup(world: &mut World, mut data: GameData, scenario: &Scenario) -> Resu
     world.insert_resource(Ages::default());
     world.insert_resource(Prices::default());
     world.insert_resource(Rails::default());
-    world.insert_resource(scenario.map.nav_grid());
+    let nav = scenario.map.nav_grid();
+    world.insert_resource(reach::Areas::of(&nav));
+    world.insert_resource(nav);
     world.insert_resource(scenario.map.placement_grid());
     world.insert_resource(region::Regions::of(scenario));
     world.insert_resource(sovereignty::Sovereignty::default());

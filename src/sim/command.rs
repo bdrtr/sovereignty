@@ -654,7 +654,7 @@ pub(super) fn apply(world: &mut World, command: &Command) {
                 if let Some(who) = world.query::<&NavAgent>().get(e).map(|a| a.mover()) {
                     // The rest go to it, as far as their own ground goes (villagers to the shore
                     // before fish).
-                    let to = super::march::own_ground(world, who, node_at);
+                    let to = super::march::own_ground(world, e, who, node_at);
                     if let Some(mut agent) = world.query_mut::<&mut NavAgent>().get_mut(e) {
                         agent.set_target(to);
                     }

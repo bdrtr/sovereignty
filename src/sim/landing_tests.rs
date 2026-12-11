@@ -2,7 +2,7 @@
 //! alongside another shore and puts ten ashore in five seconds; if it sinks loaded, those aboard
 //! die.
 
-use gizmo::ai::Surface;
+use gizmo::ai::{NavGrid, Surface};
 use gizmo::prelude::*;
 
 use super::garrison::Garrison;
@@ -251,4 +251,50 @@ fn a_transport_sunk_loaded_takes_its_units_down_with_it() {
         before - 1 - 10 * militia,
         "the ship and its ten are gone from the population"
     );
+}
+
+/// A lake inland, its bank the shore nearest the point: the ship at sea has no way onto it, and
+/// lands its units on the coast, the nearest of its own water's shore, for them to walk on from.
+/// (Until 2026-12-11 it was sent to the lake, found no route and stayed where it was.)
+#[test]
+fn a_transport_sent_inland_by_a_lake_lands_on_its_own_water() {
+    let (mut world, ship, ship_e, _, _) = loaded();
+    let inside = aboard(&world, ship_e);
+    let lake = Vec2::new(shore(0.0) - 22.0, 0.0);
+    {
+        let mut nav = world.get_resource_mut::<NavGrid>().unwrap();
+        for dx in -2..=2 {
+            for dz in -2..=2 {
+                let at = Vec3::new(lake.x + dx as f32 * 2.0, 0.0, dz as f32 * 2.0);
+                nav.set_surface_world(at, Surface::Deep);
+            }
+        }
+    }
+    reach::ground_changed(&mut world);
+    run(&mut world, 0.1);
+    let to = |x: f32| Vec3::new(x, 0.0, 0.0);
+    assert!(
+        !reach::can_get_to(&world, ship_e, to(lake.x)),
+        "no way onto the lake"
+    );
+    assert!(
+        reach::can_get_to(&world, ship_e, to(shore(0.0) - 3.0)),
+        "nor is the coast out of its reach"
+    );
+    order(
+        &mut world,
+        CommandKind::Unload {
+            units: vec![ship],
+            at: lake - Vec2::new(6.0, 0.0),
+        },
+    );
+    run(&mut world, 30.0);
+    assert!(aboard(&world, ship_e).is_empty(), "everyone landed");
+    for id in inside {
+        let p = on_map(&world, id).unwrap_or_else(|| panic!("{id:?} is back on the map"));
+        assert!(
+            (0.0..10.0).contains(&(shore(p.z) - p.x)),
+            "{id:?} ashore on the coast: {p}"
+        );
+    }
 }

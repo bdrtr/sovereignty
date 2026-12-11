@@ -349,6 +349,36 @@ impl GameData {
                     format!("\"{}\": amount, rate and radius must be above zero", r.id),
                 ));
             }
+            if let Some(a) = &r.animal {
+                let (least, most) = a.graze;
+                if a.hp <= 0.0 || a.walk <= 0.0 || a.run <= 0.0 || a.flee <= 0.0 {
+                    return Err(invalid(
+                        file,
+                        format!(
+                            "\"{}\": an animal's hp, walk, run and flee must be above zero",
+                            r.id
+                        ),
+                    ));
+                }
+                if a.wander < 0.0 || least < 0.0 || most < least {
+                    return Err(invalid(
+                        file,
+                        format!(
+                            "\"{}\": an animal wanders 0 m or more, and grazes (least, most) seconds, the least first",
+                            r.id
+                        ),
+                    ));
+                }
+                if r.blocks || r.field || r.water.is_some() {
+                    return Err(invalid(
+                        file,
+                        format!(
+                            "\"{}\": an animal walks on the land: it neither blocks, grows on a farm nor lies on the water",
+                            r.id
+                        ),
+                    ));
+                }
+            }
         }
         Ok(())
     }

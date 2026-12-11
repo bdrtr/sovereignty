@@ -7,6 +7,7 @@
     "cataphract": (attack: (0.5, 1.0), walk: 1.723),
     "cavalry_company": (attack: (0.5, 1.0), walk: 1.723),
     "crossbowman": (attack: (1.0, 1.3333), walk: 1.69),
+    "deer": (run: 3.338, walk: 0.973),
     "dragoon": (attack: (1.0, 1.3333), walk: 1.723),
     "elite_light_cavalry": (attack: (0.5, 1.0), walk: 1.723),
     "field_gun": (attack: (0.3333, 6.0), walk: 1.885),
@@ -44,5 +45,5 @@
     "swordsman": (attack: (0.625, 1.0), walk: 1.69),
     "trade_ship": (),
     "transport": (),
-    "villager": (carry: 1.368, walk: 1.69),
+    "villager": (attack: (0.5, 1.0), carry: 1.368, walk: 1.69),
 }

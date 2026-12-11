@@ -615,6 +615,9 @@ with the game's animation code.
   `arm.tip`, the log, turned back by what the ropes turn so it stays level), the mangonel's
   throwing arm, the cannon's barrel. Where each joint is lies beside the parts in
   `blockout.SIEGE_JOINTS`; one set of clips drives all three.
+- `rig_deer` (the deer, a resource node that lives — `src/sim/animal.rs`): `root`, `spine`,
+  `neck`, `head`, `tail`, and per side `front_upper` and `hind_upper`, each a whole rigid leg
+  turning at the shoulder or hip (named as the horse's). Only the deer wears it.
 
 Weapons are held in the right hand (−X), shields and bows in the left (+X).
 
@@ -634,7 +637,7 @@ real models keep the clips and gain their elbows and knees):
 
 | unit | clips |
 |---|---|
-| villager | `idle`, `walk` (one stride a second), `death`, `chop`, `gather`, `build` |
+| villager | `idle`, `walk` (one stride a second), `death`, `chop`, `gather`, `build`, `attack` — a blow struck down, the arm up over the shoulder (at a deer it has run down, or a foe) |
 | militia | `idle`, `walk` (the spear arm held steady), `death`, `attack` — a spear thrust |
 | archer | `idle`, `walk`, `death`, `attack` — the bow raised (upright: the bow follows the hand, which turns against the arm), drawn, loosed |
 | light cavalry | `idle`, `walk` — a trot, legs in diagonal pairs — `attack` — the rider's spear driven down and forward — `death` — the horse goes over on its side |
@@ -646,6 +649,7 @@ real models keep the clips and gain their elbows and knees):
 | ox cart, horse wagon | the horse's clips, the ox or the horse before a cart rigid with its back, and `unload` |
 | the ships | each on her own skeleton (`rigs.SHIP`: `hull`, a `mast.<i>` per mast with its sails and flag, an `oar.<L\|R>.<i>` per oar turning at its oarlock): `idle` — the masts swaying with the swell, the oars held level out of the water; `walk` — the sails full, the masts leaning forward, both banks rowing together, a stroke in two seconds (blades in forward, pulled aft, lifted, carried forward); `death` — the masts going over the side, the oars trailing. Riding the swell and going down by the head are the view's (`src/view/fleet.rs`) |
 | rifleman, dragoon, field gun, steam locomotive, steam frigate | see the Industrial Age's, above |
+| deer (a node that lives) | `idle` — grazing: the neck down to the grass, three bites, a flick of the tail, the head up to look about; `walk` — each leg in turn, the head nodding; `run` — a bound, the forelegs reaching together and the hind legs driving together, the body thrown up off them; `death` — the legs give and it goes over on its side, and lies there while it is cut up (the view shrinks it as its meat is carried off) |
 | ram, mangonel, cannon | `idle` — the frame settling; `walk` — the wheels a turn every two seconds (a 0.4 m wheel at a siege engine's pace), the frame pitching; `death` — it lurches and goes over on its side; `attack`, one a strike, as long as its attack's interval: the ram's log drawn back and swung (3 s), the mangonel's arm flung against the padded beam and wound back (6 s), the cannon kicking back, muzzle up, and run forward again (6 s) |
 
 A spear is rigid with the arm and reaches above the shoulder, so the arm swings *back* for the point
@@ -679,6 +683,7 @@ the game plays it at the match's:
 ![The ram's clips](ram-animations.png)
 ![The mangonel's clips](mangonel-animations.png)
 ![The cannon's clips](cannon-animations.png)
+![The deer's clips — grazing, walking, running from a blow, going down](deer-animations.png)
 
 ## Interface
 

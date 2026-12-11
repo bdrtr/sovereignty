@@ -210,12 +210,21 @@ pub fn sync(world: &mut World, dt: f32) {
             .iter()
             .map(|(e, b, t)| (e, b.id, Shown::Building(b.clone()), on_ground(t.position))),
     );
-    shown.extend(
-        world
-            .query::<(Entity, &SimResource, &Transform)>()
-            .iter()
-            .map(|(e, r, t)| (e, r.id, Shown::Resource(r.clone()), on_ground(t.position))),
-    );
+    {
+        // (an animal walks: blended between steps, as a unit)
+        let walked = world.query::<&PrevPosition>();
+        shown.extend(
+            world
+                .query::<(Entity, &SimResource, &Transform)>()
+                .iter()
+                .map(|(e, r, t)| {
+                    let at = walked
+                        .get(e)
+                        .map_or(t.position, |prev| prev.0.lerp(t.position, alpha));
+                    (e, r.id, Shown::Resource(r.clone()), on_ground(at))
+                }),
+        );
+    }
     shown.extend(
         world
             .query::<(Entity, &SimProjectile, &Transform, &PrevPosition)>()
@@ -366,7 +375,7 @@ pub fn sync(world: &mut World, dt: f32) {
                         show_building_state(world, sim, view);
                     }
                 }
-                Shown::Resource(r) => nodes::show(world, view, &r, at, dt),
+                Shown::Resource(r) => nodes::show(world, view, &r, at),
                 Shown::Projectile(rotation) => {
                     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
                         t.position = at;
@@ -683,12 +692,22 @@ fn spawn_view(world: &mut World, sim: Entity, id: SimId, what: &Shown, at: Vec3)
         }
         Shown::Resource(r) => {
             nodes::attach(world, root, r);
+            // An animal turns to face its way and plays its clips, as a unit.
+            let moves = if world
+                .query::<&crate::sim::animal::Animal>()
+                .get(sim)
+                .is_some()
+            {
+                models::Moves::Plays
+            } else {
+                models::Moves::Still
+            };
             models::attach(
                 world,
                 root,
                 &models::Look::plain(&r.kind, r.id),
                 None,
-                models::Moves::Still,
+                moves,
             )
         }
         Shown::Projectile(_) => false,

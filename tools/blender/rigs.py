@@ -1,5 +1,6 @@
 """The shared skeletons: assets/source/rigs.blend with `rig_human`, `rig_horse` and `rig_mounted`,
-and each siege engine's (`rig_ram`, `rig_mangonel`, `rig_cannon`).
+and each siege engine's (`rig_ram`, `rig_mangonel`, `rig_cannon`); and the deer's (`rig_deer`),
+which only the deer wears.
 
     blender --background --factory-startup --python tools/blender/rigs.py
 
@@ -65,6 +66,21 @@ for side, x in (("L", 1), ("R", -1)):
             (f"{leg}_hoof.{side}", f"{leg}_lower.{side}", (0.18 * x, y, 0.15), (0.18 * x, y - 0.1, 0.0)),
         ]
 
+#: The deer (a resource node that lives, src/sim/animal.rs), on its own proportions (nodes.py's
+#: deer, 1.3x a red deer): its body, a neck and head that lower to graze, a tail that flicks, and
+#: four rigid legs, each turning whole at the shoulder or hip — named as the horse's, so a leg
+#: swings as a horse's does.
+DEER = [
+    ("root", None, (0, 0, 0), (0, 0.4, 0)),
+    ("spine", "root", (0, 0.62, 1.25), (0, -0.55, 1.3)),
+    ("neck", "spine", (0, -0.55, 1.35), (0, -0.9, 1.9)),
+    ("head", "neck", (0, -0.9, 1.9), (0, -1.25, 1.95)),
+    ("tail", "spine", (0, 0.6, 1.47), (0, 0.76, 1.3)),
+]
+for side, x in (("L", 1), ("R", -1)):
+    for leg, y in (("front", -0.48), ("hind", 0.5)):
+        DEER.append((f"{leg}_upper.{side}", "spine", (0.13 * x, y, 1.05), (0.13 * x, y, 0.0)))
+
 #: Leg bones a seated rider does not have.
 _LEGS = ("thigh.", "shin.", "foot.")
 
@@ -123,6 +139,7 @@ RIGS = {
     "human": (sov.HUMAN_RIG, HUMAN),
     "horse": (sov.HORSE_RIG, HORSE),
     "mounted": (sov.MOUNTED_RIG, MOUNTED),
+    "deer": ("rig_deer", DEER),
     **{engine: (f"rig_{engine}", bones) for engine, bones in SIEGE.items()},
     **{ship: (f"rig_{ship}", bones) for ship, bones in SHIP.items()},
 }

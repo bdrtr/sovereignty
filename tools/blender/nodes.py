@@ -68,17 +68,25 @@ def berry_bush(b):
 
 def deer(b):
     # A red deer, 1.3x scale: a tapering body, legs thin at the hoof, neck up, antlers branched.
-    b.cylinder(0.3, 1.3, (0, 0, 1.25), "deer_coat", segments=7, rot=(90, 0, 0), top=0.24)
-    for x in (-0.13, 0.13):
-        for y in (-0.48, 0.5):
-            b.cylinder(0.06, 1.0, (x, y, 0.5), "deer_coat", segments=5, top=0.035)
-    b.cylinder(0.12, 0.7, (0, -0.72, 1.65), "deer_coat", segments=6, rot=(-35, 0, 0), top=0.09)
-    b.box((0.18, 0.42, 0.2), (0, -0.98, 1.98), "deer_coat")
-    b.box((0.12, 0.08, 0.06), (0, -1.2, 1.94), "dark_timber")  # muzzle
-    for side in (-1, 1):
-        b.cylinder(0.025, 0.55, (side * 0.12, -0.85, 2.3), "dark_timber", segments=4, rot=(-10, side * 25, 0))
-        b.cylinder(0.02, 0.3, (side * 0.24, -0.8, 2.5), "dark_timber", segments=4, rot=(20, side * 50, 0))
-    b.cylinder(0.06, 0.2, (0, 0.68, 1.4), "felt", segments=5, rot=(-60, 0, 0))  # tail
+    # It lives (src/sim/animal.rs): each part follows its bone of rigs.DEER, so it grazes, walks,
+    # runs and goes down (animations.DEER).
+    with b.bone("spine"):
+        b.cylinder(0.3, 1.3, (0, 0, 1.25), "deer_coat", segments=7, rot=(90, 0, 0), top=0.24)
+    for side, x in (("R", -0.13), ("L", 0.13)):
+        for leg, y in (("front", -0.48), ("hind", 0.5)):
+            with b.bone(f"{leg}_upper.{side}"):
+                b.cylinder(0.06, 1.0, (x, y, 0.5), "deer_coat", segments=5, top=0.035)
+    with b.bone("neck"):
+        # From the shoulders up and forward to the head (it leaned back before, short of the head).
+        b.cylinder(0.12, 0.7, (0, -0.72, 1.65), "deer_coat", segments=6, rot=(35, 0, 0), top=0.09)
+    with b.bone("head"):
+        b.box((0.18, 0.42, 0.2), (0, -0.98, 1.98), "deer_coat")
+        b.box((0.12, 0.08, 0.06), (0, -1.2, 1.94), "dark_timber")  # muzzle
+        for side in (-1, 1):
+            b.cylinder(0.025, 0.55, (side * 0.12, -0.85, 2.3), "dark_timber", segments=4, rot=(-10, side * 25, 0))
+            b.cylinder(0.02, 0.3, (side * 0.24, -0.8, 2.5), "dark_timber", segments=4, rot=(20, side * 50, 0))
+    with b.bone("tail"):
+        b.cylinder(0.06, 0.2, (0, 0.68, 1.4), "felt", segments=5, rot=(-60, 0, 0))
 
 
 def flag_point(b):

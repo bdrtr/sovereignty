@@ -15,6 +15,9 @@
 pub mod age;
 #[cfg(test)]
 mod aim_tests;
+pub mod animal;
+#[cfg(test)]
+mod animal_tests;
 mod bridge;
 #[cfg(test)]
 mod bridge_tests;
@@ -564,6 +567,7 @@ pub fn step(world: &mut World) {
     capture::step(world);
     sovereignty::step(world);
     tax::step(world);
+    animal::step(world);
     movement(world);
     // Wagons run on their rails, not as agents: put where the rail traffic has them.
     rails::step(world);
@@ -591,9 +595,9 @@ fn movement(world: &mut World) {
 
 /// A hash of the simulation's state, for comparing two runs bit for bit: the step, every player's
 /// stock, and every object — units (owner, kind, position, what a worker carries and does),
-/// resource nodes (what is left), buildings (owner, kind, hit points, construction, production),
-/// units' hit points and combat, arrows in flight. FNV-1a, so the value is the same in
-/// every build and can be written into a replay.
+/// resource nodes (what is left; an animal, where it is and how it lives), buildings (owner, kind,
+/// hit points, construction, production), units' hit points and combat, arrows in flight. FNV-1a,
+/// so the value is the same in every build and can be written into a replay.
 pub fn state_hash(world: &World) -> u64 {
     let mut h = Fnv1a::default();
     world
@@ -646,6 +650,8 @@ pub fn state_hash(world: &World) -> u64 {
     let sites = world.query::<&Construction>();
     let queues = world.query::<&ProductionQueue>();
     let nodes = world.query::<&SimResource>();
+    let animals = world.query::<&animal::Animal>();
+    let places = world.query::<&Transform>();
     let buildings = world.query::<&SimBuilding>();
     let fighters = world.query::<&Combat>();
     let arrows = world.query::<(&SimProjectile, &Transform)>();
@@ -712,6 +718,15 @@ pub fn state_hash(world: &World) -> u64 {
         }
         if let Some(node) = nodes.get(entity) {
             node.remaining.hash(&mut h);
+            // An animal walks: where it stands, and how it lives.
+            if let Some(a) = animals.get(entity) {
+                if let Some(t) = places.get(entity) {
+                    for c in t.position.to_array() {
+                        c.to_bits().hash(&mut h);
+                    }
+                }
+                a.hash_into(&mut h);
+            }
         }
         if let Some(b) = buildings.get(entity) {
             b.owner.hash(&mut h);

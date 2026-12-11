@@ -4,7 +4,9 @@
 //!
 //! - another player's units and arrows are drawn only where the viewer sees them — a unit a
 //!   forest hides from the viewer not at all (`crate::sim::cover`); hidden (`IsHidden`), they
-//!   cannot be clicked, boxed, ringed or given a bar either.
+//!   cannot be clicked, boxed, ringed or given a bar either. So is an animal (a deer,
+//!   `crate::sim::animal`), on its feet or struck down: one running in the fog would tell of its
+//!   hunter.
 //! - another player's buildings are drawn once the viewer has seen them, and then go on being drawn
 //!   as last seen in explored ground — a **ghost**: frozen, not brought up to date (its
 //!   construction, its damage) until it is seen again, and in a cool pale cast, a memory rather
@@ -186,6 +188,7 @@ pub fn update(world: &mut World) {
         let units = world.query::<(&SimUnit, &Transform)>();
         let arrows = world.query::<(&SimProjectile, &Transform)>();
         let buildings = world.query::<(&SimBuilding, &Transform)>();
+        let animals = world.query::<(&crate::sim::animal::Animal, &Transform)>();
         let hidden = world.query::<&IsHidden>();
         for (view, v) in world.query::<(Entity, &SimView)>().iter() {
             let flat = |t: &Transform| Vec2::new(t.position.x, t.position.z);
@@ -195,6 +198,8 @@ pub fn update(world: &mut World) {
                         && !crate::sim::cover::hides(world, me, u.id))
             } else if let Some((p, t)) = arrows.get(v.sim) {
                 p.owner == me || known(world, flat(t), flat(t)) == SightState::Visible
+            } else if let Some((_, t)) = animals.get(v.sim) {
+                known(world, flat(t), flat(t)) == SightState::Visible
             } else if let Some((b, t)) = buildings.get(v.sim) {
                 if b.owner == me {
                     true

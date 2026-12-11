@@ -479,6 +479,28 @@ pub struct ResourceDef {
     /// It lies on the water — the shallows, or the open sea — and only ships work it (fish).
     #[serde(default)]
     pub water: Option<Draught>,
+    /// It lives: grazes, wanders, runs when struck, and is gathered only once it is struck down
+    /// (`sim::animal`). `None`: a node that stands where it was put.
+    #[serde(default)]
+    pub animal: Option<AnimalDef>,
+}
+
+/// How a hunted animal lives until it is struck down (`sim::animal`).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnimalDef {
+    /// What the hunters' blows take before it falls.
+    pub hp: f32,
+    /// How fast it walks while it grazes, metres a second.
+    pub walk: f32,
+    /// How fast it runs from a blow, metres a second.
+    pub run: f32,
+    /// How far it runs from a blow, metres.
+    pub flee: f32,
+    /// How far from where it was put it wanders while it grazes, metres.
+    pub wander: f32,
+    /// How long it grazes in one place before it moves on, seconds: `(least, most)`.
+    pub graze: (f32, f32),
 }
 
 /// Resource nodes laid on a map's sea (section 9: fish).

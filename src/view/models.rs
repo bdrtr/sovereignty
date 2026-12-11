@@ -33,6 +33,7 @@ use gizmo::renderer::crowd::CrowdAnimation;
 use gizmo::renderer::gltf_model::GltfModel;
 
 use crate::data::{Age, Resource};
+use crate::sim::animal::{Animal, Pose};
 use crate::sim::{Combat, SimBuilding, SimId, SimIndex, SimResource, Task, Worker};
 
 /// The material a model leaves for its owner's colour (sov.PLAYER_MATERIAL in tools/blender).
@@ -385,13 +386,10 @@ pub(super) fn attach(
     }) else {
         return false;
     };
-    // A unit (the models that play) at its drawn size.
-    let scale = if moves == Moves::Plays {
-        world
-            .get_resource::<crate::data::GameData>()
-            .map_or(1.0, |d| unit_scale(&d, kind))
-    } else {
-        1.0
+    // A unit (of the models that play: an animal is as made) at its drawn size.
+    let scale = match world.get_resource::<crate::data::GameData>() {
+        Some(d) if moves == Moves::Plays && d.unit(kind).is_some() => unit_scale(&d, kind),
+        _ => 1.0,
     };
     let body = world.spawn_bundle((
         Transform::new(Vec3::ZERO).with_scale(Vec3::splat(scale)),
@@ -635,8 +633,17 @@ fn work_of(world: &World, sim: Entity) -> Option<Vec3> {
     world.query::<&Transform>().get(entity).map(|t| t.position)
 }
 
-/// The clip a living unit's state calls for.
+/// The clip a living unit's (or an animal's) state calls for.
 fn clip_for(world: &World, sim: Entity, moving: bool) -> &'static str {
+    // An animal grazes, walks, runs, and goes down once.
+    if let Some(animal) = world.query::<&Animal>().get(sim) {
+        return match animal.pose() {
+            Pose::Grazing => "idle",
+            Pose::Walking => "walk",
+            Pose::Running => "run",
+            Pose::Down => "death",
+        };
+    }
     // An ox cart standing while its load is taken off.
     if world
         .query::<&crate::sim::Hauler>()
@@ -659,6 +666,8 @@ fn clip_for(world: &World, sim: Entity, moving: bool) -> &'static str {
     }
     if let Some((task, _)) = worker {
         return match task {
+            // Standing over an animal still on its feet: striking at it.
+            Task::ToNode(node) if hunting(world, node) => "attack",
             // The work a node calls for (design document, section 10: the villager's clips).
             Task::Gathering(node) => match node_of(world, node) {
                 Some((Resource::Wood, _)) => "chop",
@@ -687,6 +696,14 @@ fn clip_for(world: &World, sim: Entity, moving: bool) -> &'static str {
 /// The node kinds with a clip of their own: a field is hoed, a deer cut up.
 const FARM: &str = "farm_field";
 const GAME: &str = "deer";
+
+/// Whether `node` is an animal on its feet: one hunted, not yet gathered.
+fn hunting(world: &World, node: crate::sim::SimId) -> bool {
+    world
+        .get_resource::<SimIndex>()
+        .and_then(|i| i.entity(node))
+        .is_some_and(|e| crate::sim::animal::alive(world, e))
+}
 
 fn node_of(world: &World, node: crate::sim::SimId) -> Option<(Resource, String)> {
     let entity = world.get_resource::<SimIndex>()?.entity(node)?;

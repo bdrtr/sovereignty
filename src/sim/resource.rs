@@ -40,9 +40,10 @@ impl SimResource {
 }
 gizmo::core::impl_component!(SimResource);
 
-// Every node takes its cell from building — a barracks laid over a deer would leave the deer
+// Every node takes its cell from building — a barracks laid over a bush would leave the bush
 // inside it, out of every gatherer's reach — and one that `blocks` takes it from walking too
-// (`building::take_ground`). A farm's field takes nothing: the farm holds the ground.
+// (`building::take_ground`). A farm's field takes nothing: the farm holds the ground; nor does an
+// animal on its feet, which walks out from under (`super::animal`).
 
 /// The grid cell a node at `at` stands on.
 fn cell(world: &World, at: Vec3) -> Option<CellRect> {
@@ -78,7 +79,10 @@ pub(super) fn spawn(world: &mut World, def: &ResourceDef, at: Vec3) -> SimId {
             afloat: def.water.is_some(),
         },
     ));
-    if let Some(cell) = cell(world, at) {
+    // An animal on its feet holds no ground (`super::animal`): it takes its cell when it falls.
+    if let Some(animal) = &def.animal {
+        super::animal::spawn(world, entity, animal, at);
+    } else if let Some(cell) = cell(world, at) {
         take_ground(world, cell, def.blocks, true);
     }
     world
@@ -130,7 +134,7 @@ pub(super) fn remove(world: &mut World, entity: Entity) {
     else {
         return;
     };
-    if farm.is_none() {
+    if farm.is_none() && super::animal::holds_ground(world, entity) {
         let at = world.query::<&Transform>().get(entity).map(|t| t.position);
         if let Some(cell) = at.and_then(|at| cell(world, at)) {
             take_ground(world, cell, blocks, false);

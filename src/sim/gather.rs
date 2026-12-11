@@ -2,6 +2,9 @@
 //! or the node is empty, carries the load to the nearest finished building that accepts it, and
 //! goes back (design document, section 2).
 //!
+//! An animal on its feet (a deer, `super::animal`) is hunted first: the worker runs it down and
+//! strikes it, each blow sending it running, until it falls; then it is gathered as any node.
+//!
 //! Fish lie on the water and are worked by boats alone, which carry their catch to a building on
 //! the shore (a harbour); a villager works the land's nodes and drops off at any building that
 //! takes the load.
@@ -189,6 +192,14 @@ fn go_to_node(world: &mut World, unit: Entity, node: SimId) {
 }
 
 pub(super) fn to_node(world: &mut World, unit: Entity, node: SimId) {
+    // An animal on its feet is run down and struck down before it is cut up.
+    if let Some(prey) = world
+        .get_resource::<SimIndex>()
+        .and_then(|i| i.entity(node))
+        .filter(|&e| super::animal::alive(world, e))
+    {
+        return hunt(world, unit, prey);
+    }
     let Some(spot) = node_approach(world, unit, node) else {
         return next_node(world, unit);
     };
@@ -199,6 +210,63 @@ pub(super) fn to_node(world: &mut World, unit: Entity, node: SimId) {
     } else if standing(world, unit) {
         // Pushed off its way, or its spot changed (a neighbouring node ran out): walk on.
         walk(world, unit, spot);
+    }
+}
+
+/// How far beyond an animal's edge a hunter strikes it from, metres: a villager's arm and spear.
+const STRIKE_REACH: f32 = 1.0;
+/// How far the animal may get from where its hunter is walking before the hunter turns after it,
+/// metres.
+const RETARGET: f32 = 1.0;
+
+/// A worker after animal `prey`: within reach it strikes it whenever its arm is ready (its attack,
+/// as its owner has researched it — the blow sends the animal running, or fells it); out of reach
+/// it walks after it, turning as the animal runs. A worker that cannot strike stands.
+fn hunt(world: &mut World, unit: Entity, prey: Entity) {
+    let Some((at, radius)) = world
+        .query::<(&SimResource, &Transform)>()
+        .get(prey)
+        .map(|(n, t)| (t.position, n.radius))
+    else {
+        return;
+    };
+    let from = position(world, unit);
+    if Vec2::new(from.x - at.x, from.z - at.z).length() > radius + STRIKE_REACH {
+        let goal = at
+            + Vec3::new(from.x - at.x, 0.0, from.z - at.z).normalize_or(Vec3::Z)
+                * (radius + STRIKE_REACH * 0.5);
+        let heading = world
+            .query::<&gizmo::ai::NavAgent>()
+            .get(unit)
+            .and_then(|a| a.target);
+        if heading.is_none_or(|h| h.distance(goal) > RETARGET) {
+            walk(world, unit, goal);
+        }
+        return;
+    }
+    super::worker::stop(world, unit);
+    let ready = world
+        .query::<&super::combat::Combat>()
+        .get(unit)
+        .map(|c| c.cooldown == 0);
+    let attack = world.query::<&SimUnit>().get(unit).and_then(|u| {
+        let data = world.get_resource::<crate::data::GameData>()?;
+        super::combat::attack_of(world, u.owner, data.unit(&u.kind)?)
+    });
+    let (Some(ready), Some(attack)) = (ready, attack) else {
+        let id = world.query::<&SimUnit>().get(unit).map(|u| u.id.0);
+        tracing::debug!(unit = ?id, "a worker with no blow to strike with cannot hunt");
+        return set_task(world, unit, Task::Idle);
+    };
+    if !ready {
+        return;
+    }
+    super::animal::strike(world, prey, from, attack.damage);
+    if let Some(mut c) = world
+        .query_mut::<&mut super::combat::Combat>()
+        .get_mut(unit)
+    {
+        c.cooldown = ((attack.interval * super::HZ as f32).round() as u32).max(1);
     }
 }
 
@@ -462,7 +530,7 @@ const INSIDE: f32 = 0.15;
 /// more nodes around it (a forest): the worker walks to the open cell beside it nearest the worker
 /// — side or corner: preferring side cells crowded a bush's few of them — and stands at that cell's
 /// edge toward the node, not its centre (playtest, 2026-11-30: villagers picked berries four metres
-/// off the bush). A node that does not block (a deer) is walked up to, on the
+/// off the bush). A node that does not block (a deer struck down) is walked up to, on the
 /// worker's side.
 fn node_approach(world: &World, unit: Entity, node: SimId) -> Option<Vec3> {
     let (at, radius) = node_spot(world, node)?;

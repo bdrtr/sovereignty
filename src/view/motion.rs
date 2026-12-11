@@ -1,9 +1,10 @@
 //! How a unit's model moves within the clip [`super::models`] chose for it: the clip's pace, and the
 //! body's own jolts. View only, as the rest of the view.
 //!
-//! - **A walk keeps to the ground.** A walk (or a villager's carry, a wheel's turn) plays at the
-//!   pace the unit goes: the clip is drawn for one speed over the ground, and a rider at a gallop or
-//!   a soldier held back in a crowd plays it faster or slower, so feet and wheels do not slide.
+//! - **A walk keeps to the ground.** A walk (or a villager's carry, a deer's run, a wheel's turn)
+//!   plays at the pace the unit goes: the clip is drawn for one speed over the ground, and a rider
+//!   at a gallop or a soldier held back in a crowd plays it faster or slower, so feet and wheels do
+//!   not slide.
 //! - **A blow lands when it lands.** An attack is not a loop of its own: the clip is wound to the
 //!   simulation's strike, its blow frame on the step the blow is struck (or the shot loosed), the
 //!   wind-up before it, the recovery after, and between two strikes the unit stands ready. A
@@ -54,8 +55,9 @@ const RECOIL: Jolt = Jolt {
     shove: 0.08,
 };
 /// The clips that loop and are started at a point of each unit's own.
-const LOOPS: [&str; 11] = [
-    "idle", "walk", "carry", "chop", "mine", "farm", "gather", "butcher", "build", "unload", "heal",
+const LOOPS: [&str; 12] = [
+    "idle", "walk", "carry", "run", "chop", "mine", "farm", "gather", "butcher", "build", "unload",
+    "heal",
 ];
 
 /// A jolt of the whole body, back from the way it faces: how long, how far it leans (degrees at its
@@ -73,8 +75,9 @@ struct Jolt {
 struct Pace {
     /// The ground speed its walk is drawn for, metres a second (at the size it was made).
     walk: Option<f32>,
-    /// The same for a villager's carry.
+    /// The same for a villager's carry, and an animal's run.
     carry: Option<f32>,
+    run: Option<f32>,
     /// When its attack's blow lands, and the clip's length, seconds.
     attack: Option<[f32; 2]>,
 }
@@ -194,11 +197,11 @@ pub(super) fn update(world: &mut World, dt: f32) {
         let scale = scale_of(world, &kind);
         if let Some(mut player) = world.query_mut::<&mut AnimationPlayer>().get_mut(body) {
             match clip {
-                Some(c @ ("walk" | "carry")) => {
-                    let drawn = if c == "walk" {
-                        pace.walk
-                    } else {
-                        pace.carry.or(pace.walk)
+                Some(c @ ("walk" | "carry" | "run")) => {
+                    let drawn = match c {
+                        "walk" => pace.walk,
+                        "run" => pace.run.or(pace.walk),
+                        _ => pace.carry.or(pace.walk),
                     };
                     player.speed =
                         drawn.map_or(1.0, |d| (speed / (d * scale)).clamp(SLOWEST, FASTEST));

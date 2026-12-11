@@ -21,7 +21,12 @@
         blocks: true,
     ),
     (
-        // Hunted where it stands in phase 1; herding and killing it come later.
+        // A living animal — the owner's call after watching a match (2026-12-11: "geyikler neden
+        // kaçmıyo"; of three ways, the second): it grazes and wanders about where it was put; a
+        // blow sends it running; the hunters run after it and strike it down, and only then is it
+        // cut up and its food carried. The design document gives none of the numbers: chosen. Two
+        // of a villager's blows (3) fell it; it runs well ahead of a villager (2.9 m/s) and stops,
+        // and the villager catches it up.
         id: "deer",
         name: "Deer",
         resource: Food,
@@ -29,6 +34,7 @@
         rate: 0.45,
         radius: 0.7,
         hunted: true,
+        animal: Some((hp: 6.0, walk: 0.7, run: 5.0, flee: 7.0, wander: 4.0, graze: (6.0, 14.0))),
     ),
     (
         // Section 9: one mine of 2,500 in every start region (3,000 in a rich neutral one, phase 4).

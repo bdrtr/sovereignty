@@ -3,7 +3,7 @@
 //!
 //! - **What is taken goes.** A gold mine's rocks and a bush shrink as they are worked, a field's crop
 //!   stands lower as it is harvested (and grows back when it is sown again), a deer being cut up
-//!   lies on its side and gets smaller.
+//!   gets smaller (it went down with its death clip when it was struck down, `super::models`).
 //! - **A tree falls.** A tree worked out does not vanish: it topples, sideways across the screen,
 //!   slowly and then fast, throws up dust where its crown lands, lies a moment and sinks into the
 //!   ground; a stump is left where it stood, for a while, then it too goes.
@@ -30,8 +30,6 @@ const FALL_SPREAD: f32 = 0.5;
 const STUMP_RADIUS: f32 = 0.28;
 const STUMP_HEIGHT: f32 = 0.45;
 const STUMP_SECONDS: u64 = 45;
-/// How long a deer takes to lie down once it is first cut, seconds.
-const LIE_DOWN_SECONDS: f32 = 0.5;
 
 /// How a kind of node shows what is taken from it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,8 +38,8 @@ enum Wears {
     Shrinks { least: f32 },
     /// Stands lower, to `least` of its height.
     Lowers { least: f32 },
-    /// Lies on its side once cut, and shrinks.
-    LiesDown,
+    /// Shrinks as it is cut up, to half its size: lying where it fell (an animal).
+    CutUp,
     /// Shows nothing until it goes (a tree falls then; a shoal of fish just goes).
     Stands,
 }
@@ -51,19 +49,17 @@ fn wears(kind: &str) -> Wears {
         "gold_mine" => Wears::Shrinks { least: 0.4 },
         "berry_bush" => Wears::Shrinks { least: 0.45 },
         "farm_field" => Wears::Lowers { least: 0.25 },
-        "deer" => Wears::LiesDown,
+        "deer" => Wears::CutUp,
         _ => Wears::Stands,
     }
 }
 
-/// A node's view: what it held when whole, and how far it has lain down.
+/// A node's view: what it held when whole.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Node {
     wears: Wears,
     /// The most it has been seen to hold (its data's amount, or more), micro-units.
     full: u64,
-    /// How far a deer is lain down, 0 to 1.
-    down: f32,
 }
 gizmo::core::impl_component!(Node);
 
@@ -97,23 +93,19 @@ pub(super) fn attach(world: &mut World, root: Entity, r: &SimResource) {
             Node {
                 wears: wears(&r.kind),
                 full,
-                down: 0.0,
             },
         );
     }
 }
 
-/// Node view `view`, standing on the ground at `at`, as `r` stands now. `dt` in seconds.
-pub(super) fn show(world: &mut World, view: Entity, r: &SimResource, at: Vec3, dt: f32) {
+/// Node view `view`, standing on the ground at `at`, as `r` stands now.
+pub(super) fn show(world: &mut World, view: Entity, r: &SimResource, at: Vec3) {
     let Some(mut node) = world.query::<&Node>().get(view).copied() else {
         return;
     };
     node.full = node.full.max(r.remaining);
     let left = r.remaining as f32 / node.full as f32;
-    if node.wears == Wears::LiesDown && left < 1.0 {
-        node.down = (node.down + dt / LIE_DOWN_SECONDS).min(1.0);
-    }
-    let (scale, rotation, lift) = look(node.wears, left, node.down);
+    let (scale, rotation, lift) = look(node.wears, left);
     if let Some(mut t) = world.query_mut::<&mut Transform>().get_mut(view) {
         t.scale = scale;
         t.rotation = rotation;
@@ -124,8 +116,8 @@ pub(super) fn show(world: &mut World, view: Entity, r: &SimResource, at: Vec3, d
     }
 }
 
-/// The size, turn and lift of a node of `wears` with `left` of it (0 to 1) and lain `down` (0 to 1).
-fn look(wears: Wears, left: f32, down: f32) -> (Vec3, Quat, f32) {
+/// The size, turn and lift of a node of `wears` with `left` of it (0 to 1).
+fn look(wears: Wears, left: f32) -> (Vec3, Quat, f32) {
     let left = left.clamp(0.0, 1.0);
     match wears {
         Wears::Shrinks { least } => (
@@ -138,15 +130,7 @@ fn look(wears: Wears, left: f32, down: f32) -> (Vec3, Quat, f32) {
             Quat::IDENTITY,
             0.0,
         ),
-        Wears::LiesDown => {
-            // Over on its side, its back raised off the ground it would otherwise sink into.
-            let eased = 1.0 - (1.0 - down) * (1.0 - down);
-            (
-                Vec3::splat(0.5 + 0.5 * left),
-                Quat::from_rotation_z(eased * std::f32::consts::FRAC_PI_2),
-                0.25 * eased,
-            )
-        }
+        Wears::CutUp => (Vec3::splat(0.5 + 0.5 * left), Quat::IDENTITY, 0.0),
         Wears::Stands => (Vec3::ONE, Quat::IDENTITY, 0.0),
     }
 }
@@ -286,26 +270,27 @@ mod tests {
     #[test]
     fn what_is_taken_from_a_node_shows_and_a_field_grows_back() {
         let mine = wears("gold_mine");
-        let (whole, _, _) = look(mine, 1.0, 0.0);
-        let (half, _, _) = look(mine, 0.5, 0.0);
-        let (out, _, _) = look(mine, 0.0, 0.0);
+        let (whole, _, _) = look(mine, 1.0);
+        let (half, _, _) = look(mine, 0.5);
+        let (out, _, _) = look(mine, 0.0);
         assert_eq!(whole, Vec3::ONE);
         assert!(
             half.x < 1.0 && half.x > out.x && (out.x - 0.4).abs() < 1e-5,
             "{half} {out}"
         );
-        let (crop, _, _) = look(wears("farm_field"), 0.5, 0.0);
+        let (crop, _, _) = look(wears("farm_field"), 0.5);
         assert!(
             crop.y < 1.0 && crop.x == 1.0,
             "a field stands lower, as wide: {crop}"
         );
-        let (deer, turned, lift) = look(Wears::LiesDown, 0.9, 1.0);
+        // (a deer lies as its death clip left it: the node only shrinks)
+        let (deer, turned, lift) = look(wears("deer"), 0.5);
         assert!(
-            deer.x < 1.0 && turned.angle_between(Quat::IDENTITY) > 1.5 && lift > 0.0,
-            "a deer cut up lies on its side"
+            deer.x < 1.0 && deer.x >= 0.5 && turned == Quat::IDENTITY && lift == 0.0,
+            "a deer being cut up gets smaller where it lies: {deer}"
         );
         assert_eq!(
-            look(wears("tree"), 0.1, 0.0).0,
+            look(wears("tree"), 0.1).0,
             Vec3::ONE,
             "a tree stands until it falls"
         );

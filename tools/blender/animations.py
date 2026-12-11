@@ -16,6 +16,7 @@ clips in step with the match (`assets/models/motion.ron`, [`motion`]):
 | archer | human | idle, walk, death, attack (draw and loose) |
 | light_cavalry | mounted | idle, walk (a trot), death (the horse goes over), attack (the rider's spear) |
 | scout | mounted | the light cavalry's, but attack: a blow of the fist (it carries no spear) |
+| deer (a node that lives) | deer | idle (grazing), walk, run (a bound), death (it goes over) |
 
 A clip is data: for each bone, keys of (frame, (x, y, z)) rotations in degrees in the bone's own
 space, and keys of (frame, (x, y, z)) offsets of the whole body (the `root` bone, whose axes are
@@ -137,6 +138,15 @@ VILLAGER = {
         "thigh.L": swing((0, 30), (20, 30)),
         "thigh.R": swing((0, -25), (20, -25)),
     }, lift((0, -0.14), (20, -0.14))),
+    # A blow struck down at what is before it (a deer it has run down, or a foe): the right arm up
+    # over the shoulder and brought down hard, the body lunging into it, the feet planted.
+    "attack": (24, {
+        "upper_arm.R": swing((0, 0), (7, 150), (12, 45), (16, 45), (24, 0)),
+        "upper_arm.L": swing((0, 0), (7, 20), (12, 35), (24, 0)),
+        "spine": bend((0, 0), (7, -8), (12, 25), (16, 25), (24, 0)),
+        "thigh.L": swing((0, 0), (12, 30), (24, 0)),
+        "thigh.R": swing((0, 0), (12, -15), (24, 0)),
+    }, [(0, (0, 0, 0)), (12, (0, -0.2, -0.05)), (16, (0, -0.2, -0.05)), (24, (0, 0, 0))]),
     # Walking with a load held in front against the chest: the arms do not swing, the back leans
     # a little against the weight, shorter strides.
     "carry": (24, {
@@ -291,6 +301,57 @@ UNLOAD = (72, {
     "tail": turn(2, (0, 0), (24, 14), (36, -14), (48, 14), (60, -10), (72, 0)),
 }, lift((0, 0.0), (18, -0.06), (54, -0.06), (72, 0.0)))
 
+# --- the deer (rigs.DEER) ---------------------------------------------------------------------------
+
+
+def stride(frames, reach, phase, every=4):
+    """Keys of a leg swinging forward and back `reach` degrees once over `frames`, starting
+    `phase` of a cycle in (0 forward at its farthest): a key every `every` frames, the last as the
+    first."""
+    return swing(*[(f, reach * math.cos(2 * math.pi * (f / frames + phase))) for f in range(0, frames + 1, every)])
+
+
+#: A deer grazes, walks, runs from a blow, and goes down (src/sim/animal.rs; the game picks the
+#: clip by how it stands, src/view/models.rs).
+DEER = {
+    # Head down to the grass, three bites, a flick of the tail, up to look about, down again.
+    "idle": (96, {
+        "neck": bend((0, 118), (12, 126), (20, 118), (28, 126), (36, 118), (44, 126), (52, 118), (60, 20), (72, 15), (84, 20), (96, 118)),
+        "head": bend((0, -30), (52, -30), (60, -5), (66, 5), (78, -8), (84, -5), (96, -30)),
+        "tail": turn(2, (0, 0), (40, 0), (44, 20), (48, -20), (52, 0), (96, 0)),
+    }, []),
+    # A walk: each leg in turn (the left fore, the right hind, the right fore, the left hind), the
+    # head nodding with the steps.
+    "walk": (32, {
+        "front_upper.L": stride(32, 18, 0.0),
+        "hind_upper.R": stride(32, 18, 0.25),
+        "front_upper.R": stride(32, 18, 0.5),
+        "hind_upper.L": stride(32, 18, 0.75),
+        "neck": bend((0, 0), (8, 5), (16, 0), (24, 5), (32, 0)),
+    }, lift((0, 0.0), (8, 0.03), (16, 0.0), (24, 0.03), (32, 0.0))),
+    # A bound: the forelegs reach together and the hind legs drive together, the body thrown up
+    # off them, the neck stretched out ahead.
+    "run": (16, {
+        "front_upper.L": stride(16, 32, 0.0, every=2),
+        "front_upper.R": stride(16, 32, 0.06, every=2),
+        "hind_upper.L": stride(16, 26, 0.5, every=2),
+        "hind_upper.R": stride(16, 26, 0.56, every=2),
+        "neck": bend((0, -15), (8, -8), (16, -15)),
+        "spine": bend((0, 4), (4, -4), (8, 4), (12, -4), (16, 4)),
+    }, lift((0, 0.0), (4, 0.28), (8, 0.0), (12, 0.28), (16, 0.0))),
+    # Struck down: the legs give, it goes over on its side, the head drops. Raised as it lands, so
+    # the body lies on the ground rather than in it.
+    "death": (24, {
+        "root": turn(1, (0, 0), (6, -5), (16, 88), (20, 84), (24, 86)),
+        "front_upper.L": swing((0, 0), (16, 40), (24, 35)),
+        "front_upper.R": swing((0, 0), (16, 25), (24, 20)),
+        "hind_upper.L": swing((0, 0), (16, -25), (24, -20)),
+        "hind_upper.R": swing((0, 0), (16, -40), (24, -35)),
+        "neck": bend((0, 0), (16, 30), (24, 25)),
+        "head": bend((0, 0), (16, 20), (24, 15)),
+    }, lift((0, 0.0), (8, -0.15), (16, 0.3), (24, 0.3))),
+}
+
 # --- siege engines (rigs.SIEGE) ---------------------------------------------------------------------
 
 
@@ -396,6 +457,8 @@ def ship_clips(name):
 
 #: unit -> (skeleton, clips).
 UNITS = {
+    # Not a unit but a resource node that lives (src/sim/animal.rs): skinned and played as one.
+    "deer": ("deer", DEER),
     "villager": ("human", {**HUMAN, **VILLAGER}),
     "militia": ("human", {**steady_right_arm(HUMAN), "attack": THRUST}),
     "archer": ("human", {**HUMAN, "attack": SHOOT}),
@@ -453,14 +516,15 @@ UNITS = {
 #: that this frame meets the simulation's strike — the wind-up before it, the recovery after
 #: (src/view/models.rs).
 STRIKES = [
-    (THRUST, 11), (SHOOT, 24), (SLASH, 15),
+    (THRUST, 11), (SHOOT, 24), (SLASH, 15), (VILLAGER["attack"], 12),
     (MOUNTED["attack"], 12), (MOUNTED_SHOOT["attack"], 24), (SCOUT["attack"], 12),
     (RAM["attack"], 50), (MANGONEL["attack"], 12), (CANNON["attack"], 8),
 ]
 
 #: Legs, metres from the joint the clips swing them about to the ground: a person's hip (rigs.HUMAN,
-#: 1.0 m), a horse's shoulder and hip (rigs.HORSE, 1.3 m, its hoof 0.15 m up).
-LEG = {"human": 1.0, "mounted": 1.15, "horse": 1.15}
+#: 1.0 m), a horse's shoulder and hip (rigs.HORSE, 1.3 m, its hoof 0.15 m up), a deer's (rigs.DEER,
+#: 1.05 m).
+LEG = {"human": 1.0, "mounted": 1.15, "horse": 1.15, "deer": 1.05}
 
 #: Units drawn larger than their skeleton (blockout: the ox cart and the horse wagon at 1.3).
 SCALE = {"ox_cart": 1.3, "horse_wagon": 1.3}
@@ -490,13 +554,13 @@ def ground_speed(unit, clip):
 
 
 def motion():
-    """Per unit, what the game plays its clips by: `walk` and `carry`, the ground speed each clip
-    is drawn for (m/s; the game plays it faster or slower as the unit goes); `attack`, the second its
+    """Per unit, what the game plays its clips by: `walk`, `carry` and `run`, the ground speed each
+    clip is drawn for (m/s; the game plays it faster or slower as the unit goes); `attack`, the second its
     blow lands and the clip's length (s)."""
     out = {}
     for unit, (_, clips) in UNITS.items():
         entry = {}
-        for clip in ("walk", "carry"):
+        for clip in ("walk", "carry", "run"):
             speed = ground_speed(unit, clip) if clip in clips else None
             if speed:
                 entry[clip] = round(speed, 3)
@@ -564,8 +628,11 @@ def animate(rig, clips) -> list:
 
 
 def unit_on_rig(unit, location=(0, 0, 0)):
-    """A skinned blockout of `unit` on its own copy of its skeleton, at `location`."""
-    mesh = blockout.build(unit)
+    """A skinned blockout of `unit` on its own copy of its skeleton, at `location`: the deer's
+    final model (nodes.py), a resource node's."""
+    import nodes  # (here: nodes imports build_models, which imports this module)
+
+    mesh = nodes.make(unit) if unit in nodes.NODES else blockout.build(unit)
     name, bones = rigs.RIGS[UNITS[unit][0]]
     rig = rigs.armature(name, bones, 0.0)
     skin(mesh, rig)

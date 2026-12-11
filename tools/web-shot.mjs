@@ -106,6 +106,8 @@ async function chrome() {
     "--headless=new",
     `--user-data-dir=${profile}`,
     "--no-first-run",
+    // (a match has its music: not out of this computer's speakers)
+    "--mute-audio",
     "--remote-debugging-port=0",
     "--enable-unsafe-webgpu",
     "--enable-features=Vulkan",

@@ -31,7 +31,7 @@ android_logger = "0.14"
 package = "com.bdrtr.sovereignty"
 apk_name = "sovereignty"
 build_targets = ["aarch64-linux-android"]
-# `data.pak`, `assets.pak` and `models.pak`, written by `cargo run --release --bin pack`.
+# `data.pak`, `assets.pak`, `models.pak` and `music.pak`, written by `cargo run --release --bin pack`.
 assets = "../target/pack"
 # The launcher's icon, drawn by `tools/ui/flat/app_icon.py`.
 resources = "res"

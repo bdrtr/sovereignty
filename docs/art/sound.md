@@ -11,7 +11,8 @@ plays them (`src/sound/`, 2026-12-08):
 - **ui**: a click on the HUD; the war horn when an attack off the screen is said; and the match's
   news as the HUD says it (2026-12-08): a dull "no" with an order refused, a chime with good news,
   a brass call with a new age, a low bell with bad news.
-- **music**: the viewer's nation's start theme ([music.md](music.md)).
+- **music**: the viewer's nation's, turning with the match — calm, in battle, won or lost
+  ([music.md](music.md)).
 - **voice**: none yet (each nation's units in its own language: owner's call on generating them).
 
 Each channel's level, and all of them together, is the player's: the settings menu's sliders
@@ -23,7 +24,7 @@ Synthesised, not recorded: `python3 tools/audio/sfx.py` builds every cue from pa
 noise and a plucked string (numpy), from a fixed seed, and writes `assets/audio/sfx/<cue>_<n>.ogg`
 (mono, 44.1 kHz, Vorbis q4, 264 KB for the 28 files) and `sfx-sheet.png`: each take's waveform
 over its spectrogram (0–8 kHz, 60 dB). They are packed in `assets.pak` for the browser and the
-phone; the music is not packed yet.
+phone, the music in `music.pak`.
 
 They are placeholders made without a microphone and judged from the sheet, not by ear: whoever
 listens first should say which are wrong. Catalogue sound effects (Artlist's SFX library) would

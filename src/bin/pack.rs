@@ -4,10 +4,11 @@
 //!
 //! - `data.pak`: the balance data, `data/`;
 //! - `assets.pak`: the interface's images, the fonts, the ground and road textures, the sound
-//!   effects — what the match settings need, and the battle's sounds (a quarter of a megabyte; the
-//!   nations' music, megabytes, is not packed yet);
+//!   effects — what the match settings need, and the battle's sounds (a quarter of a megabyte);
 //! - `models.pak`: the models, most of the bytes, which a browser downloads while the match settings
-//!   are open (`web/index.html`).
+//!   are open (`web/index.html`);
+//! - `music.pak`: the nations' music, which a browser downloads last, with the match under way if
+//!   need be: the music starts when it is there (`sovereignty::sound`).
 //!
 //! The game mounts them (`gizmo::core::vfs`) and reads every file at the path it has in the
 //! repository. `tools/android-apk.sh` and `tools/web-build.sh` run it.
@@ -31,6 +32,7 @@ fn write(root: &Path, out: &Path) -> std::io::Result<()> {
         ("data.pak", "data", is_data as fn(&str) -> bool),
         ("assets.pak", "assets", is_shipped),
         ("models.pak", "assets/models", is_model),
+        ("music.pak", "assets/audio/music", is_music),
     ];
     for (name, dir, keep) in packs {
         let path = out.join(name);
@@ -52,9 +54,9 @@ fn is_data(rel: &str) -> bool {
     rel.ends_with(".ron")
 }
 
-/// A file of `assets/` the game loads, but for the models (by its path in `assets/`): the
-/// 64-pixel icons, the HUD's drawings (the cog, the arrows) and the nations' motifs (the sizes it draws), the fonts with
-/// their licence, the textures, the sound effects (the music, megabytes, is not packed yet).
+/// A file of `assets/` the game loads, but for the models and the music (by its path in
+/// `assets/`): the 64-pixel icons, the HUD's drawings (the cog, the arrows) and the nations' motifs
+/// (the sizes it draws), the fonts with their licence, the textures, the sound effects.
 fn is_shipped(rel: &str) -> bool {
     let (dir, file) = rel.rsplit_once('/').unwrap_or(("", rel));
     match dir {
@@ -71,9 +73,14 @@ fn is_model(rel: &str) -> bool {
     rel.contains('/') && rel.ends_with(".glb")
 }
 
+/// A theme of a nation's music (by its path in `assets/audio/music/`).
+fn is_music(rel: &str) -> bool {
+    rel.contains('/') && rel.ends_with(".ogg")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{is_data, is_model, is_shipped};
+    use super::{is_data, is_model, is_music, is_shipped};
 
     #[test]
     fn only_what_the_game_loads_is_packed() {
@@ -107,6 +114,7 @@ mod tests {
         for left in ["ottoman/notes.txt", "README.md", "loose.glb"] {
             assert!(!is_model(left), "{left} is left out of models.pak");
         }
+        assert!(is_music("ottoman/start.ogg") && !is_music("ottoman/start.mp3"));
         assert!(is_data("nations/ottoman.ron") && !is_data("README.md"));
     }
 }

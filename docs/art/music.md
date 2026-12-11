@@ -3,8 +3,7 @@
 The design document (section 10, "Ses") gives every nation a theme for the start of a match, for
 battle, for victory and for defeat, and the Industrial Age their orchestral versions (section 3).
 Phase 4 makes the first four: each nation's **start** theme. The others are phase 7's ("Müzik").
-The game plays the viewer's nation's start theme, looped on the music channel, from the start of a
-match (`src/sound/music.rs`, phase 7, 2026-12-08); the battle sounds are in [sound.md](sound.md).
+The battle sounds are in [sound.md](sound.md).
 
 | nation | file | length | instruments asked for |
 |---|---|---|---|
@@ -16,6 +15,27 @@ match (`src/sound/music.rs`, phase 7, 2026-12-08); the battle sounds are in [sou
 What every one was asked for: the start of a match, calm and unhurried, building under gameplay;
 acoustic period instruments only, no synthesisers, **no voices** (unit voices are their own
 channel, in each nation's language — section 10); about two minutes.
+
+## When each plays
+
+The viewer's nation's music follows how the match goes for them (`src/sound/music.rs`,
+2026-12-11). A file laid in `assets/audio/music/<nation>/` under its name is played; nothing else
+has to change.
+
+| file | when |
+|---|---|
+| `start.ogg` | from the start of the match, over and over, while nothing is fought over |
+| `battle.ogg` | while blows land thick where the viewer sees: from about two and a half a second, kept up for five; at least 20 s, and until the fighting has died down; over and over |
+| `victory.ogg`, `defeat.ogg` | the match is decided for them; once through, from the first note |
+| `industrial_<any of these>.ogg` | in its place once the viewer is in the Industrial Age |
+
+A theme not made yet is stood in for: an orchestral one by the acoustic one, and where there is
+neither, what plays goes on. Today that is the start theme all match long. Under a battle the start
+theme is silenced and not stopped, so it goes on afterwards and does not open again after every
+skirmish. The turn to a battle takes 1.5 s, back from it 6 s, to the match's end 0.8 s.
+
+The browser and the phone carry the music in a pack of its own, `music.pak` (7.7 MB of the four
+start themes): the browser downloads it last, and plays it once it is there.
 
 ## How they are made
 
@@ -48,11 +68,34 @@ Ogg Vorbis (quality 5, 44.1 kHz; the engine reads Vorbis on every platform), bro
 passes) — the level game music sits at under effects and voices, and every theme the same, so
 switching nations does not jump. The dynamics are as delivered (loudness range 9–12 LU).
 
+## To be made
+
+Twenty themes: battle, victory and defeat for each nation, and the Industrial Age's start and battle
+for each; at 300 credits a generation, 6,000 credits, approved by the owner (2026-12-08) once
+Artlist is signed in to. Each keeps its nation's instruments and its start theme's mode, so they
+read as one score, and ends with the same sentence as above. The design document (section 6) also
+names each nation's sound: the mehter for the Ottomans, a hymn for Byzantium, throat singing
+(höömey) and the drum for the Mongols, lute and drum for England.
+
+- **battle**, two minutes, fast: the drums lead (kudüm and davul with zurna for the Ottomans; frame
+  drums, brass calls and semantron for Byzantium; a galloping shaman drum under the morin khuur and
+  a höömey drone for the Mongols; tabor, nakers, shawm and a driven lute for England). Steady from its first bar, no long opening: it
+  comes in over a fight already under way. Loops.
+- **victory**, 30 s, the start theme's melody in full, ending on its last note. Not a loop.
+- **defeat**, 30 s, the same melody by one instrument alone, slow, unresolved. Not a loop.
+- **industrial_start**, **industrial_battle**: the same two for a late nineteenth-century orchestra
+  with the nation's one leading instrument kept (ney, lyra, morin khuur, recorder); here the
+  "acoustic period instruments only" goes.
+
 ## Known faults
 
+- **The Mongol start theme has no throat singing**, which the design document asks for: its prompt
+  ruled it out with every other voice. The battle theme is to carry it.
+- **No mehter at an Ottoman age's turn** (section 6): a new age is the same brass call for every
+  nation ([sound.md](sound.md), `fanfare`).
 - **Not one loops.** Each fades out at its end (the Ottoman one over its last second, the others
-  over several), and the Mongol theme opens on a near-silent second. A start theme plays once, so
-  this is enough for now; looping cuts, or longer takes, come with phase 7's music.
+  over several), and the Mongol theme opens on a near-silent second, so a match hears it end and
+  open again every two minutes; looping cuts, or longer takes, come with the music to be made.
 - They were judged by measurement and spectrogram only: their level, length and shape (the Ottoman
   one opens on a solo ~20 s before the ensemble; the Byzantine one is three blocks, each fuller; the
   Mongol one swells at two-thirds; the English one thins out for its last fifth). Whether each

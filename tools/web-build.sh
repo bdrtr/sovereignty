@@ -2,7 +2,8 @@
 # Builds the browser version (`web/`) into `target/web`: the page, the WebAssembly module with its
 # JavaScript glue (`pkg/`), the game's files as the packs the phone carries (`cargo run --release
 # --bin pack`) and `files.json`, which the page reads to show its progress — the models marked to
-# come later, while the match settings are open. With `serve`, serves the folder at
+# come later, while the match settings are open, and the music last of all, waited for by nothing.
+# With `serve`, serves the folder at
 # http://localhost:8080 (any static server does; the browser needs WebGPU).
 #
 # Every file also goes in compressed beside itself, `.br` and `.gz`, for a server that sends those
@@ -45,7 +46,7 @@ cp web/index.html web/favicon.png docs/store/social-preview.jpg "$out/"
 if [ -n "${SITE_URL:-}" ]; then
     sed -i "s|content=\"social-preview.jpg\"|content=\"${SITE_URL%/}/social-preview.jpg\"|" "$out/index.html"
 fi
-cp target/pack/data.pak target/pack/assets.pak target/pack/models.pak "$out/"
+cp target/pack/{data,assets,models,music}.pak "$out/"
 
 # The module first: the page starts it with the first file it downloaded.
 size() { stat -c %s "$1"; }
@@ -57,7 +58,8 @@ cat > "$out/files.json" <<JSON
     { "name": "pkg/sovereignty_web_bg.wasm", "bytes": $(size "$out/pkg/sovereignty_web_bg.wasm") },
     { "name": "data.pak", "bytes": $(size "$out/data.pak") },
     { "name": "assets.pak", "bytes": $(size "$out/assets.pak") },
-    { "name": "models.pak", "bytes": $(size "$out/models.pak"), "later": true }
+    { "name": "models.pak", "bytes": $(size "$out/models.pak"), "later": true },
+    { "name": "music.pak", "bytes": $(size "$out/music.pak"), "last": true }
   ]
 }
 JSON

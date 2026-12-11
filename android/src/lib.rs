@@ -25,7 +25,7 @@ fn android_main(app: gizmo::app::android::AndroidApp) {
     );
     gizmo::app::android::set_app(app);
     // The game's files: there is no folder beside the game on a phone (`sovereignty::data::root`).
-    for pack in ["data.pak", "assets.pak", "models.pak"] {
+    for pack in ["data.pak", "assets.pak", "models.pak", "music.pak"] {
         match gizmo::app::android::mount_pack(pack) {
             Ok(files) => tracing::info!(pack, files, "asset pack mounted"),
             Err(error) => tracing::error!(%error, "an asset pack could not be mounted"),

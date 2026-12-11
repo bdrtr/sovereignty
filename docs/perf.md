@@ -159,6 +159,11 @@ downloaded while the settings are open, their Start showing how far it is:
 On a 10 Mbit/s line that is the menu in about 5 s and the models 3 s later, where it was 8 s for
 everything before the menu.
 
+The music comes after both (`music.pak`, 7.7 MB, which no compression helps; 2026-12-11) with nothing
+waiting for it: a match started before it is in begins in silence and its theme comes in with the
+pack. Twenty more themes ([music.md](art/music.md)) would make it some 35 MB: by then the page
+should fetch the viewer's nation's alone.
+
 The module is built with the `web` profile (release, fat LTO, one codegen unit): 21.4 MB, 4.65 MB
 with brotli, from release's 25.6 and 4.86. Of it, 16 MB is code and 5 MB the functions' names, which
 stay — a panic's trace in the console names its functions; without them it is 4.41 MB. `wasm-opt`

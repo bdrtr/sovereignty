@@ -13,7 +13,8 @@
 //!   under way off the screen; and with what the HUD says of the match — a dull "no" with an order
 //!   refused, a chime with good news (a region taken, a tutorial step done), a brass call with a
 //!   new age, a low bell with bad news (a region lost, a rival near winning) ([`cue`]).
-//! - **The music** (`music`): the viewer's nation's theme ([`music`]).
+//! - **The music** (`music`): the viewer's nation's, by how the match goes for them — calm, in
+//!   battle, won or lost ([`music`]).
 //! - `voice` is the units' (each nation's language): none yet.
 //!
 //! The sounds are `assets/audio/sfx/<cue>_<n>.ogg`, made by `tools/audio/sfx.py`; each play takes
@@ -318,7 +319,11 @@ pub fn update(world: &mut World, dt: f32) {
         .iter()
         .filter_map(|&(at, what)| heard(world, what).map(|cue| (cue, at)))
         .collect();
-    music::update(world, &mut hearing.music);
+    let blows = bursts
+        .iter()
+        .filter(|(_, what)| matches!(what, Burst::HitUnit | Burst::HitBuilding))
+        .count();
+    music::update(world, &mut hearing.music, blows, dt);
     let volume = world
         .get_resource::<Prefs>()
         .map_or_else(Volume::default, |p| p.volume);

@@ -90,8 +90,9 @@
       if (!navigator.gpu) throw new Error('This browser has no WebGPU. A current Chrome or Edge has it.');
       const manifest = await (await fetch('files.json', { cache: 'no-cache' })).json();
       version = manifest.version;
-      const now = manifest.files.filter((f) => !f.later);
+      const now = manifest.files.filter((f) => !f.later && !f.last);
       const later = manifest.files.filter((f) => f.later);
+      const last = manifest.files.filter((f) => f.last);
       const sum = (files) => files.reduce((total, f) => total + f.bytes, 0);
       const total = sum(now);
       let read = 0;
@@ -126,6 +127,16 @@
         game.loading(laterRead / laterTotal);
       })));
       later.forEach((f, i) => game.mount(f.name, laterGot[i]));
+
+      // The music, after everything a match needs: the game plays it once it is there, and goes on
+      // without it if it does not come.
+      for (const f of last) {
+        try {
+          game.mount(f.name, await download(f, () => {}));
+        } catch (e) {
+          console.warn(String(e.message || e));
+        }
+      }
     } catch (e) {
       fail(String(e.message || e));
     }

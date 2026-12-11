@@ -9,7 +9,8 @@
 //! match settings as the desktop binary does. Then it downloads the models (`models.pak`, most of
 //! the bytes) while the player chooses, telling the game how far it is
 //! ([`loading`](browser::loading)) and mounting them when they are in: the settings' Start waits for
-//! them ([`sovereignty::view::PacksComing`]).
+//! them ([`sovereignty::view::PacksComing`]). The music (`music.pak`) comes last, with nothing
+//! waiting for it: it is played once it is there (`sovereignty::sound`).
 
 #[cfg(target_arch = "wasm32")]
 mod browser {
@@ -31,7 +32,7 @@ mod browser {
 
     /// Puts one asset pack the page downloaded into the engine's file system, where the game reads
     /// its files (there is no folder beside the game in a browser: `sovereignty::data::root`). How
-    /// many files it held. After [`play`], each is one of the packs it was told are coming.
+    /// many files it held. After [`play`], the first to come are the packs it was told of.
     #[wasm_bindgen]
     pub fn mount(name: &str, bytes: &[u8]) -> Result<usize, JsError> {
         let files = gizmo::core::vfs::mount_pack(bytes)

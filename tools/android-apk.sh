@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Android APK (`android/`), and with `run` installs it on the phone `adb` sees and starts
-# it. The game's files go in as three packs (`cargo run --release --bin pack`, into `target/pack`).
+# it. The game's files go in as four packs (`cargo run --release --bin pack`, into `target/pack`).
 #
 # The SDK, the NDK, the JDK and the signing key are found as the engine's `scripts/android-apk.sh`
 # finds them (where Android Studio puts them; its top lists the environment variables). One-time

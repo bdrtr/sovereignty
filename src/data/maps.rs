@@ -118,6 +118,26 @@ pub struct MapTemplate {
     /// What decorates its open ground, if anything: only looked at, the simulation never knows.
     #[serde(default)]
     pub decor: Option<Decor>,
+    /// What lies past its edge, only looked at (`src/view/beyond.rs`). None: the grass goes on,
+    /// flat.
+    #[serde(default)]
+    pub beyond: Option<Beyond>,
+}
+
+/// The land past a map's edge: it rises into hills of these heights a little way out, and what
+/// grows on them stands thicker the farther out (owner, 2026-12-13: the world ending at the map's
+/// edge did not feel natural). The sea and a river run on past the edge as they ran up to it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Beyond {
+    /// The hills' height, least and most, metres.
+    pub hills: (f32, f32),
+    /// What grows on them, each as likely as the next: models from `assets/models/blockout/`.
+    pub models: Vec<String>,
+    /// The spacing of the places tried, metres.
+    pub every: f32,
+    /// The share of the places that get one, where it is thickest.
+    pub share: f32,
 }
 
 /// A template's decoration (`src/view/decor.rs`): models from `assets/models/blockout/` scattered

@@ -32,6 +32,15 @@ const SHADES: [u8; 3] = [0, 150, 255];
 /// What unexplored ground's colour is multiplied by: dark, the ground's shape still there.
 /// (2026-12-09, the owner: "etraf çok karanlık" — 105 and 0.04 before.)
 const FLOOR: f32 = 0.12;
+/// Past the map's edge ([`super::beyond`]) the land is in daylight: the sight eases from the edge's
+/// to full over these metres, wide enough that unexplored darkness at the edge fades rather than
+/// stops.
+const EDGE: [f32; 2] = [0.5, 16.0];
+/// And it fades with distance toward a pale blue-grey haze, this strong at most (display rgb, then
+/// strength), from the first of these metres past the edge to the second: country far off, not
+/// played in.
+const HAZE: [f32; 4] = [0.66, 0.72, 0.78, 0.6];
+const HAZE_RANGE: [f32; 2] = [8.0, 70.0];
 
 /// Another player's buildings the viewer has seen (a resource).
 #[derive(Default)]
@@ -165,6 +174,9 @@ pub fn update(world: &mut World) {
     } else if world.get_resource::<FogOfWar>().is_none() {
         let mut fog = FogOfWar::new([0.0; 2], [1.0; 2], 1, 1);
         fog.floor = FLOOR;
+        fog.edge = EDGE;
+        fog.haze = HAZE;
+        fog.haze_range = HAZE_RANGE;
         world.insert_resource(fog);
     }
     if world.get_resource::<Remembered>().is_none() {

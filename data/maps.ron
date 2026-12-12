@@ -39,6 +39,8 @@
             // Old ground: boulders, green scrub and the ruins of those who held it before.
             // Ruins are the rarer: three of thirteen.
             decor: Some((models: ["rocks_1", "rocks_1", "rocks_1", "rocks_2", "rocks_2", "rocks_2", "bush_1", "bush_1", "bush_1", "bush_1", "ruin_1", "ruin_2", "ruin_3"], every: 10.0, share: 0.35)),
+            // Past the edge (view only): low hills under oak woods, glades here and there.
+            beyond: Some((hills: (5.0, 14.0), models: ["tree", "tree_1", "tree_2", "tree_3"], every: 6.0, share: 0.65)),
         ),
         // "Bozkır: açık ve düz, bol av, az orman."
         "steppe": (
@@ -48,6 +50,8 @@
             game: 7,
             // Open grass: dry tussocks, a few boulders, the waymarks' cairns.
             decor: Some((models: ["bush_2", "bush_2", "bush_2", "bush_2", "rocks_1", "rocks_3"], every: 7.0, share: 0.35)),
+            // Past the edge: the grass rolls on into low swells, a tussock or a boulder, a lone tree.
+            beyond: Some((hills: (2.0, 6.0), models: ["bush_2", "bush_2", "bush_2", "rocks_1", "rocks_3", "tree_2"], every: 9.0, share: 0.3)),
         ),
         // "Kıyı: haritanın bir yanı deniz; kıyı boyunca balık sığlıkları ve 2 deniz bölgesi."
         // Its fish are match.ron's sea nodes. For four the sea lies along both edges, each shore
@@ -61,6 +65,8 @@
             sea: Some((shore: 0.42, shore_with_two: Some(0.62), shallows: 10.0, wander: 4.0, bay: 70.0, regions: 2)),
             // Wind-cut grass, rocks, a fallen wall.
             decor: Some((models: ["bush_3", "bush_3", "rocks_1", "rocks_2", "bush_1", "ruin_2"], every: 10.0, share: 0.45)),
+            // Past the edge: wooded hills inland; the sea runs on.
+            beyond: Some((hills: (4.0, 11.0), models: ["tree", "tree_1", "tree_2", "tree_3"], every: 6.0, share: 0.55)),
         ),
         // "Nehir Boyu: haritayı ikiye bölen nehir, 3 sığ geçit ve köprü yerleri. Nehirde Kadırga ve
         // Nakliye gidebilir; geçit bölgeleri zengin bölge sayılır." A map turned once only: for
@@ -95,6 +101,8 @@
                 share: 0.4,
                 shore: Some((models: ["reeds_1", "reeds_1", "reeds_1", "reeds_1", "bush_3", "log_1", "wheel_1"], every: 5.0, share: 0.5)),
             )),
+            // Past the edge: wooded hills either side of the valley the river runs on down.
+            beyond: Some((hills: (4.0, 12.0), models: ["tree", "tree_1", "tree_2", "tree_3"], every: 6.0, share: 0.6)),
         ),
         // "Takımada: her oyuncu kendi adasında başlar; Nakliye ve donanma olmadan kazanılamaz.
         // Adalar arası lojistik yalnız deniz hatlarıyla kurulur." Section 8: "kıyı ve takımada

@@ -1089,6 +1089,14 @@ impl GameData {
             }) {
                 return Err(invalid(file, format!("template \"{name}\": its decor (and its shore's) names models, tries them above zero metres apart, and gives a share")));
             }
+            if t.beyond.as_ref().is_some_and(|b| {
+                b.models.is_empty()
+                    || b.every <= 0.0
+                    || !(0.0..=1.0).contains(&b.share)
+                    || !(0.0 <= b.hills.0 && b.hills.0 <= b.hills.1)
+            }) {
+                return Err(invalid(file, format!("template \"{name}\": what lies beyond it names models, tries them above zero metres apart, gives a share, and its hills (least, most) from zero")));
+            }
             if t.sea.is_some_and(|s| {
                 !(0.0..1.0).contains(&s.shore)
                     || s.shore_with_two.is_some_and(|w| !(0.0..1.0).contains(&w))

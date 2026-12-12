@@ -20,6 +20,7 @@
 //! it comes down ([`effects`]); a building below a third of its hit points burns ([`fire`]).
 
 pub mod alerts;
+mod beyond;
 pub mod camera;
 mod decor;
 mod effects;

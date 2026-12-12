@@ -294,6 +294,23 @@ as red bottles at the camera's widest; the sea stacks are the ashlar's grey and 
 white, the atlas having no pale rock; the sand under the wreck and the jars is the felt's colour,
 a little lighter than the beach's.
 
+**Past the map's edge** (owner, 2026-12-13: the world stopping at the edge over an empty grey did
+not feel natural) the land goes on for 80 m, as far as the camera sees from anywhere it may stand
+(`src/view/beyond.rs`): at the edge it is the map's own ground, sample for sample, painted the
+same, so there is no seam; a few metres out it rises into hills (the template's `beyond.hills`)
+and a wood of the forests' trees thickens on them in clumps with glades (`beyond.models`,
+`every`, `share`; the steppe has tussocks, boulders and a lone tree instead). The sea and a river
+run on past the edge as they ran up to it, and the land keeps low beside them. The fog of war
+leaves it in daylight, easing out of the edge's darkness over 16 m, and hazes it pale blue-grey
+with distance (`src/view/fog.rs`). A test map has flat grass past its edge.
+
+![The plateau's south edge from the camera: the map's ground running on into a wood](beyond-forest.png)
+![A river map's north edge: the river and its sand banks running on past it](beyond-river.png)
+
+Known faults: the camera sees no more than about 27 m past the north edge and the hills only begin
+to rise there, so they are seen mostly past the south edge; nothing marks where play stops, beyond
+the camera halting there; the haze over the sea past a coast's edge reads as mist on the water.
+
 ![A track with a bend, and a stone road, in the game](roads.png)
 
 **Roads** are not models: the game draws each road kind's finished pieces as ribbons on the

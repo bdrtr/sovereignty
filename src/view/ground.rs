@@ -65,18 +65,7 @@ pub fn spawn(world: &mut World, map: &MapSpec, colour: Vec4) {
         return;
     };
     let look = world.get_resource::<GroundLook>().map(|l| l.0);
-    let material = match look {
-        Some(surface) => ground_material(
-            surface,
-            LAYERS.map(|l| {
-                crate::data::root()
-                    .join(format!("assets/textures/ground_{l}.png"))
-                    .to_string_lossy()
-                    .into_owned()
-            }),
-        ),
-        None => MaterialDesc::new().with_pbr(colour, 0.95, 0.0),
-    };
+    let material = material(world, colour);
     let mesh = world.spawn_bundle((
         Transform::new(Vec3::ZERO),
         GlobalTransform::default(),
@@ -91,6 +80,23 @@ pub fn spawn(world: &mut World, map: &MapSpec, colour: Vec4) {
     };
     draw(world, &mut view, &field, look.is_some());
     world.insert_resource(view);
+}
+
+/// The ground's material: the layered surface, or the plain grass `colour` (linear) without one —
+/// for the land past the map's edge ([`super::beyond`]) too, so the two meet without a seam.
+pub(super) fn material(world: &World, colour: Vec4) -> MaterialDesc {
+    match world.get_resource::<GroundLook>().map(|l| l.0) {
+        Some(surface) => ground_material(
+            surface,
+            LAYERS.map(|l| {
+                crate::data::root()
+                    .join(format!("assets/textures/ground_{l}.png"))
+                    .to_string_lossy()
+                    .into_owned()
+            }),
+        ),
+        None => MaterialDesc::new().with_pbr(colour, 0.95, 0.0),
+    }
 }
 
 /// Repaints and redraws the ground if its heights or its buildings changed since it was drawn.
@@ -131,8 +137,8 @@ fn buildings(world: &World) -> Vec<SimId> {
         .collect()
 }
 
-/// The layers' weights over the field.
-fn paint(world: &World, field: &HeightField, map: &MapSpec) -> GroundPaint {
+/// The layers' weights over the field (the map's, or the land past its edge).
+pub(super) fn paint(world: &World, field: &HeightField, map: &MapSpec) -> GroundPaint {
     let mut paint = GroundPaint::new(*field.grid(), LAYERS.len() as u32).expect("five layers fit");
     // Dry grass in wide patches: a few slow waves across the map, the same every match.
     paint.paint_with(DRY, |p| {
@@ -188,7 +194,7 @@ pub fn heights(world: &World) -> impl Fn(f32, f32) -> f32 + use<> {
 }
 
 /// The field's triangles: the paint's weights in their colours, or white for the plain material.
-fn vertices(field: &HeightField, paint: Option<&GroundPaint>) -> Vec<Vertex> {
+pub(super) fn vertices(field: &HeightField, paint: Option<&GroundPaint>) -> Vec<Vertex> {
     let mut vertices = ground_vertices(field, paint, GroundNormals::Smooth);
     if paint.is_none() {
         for v in &mut vertices {

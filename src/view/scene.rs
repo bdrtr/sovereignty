@@ -20,6 +20,7 @@ pub fn spawn_scene(world: &mut World, map: &MapSpec, palette: &Palette, camera: 
         }
     };
     super::ground::spawn(world, map, ground);
+    super::beyond::spawn(world, map, ground);
     super::water::spawn(world, map, palette);
     super::decor::spawn(world, map);
     // A warm afternoon sun.

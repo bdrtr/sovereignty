@@ -1,10 +1,11 @@
 //! The water as the player sees it. A coast map's sea (`sim::map::Sea`): a strip of sand along the
-//! shore, the shallows, then the deep water out to the map's edge, each a flat sheet just above the
+//! shore, the shallows, then the deep water out past the map's edge, each a flat sheet just above the
 //! ground following the shore as it wanders in and out. A river map's river (`sim::map::River`):
 //! sand along both banks, the water between them, and sand across it where it is forded. An
 //! archipelago's sea (`sim::map::Islands`): the same three sheets cut from a grid over the whole
-//! map by how far each point is from the nearest shore. Drawn once, when the match starts: the
-//! water does not change.
+//! map by how far each point is from the nearest shore. All of it runs on past the map's edge as
+//! far as the land does ([`super::beyond`]). Drawn once, when the match starts: the water does not
+//! change.
 //!
 //! The water is a surface of the game's own (`water.wgsl`, the engine's `CustomSurface`, lit as
 //! its own materials are): each vertex brings its colour and how far out from the shore it is, in
@@ -66,7 +67,9 @@ enum Waters {
 
 /// Spawns the water's sheets on `map`: its sea's and its river's, as it has them.
 pub fn spawn(world: &mut World, map: &MapSpec, palette: &Palette) {
-    let half = map.half_extent();
+    // Drawn on past the map's edge as far as the land is ([`super::beyond`]): what runs to the edge
+    // runs on past it.
+    let half = map.half_extent() + super::beyond::REACH;
     let colours = Colours::of(palette);
     if let Some(sea) = map.sea {
         // The east sea's sheets, and on a map with a sea on both sides their mirror in the west.

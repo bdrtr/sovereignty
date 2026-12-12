@@ -328,7 +328,7 @@ takes the match off the world and opens the main menu again.
 
 ![The statistics after a match given up at 0:13, in Turkish](match-statistics.png)
 
-Faults: the menu's slate is plain, with no picture behind it; a match still played is left only by surrendering (F10); the
+Faults: the menu's slate is plain, with no picture behind it (one since: the nations' artworks, below); a match still played is left only by surrendering (F10); the
 replays' times are UTC.
 
 ## The tutorial's tips and arrow (phase 7, 2026-12-08)
@@ -363,3 +363,28 @@ Faults: over a button of the grid's top row the arrow covers part of a quick but
 minimap does not mark what the arrow
 points at; the tip's words say "right-click … (on a touch screen, tap)" in one sentence rather than
 the one that fits the screen.
+
+## The nations' artworks behind the menus (phase 7, 2026-12-12)
+
+The menu's slate has a picture now: a work of each nation's own time, from The Metropolitan Museum
+of Art's public-domain collection (CC0; the works and their sources in
+[`artworks.md`](artworks.md)), cut out and made by `tools/ui/artworks.py` into `assets/ui/art/`.
+The main menu shows them in turn, twelve seconds each — the Byzantine medallion of Saint George,
+the English psalter's soldiers, the Great Mongol Shahnama's archers, the Ottoman army at a city's
+gate — each covering the window, at a third of its brightness, the slate's vignette over it
+(`src/hud/artwork.rs`). A change fades down to the slate and up again.
+
+![The main menu over each nation's work](menu-artworks.jpg)
+
+On the match settings the nation whose sheet is open — the player's, or the one under the pointer
+— has its work under its words, behind a veil dark at the left where the words are and thin at the
+right, and behind the panel; a change of nation fades there too. The words on the sheet are on the
+badges' layer, over the veil.
+
+![The match settings, the Ottomans' sheet over their army](match-settings-artwork.jpg)
+
+How it is layered: a picture on a node is drawn over its own layer's backgrounds and under its
+words, so the backdrop's slate and work are under the panels' layer (-3), its veil over them (-2).
+Faults: the window-covering cut keeps a work's middle, so a tall page (the Ottoman folio) shows a
+band of it on a wide window; the menu's buttons show the work faintly through their glass.
+

@@ -56,12 +56,13 @@ fn is_data(rel: &str) -> bool {
 
 /// A file of `assets/` the game loads, but for the models and the music (by its path in
 /// `assets/`): the 64-pixel icons, the HUD's drawings (the cog, the arrows) and the nations' motifs
-/// (the sizes it draws), the fonts with their licence, the textures, the sound effects and the
-/// units' voices.
+/// (the sizes it draws), the nations' artworks behind the menus, the fonts with their licence, the
+/// textures, the sound effects and the units' voices.
 fn is_shipped(rel: &str) -> bool {
     let (dir, file) = rel.rsplit_once('/').unwrap_or(("", rel));
     match dir {
         "ui/icons" | "ui/frame" | "ui/motifs" => file.ends_with("@64.png"),
+        "ui/art" => file.ends_with(".jpg"),
         "textures" => file.ends_with(".png"),
         "fonts" => file.ends_with(".ttf") || file == "OFL.txt",
         "audio/sfx" => file.ends_with(".ogg"),
@@ -90,6 +91,7 @@ mod tests {
             "ui/icons/farm@64.png",
             "ui/frame/settings@64.png",
             "ui/motifs/ottoman@64.png",
+            "ui/art/ottoman.jpg",
             "fonts/NotoSans-Bold.ttf",
             "fonts/OFL.txt",
             "textures/road_rail.png",

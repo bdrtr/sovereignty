@@ -2,9 +2,10 @@
 //! template of `data/maps.ron` at a size from a seed, or a test map —, whether the Industrial age
 //! is played, the sovereignty target or none, whether a wonder wins, the age everyone starts in,
 //! the population cap, the computer players' difficulty (a gathering advantage said beside its
-//! name: section 12, "oyuncuya açıkça bildirilir"), and every player's nation. Each is a button showing its value; a click moves it on to the next. What a nation does
-//! is in a recess at the right: the player's, or that of the player whose button is under the
-//! pointer. Start makes the map and the match; a map that cannot be made is said on the panel.
+//! name: section 12, "oyuncuya açıkça bildirilir"), and every player's nation. Each is a button
+//! showing its value; a click moves it on to the next. What a nation does is in a recess at the
+//! right: the player's, or that of the player whose button is under the pointer — that nation's
+//! artwork behind its words, and behind the panel ([`super::artwork`]). Start makes the map and the match; a map that cannot be made is said on the panel.
 //! Back returns to the main menu ([`super::main_menu`]).
 //!
 //! Two layouts ([`Layout`]): roomy, each button beside its name; and compact, for a touch screen or
@@ -14,9 +15,10 @@
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 
+use super::artwork::{Backdrop, Picture};
 use super::{
-    backdrop, button, clicked, describe, inset, label, map_preview, panel, place, pointed_at,
-    set_fill, set_text, Button, BUTTON_FILL, HOVER,
+    button, clicked, describe, inset, label, map_preview, panel, place, pointed_at, set_fill,
+    set_text, Button, BUTTON_FILL, HOVER,
 };
 use crate::data::{Age, GameData};
 use crate::lang::{self, Kind};
@@ -153,7 +155,7 @@ enum MapKind {
 
 /// The settings panel (a resource while it is shown).
 pub struct MatchSetup {
-    backdrop: Entity,
+    backdrop: Backdrop,
     panel: Entity,
     title: Entity,
     /// Per setting: its name and its button.
@@ -162,6 +164,8 @@ pub struct MatchSetup {
     /// Per player that may play: its name and its button.
     players: Vec<(Entity, Button)>,
     sheet: Entity,
+    /// The sheet's nation's artwork, under its words (which are on the marks' layer, over its veil).
+    art: Picture,
     about: Entity,
     /// The nation the sheet shows and the first of its things on it: a sheet too short for all of
     /// them shows them a page at a time, the next at a tap on it.
@@ -287,7 +291,7 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
         nations: std::array::from_fn(|i| (first + i) % n),
         difficulty: options.default_difficulty,
     };
-    let backdrop = backdrop(world);
+    let backdrop = Backdrop::spawn(world);
     let panel = panel(world);
     let title = label(world, fonts.heading, 32.0, TextAnchor::Center);
     let rows = SETTINGS
@@ -313,7 +317,10 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
     // A tap on the sheet turns its page.
     world.add_component(sheet, gizmo::ui::Interaction::default());
     world.add_component(sheet, gizmo::ui::Clicked::default());
+    let art = Picture::sheet(world);
     let about = label(world, fonts.body, 16.0, TextAnchor::TopLeft);
+    // Over the artwork's veil.
+    super::raise(world, &[about], super::MARKS);
     // (the frame first, so the picture lies over it)
     let preview = if world.get_resource::<map_preview::PreviewImage>().is_some() {
         let frame = inset(world);
@@ -337,6 +344,7 @@ pub fn spawn(world: &mut World, fonts: super::Fonts, data: &GameData, map: &MapC
         players_title,
         players,
         sheet,
+        art,
         about,
         page: (0, 0),
         preview,
@@ -608,7 +616,6 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
         playing,
     );
     let (at, size) = (layout.at, layout.size);
-    place(world, setup.backdrop, Vec2::ZERO, window, true);
     place(world, setup.panel, at, size, true);
     place(
         world,
@@ -747,6 +754,20 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
         sheet_at,
         sheet_size,
         sheet_size.y > 2.0 * LINE,
+    );
+    let nation = setup
+        .options
+        .nations
+        .get(shown_nation)
+        .map(|(id, _)| id.as_str());
+    setup.backdrop.update(world, window, nation);
+    // Inside the sheet's hairline.
+    setup.art.update(
+        world,
+        sheet_at + Vec2::ONE,
+        (sheet_size - Vec2::splat(2.0)).max(Vec2::ZERO),
+        sheet_size.y > 2.0 * LINE,
+        nation,
     );
     place(
         world,
@@ -887,8 +908,9 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Chosen
 
 /// Takes the panel off the screen.
 fn close(world: &mut World, setup: MatchSetup) {
+    setup.backdrop.despawn(world);
+    setup.art.despawn(world);
     let mut nodes = vec![
-        setup.backdrop,
         setup.panel,
         setup.title,
         setup.players_title,

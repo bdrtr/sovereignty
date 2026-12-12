@@ -636,6 +636,7 @@ pub fn build_scene(
             &root.join("assets/ui/motifs"),
         ],
     );
+    let artworks = hud::Artworks::load(scene.renderer, &root.join("assets/ui/art"));
     match hud::minimap::MinimapImage::load(scene.renderer) {
         Ok(image) => scene.world.insert_resource(image),
         Err(error) => {
@@ -649,6 +650,7 @@ pub fn build_scene(
         }
     }
     scene.world.insert_resource(icons);
+    scene.world.insert_resource(artworks);
     if cfg!(target_os = "android") {
         scene.world.insert_resource(hud::TouchScreen);
     }

@@ -1,8 +1,9 @@
 //! The main menu, the window's first screen (roadmap, phase 7: "Ana menü"; the design document's
 //! title: "Sovereignty" alone, no subtitle): the title in the heading face over the four nations'
-//! banner motifs in the accent's gold, on a deep slate lit at the middle, and a column of buttons — Play (the match settings), Replays (the
-//! matches kept on this computer, newest first, one to watch), Settings (the settings menu) and,
-//! on the desktop, Quit. The browser and the phone keep no replays, and a page or an app is not
+//! banner motifs in the accent's gold, on a deep slate lit at the middle — the nations' artworks
+//! on it in turn, darkened ([`super::artwork`]) — and a column of buttons: Play (the match
+//! settings), Replays (the matches kept on this computer, newest first, one to watch), Settings
+//! (the settings menu) and, on the desktop, Quit. The browser and the phone keep no replays, and a page or an app is not
 //! quit from inside it.
 //!
 //! What a button asks for is the app's to do ([`Choice`]): this layer only says it.
@@ -13,9 +14,10 @@ use gizmo::core::input::{code_from_name, Input};
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, TextAnchor};
 
+use super::artwork::{Artworks, Backdrop};
 use super::{
-    backdrop, button, clicked, label, node, panel, place, pointed_at, set_fill, set_icon, set_text,
-    Button, Fonts, ACCENT, BUTTON_FILL, HOVER, TEXT,
+    button, clicked, label, node, panel, place, pointed_at, set_fill, set_icon, set_text, Button,
+    Fonts, ACCENT, BUTTON_FILL, HOVER, TEXT,
 };
 use crate::data::GameData;
 use crate::lang::{self, Kind};
@@ -39,6 +41,8 @@ const PAD: f32 = 20.0;
 const LIST_TITLE: f32 = 58.0;
 const LIST_ROW: f32 = 40.0;
 pub const MOST_REPLAYS: usize = 8;
+/// Seconds each nation's artwork stays behind the menu before the next.
+const HOLD: f64 = 12.0;
 /// The key that goes back from the replays.
 const BACK_KEY: &str = "escape";
 
@@ -93,7 +97,9 @@ impl Item {
 
 /// The menu (a resource while it is on screen).
 pub struct MainMenu {
-    backdrop: Entity,
+    backdrop: Backdrop,
+    /// When the menu was shown: the artworks take their turns from then.
+    shown: f64,
     title: Entity,
     /// Each nation's motif, by its id.
     motifs: Vec<Entity>,
@@ -156,7 +162,10 @@ impl MainMenu {
 /// Puts the menu on screen: `data`'s nations' motifs, and Replays if this computer keeps them
 /// (`replays`, newest first; `None` where there is no folder for them).
 pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<Vec<KeptReplay>>) {
-    let backdrop = backdrop(world);
+    let backdrop = Backdrop::spawn(world);
+    let shown = world
+        .get_resource::<gizmo::core::time::Time>()
+        .map_or(0.0, |t| t.elapsed());
     let title = label(world, fonts.heading, 72.0, TextAnchor::Center);
     if let Some(mut t) = world
         .query_mut::<&mut gizmo::renderer::components::Text>()
@@ -208,6 +217,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
     );
     world.insert_resource(MainMenu {
         backdrop,
+        shown,
         title,
         motifs,
         items,
@@ -225,7 +235,17 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
     let touch = super::touch_first(world);
     let (row, gap) = if touch { ROW_TOUCH } else { ROW };
     let mut choice = None;
-    place(world, menu.backdrop, Vec2::ZERO, window, true);
+    // The nations' artworks in turn.
+    let now = world
+        .get_resource::<gizmo::core::time::Time>()
+        .map_or(0.0, |t| t.elapsed());
+    let works: Vec<String> = world
+        .get_resource::<Artworks>()
+        .map(|a| a.nations().map(str::to_string).collect())
+        .unwrap_or_default();
+    let turn = ((now - menu.shown).max(0.0) / HOLD) as usize;
+    let work = works.get(turn % works.len().max(1)).map(String::as_str);
+    menu.backdrop.update(world, window, work);
 
     // The title, the motifs and the column, as one block in the middle.
     let column = !menu.listing;
@@ -443,8 +463,8 @@ pub fn close(world: &mut World) {
     let Some(menu) = world.remove_resource::<MainMenu>() else {
         return;
     };
+    menu.backdrop.despawn(world);
     let mut nodes = vec![
-        menu.backdrop,
         menu.title,
         menu.version,
         menu.list.panel,

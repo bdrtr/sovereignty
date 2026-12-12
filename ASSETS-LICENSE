@@ -12,3 +12,7 @@ Apache-2.0 license; see LICENSE-MIT and LICENSE-APACHE.
 
 Third-party placeholder assets (e.g. KayKit, Quaternius) remain under their own licenses; each sits
 in its own directory with its license file.
+
+The nations' artworks in `assets/ui/art/` are photographs of public-domain works that The
+Metropolitan Museum of Art released under CC0 (Open Access); they stay in the public domain. Each is
+listed, with its source, in `docs/art/artworks.md`.

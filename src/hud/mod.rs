@@ -31,6 +31,7 @@
 //! them — a badge (1) — and what opens over the HUD — a tooltip, the controls, the match's end (2) —
 //! with its marks (3).
 
+mod artwork;
 mod attack;
 mod banner;
 mod command_grid;
@@ -59,6 +60,8 @@ mod tutorial;
 
 use std::collections::BTreeMap;
 use std::path::Path;
+
+pub use artwork::Artworks;
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::{Sprite, Text, TextAnchor};

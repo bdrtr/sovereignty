@@ -38,6 +38,9 @@ for d in icons frame motifs; do
     mkdir -p "$out/assets/ui/$d"
     cp assets/ui/$d/*@64.png "$out/assets/ui/$d/"
 done
+# The nations' artworks behind the menus.
+mkdir -p "$out/assets/ui/art"
+cp assets/ui/art/*.jpg "$out/assets/ui/art/"
 # The ground's and the roads' textures.
 mkdir -p "$out/assets/textures"
 cp assets/textures/*.png "$out/assets/textures/"

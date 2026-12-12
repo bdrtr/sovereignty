@@ -2,8 +2,8 @@
 
 The design document gives every nation's units lines in its own language — picked, ordered, sent to
 attack, three or four to a unit (section 10): Turkish for the Ottomans, Mongolian, medieval Greek
-for Byzantium, Middle English for England (section 6). None is recorded yet; this is the script,
-and where each file goes.
+for Byzantium, Middle English for England (section 6). This is the script, where each file goes,
+and how the voices were made (below, "How they are made").
 
 ## Who says them
 
@@ -104,3 +104,32 @@ each should read it before it is recorded.
 | priest | Pees be with yow. | What eyleth thee? | God lede us. | I come, my sone. |
 | sailor | The wynd is good. | Al redy, maister. | Hale up the seyl! | Ley us to hire syde! |
 | driver | The cart is lade. | Wher to, maister? | Hoy, forth! | We goon softely. |
+
+## How they are made
+
+`tools/voices/make_voices.py` makes them on this computer with **Chatterbox Multilingual**
+(Resemble AI, 2025, MIT licence: free for a commercial game, no credit owed) — no recording, no
+service, no actor. It reads the tables above. The model speaks Turkish, Greek and English; it has
+no Mongolian, so **the Mongols stay silent** until a voice for them is found.
+
+- **Who speaks.** Eight speakers, one to a role, and none of them a real person's voice: the
+  model's own voice reads a neutral sentence in the nation's language, and that reading is made
+  eight other men with Rubber Band — its pitch moved (92 Hz the gunner, 132 Hz the young archer)
+  and the size of its throat (the formants lowered, down to 0.86 for the big men). The model then
+  speaks each role's lines in that role's voice.
+- **How a line is said.** Picked calmly, sent a little livelier, sent to fight shouted (the
+  model's exaggeration 0.5, 0.6, 0.9).
+- **The Greek** is read in today's single accent (the breathings dropped, every accent the
+  acute): the medieval pronunciation was close to today's. **The Middle English** is read by an
+  English voice with its spelling smoothed where it would be read as no one would understand it
+  ("Ryde we!" said "Ride we!", "goon" said "gawn"): the words are Chaucer's, the sound nearer
+  today's. The script keeps the spelling.
+- **Which take.** Each line is said five times; each take is cut to its sound and heard back by
+  Whisper (large-v3-turbo), and the one heard nearest to what it should say, under two seconds,
+  is kept. What was heard, line by line, is in the work folder's `report.tsv`. No one has listened
+  to them yet: the owner's ear is the check.
+- **The files** are as the game wants them: mono, 44.1 kHz, −18 LUFS, peaks under −1 dBFS, Vorbis
+  q4.
+- Chatterbox marks what it makes with Resemble's inaudible PerTh watermark, so that speech it
+  made can be told from a recording. It is kept.
+

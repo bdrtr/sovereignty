@@ -3,8 +3,9 @@
 //! the references — into `out` (`target/pack` without):
 //!
 //! - `data.pak`: the balance data, `data/`;
-//! - `assets.pak`: the interface's images, the fonts, the ground and road textures, the sound
-//!   effects — what the match settings need, and the battle's sounds (a quarter of a megabyte);
+//! - `assets.pak`: the interface's images and the nations' artworks, the fonts, the ground and
+//!   road textures, the sound effects and the units' voices — what the match settings need, and
+//!   the battle's sounds (a quarter of a megabyte) and the voices (about one);
 //! - `models.pak`: the models, most of the bytes, which a browser downloads while the match settings
 //!   are open (`web/index.html`);
 //! - `music.pak`: the nations' music, which a browser downloads last, with the match under way if

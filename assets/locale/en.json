@@ -133,6 +133,8 @@
   },
   "menu": {
     "back": "Back",
+    "credits": "Credits",
+    "credits_text": "MUSIC\nKevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0\n(creativecommons.org/licenses/by/4.0): “Old Road”, “Desert City”, “Heavy Interlude”,\n“Virtutes Instrumenti”, “Minstrel Guild”, “Suonatore di Liuto”, “Thaxted (Holst)”.\nSpring Spring, “Greek boss battle”; RandomMind, “Medieval: Victory Theme” (opengameart.org, CC0).\nMusopen Symphony: Rimsky-Korsakov, Russian Easter Festival Overture; Borodin, In the Steppes\nof Central Asia. “The President’s Own” United States Marine Band: Elgar, March of the Mogul\nEmperors; Holst, First Suite in E-flat. Odeon Saz Heyeti: Necip Paşa, Hamidiye Marşı;\nPlevne Marşı. (Public domain.)\n\nPICTURES\nThe Metropolitan Museum of Art, Open Access (CC0): Ottoman Army Entering a City; Medallion\nwith Saint George; The Combat of Rustam and Ashkabus, from the Great Mongol Shahnama; a leaf\nof an English royal psalter.\n\nVOICES  made with Chatterbox Multilingual, Resemble AI (MIT licence)\nTYPE  Noto Sans, the Noto Project Authors (SIL Open Font License 1.1)",
     "leave_match": "Leave the match",
     "leave_sure": "Surrender and leave?",
     "main_menu": "Main menu",

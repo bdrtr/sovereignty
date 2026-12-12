@@ -62,6 +62,35 @@ pub(super) fn main_menu(dir: &Path) -> bool {
         clicked
     };
 
+    // Credits, and Back to the column.
+    let credits = run
+        .world
+        .get_resource::<MainMenu>()
+        .and_then(|m| m.button(Item::Credits))
+        .is_some_and(|b| click_node(&mut run, b));
+    shown(&mut run);
+    let back = run
+        .world
+        .get_resource::<MainMenu>()
+        .and_then(|m| m.credits_back());
+    if !credits || back.is_none() {
+        fail(format!(
+            "Credits did not show the credits: clicked {credits}"
+        ));
+        return ok;
+    }
+    let went_back = back.is_some_and(|b| click_node(&mut run, b));
+    shown(&mut run);
+    if !went_back
+        || run
+            .world
+            .get_resource::<MainMenu>()
+            .is_none_or(|m| m.credits_back().is_some())
+    {
+        fail("Back on the credits did not show the menu's column again".into());
+        return ok;
+    }
+
     // Play, Back, Play.
     if !play(&mut run)
         || run.world.get_resource::<MatchSetup>().is_none()

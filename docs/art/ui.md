@@ -388,3 +388,11 @@ words, so the backdrop's slate and work are under the panels' layer (-3), its ve
 Faults: the window-covering cut keeps a work's middle, so a tall page (the Ottoman folio) shows a
 band of it on a wide window; the menu's buttons show the work faintly through their glass.
 
+## Credits (phase 7, 2026-12-13)
+
+The main menu has a Credits button between Settings and Quit: a panel, as the replays' is, with
+the music, pictures, voices and type of others the game uses and their licences — what CC BY asks
+for, shown on the browser and the phone too, where no `CREDITS.md` travels with the game. Its
+words are one entry of each language (`menu.credits_text`), kept in step with `CREDITS.md`; Back
+or Escape closes it.
+

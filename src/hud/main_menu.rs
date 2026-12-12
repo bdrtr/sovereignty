@@ -3,8 +3,9 @@
 //! banner motifs in the accent's gold, on a deep slate lit at the middle — the nations' artworks
 //! on it in turn, darkened ([`super::artwork`]) — and a column of buttons: Play (the match
 //! settings), Replays (the matches kept on this computer, newest first, one to watch), Settings
-//! (the settings menu) and, on the desktop, Quit. The browser and the phone keep no replays, and a page or an app is not
-//! quit from inside it.
+//! (the settings menu), Credits (the music, pictures, voices and type of others the game uses, as
+//! their licences ask: `CREDITS.md`) and, on the desktop, Quit. The browser and the phone keep no
+//! replays, and a page or an app is not quit from inside it.
 //!
 //! What a button asks for is the app's to do ([`Choice`]): this layer only says it.
 
@@ -41,6 +42,9 @@ const PAD: f32 = 20.0;
 const LIST_TITLE: f32 = 58.0;
 const LIST_ROW: f32 = 40.0;
 pub const MOST_REPLAYS: usize = 8;
+/// The credits' panel, and the size of its words.
+const CREDITS: Vec2 = Vec2::new(880.0, 480.0);
+const CREDITS_TEXT: f32 = 15.5;
 /// Seconds each nation's artwork stays behind the menu before the next.
 const HOLD: f64 = 12.0;
 /// The key that goes back from the replays.
@@ -80,6 +84,7 @@ pub enum Item {
     Tutorial,
     Replays,
     Settings,
+    Credits,
     Quit,
 }
 
@@ -90,6 +95,7 @@ impl Item {
             Item::Tutorial => "menu.tutorial",
             Item::Replays => "menu.replays",
             Item::Settings => "menu.settings",
+            Item::Credits => "menu.credits",
             Item::Quit => "menu.quit",
         }
     }
@@ -110,6 +116,17 @@ pub struct MainMenu {
     list: ReplayList,
     /// The replays are listed in the column's place.
     listing: bool,
+    credits: Credits,
+    /// The credits are shown in the column's place.
+    crediting: bool,
+}
+
+/// The credits' panel: its title, its words and Back.
+struct Credits {
+    panel: Entity,
+    title: Entity,
+    text: Entity,
+    back: Button,
 }
 
 /// The replays' panel.
@@ -134,6 +151,11 @@ impl MainMenu {
             .map(|(_, b)| b.0)
     }
 
+    /// The credits' Back, while they are shown (for `--test`).
+    pub fn credits_back(&self) -> Option<Entity> {
+        self.crediting.then_some(self.credits.back.0)
+    }
+
     /// The listed replays' buttons, newest first, and Back (for `--test`).
     pub fn replay_buttons(&self) -> (Vec<Entity>, Entity) {
         (
@@ -151,7 +173,7 @@ impl MainMenu {
     /// kept, Quit on the desktop.
     fn offers(&self, item: Item) -> bool {
         match item {
-            Item::Play | Item::Settings => true,
+            Item::Play | Item::Settings | Item::Credits => true,
             Item::Tutorial => self.tutorial,
             Item::Replays => self.list.kept.is_some(),
             Item::Quit => !cfg!(any(target_arch = "wasm32", target_os = "android")),
@@ -190,6 +212,7 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
         Item::Tutorial,
         Item::Replays,
         Item::Settings,
+        Item::Credits,
         Item::Quit,
     ]
     .into_iter()
@@ -211,6 +234,12 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
         kept,
         refused: None,
     };
+    let credits = Credits {
+        panel: panel(world),
+        title: label(world, fonts.heading, 28.0, TextAnchor::Center),
+        text: label(world, fonts.body, CREDITS_TEXT, TextAnchor::TopLeft),
+        back: button(world, fonts.heading, 20.0),
+    };
     tracing::info!(
         replays = list.kept.as_ref().map(Vec::len),
         "main menu shown"
@@ -225,6 +254,8 @@ pub fn spawn(world: &mut World, fonts: Fonts, data: &GameData, replays: Option<V
         version,
         list,
         listing: false,
+        credits,
+        crediting: false,
     });
 }
 
@@ -248,7 +279,7 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
     menu.backdrop.update(world, window, work);
 
     // The title, the motifs and the column, as one block in the middle.
-    let column = !menu.listing;
+    let column = !menu.listing && !menu.crediting;
     let offered: Vec<(Item, Button)> = menu
         .items
         .iter()
@@ -309,6 +340,7 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
                 menu.list.refused = None;
             }
             Item::Settings => super::settings::open(world),
+            Item::Credits => menu.crediting = true,
             Item::Quit => choice = Some(Choice::Quit),
         }
     }
@@ -321,6 +353,9 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
     );
     set_text(world, menu.version, concat!("v", env!("CARGO_PKG_VERSION")));
 
+    if menu.credits.update(world, window, menu.crediting) {
+        menu.crediting = false;
+    }
     if let Some(watch) = menu.list.update(world, window, data, menu.listing, touch) {
         match watch {
             Some(path) => choice = Some(Choice::Watch(path)),
@@ -329,6 +364,47 @@ pub fn update(world: &mut World, window: Vec2, data: &GameData) -> Option<Choice
     }
     world.insert_resource(menu);
     choice
+}
+
+impl Credits {
+    /// Lays the credits out, shown or not; `true` when Back (or Escape) was asked for.
+    fn update(&self, world: &mut World, window: Vec2, shown: bool) -> bool {
+        let width = CREDITS.x.min(window.x - 16.0);
+        let height = CREDITS.y.min(window.y - 16.0);
+        let at = ((window - Vec2::new(width, height)) / 2.0).max(Vec2::ZERO);
+        place(world, self.panel, at, Vec2::new(width, height), shown);
+        place(world, self.title, at, Vec2::new(width, LIST_TITLE), shown);
+        let words = lang::text(world, "menu.credits");
+        set_text(world, self.title, &words);
+        place(
+            world,
+            self.text,
+            at + Vec2::new(PAD, LIST_TITLE),
+            Vec2::new(width - 2.0 * PAD, height - LIST_TITLE - ROW.0 - 3.0 * PAD),
+            shown,
+        );
+        let words = lang::text(world, "menu.credits_text");
+        set_text(world, self.text, &words);
+        let (b, text) = self.back;
+        let back_at = at + Vec2::new((width - COLUMN) / 2.0, height - PAD - ROW.0);
+        place(world, b, back_at, Vec2::new(COLUMN, ROW.0), shown);
+        place(world, text, back_at, Vec2::new(COLUMN, ROW.0), shown);
+        set_fill(
+            world,
+            b,
+            if pointed_at(world, b) {
+                HOVER
+            } else {
+                BUTTON_FILL
+            },
+        );
+        let words = lang::text(world, "menu.back");
+        set_text(world, text, &words);
+        let escape = world
+            .get_resource::<Input>()
+            .is_some_and(|i| code_from_name(BACK_KEY).is_some_and(|k| i.is_key_just_pressed(k)));
+        shown && (clicked(world, b) || escape)
+    }
 }
 
 impl ReplayList {
@@ -472,6 +548,11 @@ pub fn close(world: &mut World) {
         menu.list.said,
         menu.list.back.0,
         menu.list.back.1,
+        menu.credits.panel,
+        menu.credits.title,
+        menu.credits.text,
+        menu.credits.back.0,
+        menu.credits.back.1,
     ];
     nodes.extend(menu.motifs);
     for (_, (b, t)) in menu.items {

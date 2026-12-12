@@ -73,7 +73,8 @@ switching nations does not jump. The dynamics are as delivered (loudness range 9
 The owner chose free music over generating the other twenty themes (2026-12-13). Sixteen are
 filled with music others give away — **CC BY 4.0, CC0 or in the public domain only**: the game's
 own assets are not free, so nothing under share-alike or non-commercial terms. Each one's credit
-is in [`CREDITS.md`](../../CREDITS.md), which travels with the desktop packages, and in
+is in [`CREDITS.md`](../../CREDITS.md), which travels with the desktop packages, under the main
+menu's Credits on every platform, and in
 `tools/audio/music.py`, which fetches each, cuts the part kept, and makes it as the start themes
 are (Vorbis q5, 44.1 kHz stereo, −18 LUFS by one measured gain, true peak under −1.5 dB — four
 dynamic orchestral ones stop at their peak, at −19 to −21 LUFS).

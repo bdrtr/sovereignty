@@ -1,7 +1,9 @@
 # Credits
 
 Sovereignty's code, models, icons and its own music and voices are the team's (`ASSETS-LICENSE`).
-What follows is the work of others, used under the licence each gives.
+What follows is the work of others, used under the licence each gives. The game shows the same
+under the main menu's Credits, in the player's language (`assets/locale/*.json`, `menu.credits_text`):
+keep the two in step.
 
 ## Music
 

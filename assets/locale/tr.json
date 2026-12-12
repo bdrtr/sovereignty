@@ -314,6 +314,8 @@
   },
   "menu": {
     "back": "Geri",
+    "credits": "Künye",
+    "credits_text": "MÜZİK\nKevin MacLeod (incompetech.com), Creative Commons: Atıf 4.0 lisansıyla\n(creativecommons.org/licenses/by/4.0): “Old Road”, “Desert City”, “Heavy Interlude”,\n“Virtutes Instrumenti”, “Minstrel Guild”, “Suonatore di Liuto”, “Thaxted (Holst)”.\nSpring Spring, “Greek boss battle”; RandomMind, “Medieval: Victory Theme” (opengameart.org, CC0).\nMusopen Senfoni: Rimsky-Korsakov, Rus Paskalyası Uvertürü; Borodin, Orta Asya Bozkırlarında.\nABD Deniz Piyadeleri Bandosu (“The President’s Own”): Elgar, Babür İmparatorlarının Marşı;\nHolst, Mi bemol Birinci Süit. Odeon Saz Heyeti: Necip Paşa, Hamidiye Marşı; Plevne Marşı.\n(Kamu malı.)\n\nRESİMLER\nThe Metropolitan Museum of Art, Open Access (CC0): Şehre giren Osmanlı ordusu; Aziz Yorgi\nmadalyonu; Büyük Moğol Şehnamesi'nden Rüstem ile Eşkebus'un dövüşü; bir İngiliz kraliyet\nmezmurundan bir yaprak.\n\nSESLER  Chatterbox Multilingual ile yapıldı, Resemble AI (MIT lisansı)\nYAZI  Noto Sans, the Noto Project Authors (SIL Open Font License 1.1)",
     "leave_match": "Maçı bırak",
     "leave_sure": "Teslim olup çık?",
     "main_menu": "Ana menü",

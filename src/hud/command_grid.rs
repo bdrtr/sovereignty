@@ -72,6 +72,8 @@ impl Panel {
         place(world, self.panel, at, Vec2::new(WIDTH, HEIGHT), shown);
         let mut clicked: Option<Slot> = None;
         let mut tip: Option<String> = None;
+        // The price of what the pointer is on, for the strip to show what it lacks.
+        let mut asked = None;
         for (i, (button, key)) in self.buttons.iter().enumerate() {
             let (row, col) = (i / 4, i % 4);
             let slot = g[row][col].clone();
@@ -119,6 +121,7 @@ impl Panel {
             }
             if hovered {
                 tip = slot.as_ref().map(|s| tooltip(world, s));
+                asked = slot.as_ref().and_then(|s| s.cost);
             }
             if super::clicked(world, *button) {
                 clicked = slot;
@@ -141,6 +144,7 @@ impl Panel {
             tip.is_some(),
         );
         set_text(world, self.tip, &tip.unwrap_or_default());
+        world.insert_resource(super::strip::Asking(asked));
         if let Some(slot) = clicked {
             let shift = world.get_resource::<Input>().is_some_and(|i| {
                 ["lshift", "rshift"]

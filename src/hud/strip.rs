@@ -4,14 +4,19 @@
 //! technology page's left of it ([`techs_box`]) and the pause's left of that ([`pause_box`]).
 //! Wood with a brass line along its foot. In a window too narrow for all of it the items close up,
 //! then the raid's time and the age go under the strip, each on a small plaque.
+//!
+//! A resource the player lacks for what they are about to do is written in red: for the command
+//! grid's button the pointer is on, for the building being placed, and for a few seconds after an
+//! order was refused for want of it — so the eye finds at once what is short.
 
 use gizmo::prelude::*;
 use gizmo::renderer::components::TextAnchor;
 use gizmo::ui::{BorderRadius, UiRect, Val};
 
 use super::{label, panel, place, set_icon, set_text};
-use crate::data::{GameData, Resource};
-use crate::sim::{population, worker, SimClock, Stocks, HZ};
+use crate::data::{Cost, GameData, Resource};
+use crate::sim::economy::Stock;
+use crate::sim::{population, worker, NoticeKind, Notices, PlayerId, SimClock, Stocks, HZ};
 use crate::view::Viewer;
 
 /// The strip's height, pixels (`tools/ui/wireframe.py`).
@@ -35,6 +40,16 @@ const MENU_ROOM: f32 = 3.0 * MENU_TOUCH + 4.0 * MENU_EDGE;
 const MENU: f32 = 40.0;
 const MENU_TOUCH: f32 = 56.0;
 const MENU_EDGE: f32 = 6.0;
+/// A number the player lacks: a full red, to be seen at a glance on the wood.
+const SHORT: Vec4 = Vec4::new(1.0, 0.10, 0.06, 1.0);
+/// How long a refusal for want of a resource keeps it red, seconds (as long as its notice shows).
+const REFUSED_S: u64 = 3;
+
+/// The price of the command grid's button under the pointer, last frame (a resource the grid
+/// writes).
+#[derive(Default)]
+pub(super) struct Asking(pub(super) Option<Cost>);
+
 /// A plaque under the strip: its height, and the gap above it.
 const PLAQUE: f32 = 28.0;
 const BELOW: f32 = 6.0;
@@ -99,6 +114,7 @@ impl Strip {
             .unwrap_or_default();
         let pop = population(world, player);
         let idle = worker::idle_count(world, player);
+        let short = lacking(world, player, &stock);
         let values = [
             stock.whole(Resource::Food).to_string(),
             stock.whole(Resource::Wood).to_string(),
@@ -123,6 +139,16 @@ impl Strip {
                 true,
             );
             set_text(world, *text, &value);
+            let red = short.get(i).copied().unwrap_or(false);
+            if let Some(mut t) = world
+                .query_mut::<&mut gizmo::renderer::components::Text>()
+                .get_mut(*text)
+            {
+                let color = if red { SHORT } else { super::TEXT };
+                if t.color != color {
+                    t.color = color;
+                }
+            }
         }
         let next = next_raid(world);
         let coming = next.is_some();
@@ -153,6 +179,47 @@ impl Strip {
         let name = crate::lang::age(world, age);
         set_text(world, self.age, &name);
     }
+}
+
+/// Which of food, wood and gold `player` lacks for what they are about to do: the grid's button under
+/// the pointer, the building being placed (one piece of a line), or an order refused for want of it
+/// in the last few seconds.
+fn lacking(world: &World, player: PlayerId, stock: &Stock) -> [bool; 3] {
+    let mut short = [false; 3];
+    let mut want = |price: Stock| {
+        for (i, r) in [Resource::Food, Resource::Wood, Resource::Gold]
+            .into_iter()
+            .enumerate()
+        {
+            short[i] |= stock.get(r) < price.get(r);
+        }
+    };
+    if let Some(cost) = world.get_resource::<Asking>().and_then(|a| a.0) {
+        want(Stock::from_cost(cost));
+    }
+    let placing = world.get_resource::<gizmo::rts::Placing>().map(|p| p.kind);
+    let kind = placing.and_then(|k| {
+        world
+            .get_resource::<GameData>()?
+            .buildings
+            .keys()
+            .nth(k as usize)
+            .cloned()
+    });
+    if let Some(kind) = kind {
+        want(crate::sim::modifiers::exact_price(world, player, &kind));
+    }
+    let now = world.get_resource::<SimClock>().map_or(0, |c| c.step);
+    let refused = world
+        .get_resource::<Notices>()
+        .and_then(|n| n.latest(player))
+        .filter(|n| now.saturating_sub(n.step) < REFUSED_S * u64::from(HZ));
+    if let Some(NoticeKind::CannotAfford(s)) = refused.map(|n| n.kind) {
+        for (i, n) in [s.food, s.wood, s.gold].into_iter().enumerate() {
+            short[i] |= n > 0;
+        }
+    }
+    short
 }
 
 /// Where the controls' hint goes: left of the age in the strip, or at the right of it when the age
@@ -260,6 +327,29 @@ fn next_raid(world: &World) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_the_pointer_is_on_shows_the_resources_it_lacks() {
+        let mut world = World::new();
+        let have = Stock::from_cost(Cost {
+            food: 50,
+            wood: 200,
+            gold: 0,
+        });
+        assert_eq!(lacking(&world, PlayerId(0), &have), [false; 3]);
+        world.insert_resource(Asking(Some(Cost {
+            food: 60,
+            wood: 200,
+            gold: 0,
+        })));
+        assert_eq!(
+            lacking(&world, PlayerId(0), &have),
+            [true, false, false],
+            "food short, wood exactly enough, no gold asked"
+        );
+        world.insert_resource(Asking(None));
+        assert_eq!(lacking(&world, PlayerId(0), &have), [false; 3]);
+    }
 
     #[test]
     fn a_wide_strip_holds_everything_and_a_narrow_one_puts_the_raid_and_the_age_under_it() {

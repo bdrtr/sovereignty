@@ -396,3 +396,10 @@ for, shown on the browser and the phone too, where no `CREDITS.md` travels with 
 words are one entry of each language (`menu.credits_text`), kept in step with `CREDITS.md`; Back
 or Escape closes it.
 
+
+## What is short, in red (2026-12-13)
+
+The strip writes a resource the player lacks in a full red (`strip::SHORT`), the rest in the text's
+white: for the command grid's button under the pointer, for the building being placed, and for
+three seconds after an order was refused for want of it. The eye goes to the number, not to the
+notice above the selection panel.

@@ -68,26 +68,42 @@ Ogg Vorbis (quality 5, 44.1 kHz; the engine reads Vorbis on every platform), bro
 passes) — the level game music sits at under effects and voices, and every theme the same, so
 switching nations does not jump. The dynamics are as delivered (loudness range 9–12 LU).
 
-## To be made
+## Free themes
 
-Twenty themes: battle, victory and defeat for each nation, and the Industrial Age's start and battle
-for each; at 300 credits a generation, 6,000 credits, approved by the owner (2026-12-08) once
-Artlist is signed in to. Each keeps its nation's instruments and its start theme's mode, so they
-read as one score, and ends with the same sentence as above. The design document (section 6) also
-names each nation's sound: the mehter for the Ottomans, a hymn for Byzantium, throat singing
-(höömey) and the drum for the Mongols, lute and drum for England.
+The owner chose free music over generating the other twenty themes (2026-12-13). Sixteen are
+filled with music others give away — **CC BY 4.0, CC0 or in the public domain only**: the game's
+own assets are not free, so nothing under share-alike or non-commercial terms. Each one's credit
+is in [`CREDITS.md`](../../CREDITS.md), which travels with the desktop packages, and in
+`tools/audio/music.py`, which fetches each, cuts the part kept, and makes it as the start themes
+are (Vorbis q5, 44.1 kHz stereo, −18 LUFS by one measured gain, true peak under −1.5 dB — four
+dynamic orchestral ones stop at their peak, at −19 to −21 LUFS).
 
-- **battle**, two minutes, fast: the drums lead (kudüm and davul with zurna for the Ottomans; frame
-  drums, brass calls and semantron for Byzantium; a galloping shaman drum under the morin khuur and
-  a höömey drone for the Mongols; tabor, nakers, shawm and a driven lute for England). Steady from its first bar, no long opening: it
-  comes in over a fight already under way. Loops.
-- **victory**, 30 s, the start theme's melody in full, ending on its last note. Not a loop.
-- **defeat**, 30 s, the same melody by one instrument alone, slow, unresolved. Not a loop.
-- **industrial_start**, **industrial_battle**: the same two for a late nineteenth-century orchestra
-  with the nation's one leading instrument kept (ney, lyra, morin khuur, recorder); here the
-  "acoustic period instruments only" goes.
+| | battle | victory | defeat | industrial_start | industrial_battle |
+|---|---|---|---|---|---|
+| Ottomans | "Old Road", Kevin MacLeod: double reed, tribal drums | — | "Desert City", Kevin MacLeod: dulcimer, drums (40 s) | "Hamidiye Marşı", Odeon Saz Heyeti, 78 rpm 1908–12 | "Plevne Marşı", 78 rpm |
+| Byzantium | "Greek boss battle", Spring Spring: Greek instrument samples | "Heavy Interlude", Kevin MacLeod: bouzouki, hammered dulcimer | "Virtutes Instrumenti", Kevin MacLeod: viol and drone after 11th-century sacred music (45 s) | Rimsky-Korsakov, Russian Easter Festival Overture: its chant-like opening (2:35), Musopen | the same: its Allegro (2:20) |
+| Mongols | — | — | — | Borodin, In the Steppes of Central Asia (3:51), Musopen | Elgar, March of the Mogul Emperors, US Marine Band |
+| England | "Minstrel Guild", Kevin MacLeod: shawm, recorder, fiddle | "Medieval: Victory Theme", RandomMind | "Suonatore di Liuto", Kevin MacLeod: solo lute (40 s) | "Thaxted (Holst)", Kevin MacLeod: orchestra | Holst, First Suite in E-flat: March, US Marine Band |
+
+**Not filled** (what plays goes on in their place): the Mongols' battle, victory and defeat — no
+music under an allowed licence has a morin khuur, throat singing or a steppe drum (what Commons
+has of it is share-alike) — and the Ottomans' victory, which found nothing Turkish and triumphant.
+
+How the parts were cut: by their loudness over time, not by ear — the overture's quiet opening up
+to its first silence, its longest loud passage for the battle, the Steppes up to just past their
+climax; the short ones from their start, faded out at a phrase's length.
+
+`music.pak` holds 20 themes now, 41 MB (it was 7.7 MB with the four start themes); the browser
+still downloads it last.
 
 ## Known faults
+
+- **No one has listened to the free themes.** They were chosen by their pages' words (the
+  instruments, the mood) and cut by measurement. Whether each fits its nation, and the 78 rpm
+  Ottoman marches' hiss in an Industrial match, is for the owner's ears.
+- **The score is not one score any more.** Each nation's start theme is the game's own; the rest
+  are by other hands, and the Industrial themes are concert works and marches, not the start
+  themes' melodies orchestrated.
 
 - **The Mongol start theme has no throat singing**, which the design document asks for: its prompt
   ruled it out with every other voice. The battle theme is to carry it.

@@ -58,7 +58,7 @@ done
 if [ -d assets/audio/voice ]; then
     cp -r assets/audio/voice "$out/assets/audio/voice"
 fi
-cp ASSETS-LICENSE LICENSE-MIT LICENSE-APACHE "$out/"
+cp ASSETS-LICENSE CREDITS.md LICENSE-MIT LICENSE-APACHE "$out/"
 
 cat > "$out/README.txt" <<'TXT'
 Sovereignty — beta

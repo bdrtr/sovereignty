@@ -16,3 +16,6 @@ in its own directory with its license file.
 The nations' artworks in `assets/ui/art/` are photographs of public-domain works that The
 Metropolitan Museum of Art released under CC0 (Open Access); they stay in the public domain. Each is
 listed, with its source, in `docs/art/artworks.md`.
+
+Some of the music in `assets/audio/music/` is free music by others, under CC BY 4.0, CC0 or in the
+public domain; each piece and its licence is listed in `CREDITS.md`, which travels with the game.
